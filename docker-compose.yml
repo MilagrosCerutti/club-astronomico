@@ -61,6 +61,85 @@ services:
       retries: 15
       start_period: 30s
 
+  # Gateway y servicios: cada imagen se arma con el Dockerfile de su proyecto, que copia el JAR
+  # ya compilado por scripts/build-all.sh (plan 8.3). Healthcheck con bash contra /actuator/health.
+
+  api-gateway:
+    build: ./api-gateway
+    ports:
+      - "8080:8080"
+    networks:
+      - club-net
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8080 && echo -e 'GET /actuator/health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      retries: 10
+      start_period: 60s
+
+  ms-socios:
+    build: ./ms-socios
+    environment:
+      SOCIOS_DB_USER: ${SOCIOS_DB_USER:?definir en .env}
+      SOCIOS_DB_PASSWORD: ${SOCIOS_DB_PASSWORD:?definir en .env}
+    networks:
+      - club-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8081 && echo -e 'GET /actuator/health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      retries: 10
+      start_period: 60s
+
+  ms-equipamiento:
+    build: ./ms-equipamiento
+    environment:
+      EQUIPAMIENTO_DB_USER: ${EQUIPAMIENTO_DB_USER:?definir en .env}
+      EQUIPAMIENTO_DB_PASSWORD: ${EQUIPAMIENTO_DB_PASSWORD:?definir en .env}
+      # Token de servicio para avisar eventos a ms-observaciones
+      CLUB_SERVICIO_CLIENT_SECRET: ${CLUB_SERVICIO_CLIENT_SECRET:?definir en .env}
+    networks:
+      - club-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8082 && echo -e 'GET /actuator/health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      retries: 10
+      start_period: 60s
+
+  ms-observaciones:
+    build: ./ms-observaciones
+    environment:
+      OBSERVACIONES_DB_USER: ${OBSERVACIONES_DB_USER:?definir en .env}
+      OBSERVACIONES_DB_PASSWORD: ${OBSERVACIONES_DB_PASSWORD:?definir en .env}
+      # Token de servicio para las acciones del sistema y las tareas programadas
+      CLUB_SERVICIO_CLIENT_SECRET: ${CLUB_SERVICIO_CLIENT_SECRET:?definir en .env}
+      # Una URL inválida simula la caída de la API (plan 2.3)
+      HORIZONS_URL: ${HORIZONS_URL:?definir en .env}
+      OPENMETEO_URL: ${OPENMETEO_URL:?definir en .env}
+    networks:
+      - club-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8083 && echo -e 'GET /actuator/health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      retries: 10
+      start_period: 60s
+
 networks:
   club-net:
 

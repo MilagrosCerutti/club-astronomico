@@ -1,0 +1,38 @@
+# Club Astronómico: infraestructura y servicios (plan v2, 2.3; variables de la decisión 0001).
+# Las variables ${...} salen del .env (copiar .env.example). Si falta una, compose no arranca.
+name: club-astronomico
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: club
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?definir en .env}
+      # Las lee infra/postgres/init/01-esquemas.sql con \getenv
+      SOCIOS_DB_USER: ${SOCIOS_DB_USER:?definir en .env}
+      SOCIOS_DB_PASSWORD: ${SOCIOS_DB_PASSWORD:?definir en .env}
+      EQUIPAMIENTO_DB_USER: ${EQUIPAMIENTO_DB_USER:?definir en .env}
+      EQUIPAMIENTO_DB_PASSWORD: ${EQUIPAMIENTO_DB_PASSWORD:?definir en .env}
+      OBSERVACIONES_DB_USER: ${OBSERVACIONES_DB_USER:?definir en .env}
+      OBSERVACIONES_DB_PASSWORD: ${OBSERVACIONES_DB_PASSWORD:?definir en .env}
+      KEYCLOAK_DB_USER: ${KEYCLOAK_DB_USER:?definir en .env}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?definir en .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      # Solo se ejecuta con el volumen vacío; para repetirlo: docker compose down -v
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - club-net
+    healthcheck:
+      # Por TCP (-h localhost): durante el inicio el servidor temporal solo escucha por socket
+      test: ["CMD-SHELL", "pg_isready -h localhost -U postgres -d club"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+networks:
+  club-net:
+
+volumes:
+  postgres-data:

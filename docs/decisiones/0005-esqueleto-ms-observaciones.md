@@ -14,7 +14,8 @@ El plan v2 define la estructura de ms-observaciones (2.6), su persistencia (2.7)
 - qué devuelven los fakes;
 - en qué paquete de C va cada tipo compartido;
 - cómo se registran los `@ConfigurationProperties` de cada integrante;
-- dónde va el registro del cliente `club-servicio`.
+- dónde va el registro del cliente `club-servicio`;
+- si cada integrante puede tener su propia configuración de seguridad o de Swagger.
 
 ## Decisión
 
@@ -59,6 +60,11 @@ El plan v2 define la estructura de ms-observaciones (2.6), su persistencia (2.7)
 
 9. **El registro del cliente `club-servicio` no está en el `application.yml`.** El token de servicio de ms-observaciones es de B (plan 2.1 y 3). El registro (`spring.security.oauth2.client.registration.club-servicio` y su `token-uri` interno, como en ms-equipamiento) va en `clientes.yml`, que es de B. Mientras no esté, la dependencia `spring-boot-starter-oauth2-client` no crea ningún bean y el servicio arranca igual. El compose ya le pasa `CLUB_SERVICIO_CLIENT_SECRET` a ms-observaciones.
 
+10. **Una sola configuración de seguridad y una sola de Swagger.** ms-observaciones tiene una `config/SeguridadConfig` y un `config/SwaggerConfig`, los dos de D. Con dos `SecurityFilterChain` o dos beans `OpenAPI`, el resultado depende del orden en que Spring los tome, y una configuración puede tapar a la otra sin aviso. Por eso:
+    - cada integrante autoriza con `@PreAuthorize` en cada endpoint (plan 2.2 y dominio §9), sin agregar reglas por URL ni otra `SecurityFilterChain`. Por ejemplo, B pone `@PreAuthorize("hasRole('SERVICIO')")` en `POST /internal/eventos/equipos-no-operativos`;
+    - cada integrante documenta sus endpoints con `@Tag` y `@Operation` en sus controllers, sin crear otro bean `OpenAPI`;
+    - si alguna necesita una ruta pública nueva, o un cambio en la seguridad del servicio, lo pide en el MR de D.
+
 ## Alternativas
 
 - **Prefijo `optional:` en el import y en `data-locations`** (punto 1): no se crea ningún archivo ajeno, pero un archivo que falta o un nombre mal escrito se ignoran sin aviso, y la línea queda distinta de la del plan.
@@ -71,9 +77,9 @@ El plan v2 define la estructura de ms-observaciones (2.6), su persistencia (2.7)
 
 ## Consecuencias
 
-- **A:** al hacer `Inscripcion` como entidad, conserva `registrarAviso(Aviso)` y `getUltimoAviso()` y guarda la inscripción después de avisar. Responde la pregunta del punto 6 sobre el 404. Cuando publique `club-commons/seguridad/`, ms-observaciones cambia una línea de `SeguridadConfig` y borra `RolesRealmConverter`.
+- **A:** al hacer `Inscripcion` como entidad, conserva `registrarAviso(Aviso)` y `getUltimoAviso()` y guarda la inscripción después de avisar. Responde la pregunta del punto 6 sobre el 404. Cuando publique `club-commons/seguridad/`, ms-observaciones cambia una línea de `SeguridadConfig` y borra `RolesRealmConverter`. **`ConversorConectadoTest` tiene que seguir pasando después del cambio:** manda un token con `realm_access.roles` por el camino real (decodificador → conversor → `@PreAuthorize`), así que es la prueba de que el reemplazo quedó bien hecho. Los demás tests de seguridad no lo detectarían, porque arman los roles con `jwt().authorities(...)` y no usan el conversor.
 - **B:** completa `clientes.yml`, incluido el registro de `club-servicio` (punto 9). Después de avisar en la reasignación o el cierre, guarda la reserva con `ReservaComandos`.
 - **C:** completa `factibilidad.yml` y `data-catalogo.sql`; en este último **borra el `SELECT 1;`** al agregar sus datos (punto 1). Usa `DEMO_DESFASERELOJ` en `docker-compose.demo.yml`.
-- **A, B y C:** sus `@ConfigurationProperties` van dentro de `ar.edu.utn.frc.club.observaciones` y se registran solos (punto 8).
+- **A, B y C:** sus `@ConfigurationProperties` van dentro de `ar.edu.utn.frc.club.observaciones` y se registran solos (punto 8). Autorizan con `@PreAuthorize` en sus endpoints y documentan con `@Tag` y `@Operation`, sin otra `SecurityFilterChain` ni otro bean `OpenAPI` (punto 10).
 - **D:** en la tarea 2 completa `Reserva` sin cambiar lo del aviso, y en las tareas siguientes guarda la reserva después de avisar.
 - **Las cuatro:** cada implementación real lleva `@Profile("!fake")` y su dueña borra el fake al integrarla.

@@ -1,17 +1,23 @@
 package ar.edu.utn.frc.club.observaciones;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Clock;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
+import org.springframework.test.web.servlet.MockMvc;
 
 /** La aplicación completa arranca contra PostgreSQL, como en el compose, con los cuatro archivos importados. */
 @SpringBootTest
+@AutoConfigureMockMvc
 @Import(PostgresDePrueba.class)
 class ArranqueTest {
 
@@ -20,6 +26,9 @@ class ArranqueTest {
 
     @Autowired
     private Clock reloj;
+
+    @Autowired
+    private MockMvc mvc;
 
     /** Plan 2.6: reservas.yml llega por spring.config.import (los otros tres, vacíos, no rompen el arranque). */
     @Test
@@ -38,5 +47,32 @@ class ArranqueTest {
     @Test
     void elRelojDeLaAplicacionEsUtcSinDesfase() {
         assertThat(reloj).isEqualTo(Clock.systemUTC());
+    }
+
+    /** Plan 2.2 y 2.3: el healthcheck del compose entra sin token y ve la base. */
+    @Test
+    void healthEsPublicoYDaUpConLaBase() throws Exception {
+        mvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+    }
+
+    /** Muestra el ping y no el controller que existe solo en ConversorConectadoTest. */
+    @Test
+    void laDescripcionDeSwaggerEsPublicaYMuestraSoloLosEndpointsReales() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/reservas/ping']").exists())
+                .andExpect(jsonPath("$.paths['/prueba/solo-socio']").doesNotExist());
+    }
+
+    @Test
+    void laInterfazDeSwaggerEsPublica() throws Exception {
+        mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
+    }
+
+    @Test
+    void pingSinTokenEs401() throws Exception {
+        mvc.perform(get("/api/reservas/ping")).andExpect(status().isUnauthorized());
     }
 }

@@ -16,6 +16,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 import org.springframework.test.web.servlet.MockMvc;
 
+import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
+import ar.edu.utn.frc.club.observaciones.aviso.AvisoServiceImpl;
 import ar.edu.utn.frc.club.observaciones.cierre.CierreService;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
 import ar.edu.utn.frc.club.observaciones.cliente.socios.SociosClient;
@@ -102,5 +104,12 @@ class ArranqueTest {
         assertThat(contexto.getBeansOfType(EquipamientoClient.class)).isEmpty();
         assertThat(contexto.getBeansOfType(ReasignacionService.class)).isEmpty();
         assertThat(contexto.getBeansOfType(CierreService.class)).isEmpty();
+    }
+
+    /** La única interfaz de la Fase 1 sin fake: existe también sin el perfil fake. */
+    @Test
+    void elServicioDeAvisosExisteSinPerfilFake() {
+        assertThat(contexto.getBeansOfType(AvisoService.class).values())
+                .singleElement().isInstanceOf(AvisoServiceImpl.class);
     }
 }

@@ -17,6 +17,8 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
 
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
+import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
+import ar.edu.utn.frc.club.observaciones.aviso.AvisoServiceImpl;
 import ar.edu.utn.frc.club.observaciones.cierre.CierreService;
 import ar.edu.utn.frc.club.observaciones.cierre.FakeCierreService;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
@@ -116,6 +118,13 @@ class PerfilFakeTest {
     void elCierreEsElFalso() {
         assertThat(contexto.getBeansOfType(CierreService.class).values())
                 .singleElement().isInstanceOf(FakeCierreService.class);
+    }
+
+    /** AvisoService no tiene fake: también con el perfil fake es la implementación real (decisión 0005, punto 6). */
+    @Test
+    void elServicioDeAvisosEsElRealTambienConElPerfilFake() {
+        assertThat(contexto.getBeansOfType(AvisoService.class).values())
+                .singleElement().isInstanceOf(AvisoServiceImpl.class);
     }
 
     /** Decisión 0005, punto 6: lo que pueden esperar del evaluador falso quienes programan contra él. */

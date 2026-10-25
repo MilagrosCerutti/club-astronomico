@@ -305,6 +305,35 @@ El `AuthenticationEntryPoint` (401 `NO_AUTENTICADO`) y el `AccessDeniedHandler` 
 
 Un cliente que lea `codigo` no lo encuentra, y la etapa 11 del plan (8.2: "el ProblemDetail es igual en los tres servicios") falla. El test `ProblemasTest.conUnObjectMapperSinConfigurarLasPropiedadesQuedanAnidadas` lo demuestra: con `new ObjectMapper()` no hay `codigo` en la raíz y aparece dentro de `properties`. Los demás tests de `ProblemasTest` usan `Jackson2ObjectMapperBuilder`, el mismo builder con el que Spring Boot arma el suyo, y comparan contra el JSON literal de A.4.
 
+### Para C (Gateway): el 401 se escribe a mano con los mismos valores
+
+El Gateway es WebFlux y no usa commons (plan 2.2), así que no tiene ni `Problemas` ni el manejador. Su `ServerAuthenticationEntryPoint` tiene que escribir el 401 a mano para que sea igual al de los servicios:
+
+- `type`: `https://club-astronomico.local/errores/no-autenticado`
+- `title`: `No autenticado`
+- `status`: `401`
+- `codigo`: `NO_AUTENTICADO`, **al mismo nivel que `status`**, no dentro de `properties`
+- `instance`: la ruta del pedido
+- `Content-Type: application/problem+json`
+
+```json
+{
+  "type": "https://club-astronomico.local/errores/no-autenticado",
+  "title": "No autenticado",
+  "status": 401,
+  "detail": "...",
+  "instance": "/api/reservas",
+  "codigo": "NO_AUTENTICADO"
+}
+```
+
+Dónde están esos valores en `docs/decisiones/0002-errores-de-commons.md`:
+- La base del `type` (`https://club-astronomico.local/errores/`) está en el encabezado de la columna `type` de la tabla **"Códigos genéricos"**.
+- La fila **401** de esa tabla da el `codigo`, el `type` y el `title`.
+- La sección **"Consecuencias"** dice que C replica este formato en el Gateway.
+
+Si C arma el cuerpo con el `ProblemDetail` de Spring en vez de escribirlo como texto, vale lo mismo que para A: tiene que serializarlo con el `ObjectMapper` de Spring, no con `new ObjectMapper()`.
+
 ## 16. Relación con el enunciado
 
 - **"JAR común usado por al menos 2 servicios"** (dominio v4, sección 12): club-commons se instala en el `.m2` con `mvn install` y los tres servicios lo declaran como dependencia, sin copiar código (dominio, sección 10).

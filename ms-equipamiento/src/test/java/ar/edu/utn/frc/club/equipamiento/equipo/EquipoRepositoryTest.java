@@ -100,12 +100,17 @@ class EquipoRepositoryTest {
         assertThat(repositorio.buscar(null, TODAS, EstadoEquipo.FUERA_DE_SERVICIO)).isEmpty();
     }
 
+    /**
+     * Sin el setval de data.sql la secuencia empezaría en 1 y el alta chocaría con el equipo 1. Se pide
+     * "mayor que 5" y no "igual a 6": otros tests comparten esta base y pueden haber avanzado la
+     * secuencia, y el orden en que se ejecutan las clases cambia según la máquina.
+     */
     @Test
     void elPrimerAltaNoChocaConLosIdsDelDataSql() {
         Equipo nuevo = repositorio.saveAndFlush(new Equipo("Refractor 102 mm", TipoEquipo.TELESCOPIO,
                 Aptitud.PLANETARIA, TipoHabilitacion.BASICA, 30, 60));
 
-        assertThat(nuevo.getId()).isEqualTo(6L);
+        assertThat(nuevo.getId()).isGreaterThan(5L);
         assertThat(nuevo.getEstado()).isEqualTo(EstadoEquipo.OPERATIVO);
         assertThat(nuevo.getHorasUso()).isZero();
     }

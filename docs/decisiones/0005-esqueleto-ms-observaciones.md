@@ -1,6 +1,6 @@
 # 0005 · Esqueleto de ms-observaciones: lo que el plan no define
 
-Propone: D · Fecha: 25/10/2026 · Estado: propuesta (se acepta con el MR del esqueleto de ms-observaciones; los puntos 5 y 6 los tiene que aceptar A, y el punto 4 lo usa C)
+Propone: D · Fecha: 25/10/2026 · Estado: propuesta (se acepta con el MR del esqueleto de ms-observaciones; los puntos 5 y 6 los tiene que aceptar A, los puntos 1 y 4 afectan a C y el punto 9 a B)
 
 ## Contexto
 
@@ -12,11 +12,15 @@ El plan v2 define la estructura de ms-observaciones (2.6), su persistencia (2.7)
 - el nombre de la variable de entorno del reloj desplazado;
 - cómo cumplir la firma de `AvisoService` (A.6) si `Reserva` recién se hace en la tarea 2 de D e `Inscripcion` es de A, y qué significa "guardar el aviso";
 - qué devuelven los fakes;
-- en qué paquete de C va cada tipo compartido.
+- en qué paquete de C va cada tipo compartido;
+- cómo se registran los `@ConfigurationProperties` de cada integrante;
+- dónde va el registro del cliente `club-servicio`.
 
 ## Decisión
 
 1. **Archivos de otras dueñas que importa el `application.yml`.** El `application.yml` queda literal como en el plan 2.6 (`classpath:reservas.yml,classpath:factibilidad.yml,classpath:clientes.yml,classpath:noches.yml`, sin `optional:`) y 2.7 (`data-locations: classpath:data-catalogo.sql`). D crea `factibilidad.yml` (C), `clientes.yml` (B), `noches.yml` (A) y `data-catalogo.sql` (C) **solo con un comentario** que dice quién es la dueña y que D lo creó en el esqueleto para que ella lo complete. Cada dueña escribe ahí sus parámetros de A.7 (o sus datos) sin tocar el `application.yml`. Si un archivo se borra o se renombra, el servicio no arranca.
+
+   **`data-catalogo.sql` lleva además `SELECT 1;`.** Spring rechaza un script SQL sin ninguna sentencia (`'script' must not be null or empty`: los comentarios no cuentan), y el servicio no arrancaba. `SELECT 1` no cambia nada en la base. **C lo borra** cuando agrega sus `INSERT`. Los `.yml` con solo comentarios no tienen ese problema.
 
 2. **Conversor de roles temporal.** Mientras `club-commons/seguridad/` no exista, ms-observaciones usa `config/RolesRealmConverter`, propio, igual al de ms-equipamiento (decisión 0003, punto 6): lee `realm_access.roles` y los convierte en `ROLE_*`. Se borra cuando A publique el suyo, cambiando una línea de `SeguridadConfig`. Hasta entonces, el 401 y el 403 que corta el filtro salen sin ProblemDetail, y los roles se escriben como texto en `@PreAuthorize` (`hasRole('SOCIO')`).
 
@@ -51,6 +55,10 @@ El plan v2 define la estructura de ms-observaciones (2.6), su persistencia (2.7)
 
 7. **Paquetes de los tipos de C.** A.6 los ubica en "`factibilidad` y `catalogo`" sin separar: `Veredicto`, `Advertencia`, `ResultadoRegla`, `ResultadoEvaluacion` y `ContextoEvaluacion` van en `factibilidad`; `CategoriaObservacion` y `FuenteObjeto`, que son datos del objeto celeste, en `catalogo`.
 
+8. **Los `@ConfigurationProperties` se registran solos.** La clase principal (`ObservacionesApplication`, D) lleva `@ConfigurationPropertiesScan`: cualquier clase o `record` con `@ConfigurationProperties` dentro de `ar.edu.utn.frc.club.observaciones` (o un subpaquete) se registra sin agregarla en ningún lado. Cada integrante escribe la suya en su paquete y no hace falta tocar la clase principal ni usar `@EnableConfigurationProperties`.
+
+9. **El registro del cliente `club-servicio` no está en el `application.yml`.** El token de servicio de ms-observaciones es de B (plan 2.1 y 3). El registro (`spring.security.oauth2.client.registration.club-servicio` y su `token-uri` interno, como en ms-equipamiento) va en `clientes.yml`, que es de B. Mientras no esté, la dependencia `spring-boot-starter-oauth2-client` no crea ningún bean y el servicio arranca igual. El compose ya le pasa `CLUB_SERVICIO_CLIENT_SECRET` a ms-observaciones.
+
 ## Alternativas
 
 - **Prefijo `optional:` en el import y en `data-locations`** (punto 1): no se crea ningún archivo ajeno, pero un archivo que falta o un nombre mal escrito se ignoran sin aviso, y la línea queda distinta de la del plan.
@@ -64,7 +72,8 @@ El plan v2 define la estructura de ms-observaciones (2.6), su persistencia (2.7)
 ## Consecuencias
 
 - **A:** al hacer `Inscripcion` como entidad, conserva `registrarAviso(Aviso)` y `getUltimoAviso()` y guarda la inscripción después de avisar. Responde la pregunta del punto 6 sobre el 404. Cuando publique `club-commons/seguridad/`, ms-observaciones cambia una línea de `SeguridadConfig` y borra `RolesRealmConverter`.
-- **B:** completa `clientes.yml`. Después de avisar en la reasignación o el cierre, guarda la reserva con `ReservaComandos`.
-- **C:** completa `factibilidad.yml` y `data-catalogo.sql`, y usa `DEMO_DESFASERELOJ` en `docker-compose.demo.yml`.
+- **B:** completa `clientes.yml`, incluido el registro de `club-servicio` (punto 9). Después de avisar en la reasignación o el cierre, guarda la reserva con `ReservaComandos`.
+- **C:** completa `factibilidad.yml` y `data-catalogo.sql`; en este último **borra el `SELECT 1;`** al agregar sus datos (punto 1). Usa `DEMO_DESFASERELOJ` en `docker-compose.demo.yml`.
+- **A, B y C:** sus `@ConfigurationProperties` van dentro de `ar.edu.utn.frc.club.observaciones` y se registran solos (punto 8).
 - **D:** en la tarea 2 completa `Reserva` sin cambiar lo del aviso, y en las tareas siguientes guarda la reserva después de avisar.
 - **Las cuatro:** cada implementación real lleva `@Profile("!fake")` y su dueña borra el fake al integrarla.

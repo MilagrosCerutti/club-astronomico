@@ -1,0 +1,4 @@
+# Dueña: C (factibilidad, APIs externas y cachés).
+# Lo creó D en el esqueleto de ms-observaciones, vacío, para que application.yml lo pueda importar
+# (decisión 0005, punto 1). C lo completa con sus parámetros del Anexo A.7: factibilidad.*,
+# externo.horizons.url, externo.openmeteo.url y las instancias horizons y openmeteo de Resilience4j.

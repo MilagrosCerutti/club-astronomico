@@ -1,0 +1,5 @@
+# Dueña: B (clientes HTTP y token de servicio).
+# Lo creó D en el esqueleto de ms-observaciones, vacío, para que application.yml lo pueda importar
+# (decisión 0005, punto 1). B lo completa con sus parámetros del Anexo A.7: las instancias socios y
+# equipamiento de Resilience4j y lo que necesite su ClientesHttpConfig (por ejemplo, el registro del
+# cliente club-servicio).

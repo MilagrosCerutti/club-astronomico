@@ -1,0 +1,41 @@
+# Parámetros de reservas y de la reevaluación (dueña: D). Valores iniciales del Anexo A.7 del plan v2.
+# Se leen con @ConfigurationProperties en las tareas que los usan.
+
+reservas:
+  # R13: entre 2 h y 30 días de anticipación
+  anticipacion:
+    min-horas: 2
+    max-dias: 30
+  # R13: entre 30 min y 6 h, en múltiplos de 30 min
+  turno:
+    min-minutos: 30
+    max-horas: 6
+    multiplo-minutos: 30
+  # R15: cancelar con menos de 3 h cuenta como inasistencia
+  cancelacion-tardia-horas: 3
+  # Proceso B y R15: cierre hasta 24 h después del fin; después, cierre automático
+  cierre-automatico-horas: 24
+  # Sitio cuando el pedido no trae sitioId, y el de las noches públicas (A.5)
+  sitio-por-defecto: 1
+
+reevaluacion:
+  # Proceso B: cada hora, en el segundo 0 del minuto 0
+  cron: "0 0 * * * *"
+  # R14: el clima cancela a 24 h o menos del inicio
+  cancelacion-clima-horas: 24
+
+demo:
+  # Plan 8.5: desplaza el reloj del servicio (duración ISO-8601). Se cambia con la variable de
+  # entorno DEMO_DESFASERELOJ (nombre que Spring deriva de esta clave), por ejemplo
+  # DEMO_DESFASERELOJ=PT25H en docker-compose.demo.yml (decisión 0005, punto 4).
+  desfase-reloj: PT0S
+
+---
+# Perfil demo (plan 8.5): reevaluación cada minuto para ver las transiciones sin esperar
+spring:
+  config:
+    activate:
+      on-profile: demo
+
+reevaluacion:
+  cron: "0 * * * * *"

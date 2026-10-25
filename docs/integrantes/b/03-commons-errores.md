@@ -1,5 +1,5 @@
 # 03 · club-commons 1.0.0: errores y FranjaHoraria
-Autora: Milagros Cerutti (B) · MR: pendiente · Estado: en desarrollo (secciones 1–4; decisiones en `docs/decisiones/0002-errores-de-commons.md`)
+Autora: Milagros Cerutti (B) · MR: pendiente · Estado: implementado y probado (sin integrar: los servicios todavía no existen) · Decisiones: `docs/decisiones/0002-errores-de-commons.md`
 
 ## 1. Objetivo funcional
 
@@ -69,9 +69,9 @@ Qué **no** le corresponde a esta tarea:
 | Dónde se arma | Que el manejador y A lo armen cada uno | Una clase `Problemas` con un método estático que recibe estado, código, detalle e instancia y devuelve el `ProblemDetail` completo. La usan el manejador y el `AuthenticationEntryPoint`/`AccessDeniedHandler` de A: así el 401 y el 403 del filtro salen idénticos a los del manejador |
 | `regla` | Siempre, con `null` | Solo en los 422 (A.4: "y `regla` en los 422"). En los demás la propiedad no aparece |
 | `instance` | Dejar que Spring la complete | Se completa siempre con la ruta del pedido (`/api/reservas`), también en el 401 de A, que no pasa por un controller |
-| Constantes de códigos genéricos | Escribir `"VALIDACION"` en cada lugar | `CodigosError` con `VALIDACION`, `NO_AUTENTICADO`, `PROHIBIDO`, `SERVICIO_NO_DISPONIBLE` (A.4). Los códigos de 404, 409 y 422 son de cada servicio y no van acá |
+| Constantes de códigos genéricos | Escribir `"VALIDACION"` en cada lugar | `CodigosError` con los de A.4 (`VALIDACION`, `NO_AUTENTICADO`, `PROHIBIDO`, `SERVICIO_NO_DISPONIBLE`) y los de la decisión 0002 (`RUTA_NO_ENCONTRADA`, `METODO_NO_PERMITIDO`, `TIPO_NO_SOPORTADO`, `SOLICITUD_NO_SOPORTADA`, `ERROR_INTERNO`). Los códigos de 404, 409 y 422 son de cada servicio y no van acá |
 | Detalle por campo del 400 | Un solo mensaje concatenado | `errores: [{campo, mensaje}]` (A.4) con un `record ErrorCampo(String campo, String mensaje)`, **ordenados por campo**: el validador no garantiza el orden y así la respuesta y los tests son siempre iguales |
-| `type` y `title` | — | A.4 solo da el ejemplo del 422 (`https://club-astronomico.local/errores/regla-negocio`, "Regla de negocio violada"); el resto se fija en la decisión 0002, uno por categoría: `validacion` "Datos de entrada inválidos", `no-autenticado` "No autenticado", `prohibido` "Acceso prohibido", `no-encontrado` "Recurso no encontrado", `conflicto` "Conflicto con el estado actual", `regla-negocio` "Regla de negocio violada", `servicio-no-disponible` "Servicio no disponible", `error-interno` "Error interno". Las respuestas de los 404, 405 y 415 del framework usan `no-encontrado`, `metodo-no-permitido` y `tipo-no-soportado` |
+| `type` y `title` | — | A.4 solo da el ejemplo del 422 (`https://club-astronomico.local/errores/regla-negocio`, "Regla de negocio violada"); el resto se fija en la decisión 0002, uno por categoría: `validacion` "Datos de entrada inválidos", `no-autenticado` "No autenticado", `prohibido` "Acceso prohibido", `no-encontrado` "Recurso no encontrado", `conflicto` "Conflicto con el estado actual", `regla-negocio` "Regla de negocio violada", `servicio-no-disponible` "Servicio no disponible", `error-interno` "Error interno". Las respuestas de los 404, 405 y 415 del framework usan `no-encontrado`, `metodo-no-permitido` y `tipo-no-soportado`; cualquier otro 4xx, `solicitud-no-soportada` "Solicitud no soportada", y cualquier otro 5xx, `error-interno` |
 
 ### 4.4 Excepciones base
 
@@ -88,7 +88,7 @@ Qué **no** le corresponde a esta tarea:
 | Base | Un `@RestControllerAdvice` desde cero | Extiende `ResponseEntityExceptionHandler` de Spring MVC, que ya traduce a ProblemDetail los errores del framework (JSON mal formado, parámetro faltante, método no permitido...). Se sobrescribe para agregarles `codigo` e `instance` y no tener que conocerlos uno por uno |
 | 400 de validación | Solo `MethodArgumentNotValidException` | Tres casos con el mismo formato `VALIDACION` y `errores`: `MethodArgumentNotValidException` (`@Valid @RequestBody`), `HandlerMethodValidationException` (restricciones en `@PathVariable` o `@RequestParam`, Spring 6.1+) y `ConstraintViolationException` (`@Validated`). JSON mal formado, parámetro faltante o de tipo incorrecto (por ejemplo un enum que no existe) también son 400 `VALIDACION`, sin lista por campo. `FranjaHorariaInvalidaException` (4.6) también es 400 `VALIDACION` |
 | 403 de `AccessDeniedException` | Dejar que lo resuelva el `AccessDeniedHandler` de A | Cuando `@PreAuthorize` rechaza, la excepción se lanza **dentro** del controller, así que pasa primero por el manejador. Si hay un caso genérico (`Exception` → 500) la atraparía y el usuario vería un 500 en vez de un 403. Por eso el manejador la atiende explícitamente: 403 `PROHIBIDO`. El `AccessDeniedHandler` de A cubre los rechazos en el filtro, antes del controller |
-| Otros errores del framework | Omitir `codigo` en los que A.4 no lista | **Siempre hay `codigo`** (decisión 0002): un genérico por estado. 404 de ruta inexistente → `RUTA_NO_ENCONTRADA`, 405 → `METODO_NO_PERMITIDO`, 415 → `TIPO_NO_SOPORTADO`. Se mantiene el estado que pone Spring. Así el cliente siempre puede decidir por `codigo` sin mirar el texto |
+| Otros errores del framework | Omitir `codigo` en los que A.4 no lista | **Siempre hay `codigo`** (decisión 0002): un genérico por estado. 404 de ruta inexistente → `RUTA_NO_ENCONTRADA`, 405 → `METODO_NO_PERMITIDO`, 415 → `TIPO_NO_SOPORTADO`, otro 4xx → `SOLICITUD_NO_SOPORTADA` (`VALIDACION` queda solo para el 400 de datos), otro 5xx → `ERROR_INTERNO`. Se mantiene el estado que pone Spring. Así el cliente siempre puede decidir por `codigo` sin mirar el texto |
 | Error inesperado (500) | No atraparlo (Spring responde con su JSON propio, que no es ProblemDetail) | `Exception` → 500 con `codigo` `ERROR_INTERNO` y un `detail` genérico. El mensaje y el stack trace van **solo al log**: mostrarlos en la respuesta le daría a cualquiera detalles internos (clases, consultas SQL) |
 
 ### 4.6 `FranjaHoraria`
@@ -108,9 +108,187 @@ Consecuencias:
 - Los servicios tienen que declarar `spring-boot-starter-web`, `spring-boot-starter-validation` y `spring-boot-starter-oauth2-resource-server`: commons los usa pero no los trae.
 - El `ObjectMapper` con el que A escriba el 401 tiene que ser el que configura Spring (inyectado), no `new ObjectMapper()`: el que arma Spring es el que pone `codigo` y `regla` al mismo nivel que `status`.
 
-<!-- Secciones 5 a 14: se completan antes del MR -->
+## 5. Estructura de archivos
+
+Rutas de código relativas a `club-commons/src/main/java/ar/edu/utn/frc/club/commons/` (y `src/test/java/...` para los tests).
+
+| Archivo | Nuevo o modificado | Responsabilidad |
+|---|---|---|
+| `club-commons/pom.xml` | Nuevo | Biblioteca 1.0.0: parent de Spring Boot 3.5.16, starters `provided`, sin `spring-boot-maven-plugin`, regla `sin-jpa` del enforcer |
+| `club-commons/mvnw`, `mvnw.cmd`, `.mvn/wrapper/maven-wrapper.properties` | Nuevo | Maven Wrapper 3.3.4 con Maven 3.9.16 (modo `only-script`) |
+| `club-commons/.gitkeep` | Borrado | La carpeta ya tiene contenido |
+| `tiempo/FranjaHoraria.java` | Nuevo | Intervalo semiabierto con `seSuperpone`, `duracion`, `contiene`, `muestras` |
+| `tiempo/FranjaHorariaInvalidaException.java` | Nuevo | Franja sin extremos o con `inicio >= fin`; termina en 400 |
+| `error/ClubException.java` | Nuevo | Madre abstracta: estado HTTP y `codigo` |
+| `error/ReglaNegocioException.java`, `RecursoNoEncontradoException.java`, `ConflictoException.java`, `ProhibidoException.java`, `ServicioNoDisponibleException.java` | Nuevo | 422, 404, 409, 403 y 503 |
+| `error/CodigosError.java` | Nuevo | Códigos genéricos (A.4 y decisión 0002) |
+| `error/ErrorCampo.java` | Nuevo | Un elemento de `errores` en el 400 |
+| `error/Problemas.java` | Nuevo | Único lugar donde se arma un ProblemDetail (`type`, `title`, `instance`, `codigo`, `regla`, `errores`) |
+| `error/ManejadorGlobalErrores.java` | Nuevo | `@RestControllerAdvice`: toda excepción de un controller → ProblemDetail |
+| `error/ErroresAutoConfiguration.java` | Nuevo | Registra el manejador en cada servicio servlet |
+| `src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` | Nuevo | Lista de autoconfiguraciones que Spring Boot lee del JAR |
+| Tests: `tiempo/FranjaHorariaTest`, `error/ExcepcionesTest`, `error/ProblemasTest`, `error/ManejadorGlobalErroresTest`, `error/ControladorPrueba`, `error/ErroresAutoConfigurationTest` | Nuevo | 63 tests (sección 13) |
+| `docs/decisiones/0002-errores-de-commons.md` | Nuevo | Versión de Spring Boot, excepciones, códigos, `type` y `title` |
+
+## 6. Explicación del código
+
+**`FranjaHoraria`.** Un `record` con un constructor compacto: el bloque sin paréntesis que corre antes de asignar `inicio` y `fin`. Ahí se valida, así que no existe una franja inválida. Quién la llama: las entidades de A y D en `getFranja()`, `ReservaConsultas.equipoTieneReservaActiva` y `NocheConsultas` (R17, R18), el evaluador de C (`muestras` para R8–R10) y ms-socios (suspensión vigente y semana de R2).
+- `seSuperpone` usa `<` estricto en las dos comparaciones: es lo que hace que dos turnos contiguos no choquen.
+- `muestras` recorre con `t.isBefore(fin)` y agrega el `fin` al final, siempre: así nunca queda repetido ni afuera. Devuelve una lista no modificable.
+
+**`ClubException` y sus hijas.** La madre guarda `estado` y `codigo` y rechaza un `codigo` nulo al construirse (`Objects.requireNonNull`), para que el error de programación aparezca donde se cometió y no en una respuesta rota. Cada hija solo elige su estado; `ProhibidoException` y `ServicioNoDisponibleException` fijan además su código. Quién las lanza: los servicios de las cuatro integrantes; `ServicioNoDisponibleException` la lanzan `SociosClient` (A) y `EquipamientoClient` (B).
+
+**`Problemas`.** Métodos estáticos (no es un bean, para que A lo use desde el filtro):
+- `crear(estado, codigo, detalle, instancia)` es la base. Busca `type` y `title` en un `enum` privado `Categoria` con un `switch` por número de estado; lo que no está en la tabla cae en `solicitud-no-soportada` (4xx) o `error-interno` (5xx).
+- `reglaNegocio(...)` agrega `regla`; es el único que lo hace.
+- `validacion(...)` agrega `errores` ordenados por campo y mensaje.
+- `desde(ClubException, instancia)` decide entre `reglaNegocio` y `crear` con `instanceof`. Lo llama el manejador.
+
+Las propiedades extra se guardan con `setProperty`; el `ObjectMapper` de Spring las escribe al mismo nivel que `status` (sección 15).
+
+**`ManejadorGlobalErrores`.** Extiende `ResponseEntityExceptionHandler`. Dos tipos de métodos:
+- Los `@ExceptionHandler` propios: `ClubException`, `FranjaHorariaInvalidaException`, `ConstraintViolationException`, `AccessDeniedException` y `Exception`. Spring elige el más específico, así que `Exception` solo atiende lo que ningún otro atiende.
+- Los heredados que se sobrescriben: `handleMethodArgumentNotValid` y `handleHandlerMethodValidationException` arman `errores`; `handleExceptionInternal` es el embudo por el que pasan todas las respuestas de la clase base. Si el cuerpo todavía no tiene `codigo` (lo armó Spring), lo reemplaza por uno de `Problemas` con el código genérico del estado (`codigoGenerico`). En los 4xx conserva el `detail` de Spring (no expone nada interno); en los 5xx pone uno genérico y loguea la excepción.
+
+Quién lo llama: el `DispatcherServlet` de cada servicio, cuando un controller lanza una excepción.
+
+**`ErroresAutoConfiguration`.** Un `@Bean` del manejador con tres condiciones: aplicación servlet, que no haya otro `ManejadorGlobalErrores` y que se procese antes de `WebMvcAutoConfiguration`. Spring Boot la encuentra porque está en el archivo `.imports` del JAR.
+
+## 7. Flujo de ejecución
+
+Ejemplo: un `POST /api/reservas` que viola R8.
+
+```mermaid
+sequenceDiagram
+    participant U as Usuaria
+    participant G as Gateway
+    participant F as Filtro de Spring Security
+    participant C as ReservaController (D)
+    participant S as ReservaService / evaluador
+    participant M as ManejadorGlobalErrores (commons)
+    U->>G: POST /api/reservas + JWT
+    G->>F: reenvía el pedido
+    F->>C: JWT válido, rol SOCIO
+    C->>S: crear(...)
+    S-->>C: throw ReglaNegocioException("R8", "R8_ALTURA_MINIMA", ...)
+    C-->>M: la excepción sale del controller
+    M->>M: Problemas.desde(ex, "/api/reservas")
+    M-->>U: 422 application/problem+json (codigo, regla)
+```
+
+Los otros caminos:
+- **Sin token o token inválido:** el filtro corta antes del controller y responde el `AuthenticationEntryPoint` de A (401), que también usa `Problemas`.
+- **`@PreAuthorize` rechaza:** `AccessDeniedException` sale del controller y la atiende el manejador (403).
+- **Cuerpo inválido:** `@Valid` falla antes de entrar al método del controller; `MethodArgumentNotValidException` → `handleMethodArgumentNotValid` → 400 con `errores`.
+
+## 8. Interacciones
+
+No aplica: commons no llama a otros servicios, a Keycloak, a la base ni a APIs externas. Solo arma la respuesta del 503 cuando el cliente de otra integrante no pudo hablar con ms-socios o ms-equipamiento.
+
+## 9. Persistencia
+
+No aplica, a propósito: commons no depende de JPA y el enforcer lo impide (4.1). `FranjaHoraria` no es `@Embeddable`; las entidades guardan `inicio` y `fin` como dos columnas `Instant`.
+
+## 10. Validaciones y reglas
+
+Commons no aplica reglas R1–R20; da las operaciones con las que las dueñas las aplican:
+
+| Regla o validación | Dónde está en commons | Quién la aplica |
+|---|---|---|
+| Franja válida (`inicio < fin`, sin nulos) | `FranjaHoraria`, constructor compacto | Cualquiera que cree una franja |
+| R17, R18: superposición | `FranjaHoraria.seSuperpone` | D (`ReservaConsultas`), A (`NocheConsultas`) |
+| R13: duración | `FranjaHoraria.duracion` | D |
+| R2: semana; R1/R4: suspensión vigente | `FranjaHoraria.contiene` | A y D |
+| R8–R10: "durante todo el turno" | `FranjaHoraria.muestras(Duration)` | C |
+| 400 por campo | `ManejadorGlobalErrores.handleMethodArgumentNotValid`, `handleHandlerMethodValidationException`, `manejarRestricciones` | Las anotaciones de Jakarta Validation de cada DTO |
+
+## 11. Manejo de errores
+
+Todos con `Content-Type: application/problem+json` y `type` bajo `https://club-astronomico.local/errores/`.
+
+| Caso | Excepción | HTTP | `codigo` | Ejemplo de `detail` |
+|---|---|---|---|---|
+| Regla violada | `ReglaNegocioException` | 422 | El de la dueña, más `regla` | "Marte queda por debajo de 25° entre las 04:30 y las 05:00 UTC" |
+| No existe | `RecursoNoEncontradoException` | 404 | El de la dueña | "No existe el equipo 99" |
+| Conflicto | `ConflictoException` | 409 | El de la dueña | "El equipo ya está reservado en esa franja" |
+| Recurso ajeno | `ProhibidoException` | 403 | `PROHIBIDO` | "La reserva es de otro socio" |
+| Rol insuficiente (`@PreAuthorize`) | `AccessDeniedException` | 403 | `PROHIBIDO` | "No tiene permiso para realizar esta operación" |
+| Otro servicio caído | `ServicioNoDisponibleException` | 503 | `SERVICIO_NO_DISPONIBLE` | "ms-socios no responde" (la causa, solo en el log) |
+| Datos inválidos | `MethodArgumentNotValidException`, `HandlerMethodValidationException`, `ConstraintViolationException` | 400 | `VALIDACION`, con `errores` | "Hay datos inválidos en el pedido" |
+| Franja inválida | `FranjaHorariaInvalidaException` | 400 | `VALIDACION` | "El inicio de la franja (...) tiene que ser anterior al fin (...)" |
+| JSON mal formado, parámetro faltante o mal tipado | Excepciones de Spring | 400 | `VALIDACION` | El de Spring ("Failed to read request") |
+| Ruta inexistente | `NoResourceFoundException` (o `NoHandlerFoundException`) | 404 | `RUTA_NO_ENCONTRADA` | El de Spring |
+| Método no permitido | `HttpRequestMethodNotSupportedException` | 405 | `METODO_NO_PERMITIDO` | El de Spring; se conserva el header `Allow` |
+| `Content-Type` no soportado | `HttpMediaTypeNotSupportedException` | 415 | `TIPO_NO_SOPORTADO` | El de Spring |
+| Otro 4xx del framework (406, 413...) | Excepciones de Spring | El que pone Spring | `SOLICITUD_NO_SOPORTADA` | El de Spring |
+| Inesperado | Cualquier otra | 500 | `ERROR_INTERNO` | "Ocurrió un error inesperado" (mensaje y stack trace, solo en el log) |
+
+El 422 del ejemplo queda exactamente como el JSON del Anexo A.4 (lo verifica `ProblemasTest`).
+
+## 12. Seguridad
+
+- El 403 de `AccessDeniedException` es de esta tarea (plan 3). El 401 y el 403 que se producen en el filtro son de A (`seguridad/`), con el mismo formato (sección 15).
+- El 500 no muestra mensajes ni clases internas: un error de SQL no le da a nadie el nombre de una tabla.
+- `ProhibidoException` es la que lanzan los servicios cuando una reserva o inscripción es ajena (plan 2.1: 403 y no 404).
+
+## 13. Pruebas
+
+```bash
+cd club-commons && ./mvnw clean install    # 63 tests; si alguno falla, no se instala
+```
+
+| Test | Qué prueba |
+|---|---|
+| `FranjaHorariaTest` (25) | Validación (sin inicio, sin fin, inicio igual al fin, invertida, un minuto); superposición (contiguas en los dos sentidos, iguales, una dentro de otra, mismo inicio, un minuto en común, separadas); `contiene` en los dos bordes por un nanosegundo; `muestras`: 90 min = 4, 30 min = 2, duración no múltiplo, paso mayor que la franja, cruce de la medianoche UTC, paso inválido, lista no modificable; igualdad por valor |
+| `ExcepcionesTest` (7) | Estado y `codigo` de cada excepción, causa del 503, unchecked, `codigo` y `regla` obligatorios |
+| `ProblemasTest` (9) | JSON estricto contra el ejemplo del Anexo A.4; sin `regla` fuera del 422; `errores` ordenados; `type` y `title` por estado, incluido otro 4xx y otro 5xx; con `new ObjectMapper()` las propiedades quedan anidadas |
+| `ManejadorGlobalErroresTest` (18) | MockMvc standalone con `ControladorPrueba`: las cinco excepciones, franja inválida → 400, `AccessDeniedException` → 403, 500 sin el mensaje interno y con el mensaje en el log, 400 por cuerpo, por parámetro de ruta y por `ConstraintViolationException`, JSON mal formado, parámetro faltante y mal tipado, 404 de ruta, 405 con `Allow`, 415, códigos genéricos, prioridad del advice de un servicio |
+| `ErroresAutoConfigurationTest` (4) | La clase está en `.imports`; se registra en una app web; no se registra fuera de la web; no se duplica si el servicio declara el suyo |
+
+Verificado a mano: el JAR instalado tiene las clases en la raíz (no en `BOOT-INF/`) y el archivo `.imports`; con `spring-boot-starter-data-jpa` agregado, el build falla por la regla `sin-jpa`.
+
+**No probado:**
+- Que los tres servicios compilen contra el JAR del `.m2` y que la autoconfiguración actúe en una aplicación real: los servicios todavía no existen (etapa 1 del plan 8.2, cuando se integren).
+- El 406 de punta a punta (solo el código genérico por estado, con un test unitario).
+- La validación con mensajes en español: los mensajes de `errores` son los de Hibernate Validator en el idioma del pedido (`Accept-Language`) o de la JVM, salvo que el DTO defina `message`.
+
+## 14. Configuración
+
+- **Dependencias** (4.1): `spring-boot-starter-web`, `spring-boot-starter-validation` y `spring-boot-starter-oauth2-resource-server` como `provided`; `spring-boot-starter-test` y `spring-security-test` como `test`.
+- **Versiones:** Spring Boot 3.5.16 (decisión 0002), Java 21, Maven 3.9.16 por el wrapper.
+- **Parámetros, variables y puertos:** no tiene.
+- **Comandos:** `cd club-commons && ./mvnw clean install` (o `./scripts/build-all.sh` desde la raíz); `./mvnw dependency:tree` para ver que no hay JPA.
+- **En cada servicio:** declarar la dependencia; no hace falta nada más para el manejador.
+
+```xml
+<dependency>
+    <groupId>ar.edu.utn.frc.club</groupId>
+    <artifactId>club-commons</artifactId>
+    <version>1.0.0</version>
+</dependency>
+```
 
 ## 15. Integración con el resto
+
+**Qué ofrece** (contratos de la decisión 0002; cambiarlos es un MR con las consumidoras como revisoras):
+
+| Pieza | La usan |
+|---|---|
+| `FranjaHoraria` y `FranjaHorariaInvalidaException` | A (noches, suspensiones, semana de R2), C (muestreo), D (reservas, R13, R17) |
+| `ReglaNegocioException`, `RecursoNoEncontradoException`, `ConflictoException`, `ProhibidoException` | Las cuatro, con los códigos de A.4 |
+| `ServicioNoDisponibleException` | A (`SociosClient`) y B (`EquipamientoClient`), Anexo A.6 |
+| `Problemas` y `CodigosError` | A en `seguridad/`; cualquiera que necesite un advice propio |
+| `ManejadorGlobalErrores` | Llega solo a ms-socios, ms-equipamiento y ms-observaciones por la autoconfiguración |
+
+**Qué usa:** nada de otras integrantes.
+
+**Qué tiene que hacer cada servicio:**
+- Declarar `club-commons` 1.0.0 y los tres starters de la sección 14 (commons los usa como `provided` y no los trae).
+- Lanzar las excepciones de commons, no `ResponseStatusException`: esa recibe el código genérico del estado (sección 17).
+- Exigir autenticación en todo lo que no sea público (`anyRequest().authenticated()`, plan 2.2), así el anónimo recibe 401 en el filtro y nunca llega al 403 del manejador.
+- Controlar R13 antes de crear la franja, para responder 422 `R13_DURACION` en vez del 400 genérico de `FranjaHorariaInvalidaException` (D y A).
+
+**Qué no le corresponde:** `seguridad/` (A), el Gateway (C replica el formato del 401 a mano), los DTO y enums de cada servicio.
 
 ### Para A (`seguridad/`): inyectar el `ObjectMapper` de Spring, nunca `new ObjectMapper()`
 
@@ -126,3 +304,18 @@ El `AuthenticationEntryPoint` (401 `NO_AUTENTICADO`) y el `AccessDeniedHandler` 
 ```
 
 Un cliente que lea `codigo` no lo encuentra, y la etapa 11 del plan (8.2: "el ProblemDetail es igual en los tres servicios") falla. El test `ProblemasTest.conUnObjectMapperSinConfigurarLasPropiedadesQuedanAnidadas` lo demuestra: con `new ObjectMapper()` no hay `codigo` en la raíz y aparece dentro de `properties`. Los demás tests de `ProblemasTest` usan `Jackson2ObjectMapperBuilder`, el mismo builder con el que Spring Boot arma el suyo, y comparan contra el JSON literal de A.4.
+
+## 16. Relación con el enunciado
+
+- **"JAR común usado por al menos 2 servicios"** (dominio v4, sección 12): club-commons se instala en el `.m2` con `mvn install` y los tres servicios lo declaran como dependencia, sin copiar código (dominio, sección 10).
+- **"APIs REST con validación y errores coherentes"** (dominio, sección 12): 400, 403, 404, 409, 422 y 503 con el mismo ProblemDetail en los tres servicios; el 401 lo completa A con la misma clase.
+
+## 17. Limitaciones y pendientes
+
+- **Sin integrar.** Falta comprobar que ms-socios, ms-equipamiento y ms-observaciones compilan contra el JAR del `.m2` y que la autoconfiguración actúa (etapa 1 del plan 8.2: `./mvnw dependency:tree` muestra `club-commons` en cada uno).
+- **403 a un anónimo.** Si un pedido sin token llegara hasta `@PreAuthorize`, el manejador respondería 403 y no 401. No pasa mientras la `SeguridadConfig` de cada servicio exija autenticación para todo lo no público (sección 15).
+- **`ResponseStatusException`.** Si un servicio la lanza a mano, recibe el código genérico del estado (por ejemplo, un 404 queda como `RUTA_NO_ENCONTRADA`). Hay que usar las excepciones de commons.
+- **503 del framework.** Un 503 que pone Spring (por ejemplo, un timeout de un pedido asíncrono) sale con `codigo` `ERROR_INTERNO` y `type` `servicio-no-disponible`. No hay pedidos asíncronos en el TPI.
+- **Mensajes de validación.** Los de `errores` salen del idioma del pedido o de la JVM; para tenerlos siempre en español, cada DTO define `message` en sus anotaciones.
+- **Dependencia de los starters.** Si un servicio no declarara `spring-boot-starter-oauth2-resource-server`, el manejador no cargaría (usa `AccessDeniedException`). Los tres lo declaran por el plan 2.1.
+- **Versión.** Cualquier cambio en una firma pública obliga a subir la versión de commons (1.0.0 → 1.1.0) y a actualizar los tres `pom.xml`.

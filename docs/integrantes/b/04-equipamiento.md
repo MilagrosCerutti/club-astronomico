@@ -131,6 +131,7 @@ Código en `ms-equipamiento/src/main/java/ar/edu/utn/frc/club/equipamiento/` (te
 | `config/ClockConfig` | Nuevo | Bean `Clock` en UTC |
 | `config/ConcurrenciaAdvice` | Nuevo | 409 `MODIFICACION_CONCURRENTE` para `@Version` y para la `reservaId` repetida |
 | `config/ClienteObservacionesConfig` | Nuevo | Gestor de tokens, `RestClient` con timeouts e interceptor OAuth2, `@EnableScheduling` |
+| `config/SwaggerConfig` | Nuevo | Título, esquema `bearer` JWT y los roles de cada endpoint en Swagger (etapa 11) |
 | `equipo/Equipo`, `TipoEquipo`, `Aptitud`, `EstadoEquipo`, `TipoHabilitacion` | Nuevo | Entidad con R6, R7 y C.8; enums de A.2 |
 | `equipo/RegistroHoras` | Nuevo | Idempotencia de las horas por `reservaId` (decisión 0003) |
 | `equipo/EquipoRepository`, `RegistroHorasRepository` | Nuevo | Búsqueda de A.3; registro por reserva |
@@ -145,7 +146,7 @@ Código en `ms-equipamiento/src/main/java/ar/edu/utn/frc/club/equipamiento/` (te
 | `docs/integrantes/b/02-compose-postgres.md` | Modificado | Fila del healthcheck corregida |
 | `docs/decisiones/0003-equipamiento.md` | Nuevo | Decisiones que el plan no define |
 | `docs/contratos/equipamiento.md`, `docs/contratos/eventos.md` | Nuevo | Copias de A.3 (plan 2.4) |
-| Tests: 19 clases, 119 tests | Nuevo | Sección 13 |
+| Tests: 21 clases, 129 tests | Nuevo | Sección 13 |
 
 ## 6. Explicación del código
 
@@ -164,6 +165,16 @@ Código en `ms-equipamiento/src/main/java/ar/edu/utn/frc/club/equipamiento/` (te
 **`ConcurrenciaAdvice`.** `@RestControllerAdvice` con la mayor prioridad, para ganarle al de commons. Traduce el conflicto de versión y la violación de unicidad (`SQLState 23505`) a 409 `MODIFICACION_CONCURRENTE` con `ConflictoException` y `Problemas.desde`. Cualquier otra violación de integridad la responde como el 500 de commons: volver a lanzarla no sirve, porque Spring no le da otra oportunidad al manejador de commons.
 
 **`SeguridadConfig` y `RolesRealmConverter`.** Sección 12.
+
+**`SwaggerConfig`.** Configura lo que muestra `/swagger-ui.html`:
+- **Título y token.** Un bean `OpenAPI` con el título "ms-equipamiento" y un `@SecurityScheme` `bearer` JWT aplicado a todas las operaciones. Por eso la interfaz muestra el botón "Authorize": se pega un token y se prueban los endpoints.
+- **Roles en cada endpoint.** springdoc no lee `@PreAuthorize`, así que sin ayuda la documentación no dice quién puede usar qué. El bean `rolesEnLaDescripcion` es un `OperationCustomizer`: springdoc lo llama una vez por cada método de controller mientras arma la documentación, con la operación y el método. Lee el `@PreAuthorize` del método y le pasa el texto a `describirPermiso`, que lo traduce así:
+  1. Sin `@PreAuthorize`, o con `isAuthenticated()` → "Cualquier usuario autenticado". Sin la anotación igual hace falta token, porque `SeguridadConfig` exige autenticación en todo lo que no es público.
+  2. Si la expresión **entera** es `hasRole(...)` o `hasAnyRole(...)` (lo comprueba la expresión regular `has(Any)?Role\(([^()]*)\)`, que tiene que coincidir con todo el texto: `\(` y `\)` son los paréntesis literales y `([^()]*)` guarda lo que hay adentro), toma lo que está entre los paréntesis y de ahí cada texto entre comillas simples, con la expresión `'([^']+)'`. `hasAnyRole('SOCIO', 'INSTRUCTOR', 'COMISION')` → `SOCIO`, `INSTRUCTOR`, `COMISION` → "Roles: SOCIO, INSTRUCTOR, COMISION". `hasRole('INSTRUCTOR')` → "Roles: INSTRUCTOR".
+  3. Cualquier otra expresión se muestra tal cual, con "Permiso: ". Por ejemplo, un rol combinado con una condición de propiedad no se reduce a "Roles: SOCIO", porque eso escondería la condición.
+
+  El resultado se agrega a la descripción del endpoint. La ventaja de leerlo de la anotación y no escribirlo a mano: el permiso que se muestra es el mismo que Spring aplica, así que no pueden quedar distintos.
+- **Secciones y códigos.** Cada controller tiene un `@Tag` con un nombre legible ("Equipos", "Daños", "Internos: equipos", "Internos: daños", "Ping"). Los dos `POST` que no responden 200 lo declaran con `@ApiResponse`: el alta de equipo, 201; el daño interno, 201 la primera vez y 200 al repetir la `reservaId`.
 
 ## 7. Flujo de ejecución
 
@@ -280,7 +291,7 @@ Todos con el ProblemDetail de commons (decisión 0002).
 ## 13. Pruebas
 
 ```bash
-cd ms-equipamiento && ./mvnw clean verify    # 119 tests, en cualquier orden; Docker tiene que estar corriendo (Testcontainers)
+cd ms-equipamiento && ./mvnw clean verify    # 129 tests, en cualquier orden; Docker tiene que estar corriendo (Testcontainers)
 ```
 
 | Test | Tipo | Qué prueba |
@@ -299,10 +310,14 @@ cd ms-equipamiento && ./mvnw clean verify    # 119 tests, en cualquier orden; Do
 | `ReintentoEventosTareaTest` (5) | Mockito + cliente real | 2xx entrega; 5xx deja pendiente; uno que falla no frena a los demás; **ms-observaciones detenido** (puerto cerrado): pendiente con intentos y entregado al volver |
 | `RolesRealmConverterTest` (4) | Unitario | Roles con prefijo, `sub` como nombre, sin roles |
 | `ArranqueTest` (5) | `@SpringBootTest` + PostgreSQL | Arranca con el `application.yml` real; health y Swagger públicos; ping sin token 401; gestor de tokens y registro `club-servicio` |
+| `SwaggerDocumentacionTest` (6) | `@SpringBootTest` + PostgreSQL | Etapa 11, contra el `/v3/api-docs` real: están exactamente las 14 operaciones de A.5 y A.3, ninguna más; cada una con los roles de la matriz; esquema `bearer` JWT aplicado a todo; 201 en el alta de equipo; 201 y 200 en el daño interno; título y secciones |
+| `SwaggerConfigTest` (4) | Unitario | `describirPermiso`: `hasRole`, `hasAnyRole` en orden, `isAuthenticated()` y sin anotación, y una expresión compuesta que se muestra tal cual |
 
 **Verificado a mano en el compose:** `postgres`, `keycloak` y `ms-equipamiento` healthy; health 200 y ping sin token 401 desde la red interna; los cinco equipos cargados con `equipamiento_user`; tablas con sus claves foráneas, restricciones únicas y `version`.
 
-**No probado** (sección 17): el 200 del ping con un token real, el token real de `club-servicio`, la entrega real del aviso y el recorrido de la etapa 7, porque falta el realm de A y el endpoint de eventos de ms-observaciones. Swagger: solo se probó que `/v3/api-docs` responde, no que muestre cada endpoint (etapa 11).
+**No probado** (sección 17): el 200 del ping con un token real, el token real de `club-servicio`, la entrega real del aviso y el recorrido de la etapa 7, porque falta el realm de A y el endpoint de eventos de ms-observaciones.
+
+**Swagger revisado en el compose (etapa 11).** Con un `docker-compose.override.yml` local que publica el 8082: `/swagger-ui.html` responde 200 y `/v3/api-docs` muestra las 14 operaciones (las 10 públicas de A.5, ping incluido, y las 4 internas de A.3), cada una con sus roles, el botón "Authorize" y ninguna ruta que no exista. Los textos con tilde y "ñ" llegan en UTF-8.
 
 ## 14. Configuración
 
@@ -338,6 +353,8 @@ cd ms-equipamiento && ./mvnw clean verify    # 119 tests, en cualquier orden; Do
 
 **Para B en `EquipamientoClient`:** traducir el 409 `MODIFICACION_CONCURRENTE` a una excepción que Resilience4j reintente (decisión 0003, punto 7).
 
+**Para las demás, `SwaggerConfig` se puede copiar** en ms-socios y ms-observaciones (A, D) cambiando solo el título y la descripción del bean `OpenAPI`. El esquema `bearer` JWT y el customizer de roles no dependen de ms-equipamiento: leen el `@PreAuthorize` de cualquier controller. Un cuidado al copiarlo: la traducción de roles solo **resume** las expresiones que son enteramente `hasRole(...)` o `hasAnyRole(...)` ("Roles: X, Y"). Las compuestas, como las de propiedad (por ejemplo, `hasRole('SOCIO') and #id == authentication.name`), se muestran **completas**, con "Permiso: ", para no esconder la condición (sección 6). No hay que "mejorar" la traducción para que las resuma: el permiso real incluye la condición.
+
 **No le corresponde:** reservas, noches, R3, R17, el 422 de R5 (ms-observaciones), el conversor de roles definitivo (A).
 
 ## 16. Relación con el enunciado
@@ -366,4 +383,5 @@ Con la sección 12 del dominio v4:
   - **El recorrido de la etapa 7:** daño en un cierre → evento → reserva futura reasignada; con ms-observaciones detenido el evento queda pendiente y se entrega al volver. Se prueba con `docker compose` cuando estén las dos piezas.
 - **Sin límite de intentos.** Un evento que ms-observaciones rechaza siempre (por ejemplo, un 4xx por un error de contrato) se reintenta cada minuto para siempre y deja un `warn` en el log en cada vuelta. No se descarta para no perder un aviso; si pasa, se ve en el log y en `ultimo_error`.
 - **Reintento del 409 `MODIFICACION_CONCURRENTE` en el cliente.** ms-equipamiento ya responde el 409 reintentable, pero con A.7 tal como está Resilience4j no reintenta los 4xx. Se resuelve en `EquipamientoClient` (B, ms-observaciones), como dice la decisión 0003, punto 7. Hasta entonces, quien cierra la sesión repite el cierre a mano, y es seguro por la idempotencia.
-- **Swagger sin revisar endpoint por endpoint.** Solo se probó que `/v3/api-docs` responde. Falta abrir la interfaz (con el `docker-compose.override.yml` local) y comprobar que muestra todos los endpoints de A.5 y A.3 y ninguno que no exista (etapa 11 de 8.2).
+- **Errores no documentados en Swagger.** Las operaciones muestran sus respuestas correctas (200 o 201) pero no los errores que pueden dar (400, 401, 403, 404, 409). La etapa 11 no lo exige; documentarlo es agregar `@ApiResponse` por cada error posible en las 14 operaciones. Mientras tanto, los errores están en la sección 11 y en `docs/contratos/equipamiento.md`.
+- **Versión fija en el título de Swagger.** `SwaggerConfig` dice "1.0.0" escrito a mano; si cambia la versión del `pom.xml`, hay que cambiarlo también.

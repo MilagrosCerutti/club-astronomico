@@ -17,10 +17,12 @@ import org.springframework.web.bind.annotation.RestController;
 import ar.edu.utn.frc.club.equipamiento.danio.dto.DanioPedido;
 import ar.edu.utn.frc.club.equipamiento.danio.dto.DanioRegistradoDTO;
 import ar.edu.utn.frc.club.equipamiento.danio.dto.RegistroDanioDTO;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 /** Daños de un equipo por la API pública (Anexo A.5; dominio, sección 9). */
 @RestController
+@Tag(name = "Daños", description = "Daños de un equipo (Anexo A.5)")
 @RequestMapping("/api/equipos/{id}/danios")
 public class DanioController {
 

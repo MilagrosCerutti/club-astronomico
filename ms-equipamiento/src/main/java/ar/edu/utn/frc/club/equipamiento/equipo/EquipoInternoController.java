@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import ar.edu.utn.frc.club.equipamiento.equipo.dto.EquipoDTO;
 import ar.edu.utn.frc.club.equipamiento.equipo.dto.HorasPedido;
 import ar.edu.utn.frc.club.equipamiento.equipo.dto.HorasRegistradasDTO;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 /**
@@ -22,6 +23,7 @@ import jakarta.validation.Valid;
  * sistema, solo el de servicio.
  */
 @RestController
+@Tag(name = "Internos: equipos", description = "Solo entre servicios: el Gateway no enruta /internal (Anexo A.3)")
 @RequestMapping("/internal/equipos")
 public class EquipoInternoController {
 

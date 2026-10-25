@@ -15,10 +15,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 import ar.edu.utn.frc.club.equipamiento.equipo.dto.EquipoDTO;
 import ar.edu.utn.frc.club.equipamiento.equipo.dto.EquipoPedido;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 /** Endpoints públicos de equipos (Anexo A.5; dominio, sección 9). */
 @RestController
+@Tag(name = "Equipos", description = "Consulta y gestión de equipos (Anexo A.5)")
 @RequestMapping("/api/equipos")
 public class EquipoController {
 
@@ -40,6 +43,7 @@ public class EquipoController {
         return servicio.obtener(id);
     }
 
+    @ApiResponse(responseCode = "201", description = "Equipo creado OPERATIVO y sin horas; Location con su URL")
     @PostMapping
     @PreAuthorize("hasRole('INSTRUCTOR')")
     public ResponseEntity<EquipoDTO> crear(@Valid @RequestBody EquipoPedido pedido) {

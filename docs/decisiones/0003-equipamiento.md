@@ -1,0 +1,36 @@
+# 0003 · ms-equipamiento: lo que el plan no define
+
+Propone: B · Fecha: 25/10/2026 · Estado: propuesta (se acepta con el MR de ms-equipamiento)
+
+## Contexto
+
+El dominio v4 y el plan v2 (A.3, A.5, A.7 y C.8) definen los estados del equipo, R5–R7, las rutas y los JSON de los endpoints internos. Quedan sin definir algunos detalles que la implementación necesita, y hay una diferencia entre el dominio y el contrato en un campo del equipo.
+
+## Decisión
+
+1. **`apertura` queda fuera.** El dominio (sección 4) la nombra entre los datos del equipo, pero no está en el `EquipoDTO` del Anexo A.3, que es el contrato, y ninguna regla (R1–R20) la usa. No se guarda ni se expone. Agregarla después es un cambio de contrato (MR con A, B y D de revisoras).
+2. **El aviso a ms-observaciones lo entrega solo la tarea programada.** El cambio de estado y el `EventoPendiente` se guardan en la misma transacción; el pedido que los provocó no llama a ms-observaciones. La tarea (`eventos.reintento.cron`, cada minuto, A.7) manda los pendientes en orden de `id` y marca entregado solo con 2xx. Motivo: si el aviso se mandara dentro del pedido, el `POST /internal/equipos/{id}/danios` de un cierre esperaría toda la reasignación y podría superar el timeout de 3 s del cliente de ms-observaciones. El aviso llega en menos de un minuto.
+3. **Entidad `RegistroHoras`** (`equipoId`, `reservaId` único, `horas`, `registradoEn`), que no figura en el dominio. Hace que `POST /internal/equipos/{id}/horas` sea idempotente por `reservaId` (A.3): la segunda vez con la misma reserva responde 200 con el estado actual y no suma.
+4. **R6 en los cambios que no son por horas:**
+   - Un `PUT` que baja `horasMantenimiento` hasta `horasUso` o menos, con el equipo OPERATIVO, lo pasa a EN_MANTENIMIENTO **y genera el evento pendiente** (`MANTENIMIENTO`), porque deja de estar operativo (C.8).
+   - Reparar un equipo FUERA_DE_SERVICIO que ya tiene `horasUso >= horasMantenimiento` lo pasa a EN_MANTENIMIENTO, no a OPERATIVO, y **no genera evento**: ya no estaba operativo.
+   - Las horas registradas en un equipo no operativo se suman y no cambian el estado ni generan evento.
+5. **Nombres que define la dueña:**
+   - Clave `clientes.observaciones.url` (no está en A.7), con valor `http://ms-observaciones:8083`.
+   - Cuerpo de `POST` y `PUT /api/equipos`: `nombre`, `tipo`, `aptitud`, `habilitacionRequerida`, `umbralVientoKmh`, `horasMantenimiento`. `estado` y `horasUso` no se editan: cambian por mantenimiento, reparación, horas y daños.
+   - Respuesta de `GET /api/equipos/{id}/danios`: lista de `{ id, equipoId, reservaId, reportadoPor, descripcion, fecha }`; `reservaId` es `null` si lo reportó un instructor fuera de una sesión.
+   - Respuesta de `GET /api/equipos/ping`: `{ servicio, usuario }`, con `usuario` = `sub` del token.
+6. **Conversor de roles temporal.** Mientras `club-commons/seguridad/` (A) no exista, ms-equipamiento usa `config/RolesRealmConverter`, propio, que lee `realm_access.roles` y los convierte en `ROLE_*`. Se borra cuando A publique el suyo; no se modifica el paquete de A. Hasta entonces, el 401 y el 403 que corta el filtro salen sin ProblemDetail.
+
+## Alternativas
+
+- Incluir `apertura` en el DTO: cambia un contrato que consumen otras tres integrantes, sin una regla que lo justifique.
+- Intentar el aviso enseguida después del commit: más rápido, pero ata la respuesta del cierre a la reasignación completa (punto 2).
+- No guardar las horas por reserva: un reintento de Resilience4j las sumaría dos veces.
+- No aplicar R6 en el `PUT` ni en la reparación: quedaría OPERATIVO un equipo con las horas de mantenimiento cumplidas.
+- Escribir el conversor en `club-commons/seguridad/`: es el paquete de A.
+
+## Consecuencias
+
+- B (ms-observaciones, reasignación) tiene que tolerar recibir el aviso hasta un minuto después del daño; el E2E del hito 2 lo espera.
+- Cuando A publique `seguridad/`, ms-equipamiento cambia una línea de `SeguridadConfig` y borra `RolesRealmConverter`.

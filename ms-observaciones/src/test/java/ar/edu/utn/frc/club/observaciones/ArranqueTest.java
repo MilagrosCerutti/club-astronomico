@@ -16,7 +16,13 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 import org.springframework.test.web.servlet.MockMvc;
 
+import ar.edu.utn.frc.club.observaciones.cierre.CierreService;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
+import ar.edu.utn.frc.club.observaciones.cliente.socios.SociosClient;
 import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
+import ar.edu.utn.frc.club.observaciones.noche.NocheConsultas;
+import ar.edu.utn.frc.club.observaciones.noche.NochePublicaService;
+import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionService;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandos;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
 
@@ -90,5 +96,11 @@ class ArranqueTest {
         assertThat(contexto.getBeansOfType(EvaluadorFactibilidad.class)).isEmpty();
         assertThat(contexto.getBeansOfType(ReservaConsultas.class)).isEmpty();
         assertThat(contexto.getBeansOfType(ReservaComandos.class)).isEmpty();
+        assertThat(contexto.getBeansOfType(SociosClient.class)).isEmpty();
+        assertThat(contexto.getBeansOfType(NocheConsultas.class)).isEmpty();
+        assertThat(contexto.getBeansOfType(NochePublicaService.class)).isEmpty();
+        assertThat(contexto.getBeansOfType(EquipamientoClient.class)).isEmpty();
+        assertThat(contexto.getBeansOfType(ReasignacionService.class)).isEmpty();
+        assertThat(contexto.getBeansOfType(CierreService.class)).isEmpty();
     }
 }

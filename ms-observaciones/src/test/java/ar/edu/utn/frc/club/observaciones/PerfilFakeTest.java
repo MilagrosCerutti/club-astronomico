@@ -17,11 +17,23 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
 
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
+import ar.edu.utn.frc.club.observaciones.cierre.CierreService;
+import ar.edu.utn.frc.club.observaciones.cierre.FakeCierreService;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.FakeEquipamientoClient;
+import ar.edu.utn.frc.club.observaciones.cliente.socios.FakeSociosClient;
+import ar.edu.utn.frc.club.observaciones.cliente.socios.SociosClient;
 import ar.edu.utn.frc.club.observaciones.factibilidad.ContextoEvaluacion;
 import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
 import ar.edu.utn.frc.club.observaciones.factibilidad.FakeEvaluadorFactibilidad;
 import ar.edu.utn.frc.club.observaciones.factibilidad.ResultadoEvaluacion;
 import ar.edu.utn.frc.club.observaciones.factibilidad.Veredicto;
+import ar.edu.utn.frc.club.observaciones.noche.FakeNocheConsultas;
+import ar.edu.utn.frc.club.observaciones.noche.FakeNochePublicaService;
+import ar.edu.utn.frc.club.observaciones.noche.NocheConsultas;
+import ar.edu.utn.frc.club.observaciones.noche.NochePublicaService;
+import ar.edu.utn.frc.club.observaciones.reasignacion.FakeReasignacionService;
+import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionService;
 import ar.edu.utn.frc.club.observaciones.reserva.FakeReservaComandos;
 import ar.edu.utn.frc.club.observaciones.reserva.FakeReservaConsultas;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandos;
@@ -68,6 +80,42 @@ class PerfilFakeTest {
     void losComandosDeReservasSonLosFalsos() {
         assertThat(contexto.getBeansOfType(ReservaComandos.class).values())
                 .singleElement().isInstanceOf(FakeReservaComandos.class);
+    }
+
+    @Test
+    void elClienteDeSociosEsElFalso() {
+        assertThat(contexto.getBeansOfType(SociosClient.class).values())
+                .singleElement().isInstanceOf(FakeSociosClient.class);
+    }
+
+    @Test
+    void lasConsultasDeNochesSonLasFalsas() {
+        assertThat(contexto.getBeansOfType(NocheConsultas.class).values())
+                .singleElement().isInstanceOf(FakeNocheConsultas.class);
+    }
+
+    @Test
+    void elServicioDeNochesEsElFalso() {
+        assertThat(contexto.getBeansOfType(NochePublicaService.class).values())
+                .singleElement().isInstanceOf(FakeNochePublicaService.class);
+    }
+
+    @Test
+    void elClienteDeEquipamientoEsElFalso() {
+        assertThat(contexto.getBeansOfType(EquipamientoClient.class).values())
+                .singleElement().isInstanceOf(FakeEquipamientoClient.class);
+    }
+
+    @Test
+    void laReasignacionEsLaFalsa() {
+        assertThat(contexto.getBeansOfType(ReasignacionService.class).values())
+                .singleElement().isInstanceOf(FakeReasignacionService.class);
+    }
+
+    @Test
+    void elCierreEsElFalso() {
+        assertThat(contexto.getBeansOfType(CierreService.class).values())
+                .singleElement().isInstanceOf(FakeCierreService.class);
     }
 
     /** Decisión 0005, punto 6: lo que pueden esperar del evaluador falso quienes programan contra él. */

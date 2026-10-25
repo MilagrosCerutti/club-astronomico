@@ -119,3 +119,4 @@ Consecuencias:
 
 - **Conversor de roles temporal.** `config/RolesRealmConverter` existe solo porque `club-commons/seguridad/` (A) todavía no está publicado. Cuando A lo publique: subir la versión de commons en el `pom.xml`, usar su conversor en `SeguridadConfig` (una línea) y borrar `RolesRealmConverter` y su test (decisión 0003, punto 6).
 - **401 y 403 del filtro sin ProblemDetail**, por el mismo motivo: llegan con el `AuthenticationEntryPoint` y el `AccessDeniedHandler` de A.
+- **Valores de los enums fijados en la base.** Hibernate crea las columnas de enum (`tipo`, `aptitud`, `habilitacion_requerida`, `estado`) con un `check` que enumera los valores, y `ddl-auto: update` no lo modifica. Si algún día se agrega un valor a un enum, hay que recrear la base con `docker compose down -v`. No se espera que pase: los valores son contrato (A.2).

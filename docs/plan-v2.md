@@ -1180,7 +1180,7 @@ Todos los errores son ProblemDetail (`type`, `title`, `status`, `detail`, `insta
 | 401 | Sin token o token inválido | `NO_AUTENTICADO` |
 | 403 | Rol insuficiente, o reserva o inscripción ajena | `PROHIBIDO` |
 | 404 | Recurso inexistente | `SOCIO_NO_ENCONTRADO`, `EQUIPO_NO_ENCONTRADO`, `RESERVA_NO_ENCONTRADA`, `OBJETO_NO_ENCONTRADO`, `SITIO_NO_ENCONTRADO`, `NOCHE_NO_ENCONTRADA`, `INSCRIPCION_NO_ENCONTRADA` |
-| 409 | Superposición de un equipo o de un instructor (R17, R18), transición de estado inválida, inscripción repetida | `SOLAPAMIENTO`, `TRANSICION_INVALIDA`, `INSCRIPCION_DUPLICADA` |
+| 409 | Superposición de un equipo o de un instructor (R17, R18), transición de estado inválida, inscripción repetida; dos pedidos que cambian el mismo equipo a la vez en ms-equipamiento, que se pueden reintentar (decisión 0003, punto 7) | `SOLAPAMIENTO`, `TRANSICION_INVALIDA`, `INSCRIPCION_DUPLICADA`, `MODIFICACION_CONCURRENTE` |
 | 422 | Regla de negocio | `R1_SOCIO_NO_HABILITADO`, `R2_CUPO_AGOTADO`, `R3_SIN_HABILITACION`, `R5_EQUIPO_NO_OPERATIVO`, `R5_EQUIPO_NO_APTO`, `R8_ALTURA_MINIMA`, `R9_SOL_ALTO`, `R10_LUNA_DESFAVORABLE`, `R11_CLIMA_DESFAVORABLE`, `R13_ANTICIPACION`, `R13_DURACION`, `R15_FUERA_DE_PLAZO` (cancelar o modificar una reserva empezada, cerrar fuera de la ventana), `R18_NOCHE_INVALIDA` (menos de 48 h, equipo no operativo, instructor con dos equipos), `R18_NOCHE_INICIADA` (inscribirse o cancelar después del inicio) |
 | 503 | ms-socios o ms-equipamiento no responden | `SERVICIO_NO_DISPONIBLE` |
 
@@ -1384,6 +1384,7 @@ Se leen con `@ConfigurationProperties`. Valores iniciales:
 | `reservas.yml` | `reservas.sitio-por-defecto` · `reevaluacion.cancelacion-clima-horas` · `demo.desfase-reloj` | 1 · 24 · `PT0S` |
 | `noches.yml` | `noches.anticipacion-min-horas` · `noches.visitantes-por-equipo` (perfil `demo`: 2) · `noches.evaluacion-clima-horas` | 48 · 8 · 24 |
 | ms-equipamiento `application.yml` | `eventos.reintento.cron` | `0 */1 * * * *` (cada minuto) |
+| ms-equipamiento `application.yml` | `clientes.observaciones.url` (decisión 0003, punto 5) | `http://ms-observaciones:8083` |
 | `clientes.yml` | Instancias de Resilience4j `socios`, `equipamiento` (y en `factibilidad.yml`, `horizons`, `openmeteo`): `retry.max-attempts: 4` (la primera llamada más 3 reintentos), `wait-duration: 500ms`, `enable-exponential-backoff: true`, `exponential-backoff-multiplier: 2`, `ignore-exceptions` con los errores 4xx; `circuitbreaker.sliding-window-size: 10`, `failure-rate-threshold: 50`, `wait-duration-in-open-state: 30s`. Timeouts de `RestClient`: conexión y lectura 3 s | — |
 
 Los umbrales se comparan exactamente como dice el dominio: elevación estrictamente mayor que `elevacion-minima-grados`; Sol estrictamente menor que `max-cielo-profundo` o `max-brillante`; Luna rechaza con iluminación estrictamente mayor que `max-iluminacion` y elevación mayor que `elevacion-horizonte-grados`; nubosidad rechaza si es mayor que `max-nubosidad`; viento rechaza si es mayor que el umbral del equipo; humedad advierte si es mayor o igual que `humedad-advertencia`.

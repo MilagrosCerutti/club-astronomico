@@ -95,7 +95,7 @@ Por qué el evento pendiente vive acá y no en ms-observaciones: el que sabe que
 | DTO | Exponer la entidad | `record` en `dto/` con mapeo a mano `desde(...)` (plan 2.1). `EquipoDTO` con los nueve campos de A.3, en el mismo orden. El mismo DTO en `/api` y en `/internal` (A.3) |
 | Cuerpos sin contrato en A.3 | — | El de `GET /{id}/danios` (`id`, `equipoId`, `reservaId`, `reportadoPor`, `descripcion`, `fecha`), el del `POST`/`PUT` de equipos (los campos editables de `EquipoDTO`) y el del ping (`servicio`, `usuario` = `sub`). Los define la dueña y se documentan en Swagger (A.5) |
 | Idempotencia (A.3) | — | Horas: la segunda vez con la misma `reservaId` responde 200 con el estado actual y no suma. Daño: la segunda vez responde **200** con el mismo daño (la primera, 201) |
-| Validación | — | `horas` positivas; `descripcion` no vacía; en el alta, `nombre` no vacío, enums no nulos, umbral de viento y horas de mantenimiento positivos |
+| Validación | — | `horas` positivas; `descripcion` no vacía y de hasta 1000 caracteres; `reportadoPor` (interno) de hasta 255, el largo de la columna; en el alta, `nombre` no vacío, enums no nulos, umbral de viento y horas de mantenimiento positivos |
 | Contratos | — | Se copian a `docs/contratos/equipamiento.md` y `docs/contratos/eventos.md` (plan 2.6 y 2.4), y un test de proveedor verifica los campos del JSON de A.3 (plan 8.1) |
 
 ### 4.6 Evento pendiente y reintento
@@ -107,7 +107,7 @@ Por qué el evento pendiente vive acá y no en ms-observaciones: el que sabe que
 | Tarea | — | `@Scheduled(cron = "${eventos.reintento.cron}")` con `@EnableScheduling`. Recorre los no entregados por `id` (orden de ocurrencia), manda cada uno y lo marca entregado solo con 2xx (A.3). Si falla, suma un intento, guarda el último error y **sigue con los demás**, así uno rechazado siempre no frena al resto; se reintenta en la próxima vuelta. Sin `@Transactional`: no se tiene una transacción abierta durante una llamada HTTP de hasta 3 s |
 | Formato de `ocurridoEn` | Confiar en el `ObjectMapper` de Spring Boot | `@JsonFormat(shape = STRING)` en el DTO. Un test mostró que con un `RestClient` armado sin Spring Boot la fecha salía como número; el formato de A.3 ahora no depende de la configuración |
 | Token | — | `RestClient` con `OAuth2ClientHttpRequestInterceptor` y el registro `club-servicio` (client credentials), con `AuthorizedClientServiceOAuth2AuthorizedClientManager`, que funciona fuera de un pedido HTTP (plan 2.2). Timeouts de conexión y lectura de 3 s (plan 2.1). `token-uri` por la red interna (`http://keycloak:8080/...`) |
-| Resilience4j | `@Retry` y `@CircuitBreaker` como los otros clientes | No: A.7 define instancias para `socios`, `equipamiento`, `horizons` y `openmeteo`, no para este aviso. Reintentar dentro de cada vuelta duplicaría lo que ya hace la tarea |
+| Resilience4j | `@Retry` y `@CircuitBreaker` como los otros clientes | No (decisión 0003, punto 8): A.7 define instancias para `socios`, `equipamiento`, `horizons` y `openmeteo`, no para este aviso. Reintentar dentro de cada vuelta duplicaría lo que ya hace la tarea |
 | JSON | — | Exactamente el de A.3: `eventoId` (UUID generado al crear el evento), `equipoId`, `estadoNuevo`, `motivo` (`DANIO` o `MANTENIMIENTO`), `ocurridoEn` |
 | URL de ms-observaciones | Escrita en el código | Clave nueva (no está en A.7, decisión 0003): `clientes.observaciones.url`, con valor `http://ms-observaciones:8083` |
 
@@ -145,7 +145,7 @@ Código en `ms-equipamiento/src/main/java/ar/edu/utn/frc/club/equipamiento/` (te
 | `docs/integrantes/b/02-compose-postgres.md` | Modificado | Fila del healthcheck corregida |
 | `docs/decisiones/0003-equipamiento.md` | Nuevo | Decisiones que el plan no define |
 | `docs/contratos/equipamiento.md`, `docs/contratos/eventos.md` | Nuevo | Copias de A.3 (plan 2.4) |
-| Tests: 19 clases, 117 tests | Nuevo | Sección 13 |
+| Tests: 19 clases, 119 tests | Nuevo | Sección 13 |
 
 ## 6. Explicación del código
 
@@ -280,7 +280,7 @@ Todos con el ProblemDetail de commons (decisión 0002).
 ## 13. Pruebas
 
 ```bash
-cd ms-equipamiento && ./mvnw clean verify    # 117 tests; Docker tiene que estar corriendo (Testcontainers)
+cd ms-equipamiento && ./mvnw clean verify    # 119 tests, en cualquier orden; Docker tiene que estar corriendo (Testcontainers)
 ```
 
 | Test | Tipo | Qué prueba |
@@ -288,12 +288,12 @@ cd ms-equipamiento && ./mvnw clean verify    # 117 tests; Docker tiene que estar
 | `EquipoTest` (22) | Unitario | R6 (39,5 no cambia; 40 sí; más de 40; en mantenimiento o fuera de servicio suma sin avisar), R7 desde cada estado, cada transición válida e inválida, `modificar` y `reparar` con R6 (0003) |
 | `AptitudTest` (3) | Unitario | `compatibles()` |
 | `EquipoServiceTest` (10), `DanioServiceTest` (3) | Mockito | 404, alta, R6 en el `PUT`, eventos pedidos o no según el caso (los dos de la 0003), fecha del daño con `Clock` fijo |
-| `EquipoRepositoryTest` (10) | `@DataJpaTest` + PostgreSQL | Datos de 2.8, búsqueda de C.4 (M42 → 1, 3, 4), `setval` (alta → id 6), `data.sql` repetido no duplica ni pisa |
+| `EquipoRepositoryTest` (10) | `@DataJpaTest` + PostgreSQL | Datos de 2.8, búsqueda de C.4 (M42 → 1, 3, 4), `setval` (el alta recibe un id mayor que 5: no se exige 6 porque otros tests comparten la base y el orden de ejecución cambia según la máquina), `data.sql` repetido no duplica ni pisa |
 | `EquipoVersionTest` (2), `ReservaRepetidaTest` (1) | PostgreSQL | `@Version` rechaza al segundo y el reintento suma bien; la `reservaId` repetida da SQLState `23505` (y `ConstraintKind` llega `OTHER`) |
 | `IdempotenciaTest` (5) | Services + PostgreSQL | Horas y daños repetidos con la misma reserva no duplican; 39,5 + 0,5 → EN_MANTENIMIENTO |
 | `EventosPendientesTest` (10) | Services + PostgreSQL | Cada fila de C.8: daño desde cada estado, horas al límite, inicio de mantenimiento, `PUT` (con evento), reparación con horas cumplidas (sin evento), vuelta a OPERATIVO (sin evento) |
 | `EventoEnLaMismaTransaccionTest` (2) | PostgreSQL, sin transacción del test | Si la transacción falla no queda evento, ni daño, ni cambio de estado; `MANDATORY` impide un evento suelto |
-| `EquipoControllerTest` (11), `DanioControllerTest` (5), `EndpointsInternosTest` (11), `PingControllerTest` (2) | `@WebMvcTest` con la seguridad real | Matriz de permisos fila por fila (2xx y 403), 401, 400, 404, 409; JSON de A.3 en modo estricto (contrato del proveedor); `reportadoPor` del token; 201 y 200 del daño interno |
+| `EquipoControllerTest` (11), `DanioControllerTest` (5), `EndpointsInternosTest` (13), `PingControllerTest` (2) | `@WebMvcTest` con la seguridad real | Matriz de permisos fila por fila (2xx y 403), 401, 400, 404, 409; JSON de A.3 en modo estricto (contrato del proveedor); `reportadoPor` del token; 201 y 200 del daño interno |
 | `ConcurrenciaAdviceTest` (3) | MockMvc | Versión → 409, unicidad → 409, otra violación → 500 con ProblemDetail |
 | `ObservacionesClientTest` (3) | `MockRestServiceServer` | JSON de A.3, `Authorization: Bearer`, token pedido para `club-servicio`, 503 como excepción |
 | `ReintentoEventosTareaTest` (5) | Mockito + cliente real | 2xx entrega; 5xx deja pendiente; uno que falla no frena a los demás; **ms-observaciones detenido** (puerto cerrado): pendiente con intentos y entregado al volver |

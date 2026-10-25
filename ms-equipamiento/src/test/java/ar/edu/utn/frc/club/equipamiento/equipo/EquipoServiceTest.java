@@ -3,13 +3,18 @@ package ar.edu.utn.frc.club.equipamiento.equipo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.EnumSet;
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -23,8 +28,30 @@ class EquipoServiceTest {
     @Mock
     private EquipoRepository repositorio;
 
-    @InjectMocks
+    @Mock
+    private RegistroHorasRepository registrosHoras;
+
     private EquipoService servicio;
+
+    @BeforeEach
+    void crearServicio() {
+        servicio = new EquipoService(repositorio, registrosHoras,
+                Clock.fixed(Instant.parse("2026-11-15T05:00:00Z"), ZoneOffset.UTC));
+    }
+
+    @Test
+    void buscarSinAptitudNoFiltraPorAptitud() {
+        servicio.buscar(TipoEquipo.TELESCOPIO, null, EstadoEquipo.OPERATIVO);
+
+        verify(repositorio).buscar(TipoEquipo.TELESCOPIO, EnumSet.allOf(Aptitud.class), EstadoEquipo.OPERATIVO);
+    }
+
+    @Test
+    void buscarPorPlanetariaIncluyeLosAmbas() {
+        servicio.buscar(null, Aptitud.PLANETARIA, null);
+
+        verify(repositorio).buscar(null, EnumSet.of(Aptitud.PLANETARIA, Aptitud.AMBAS), null);
+    }
 
     private static Equipo dobson() {
         return new Equipo("Dobson 200 mm A", TipoEquipo.TELESCOPIO, Aptitud.CIELO_PROFUNDO,

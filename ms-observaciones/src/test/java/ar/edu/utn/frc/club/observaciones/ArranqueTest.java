@@ -2,6 +2,8 @@ package ar.edu.utn.frc.club.observaciones;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Clock;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -16,6 +18,9 @@ class ArranqueTest {
     @Autowired
     private Environment entorno;
 
+    @Autowired
+    private Clock reloj;
+
     /** Plan 2.6: reservas.yml llega por spring.config.import (los otros tres, vacíos, no rompen el arranque). */
     @Test
     void losParametrosDeReservasLleganPorElImport() {
@@ -27,5 +32,11 @@ class ArranqueTest {
     @Test
     void sinPerfilDemoLaReevaluacionEsCadaHora() {
         assertThat(entorno.getProperty("reevaluacion.cron")).isEqualTo("0 0 * * * *");
+    }
+
+    /** @ConfigurationPropertiesScan registra DemoProperties y reservas.yml trae PT0S: reloj del sistema en UTC. */
+    @Test
+    void elRelojDeLaAplicacionEsUtcSinDesfase() {
+        assertThat(reloj).isEqualTo(Clock.systemUTC());
     }
 }

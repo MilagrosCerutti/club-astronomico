@@ -34,7 +34,7 @@ El plan v2 define la estructura de ms-observaciones (2.6), su persistencia (2.7)
        DEMO_DESFASERELOJ: PT25H
    ```
 
-   Sin la variable vale `PT0S` (A.7) y el reloj es el del sistema. El nombre queda también como comentario en `reservas.yml`.
+   Sin la variable vale `PT0S` (A.7) y el reloj es el del sistema. El nombre queda también como comentario en `reservas.yml`, y lo prueba `ClockConfigTest.laVariableDeEntornoDemoDesfaseRelojAdelantaElReloj`: si alguien lo cambia, ese test falla.
 
 5. **Avisos: `Aviso`, entidades provisorias y quién guarda.**
    - **`Aviso`** es un `record` `@Embeddable` (`String mensaje`, `Instant fecha`) en el paquete `aviso` (D). `Reserva` e `Inscripcion` guardan el último en un campo `ultimoAviso`, que es el `ultimoAviso: { mensaje, fecha }` de `ReservaDTO` e `InscripcionDTO` (A.5).

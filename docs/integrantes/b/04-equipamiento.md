@@ -1,5 +1,5 @@
 # 04 · ms-equipamiento
-Autora: Milagros Cerutti (B) · MR: pendiente · Estado: en desarrollo · Decisiones: `docs/decisiones/0003-equipamiento.md`
+Autora: Milagros Cerutti (B) · MR: pendiente · Estado: implementado y probado (sin integrar: falta el realm de A y el endpoint de eventos de ms-observaciones) · Decisiones: `docs/decisiones/0003-equipamiento.md`
 
 ## 1. Objetivo funcional
 
@@ -45,7 +45,8 @@ Por qué el evento pendiente vive acá y no en ms-observaciones: el que sabe que
 | Lombok | Usarlo en las entidades (el plan 2.1 lo permite solo ahí) | Sin Lombok. Las entidades no tienen setters: el estado cambia solo por métodos con reglas (4.4), y los getters escritos a mano son pocos. Una herramienta menos que explicar |
 | Empaquetado | — | Con `spring-boot-maven-plugin` (es una aplicación, al revés que commons). Dockerfile de 8.3: copia `target/*.jar` sobre `eclipse-temurin:21-jre` |
 | Paquetes | Por capa (`controller/`, `service/`...) | Por funcionalidad (plan 2.1): `equipo/`, `danio/`, `evento/`, `config/`, cada uno con su `dto/` |
-| `Clock` | `Instant.now()` | Un bean `Clock` en UTC (plan 2.1). Lo usan la fecha del daño y `ocurridoEn` del evento, y los tests lo fijan |
+| `Clock` | `Instant.now()` | Un bean `Clock` en UTC (plan 2.1). Lo usan la fecha del daño, `registradoEn` de las horas, `ocurridoEn` y `entregadoEn` del evento, y los tests lo fijan |
+| Zona horaria de los tests | La de la máquina | `-Duser.timezone=UTC` en el surefire. El driver de PostgreSQL le pasa a la base la zona de la JVM; la de las máquinas del equipo es `America/Buenos_Aires`, un alias que PostgreSQL 17 rechaza, y Testcontainers no conectaba. En el contenedor la JVM ya corre en UTC |
 
 ### 4.2 Seguridad
 
@@ -67,13 +68,14 @@ Por qué el evento pendiente vive acá y no en ms-observaciones: el que sabe que
 | Ids | — | `Long` con `IDENTITY` (2.1). Entre esquemas no hay claves foráneas: `reservaId` es un número suelto |
 | Horas | `BigDecimal` | `double`, como en el JSON de A.3. Las horas vienen de a 30 minutos (R13), así que los valores son exactos en `double` y `39.5 < 40` se compara sin errores de redondeo |
 | Idempotencia de las horas | No guardar nada y sumar siempre | Decisión 0003 (no está en el dominio): una entidad `RegistroHoras` (`equipoId`, `reservaId` único, `horas`, `registradoEn`). A.3 pide que `POST /internal/equipos/{id}/horas` sea idempotente por `reservaId`; sin registrar qué reservas ya sumaron, un reintento de Resilience4j sumaría dos veces. Es el mismo mecanismo que el `reservaId` único de `RegistroDanio` |
+| Dos cambios al mismo equipo a la vez | Que el último pise al primero | `@Version` en `Equipo` (bloqueo optimista, decisión 0003, punto 7). El segundo pedido falla en lugar de pisar, y `ConcurrenciaAdvice` lo responde 409 `MODIFICACION_CONCURRENTE`. El mismo 409 para dos pedidos con la misma `reservaId` a la vez, que chocan con la restricción única (reconocida por el SQLState `23505`) |
 | Tests de repositorio | H2 | `@DataJpaTest` con Testcontainers PostgreSQL (plan 2.1). Docker tiene que estar corriendo |
 
 ### 4.4 El equipo y sus reglas
 
 | Decisión | Alternativas | Elegida y por qué |
 |---|---|---|
-| Dónde viven R6 y R7 | En el service, con `setEstado(...)` | En métodos de la entidad `Equipo`, sin setter de `estado`: `registrarHoras(h)`, `reportarDanio()`, `iniciarMantenimiento()`, `finalizarMantenimiento()`, `reparar()`. Cada uno devuelve si el equipo **dejó de estar operativo**, que es lo único que dispara un evento (C.8). Las reglas se prueban sin base ni Spring |
+| Dónde viven R6 y R7 | En el service, con `setEstado(...)` | En métodos de la entidad `Equipo`, sin setter de `estado`: `registrarHoras(h)`, `reportarDanio()`, `modificar(...)`, `iniciarMantenimiento()`, `finalizarMantenimiento()`, `reparar()`. Los tres primeros, que **pueden** sacarlo de OPERATIVO, devuelven si lo hicieron, que es lo único que dispara un evento (C.8). `iniciarMantenimiento` siempre lo saca (el service siempre crea el evento) y los otros dos nunca (devuelven `void`). Las reglas se prueban sin base ni Spring |
 | R6 | `>` | `horasUso >= horasMantenimiento` → EN_MANTENIMIENTO, solo si estaba OPERATIVO. 39,5 de 40 no cambia; 40 sí (plan 3) |
 | Horas en un equipo no operativo | Rechazarlas | Se suman igual (el uso ocurrió) y el estado no cambia: no genera evento, porque ya no estaba operativo |
 | R7 | — | OPERATIVO → FUERA_DE_SERVICIO con evento `DANIO`; EN_MANTENIMIENTO → FUERA_DE_SERVICIO sin evento (C.8); FUERA_DE_SERVICIO → queda igual, se registra el daño y no hay evento |
@@ -89,7 +91,7 @@ Por qué el evento pendiente vive acá y no en ms-observaciones: el que sabe que
 | Decisión | Alternativas | Elegida y por qué |
 |---|---|---|
 | Rutas y roles | — | Exactamente los de A.3 y A.5. Públicos: `GET /api/equipos` y `/{id}` (SOCIO, INSTRUCTOR, COMISION); `POST` y `PUT` (INSTRUCTOR); `/mantenimiento/inicio`, `/mantenimiento/fin` y `/reparacion` (INSTRUCTOR); `POST /{id}/danios` (INSTRUCTOR, con `reportadoPor` = `sub` del token); `GET /{id}/danios` (INSTRUCTOR, COMISION); `GET /api/equipos/ping` (autenticado). Internos: `GET /internal/equipos/{id}` y `GET /internal/equipos?tipo=&aptitud=&estado=` (cualquier rol autenticado); `POST /internal/equipos/{id}/horas` y `/danios` (`hasRole('SERVICIO')`) |
-| Controllers | Uno solo | Uno para `/api/equipos`, uno para `/internal/equipos` y uno para los daños: los permisos de los internos son distintos y así no se mezclan |
+| Controllers | Uno solo | Cuatro, por funcionalidad y por público: `EquipoController` y `EquipoInternoController` (en `equipo/`), `DanioController` y `DanioInternoController` (en `danio/`), más `PingController`. Los permisos de los internos son distintos y así no se mezclan con los públicos |
 | DTO | Exponer la entidad | `record` en `dto/` con mapeo a mano `desde(...)` (plan 2.1). `EquipoDTO` con los nueve campos de A.3, en el mismo orden. El mismo DTO en `/api` y en `/internal` (A.3) |
 | Cuerpos sin contrato en A.3 | — | El de `GET /{id}/danios` (`id`, `equipoId`, `reservaId`, `reportadoPor`, `descripcion`, `fecha`), el del `POST`/`PUT` de equipos (los campos editables de `EquipoDTO`) y el del ping (`servicio`, `usuario` = `sub`). Los define la dueña y se documentan en Swagger (A.5) |
 | Idempotencia (A.3) | — | Horas: la segunda vez con la misma `reservaId` responde 200 con el estado actual y no suma. Daño: la segunda vez responde **200** con el mismo daño (la primera, 201) |
@@ -102,7 +104,8 @@ Por qué el evento pendiente vive acá y no en ms-observaciones: el que sabe que
 |---|---|---|
 | Garantía de entrega | Llamar a ms-observaciones dentro del mismo pedido y no guardar nada | **Evento pendiente** (el patrón se llama *transactional outbox*): el cambio de estado y el `EventoPendiente` se guardan en la misma `@Transactional` (proceso C, paso 5). Si la transacción falla, no queda ni el cambio ni el evento; si se confirma, el evento existe aunque ms-observaciones esté caído |
 | Quién lo entrega | a) Intentarlo enseguida, después del commit, en el mismo hilo del pedido; b) solo la tarea programada | **b): solo la tarea programada** (decisión 0003), con `eventos.reintento.cron` cada minuto (A.7). Con a), el `POST /internal/equipos/{id}/danios` de un cierre esperaría a que ms-observaciones reasigne todas las reservas (que a su vez llama a ms-equipamiento y a ms-socios). Esa cadena puede pasar los 3 s de timeout del cliente de ms-observaciones, que entonces respondería 503 al cierre aunque el daño se haya guardado. Con b) el pedido responde enseguida y el aviso llega en menos de un minuto. El costo es esa demora, que en el E2E del hito 2 se espera |
-| Tarea | — | `@Scheduled(cron = "${eventos.reintento.cron}")` con `@EnableScheduling`. Recorre los no entregados por `id` (orden de ocurrencia), manda cada uno y lo marca entregado solo con 2xx (A.3). Si falla, suma un intento, guarda el último error y sigue en la próxima vuelta |
+| Tarea | — | `@Scheduled(cron = "${eventos.reintento.cron}")` con `@EnableScheduling`. Recorre los no entregados por `id` (orden de ocurrencia), manda cada uno y lo marca entregado solo con 2xx (A.3). Si falla, suma un intento, guarda el último error y **sigue con los demás**, así uno rechazado siempre no frena al resto; se reintenta en la próxima vuelta. Sin `@Transactional`: no se tiene una transacción abierta durante una llamada HTTP de hasta 3 s |
+| Formato de `ocurridoEn` | Confiar en el `ObjectMapper` de Spring Boot | `@JsonFormat(shape = STRING)` en el DTO. Un test mostró que con un `RestClient` armado sin Spring Boot la fecha salía como número; el formato de A.3 ahora no depende de la configuración |
 | Token | — | `RestClient` con `OAuth2ClientHttpRequestInterceptor` y el registro `club-servicio` (client credentials), con `AuthorizedClientServiceOAuth2AuthorizedClientManager`, que funciona fuera de un pedido HTTP (plan 2.2). Timeouts de conexión y lectura de 3 s (plan 2.1). `token-uri` por la red interna (`http://keycloak:8080/...`) |
 | Resilience4j | `@Retry` y `@CircuitBreaker` como los otros clientes | No: A.7 define instancias para `socios`, `equipamiento`, `horizons` y `openmeteo`, no para este aviso. Reintentar dentro de cada vuelta duplicaría lo que ya hace la tarea |
 | JSON | — | Exactamente el de A.3: `eventoId` (UUID generado al crear el evento), `equipoId`, `estadoNuevo`, `motivo` (`DANIO` o `MANTENIMIENTO`), `ocurridoEn` |
@@ -113,7 +116,242 @@ Consecuencias:
 - Los nombres que el plan no define (`RegistroHoras`, `clientes.observaciones.url`, los cuerpos de 4.5) y los bordes de R6 están en `docs/decisiones/0003-equipamiento.md`.
 - Para probar el aviso de punta a punta hace falta ms-observaciones con el endpoint de eventos (otra tarea de B) y el realm de A con el rol SERVICIO en `club-servicio`. Hasta entonces, el aviso se prueba con un servidor simulado (`MockRestServiceServer`) y queda pendiente en el compose.
 
-<!-- Secciones 5 a 16: se completan antes del MR -->
+## 5. Estructura de archivos
+
+Código en `ms-equipamiento/src/main/java/ar/edu/utn/frc/club/equipamiento/` (tests en `src/test/java/...`).
+
+| Archivo | Nuevo o modificado | Responsabilidad |
+|---|---|---|
+| `ms-equipamiento/pom.xml`, `mvnw`, `mvnw.cmd`, `.mvn/wrapper/...`, `Dockerfile` | Nuevo | Proyecto Spring Boot 3.5.16 con `club-commons` 1.0.0; tests en UTC; imagen de 8.3 |
+| `src/main/resources/application.yml` | Nuevo | Puerto 8082, persistencia de 2.7, resource server y cliente `club-servicio` (2.2), `clientes.observaciones.url`, `eventos.reintento.cron` |
+| `src/main/resources/data.sql` | Nuevo | Los cinco equipos de 2.8 |
+| `EquipamientoApplication` | Nuevo | Arranque |
+| `config/SeguridadConfig` | Nuevo | Resource server, rutas públicas, `@EnableMethodSecurity` |
+| `config/RolesRealmConverter` | Nuevo (temporal) | `realm_access.roles` → `ROLE_*` hasta que exista el de A |
+| `config/ClockConfig` | Nuevo | Bean `Clock` en UTC |
+| `config/ConcurrenciaAdvice` | Nuevo | 409 `MODIFICACION_CONCURRENTE` para `@Version` y para la `reservaId` repetida |
+| `config/ClienteObservacionesConfig` | Nuevo | Gestor de tokens, `RestClient` con timeouts e interceptor OAuth2, `@EnableScheduling` |
+| `equipo/Equipo`, `TipoEquipo`, `Aptitud`, `EstadoEquipo`, `TipoHabilitacion` | Nuevo | Entidad con R6, R7 y C.8; enums de A.2 |
+| `equipo/RegistroHoras` | Nuevo | Idempotencia de las horas por `reservaId` (decisión 0003) |
+| `equipo/EquipoRepository`, `RegistroHorasRepository` | Nuevo | Búsqueda de A.3; registro por reserva |
+| `equipo/EquipoService` | Nuevo | Casos de uso de equipos y horas; crea eventos |
+| `equipo/EquipoController`, `EquipoInternoController`, `PingController` | Nuevo | `/api/equipos`, `/internal/equipos`, ping |
+| `equipo/dto/EquipoDTO`, `EquipoPedido`, `HorasPedido`, `HorasRegistradasDTO`, `PingDTO` | Nuevo | Cuerpos de A.3 y de la decisión 0003 |
+| `danio/RegistroDanio`, `RegistroDanioRepository`, `DanioService`, `ResultadoDanio` | Nuevo | R7; idempotencia por `reservaId` |
+| `danio/DanioController`, `DanioInternoController` y sus `dto/` | Nuevo | `/api/equipos/{id}/danios`, `/internal/equipos/{id}/danios` |
+| `evento/EventoPendiente`, `MotivoEventoEquipo`, `EventoPendienteRepository`, `EventoService` | Nuevo | Evento en la misma transacción (C.8) |
+| `evento/ObservacionesClient`, `ReintentoEventosTarea`, `dto/EventoEquipoDTO` | Nuevo | Aviso a ms-observaciones y su reintento |
+| `docker-compose.yml` | Modificado | Healthcheck de los servicios con `bash -c` (antes fallaba con `dash`) |
+| `docs/integrantes/b/02-compose-postgres.md` | Modificado | Fila del healthcheck corregida |
+| `docs/decisiones/0003-equipamiento.md` | Nuevo | Decisiones que el plan no define |
+| `docs/contratos/equipamiento.md`, `docs/contratos/eventos.md` | Nuevo | Copias de A.3 (plan 2.4) |
+| Tests: 19 clases, 117 tests | Nuevo | Sección 13 |
+
+## 6. Explicación del código
+
+**`Equipo`.** La entidad no tiene setters de estado ni de horas: R6, R7 y las transiciones de C.8 son métodos (4.4). `@Version` agrega `WHERE version = ?` a cada `UPDATE`: si otro pedido lo cambió en el medio, Hibernate no encuentra la fila y Spring lanza `OptimisticLockingFailureException`. Quién lo llama: `EquipoService` y `DanioService`.
+
+**`EquipoService`.** Busca el equipo, llama al método de la entidad, crea el evento si el método dice que dejó de estar operativo y devuelve un DTO, todo dentro de `@Transactional`. No llama a `save` después de modificar: Hibernate detecta los cambios de una entidad cargada en la transacción y los guarda al confirmar. `registrarHoras` busca primero si la `reservaId` ya está en `RegistroHoras` y, si está, devuelve el estado actual sin sumar. `buscarEquipo` es público porque `DanioService` lo usa para que el 404 salga de un solo lugar. Quién lo llama: `EquipoController`, `EquipoInternoController`, `DanioService`.
+
+**`DanioService`.** Los dos caminos (instructor y cierre) pasan por el método privado `registrar`: equipo FUERA_DE_SERVICIO, evento si estaba OPERATIVO y registro del daño. `reportarEnCierre` devuelve `ResultadoDanio` con `nuevo` para que el controller responda 201 o 200. Quién lo llama: `DanioController`, `DanioInternoController`.
+
+**`EventoService.registrar`.** Con `propagation = MANDATORY`: si no hay una transacción abierta, falla. Así es imposible crear un evento suelto, fuera del cambio de estado que lo origina. Quién lo llama: `EquipoService` y `DanioService`, siempre dentro de su transacción.
+
+**`ReintentoEventosTarea`.** `@Scheduled` con `eventos.reintento.cron`. Por cada evento pendiente: llama a `ObservacionesClient.avisar`, marca entregado o registra el fallo, y guarda. Quién la llama: el planificador de Spring, cada minuto.
+
+**`ClienteObservacionesConfig`.** Arma el `AuthorizedClientServiceOAuth2AuthorizedClientManager` (sección 8) y el `RestClient` con la URL base, timeouts de 3 s y el `OAuth2ClientHttpRequestInterceptor` que agrega el token de `club-servicio`. El método `configurar` está separado del `@Bean` para que los tests usen la misma configuración con un servidor simulado.
+
+**`ConcurrenciaAdvice`.** `@RestControllerAdvice` con la mayor prioridad, para ganarle al de commons. Traduce el conflicto de versión y la violación de unicidad (`SQLState 23505`) a 409 `MODIFICACION_CONCURRENTE` con `ConflictoException` y `Problemas.desde`. Cualquier otra violación de integridad la responde como el 500 de commons: volver a lanzarla no sirve, porque Spring no le da otra oportunidad al manejador de commons.
+
+**`SeguridadConfig` y `RolesRealmConverter`.** Sección 12.
+
+## 7. Flujo de ejecución
+
+**Un instructor reporta un daño** (`POST /api/equipos/3/danios`):
+
+```mermaid
+sequenceDiagram
+    participant I as Instructor
+    participant G as Gateway
+    participant C as DanioController
+    participant S as DanioService
+    participant E as Equipo
+    participant EV as EventoService
+    participant DB as PostgreSQL
+    I->>G: POST /api/equipos/3/danios + JWT
+    G->>C: valida JWT y enruta (C)
+    C->>C: @PreAuthorize hasRole('INSTRUCTOR'); reportadoPor = sub
+    C->>S: reportarPorInstructor(3, sub, descripcion)
+    S->>DB: SELECT equipo 3
+    S->>E: reportarDanio() → true (estaba OPERATIVO)
+    S->>EV: registrar(equipo, DANIO)  [MANDATORY]
+    EV->>DB: INSERT evento_pendiente
+    S->>DB: INSERT registro_danio
+    S-->>C: commit: UPDATE equipo ... WHERE version = ?
+    C-->>I: 201 { danioId, equipoId, estado: FUERA_DE_SERVICIO }
+```
+
+**El aviso, hasta un minuto después** (`ReintentoEventosTarea`):
+
+```mermaid
+sequenceDiagram
+    participant T as ReintentoEventosTarea
+    participant DB as PostgreSQL
+    participant O as ObservacionesClient
+    participant K as Keycloak
+    participant OBS as ms-observaciones
+    T->>DB: eventos no entregados, por id
+    T->>O: avisar(evento)
+    O->>K: token de club-servicio (solo si no hay uno vigente)
+    O->>OBS: POST /internal/eventos/equipos-no-operativos + Bearer
+    alt 202
+        OBS-->>O: 202 (después de reasignar)
+        T->>DB: entregado = true, entregadoEn
+    else caído, timeout, 4xx o 5xx
+        T->>DB: intentos + 1, ultimoError (sigue pendiente)
+    end
+```
+
+**Un cierre suma horas** (`POST /internal/equipos/3/horas`, token de servicio): `@PreAuthorize hasRole('SERVICIO')` → `EquipoService.registrarHoras` → si la reserva ya está registrada, 200 con el estado actual; si no, `Equipo.registrarHoras` (R6), evento si pasó a EN_MANTENIMIENTO, `INSERT registro_horas`, commit → 200 `{ equipoId, horasUso, estado }`. Si otro pedido cambió el equipo en el medio: 409 `MODIFICACION_CONCURRENTE` y ms-observaciones reintenta.
+
+## 8. Interacciones
+
+| Con | Qué se pide | Token | Si falla |
+|---|---|---|---|
+| ms-observaciones → ms-equipamiento | `GET /internal/equipos/{id}`, `GET /internal/equipos?...` | De la usuaria o de servicio | Lo decide ms-observaciones (503 al reservar; último estado conocido en la reevaluación) |
+| ms-observaciones → ms-equipamiento | `POST /internal/equipos/{id}/horas` y `/danios` en un cierre | Servicio | 409 `MODIFICACION_CONCURRENTE` se reintenta (pendiente en `EquipamientoClient`, decisión 0003); cualquier otra falla → 503 del cierre y la reserva queda como estaba (C.3). Reintentar es seguro: idempotente por `reservaId` |
+| ms-equipamiento → Keycloak | Token de `club-servicio` por client credentials (`http://keycloak:8080/.../token`) | `client-id` + `client-secret` | El evento sigue pendiente (`OAuth2AuthorizationException` cuenta como fallo) |
+| ms-equipamiento → ms-observaciones | `POST /internal/eventos/equipos-no-operativos` | Servicio | El evento sigue pendiente; se reintenta cada minuto, sin límite (dominio, sección 8) |
+| ms-equipamiento → Keycloak | Claves públicas (`jwk-set-uri`) para validar cada JWT | — | Sin claves no valida tokens: 401 |
+| ms-equipamiento → PostgreSQL | Esquema `equipamiento` con `equipamiento_user` | — | Sin base el servicio no arranca y el health da DOWN |
+
+**Gestor de tokens (plan 2.2).** La tarea no tiene un pedido HTTP. `DefaultOAuth2AuthorizedClientManager` guarda el token en el pedido actual y falla fuera de uno; `AuthorizedClientServiceOAuth2AuthorizedClientManager` lo guarda en un `OAuth2AuthorizedClientService` en memoria y lo reutiliza hasta que vence. Así no se pide un token a Keycloak por cada evento.
+
+## 9. Persistencia
+
+Esquema `equipamiento`, tablas creadas por Hibernate (`ddl-auto: update`):
+
+| Tabla | Columnas clave | Relaciones y restricciones |
+|---|---|---|
+| `equipo` | `id`, `nombre`, `tipo`, `aptitud`, `habilitacion_requerida`, `umbral_viento_kmh`, `horas_uso`, `horas_mantenimiento`, `estado`, `version` | Enums como texto (2.1) |
+| `registro_danio` | `id`, `equipo_id`, `reserva_id`, `reportado_por`, `descripcion` (hasta 1000), `fecha` | Clave foránea a `equipo`; `reserva_id` único (admite varios `null`) |
+| `registro_horas` | `id`, `equipo_id`, `reserva_id`, `horas`, `registrado_en` | Clave foránea a `equipo`; `reserva_id` único y obligatorio |
+| `evento_pendiente` | `id`, `evento_id`, `equipo_id`, `estado_nuevo`, `motivo`, `ocurrido_en`, `entregado`, `entregado_en`, `intentos`, `ultimo_error` | `evento_id` único; `equipo_id` sin clave foránea (es un mensaje) |
+
+Consultas propias: `EquipoRepository.buscar` (filtros opcionales, aptitudes como lista, orden por `id`), `findByReservaId` en horas y daños, `findByEntregadoFalseOrderByIdAsc` para la tarea. `reserva_id` es un id de otro servicio: sin clave foránea entre esquemas (2.1).
+
+## 10. Validaciones y reglas
+
+| Regla o validación | Dónde |
+|---|---|
+| R5 (datos y aptitud) | `Aptitud.compatibles()`; `EquipoRepository.buscar`; `EquipoService.buscar`. El 422 es de D (C.2) |
+| R6 | `Equipo.registrarHoras` y `cumplioHorasDeMantenimiento` (`>=`); también en `Equipo.modificar` y `Equipo.reparar` (decisión 0003) |
+| R7 | `Equipo.reportarDanio` |
+| C.8: transiciones manuales | `Equipo.iniciarMantenimiento`, `finalizarMantenimiento`, `reparar`; si no corresponde, `exigirEstado` → 409 `TRANSICION_INVALIDA` |
+| C.8: solo OPERATIVO → no operativo avisa | `boolean` de los métodos de `Equipo`; `EquipoService` y `DanioService` llaman a `EventoService.registrar` solo con `true` |
+| Idempotencia por `reservaId` (A.3) | `EquipoService.registrarHoras`, `DanioService.reportarEnCierre`; respaldada por las restricciones únicas |
+| Datos de entrada | `EquipoPedido`, `DanioPedido`, `HorasPedido`, `DanioInternoPedido` con Jakarta Validation y mensajes en español |
+| Permisos de la matriz (dominio, sección 9) | `@PreAuthorize` en cada método de los controllers |
+
+## 11. Manejo de errores
+
+Todos con el ProblemDetail de commons (decisión 0002).
+
+| Caso | HTTP | `codigo` | Ejemplo de `detail` |
+|---|---|---|---|
+| Datos inválidos | 400 | `VALIDACION` (con `errores`) | "Hay datos inválidos en el pedido"; `errores: [{ "campo": "horasMantenimiento", "mensaje": "es obligatorio" }]` |
+| Enum inexistente en la URL o el cuerpo | 400 | `VALIDACION` | — |
+| Sin token | 401 | Hoy sin ProblemDetail (sección 17) | — |
+| Rol no permitido (`@PreAuthorize`) | 403 | `PROHIBIDO` | "No tiene permiso para realizar esta operación" |
+| Equipo inexistente | 404 | `EQUIPO_NO_ENCONTRADO` | "No existe el equipo 99" |
+| Transición fuera de C.8 | 409 | `TRANSICION_INVALIDA` | "Equipo 3: no se puede reparar porque está OPERATIVO (tiene que estar FUERA_DE_SERVICIO)" |
+| Cambio concurrente | 409 | `MODIFICACION_CONCURRENTE` | "Otro pedido cambió el mismo dato mientras se procesaba este; se puede reintentar" |
+| Inesperado | 500 | `ERROR_INTERNO` | "Ocurrió un error inesperado" (detalle solo en el log) |
+
+## 12. Seguridad
+
+- **Resource server** (plan 2.2): valida firma con `jwk-set-uri` interno y emisor con `issuer-uri` público. Sesión sin estado, CSRF desactivado (no hay cookies).
+- **Rutas públicas:** solo health y Swagger. Todo lo demás exige JWT, también `/internal/**` aunque el Gateway no lo enrute (dominio, sección 9: la red interna no exime de autenticarse).
+- **Roles:** `@PreAuthorize` con los de A.5. Las acciones del sistema (`horas`, `danios` internos) exigen SERVICIO: un SOCIO o un INSTRUCTOR que las llama directo recibe 403 (etapa 10 de 8.2).
+- **Propiedad:** en el daño público, `reportadoPor` sale del `sub` del token, nunca del cuerpo (A.3).
+- **Conversor temporal:** `RolesRealmConverter` convierte `realm_access.roles` en `ROLE_*`; si no hay roles, el usuario queda autenticado sin permisos (403 en todo lo que pide rol).
+- **Token propio:** `club-servicio` con client credentials; el secreto llega por `CLUB_SERVICIO_CLIENT_SECRET` (decisión 0001), nunca escrito en el código.
+
+## 13. Pruebas
+
+```bash
+cd ms-equipamiento && ./mvnw clean verify    # 117 tests; Docker tiene que estar corriendo (Testcontainers)
+```
+
+| Test | Tipo | Qué prueba |
+|---|---|---|
+| `EquipoTest` (22) | Unitario | R6 (39,5 no cambia; 40 sí; más de 40; en mantenimiento o fuera de servicio suma sin avisar), R7 desde cada estado, cada transición válida e inválida, `modificar` y `reparar` con R6 (0003) |
+| `AptitudTest` (3) | Unitario | `compatibles()` |
+| `EquipoServiceTest` (10), `DanioServiceTest` (3) | Mockito | 404, alta, R6 en el `PUT`, eventos pedidos o no según el caso (los dos de la 0003), fecha del daño con `Clock` fijo |
+| `EquipoRepositoryTest` (10) | `@DataJpaTest` + PostgreSQL | Datos de 2.8, búsqueda de C.4 (M42 → 1, 3, 4), `setval` (alta → id 6), `data.sql` repetido no duplica ni pisa |
+| `EquipoVersionTest` (2), `ReservaRepetidaTest` (1) | PostgreSQL | `@Version` rechaza al segundo y el reintento suma bien; la `reservaId` repetida da SQLState `23505` (y `ConstraintKind` llega `OTHER`) |
+| `IdempotenciaTest` (5) | Services + PostgreSQL | Horas y daños repetidos con la misma reserva no duplican; 39,5 + 0,5 → EN_MANTENIMIENTO |
+| `EventosPendientesTest` (10) | Services + PostgreSQL | Cada fila de C.8: daño desde cada estado, horas al límite, inicio de mantenimiento, `PUT` (con evento), reparación con horas cumplidas (sin evento), vuelta a OPERATIVO (sin evento) |
+| `EventoEnLaMismaTransaccionTest` (2) | PostgreSQL, sin transacción del test | Si la transacción falla no queda evento, ni daño, ni cambio de estado; `MANDATORY` impide un evento suelto |
+| `EquipoControllerTest` (11), `DanioControllerTest` (5), `EndpointsInternosTest` (11), `PingControllerTest` (2) | `@WebMvcTest` con la seguridad real | Matriz de permisos fila por fila (2xx y 403), 401, 400, 404, 409; JSON de A.3 en modo estricto (contrato del proveedor); `reportadoPor` del token; 201 y 200 del daño interno |
+| `ConcurrenciaAdviceTest` (3) | MockMvc | Versión → 409, unicidad → 409, otra violación → 500 con ProblemDetail |
+| `ObservacionesClientTest` (3) | `MockRestServiceServer` | JSON de A.3, `Authorization: Bearer`, token pedido para `club-servicio`, 503 como excepción |
+| `ReintentoEventosTareaTest` (5) | Mockito + cliente real | 2xx entrega; 5xx deja pendiente; uno que falla no frena a los demás; **ms-observaciones detenido** (puerto cerrado): pendiente con intentos y entregado al volver |
+| `RolesRealmConverterTest` (4) | Unitario | Roles con prefijo, `sub` como nombre, sin roles |
+| `ArranqueTest` (5) | `@SpringBootTest` + PostgreSQL | Arranca con el `application.yml` real; health y Swagger públicos; ping sin token 401; gestor de tokens y registro `club-servicio` |
+
+**Verificado a mano en el compose:** `postgres`, `keycloak` y `ms-equipamiento` healthy; health 200 y ping sin token 401 desde la red interna; los cinco equipos cargados con `equipamiento_user`; tablas con sus claves foráneas, restricciones únicas y `version`.
+
+**No probado** (sección 17): el 200 del ping con un token real, el token real de `club-servicio`, la entrega real del aviso y el recorrido de la etapa 7, porque falta el realm de A y el endpoint de eventos de ms-observaciones. Swagger: solo se probó que `/v3/api-docs` responde, no que muestre cada endpoint (etapa 11).
+
+## 14. Configuración
+
+- **Dependencias:** sección 4.1.
+- **Parámetros (`application.yml`):**
+
+| Clave | Valor | Origen |
+|---|---|---|
+| `server.port` | 8082 | Plan 2.3 |
+| `spring.datasource.url` | `jdbc:postgresql://postgres:5432/club?currentSchema=equipamiento` | Plan 2.7 |
+| `spring.security.oauth2.resourceserver.jwt.issuer-uri` / `jwk-set-uri` | `http://localhost:8180/realms/club` / `http://keycloak:8080/.../certs` | Plan 2.2 |
+| `spring.security.oauth2.client.registration.club-servicio` | client credentials, `client-id: club-servicio` | Plan 2.2 |
+| `spring.security.oauth2.client.provider.keycloak.token-uri` | `http://keycloak:8080/realms/club/protocol/openid-connect/token` | Plan 2.2 |
+| `clientes.observaciones.url` | `http://ms-observaciones:8083` | Decisión 0003 |
+| `eventos.reintento.cron` | `0 */1 * * * *` | Anexo A.7 |
+
+- **Variables de entorno** (decisión 0001, ya en el compose): `EQUIPAMIENTO_DB_USER`, `EQUIPAMIENTO_DB_PASSWORD`, `CLUB_SERVICIO_CLIENT_SECRET`.
+- **Puerto:** 8082, sin publicar al host. Para Swagger en desarrollo, publicarlo en un `docker-compose.override.yml` local (no se sube) y abrir `http://localhost:8082/swagger-ui.html`.
+- **Comandos:** `./scripts/build-all.sh` y `docker compose up --build -d postgres keycloak ms-equipamiento`. En Windows, desde PowerShell: Git Bash no encuentra `docker-credential-desktop` al construir la imagen. Para pasar de una base vieja a esta versión (columna `version`), `docker compose down -v`.
+
+## 15. Integración con el resto
+
+**Ofrece** (contratos en `docs/contratos/equipamiento.md` y `eventos.md`):
+
+| A quién | Qué |
+|---|---|
+| D (proceso A, reevaluación), A (noches), B (reasignación) | `GET /internal/equipos/{id}` y la búsqueda; para R5 cada una compara `estado` y `aptitud` |
+| B (cierre, en ms-observaciones) | Horas y daños idempotentes por `reservaId`; 409 `MODIFICACION_CONCURRENTE` reintentable |
+| B (reasignación, en ms-observaciones) | El aviso de equipo no operativo, hasta un minuto después del cambio |
+| Socios, instructores y comisión por el Gateway | `/api/equipos/**` |
+
+**Usa:** `club-commons` 1.0.0 (excepciones, `Problemas`, manejador); el realm y el cliente `club-servicio` de A; el endpoint de eventos de ms-observaciones (B); la ruta `/api/equipos/**` del Gateway (C).
+
+**Para B en `EquipamientoClient`:** traducir el 409 `MODIFICACION_CONCURRENTE` a una excepción que Resilience4j reintente (decisión 0003, punto 7).
+
+**No le corresponde:** reservas, noches, R3, R17, el 422 de R5 (ms-observaciones), el conversor de roles definitivo (A).
+
+## 16. Relación con el enunciado
+
+Con la sección 12 del dominio v4:
+
+- **Microservicio con responsabilidad coherente:** es dueño de los equipos y de R5–R7, no un CRUD suelto.
+- **Colaboración real entre servicios:** responde a ms-observaciones en el proceso A y le avisa en el proceso C (evento pendiente).
+- **Fallas:** si ms-observaciones no responde, el aviso no se pierde (dominio, sección 8).
+- **Keycloak, JWT y roles:** resource server, autorización por rol y token de servicio con client credentials.
+- **Persistencia relacional con estrategia explicada:** esquema `equipamiento` propio, usuario propio, `@Version` y restricciones únicas para la idempotencia.
+- **APIs REST con validación y errores coherentes:** 400, 403, 404, 409 con el ProblemDetail de commons.
+- **JAR común:** usa `club-commons` desde el `.m2`, sin copiar código.
+- **Swagger** con springdoc y **Docker Compose** con healthcheck.
 
 ## 17. Limitaciones y pendientes
 
@@ -127,3 +365,5 @@ Consecuencias:
   - **La entrega real a ms-observaciones.** Necesita `POST /internal/eventos/equipos-no-operativos`, que es de B en ms-observaciones (`cierre/` y `reasignacion/`, otra tarea; A.3: "dueña B de los dos lados"), no de D.
   - **El recorrido de la etapa 7:** daño en un cierre → evento → reserva futura reasignada; con ms-observaciones detenido el evento queda pendiente y se entrega al volver. Se prueba con `docker compose` cuando estén las dos piezas.
 - **Sin límite de intentos.** Un evento que ms-observaciones rechaza siempre (por ejemplo, un 4xx por un error de contrato) se reintenta cada minuto para siempre y deja un `warn` en el log en cada vuelta. No se descarta para no perder un aviso; si pasa, se ve en el log y en `ultimo_error`.
+- **Reintento del 409 `MODIFICACION_CONCURRENTE` en el cliente.** ms-equipamiento ya responde el 409 reintentable, pero con A.7 tal como está Resilience4j no reintenta los 4xx. Se resuelve en `EquipamientoClient` (B, ms-observaciones), como dice la decisión 0003, punto 7. Hasta entonces, quien cierra la sesión repite el cierre a mano, y es seguro por la idempotencia.
+- **Swagger sin revisar endpoint por endpoint.** Solo se probó que `/v3/api-docs` responde. Falta abrir la interfaz (con el `docker-compose.override.yml` local) y comprobar que muestra todos los endpoints de A.5 y A.3 y ninguno que no exista (etapa 11 de 8.2).

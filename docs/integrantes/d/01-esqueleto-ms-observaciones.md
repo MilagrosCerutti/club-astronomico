@@ -1,5 +1,5 @@
 # 01 · Esqueleto de ms-observaciones y avisos
-Autora: Valentina Bolaño (D) · MR: pendiente · Estado: en diseño · Decisiones: `docs/decisiones/0005-esqueleto-ms-observaciones.md`
+Autora: Valentina Bolaño (D) · MR: pendiente · Estado: implementado y probado (sin integrar: faltan el Gateway de C y el realm de A) · Decisiones: `docs/decisiones/0005-esqueleto-ms-observaciones.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
 
 ## 1. Objetivo funcional
 
@@ -109,7 +109,7 @@ En esta tarea no hay entidades propias: la primera es `Reserva`, en la tarea 2.
 |---|---|---|
 | Qué guarda el aviso | Dos campos sueltos en cada entidad | `Aviso`, un `record` `@Embeddable` (`mensaje`, `fecha`) en `aviso/`. La reserva y la inscripción guardan el último (`ultimoAviso`), con la misma forma que el JSON de A.5 (`ultimoAviso: { mensaje, fecha }`) |
 | Quién lo persiste | `AvisoService` guarda con los repositorios de reservas y de inscripciones | **`AvisoService` no guarda.** Anota el aviso en la entidad (con la fecha del `Clock`), lo escribe en el log, y quien lo llama guarda la entidad en su propia transacción. Motivos: (1) siempre que se avisa, la reserva o la inscripción ya cambió (estado, advertencias, lista de espera) y quien llama la guarda igual; (2) si la operación falla, el aviso tampoco queda guardado (C.1: "la reserva queda exactamente como estaba"); (3) no necesita el repositorio de inscripciones de A, que no es una flecha del grafo del plan 1. Depende solo del `Clock`. Contradice la palabra "repositorio" del grafo y el "guarda" de 2.5: está explicado en la decisión 0005, punto 5, que tiene que aceptar A |
-| Log | — | Una línea por aviso, en INFO, legible (plan 8.4): a quién, sobre qué reserva o inscripción, y el mensaje |
+| Log | — | Una línea por aviso, en INFO (plan 8.4). Hoy dice el tipo de destinatario y el mensaje (`Aviso al socio: …`); a quién y sobre qué reserva o inscripción se suma cuando las entidades tengan esos datos (sección 4.8, paso 6, y sección 17) |
 | Fake | Un `FakeAvisoService` | No hace falta: la real no depende de nada externo. Hay un solo bean, con y sin el perfil `fake` |
 
 ### 4.8 Lo que no está literal en el plan
@@ -166,45 +166,265 @@ Lo que agregué o decidí sin que el dominio ni el plan lo digan con esas palabr
 | `AvisoServiceImpl` sin `@Profile` | No tiene fake, porque no depende de nada externo (solo del `Clock`), así que es el único bean de `AvisoService` con y sin el perfil `fake`. Lo prueban `PerfilFakeTest` y `ArranqueTest`. La regla de CLAUDE.md (`@Profile("!fake")` en las reales) existe para que no haya dos beans; acá nunca puede haber dos | `@Profile("!fake")` más un `FakeAvisoService` que haría lo mismo | 6 |
 
 ## 5. Estructura de archivos
-Pendiente: se completa antes de abrir el MR (plan 7.1).
+
+Todo es nuevo en este MR, salvo `ms-observaciones/.gitkeep`, que se borró. Rutas de código bajo `ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/` (`…/`); los tests, en el mismo paquete bajo `src/test/java/`.
+
+**Proyecto y configuración (D)**
+
+| Archivo | Responsabilidad |
+|---|---|
+| `ms-observaciones/pom.xml` | Dependencias de las cuatro (plan 2.1), Lombok como procesador, tests en UTC |
+| `ms-observaciones/mvnw`, `mvnw.cmd`, `.mvn/wrapper/maven-wrapper.properties` | Maven Wrapper 3.9.16 (copia del de ms-equipamiento) |
+| `ms-observaciones/Dockerfile` | Copia el JAR armado por `build-all.sh` (plan 8.3) |
+| `…/ObservacionesApplication.java` | Arranque; `@ConfigurationPropertiesScan` |
+| `src/main/resources/application.yml` | Puerto, imports de 2.6, persistencia de 2.7, JWT de 2.2, actuator |
+| `src/main/resources/reservas.yml` | Parámetros de D (A.7) y documento del perfil `demo` |
+| `…/config/ClockConfig.java`, `…/config/DemoProperties.java` | Bean `Clock` en UTC con `demo.desfase-reloj` |
+| `…/config/SeguridadConfig.java` | Resource server, rutas públicas, `@EnableMethodSecurity` |
+| `…/config/RolesRealmConverter.java` | Conversor **temporal** de `realm_access.roles` a `ROLE_*` |
+| `…/config/SwaggerConfig.java` | Título y esquema bearer JWT de Swagger |
+
+**Archivos de otras dueñas creados vacíos (decisión 0005, punto 1)**
+
+| Archivo | Dueña | Responsabilidad |
+|---|---|---|
+| `src/main/resources/factibilidad.yml` | C | Sus parámetros de A.7 (vacío, con comentario) |
+| `src/main/resources/clientes.yml` | B | Resilience4j de los clientes y registro de `club-servicio` (vacío, con comentario) |
+| `src/main/resources/noches.yml` | A | Sus parámetros de A.7 (vacío, con comentario) |
+| `src/main/resources/data-catalogo.sql` | C | Catálogo y sitio de 2.8 (comentario y `SELECT 1;`) |
+
+**Paquetes de D**
+
+| Archivo | Responsabilidad |
+|---|---|
+| `…/reserva/PingController.java`, `…/reserva/dto/PingDTO.java` | `GET /api/reservas/ping` |
+| `…/reserva/Reserva.java` | **Provisoria**: solo el último aviso |
+| `…/reserva/EstadoReserva.java`, `MotivoCancelacion.java` | Enums de A.2 |
+| `…/reserva/ReservaConsultas.java`, `ReservaComandos.java` | Interfaces de A.6 |
+| `…/reserva/FakeReservaConsultas.java`, `FakeReservaComandos.java` | Fakes (`@Profile("fake")`) |
+| `…/aviso/Aviso.java` | `record` `@Embeddable` (`mensaje`, `fecha`) |
+| `…/aviso/AvisoService.java`, `AvisoServiceImpl.java` | Interfaz de A.6 e implementación (sin fake) |
+
+**Paquetes de las demás (contratos de la Fase 1, plan 2.5)**
+
+| Archivo | Dueña | Responsabilidad |
+|---|---|---|
+| `…/factibilidad/EvaluadorFactibilidad.java`, `ContextoEvaluacion.java`, `ResultadoEvaluacion.java`, `Veredicto.java`, `Advertencia.java`, `ResultadoRegla.java` | C | Interfaz, records y enums de A.6 y A.2 |
+| `…/factibilidad/FakeEvaluadorFactibilidad.java` | C | Fake |
+| `…/catalogo/CategoriaObservacion.java`, `FuenteObjeto.java` | C | Enums de A.2 |
+| `…/cliente/socios/SociosClient.java`, `Elegibilidad.java`, `TipoHabilitacion.java`, `CategoriaSocio.java`, `MotivoInasistencia.java` | A | Interfaz, record y enums |
+| `…/cliente/socios/FakeSociosClient.java` | A | Fake con los socios de 2.8 |
+| `…/noche/NocheConsultas.java`, `NochePublicaService.java`, `EstadoNoche.java`, `EstadoInscripcion.java` | A | Interfaces y enums |
+| `…/noche/Inscripcion.java` | A | **Provisoria**: solo el último aviso |
+| `…/noche/FakeNocheConsultas.java`, `FakeNochePublicaService.java` | A | Fakes |
+| `…/cliente/equipamiento/EquipamientoClient.java`, `Equipo.java`, `TipoEquipo.java`, `Aptitud.java`, `EstadoEquipo.java` | B | Interfaz, record y enums |
+| `…/cliente/equipamiento/FakeEquipamientoClient.java` | B | Fake con los equipos de 2.8 |
+| `…/reasignacion/ReasignacionService.java`, `FakeReasignacionService.java` | B | Interfaz y fake |
+| `…/cierre/CierreService.java`, `FakeCierreService.java` | B | Interfaz y fake |
+
+**Tests (D)**
+
+| Archivo | Responsabilidad |
+|---|---|
+| `PostgresDePrueba.java`, `src/test/resources/esquema-observaciones.sql` | PostgreSQL 17 de Testcontainers con el esquema `observaciones` |
+| `ArranqueTest.java`, `PerfilDemoTest.java`, `PerfilFakeTest.java` | La aplicación completa, sin perfil, con `demo` y con `fake` |
+| `config/ClockConfigTest.java`, `config/RolesRealmConverterTest.java`, `config/ConversorConectadoTest.java` | Reloj, conversor y que el conversor esté conectado |
+| `reserva/PingControllerTest.java` | Ping con y sin token |
+| `cliente/socios/FakeSociosClientTest.java`, `cliente/equipamiento/FakeEquipamientoClientTest.java` | Datos de los fakes |
+| `aviso/AvisoServiceImplTest.java` | Avisos en la entidad y en el log |
+
+**Documentación (D)**
+
+| Archivo | Responsabilidad |
+|---|---|
+| `docs/integrantes/d/01-esqueleto-ms-observaciones.md` | Este documento |
+| `docs/decisiones/0005-esqueleto-ms-observaciones.md` | Lo que el plan no define (propuesta) |
+| `docs/contratos/interfaces-observaciones.md` | Copia de A.6 y adiciones de la 0005 |
 
 ## 6. Explicación del código
-Pendiente.
+
+- **`ObservacionesApplication`.** Arranca el servicio. `@ConfigurationPropertiesScan` registra cualquier clase con `@ConfigurationProperties` del paquete base, así cada integrante agrega las suyas sin tocar esta clase.
+- **`application.yml` y los archivos por área.** El `application.yml` importa los cuatro archivos de parámetros (plan 2.6): cada integrante edita el suyo. `reservas.yml` tiene un segundo documento que solo se lee con el perfil `demo`.
+- **`ClockConfig` y `DemoProperties`.** `ClockConfig.clock()` devuelve `Clock.offset(Clock.systemUTC(), desfase)`. `DemoProperties` lee el desfase de `demo.desfase-reloj` (o de la variable `DEMO_DESFASERELOJ`), con `PT0S` por defecto. Lo inyectan los fakes que necesitan "ahora" (`FakeEvaluadorFactibilidad`, `FakeSociosClient`) y `AvisoServiceImpl`; en las tareas siguientes, todos los que comparen fechas.
+- **`SeguridadConfig`.** Arma la cadena de filtros de Spring Security: sin CSRF ni sesión, `permitAll` para el health y Swagger, token obligatorio para el resto, y resource server JWT con `RolesRealmConverter`. `@EnableMethodSecurity` hace que funcione el `@PreAuthorize` que cada integrante pone en sus endpoints.
+- **`RolesRealmConverter`.** Spring, por defecto, arma los permisos con el claim `scope` (`SCOPE_openid`); Keycloak pone los roles en `realm_access.roles`. `convert(Jwt)` los transforma en `ROLE_SOCIO`, `ROLE_INSTRUCTOR`… y usa el `sub` como nombre. Lo llama el filtro de Spring Security por cada pedido con token. Es temporal: lo reemplaza el de A.
+- **`SwaggerConfig`.** El bean `OpenAPI` con el título del servicio y el esquema bearer JWT, que hace aparecer "Authorize" en Swagger.
+- **`PingController`.** `ping(@AuthenticationPrincipal Jwt jwt)` devuelve `PingDTO("ms-observaciones", sub)`. Sirve para la etapa 2 del plan: con token 200, sin token 401.
+- **Interfaces de A.6.** Separan a quien usa algo de quien lo implementa: D puede programar el proceso A contra `SociosClient` sin que exista el cliente real de A. Las de solo lectura (`ReservaConsultas`, `NocheConsultas`) existen para que no haya ciclos entre beans (plan 1).
+- **Fakes.** Implementaciones con datos fijos y `@Profile("fake")`: solo existen si se levanta el servicio con ese perfil. Los de socios y equipamiento usan los datos de 2.8; los demás no hacen nada o escriben en el log. Los borra su dueña cuando escribe la real.
+- **`Reserva` e `Inscripcion` provisorias.** Hoy tienen solo `registrarAviso(Aviso)` y `getUltimoAviso()`: lo mínimo para que compilen las firmas de A.6 y funcione el aviso.
+- **`Aviso`.** Valor inmutable (`mensaje`, `fecha`). `@Embeddable` porque se va a guardar dentro de la tabla de la reserva y de la inscripción.
+- **`AvisoServiceImpl`.** `avisarSocio` y `avisarVisitante` crean un `Aviso` con la hora del `Clock`, lo dejan en la entidad con `registrarAviso` y escriben `Aviso al socio: …` o `Aviso al visitante: …` en el log. No guardan en la base: lo hace quien llama, en su transacción. La van a llamar D (proceso A, reevaluación), B (reasignación, cierre) y A (noches).
 
 ## 7. Flujo de ejecución
-Pendiente.
+
+Ping con token (el tramo del Gateway todavía no existe; hoy se prueba directo contra el servicio):
+
+```mermaid
+sequenceDiagram
+    participant U as Usuaria (Postman o Bruno)
+    participant G as Gateway (C)
+    participant F as Filtro de Spring Security
+    participant K as Keycloak
+    participant P as PingController
+    U->>G: GET /api/reservas/ping + Authorization: Bearer
+    G->>F: reenvía el pedido con el token
+    F->>K: claves públicas (jwk-set-uri, solo la primera vez)
+    F->>F: valida firma, iss y vencimiento
+    F->>F: RolesRealmConverter: realm_access.roles → ROLE_*
+    F->>P: pedido autenticado
+    P-->>U: 200 { servicio, usuario }
+```
+
+- **Sin token o con un token inválido:** el filtro corta antes del controller y responde 401.
+- **`/actuator/health`, `/v3/api-docs`, `/swagger-ui/**`:** pasan el filtro sin token (`permitAll`).
+- **Endpoint con `@PreAuthorize` y rol insuficiente** (todavía no hay ninguno de negocio; lo prueba `ConversorConectadoTest`): el método lanza `AccessDeniedException` y el manejador de commons responde 403 `PROHIBIDO` con ProblemDetail.
+- **Aviso:** quien llama → `AvisoServiceImpl.avisarSocio(reserva, mensaje)` → `reserva.registrarAviso(new Aviso(mensaje, reloj.instant()))` → línea en el log → quien llama guarda la reserva.
 
 ## 8. Interacciones
-Pendiente.
+
+| Con | Qué | Cómo | Si falla |
+|---|---|---|---|
+| Keycloak | Validar los tokens | Claves por la red interna (`jwk-set-uri: http://keycloak:8080/...`), pedidas recién con el primer token; `iss` comparado con la URL pública (`issuer-uri: http://localhost:8180/realms/club`), plan 2.2 | Sin Keycloak el servicio arranca igual (no lo llama al arrancar); los pedidos con token fallan con 401 |
+| PostgreSQL | Esquema `observaciones` con su usuario | `currentSchema=observaciones`, `OBSERVACIONES_DB_USER` y `OBSERVACIONES_DB_PASSWORD` (decisión 0001) | El servicio no arranca y el healthcheck no da `UP` |
+| ms-socios, ms-equipamiento | Nada todavía | Las interfaces existen; los clientes reales los escriben A y B | — |
+| Horizons, Open-Meteo | Nada todavía | Las escribe C | — |
 
 ## 9. Persistencia
-Pendiente.
+
+No hay entidades todavía: la primera es `Reserva`, en la tarea 2. Está configurado lo de 2.7 (esquema `observaciones`, `ddl-auto: update`, `defer-datasource-initialization`, `sql.init.mode: always`, `data-catalogo.sql`) y `open-in-view: false`. `data-catalogo.sql` hoy solo ejecuta `SELECT 1`, que no cambia nada.
+
+`Aviso` es `@Embeddable`: cuando `Reserva` e `Inscripcion` sean entidades, `ultimoAviso` va a ser dos columnas (`mensaje`, `fecha`) en la tabla de cada una, sin tabla propia.
 
 ## 10. Validaciones y reglas
-Pendiente.
+
+Esta tarea no implementa ninguna regla de R1–R20. Deja cargados en `reservas.yml` los parámetros de A.7 que las van a usar:
+
+| Parámetro | Regla | Tarea que lo lee |
+|---|---|---|
+| `reservas.anticipacion.*`, `reservas.turno.*` | R13 | Proceso A (D) |
+| `reservas.cancelacion-tardia-horas` | R15 | Cancelación (D) |
+| `reservas.cierre-automatico-horas` | R15, proceso B | Cierre (B) |
+| `reservas.sitio-por-defecto` | A.5 | Proceso A (D), noches (A) |
+| `reevaluacion.cron`, `reevaluacion.cancelacion-clima-horas` | Proceso B, R14 | Reevaluación (D) |
+| `demo.desfase-reloj` | — | `ClockConfig` (esta tarea) |
+
+Las únicas validaciones de esta tarea son de programación: `registrarAviso` rechaza `null`.
 
 ## 11. Manejo de errores
-Pendiente.
+
+| Caso | HTTP | Cuerpo | Quién |
+|---|---|---|---|
+| Sin token, token mal formado o inválido | 401 | El de Spring, **sin** ProblemDetail (hasta que A publique `seguridad/`) | Filtro de Spring Security |
+| Rol insuficiente en un `@PreAuthorize` | 403 | ProblemDetail `PROHIBIDO` | Manejador de commons |
+| Ruta que no existe (con token) | 404 | ProblemDetail `RUTA_NO_ENCONTRADA` | Manejador de commons (decisión 0002; probado en commons, no en este servicio) |
+| `FakeSociosClient` con un `sub` desconocido | — | `RecursoNoEncontradoException` `SOCIO_NO_ENCONTRADO` (404 si llega al manejador) | Fake (A decide la real) |
+| `FakeEquipamientoClient` con un equipo desconocido | — | `RecursoNoEncontradoException` `EQUIPO_NO_ENCONTRADO` (404 si llega al manejador) | Fake (B decide la real) |
+
+Ejemplo del 403 (lo comprueba `ConversorConectadoTest` con un token de solo VISITANTE):
+
+```json
+{
+  "type": "https://club-astronomico.local/errores/prohibido",
+  "title": "Acceso prohibido",
+  "status": 403,
+  "detail": "...",
+  "instance": "/prueba/solo-socio",
+  "codigo": "PROHIBIDO"
+}
+```
 
 ## 12. Seguridad
-Pendiente.
+
+- **Rutas públicas:** `/actuator/health`, `/actuator/health/**`, `/v3/api-docs/**`, `/swagger-ui/**` y `/swagger-ui.html` (plan 2.2). Todo lo demás exige un JWT válido, también si el pedido no pasó por el Gateway (dominio §9, zona de confianza).
+- **Roles:** los de `realm_access.roles`, convertidos a `ROLE_*` por el conversor temporal. Cada endpoint de negocio va a llevar su `@PreAuthorize` con los roles de A.5.
+- **Ping:** cualquier usuario autenticado, también uno con solo VISITANTE.
+- **Propiedad (R15), endpoints internos y `SERVICIO`:** no hay todavía; llegan con la tarea 4 (D) y con el endpoint de eventos (B).
+- **Una sola configuración:** ms-observaciones tiene una `SeguridadConfig`; las demás autorizan con `@PreAuthorize` (decisión 0005, punto 10).
 
 ## 13. Pruebas
-Pendiente.
+
+58 tests, todos en verde. Se corren con `cd ms-observaciones && ./mvnw test` (en PowerShell, `.\mvnw.cmd test`). Docker tiene que estar corriendo: los tests de la aplicación completa levantan un PostgreSQL 17 con Testcontainers.
+
+| Clase | Casos | Qué prueba |
+|---|---|---|
+| `ArranqueTest` | 9 | La aplicación completa contra PostgreSQL: parámetros importados, cron horario, `Clock` UTC sin desfase, health público y `UP`, Swagger público con solo los endpoints reales, ping sin token 401, ningún fake sin el perfil, `AvisoService` presente |
+| `PerfilDemoTest` | 2 | Con `demo`, cron cada minuto; los demás parámetros no cambian |
+| `PerfilFakeTest` | 11 | Con `fake`, un solo bean por interfaz y es el falso (nueve interfaces); `AvisoService` es el real; el evaluador falso devuelve `FACTIBLE` con la hora del reloj |
+| `ClockConfigTest` | 5 | Sin desfase, `PT0S`, `PT25H`, zona UTC, variable `DEMO_DESFASERELOJ` |
+| `RolesRealmConverterTest` | 4 | Roles a `ROLE_*`, nombre = `sub`, sin `realm_access`, sin `roles` |
+| `ConversorConectadoTest` | 3 | Token con `realm_access.roles` por el camino real: SOCIO 200, solo VISITANTE 403 `PROHIBIDO`, sin roles 403 |
+| `PingControllerTest` | 4 | SOCIO 200 con su `sub`, solo VISITANTE 200, sin token 401, token mal formado 401 |
+| `FakeSociosClientTest` | 9 | Los seis socios de 2.8, la regla de `habilitado` y los `sub` que no son socios |
+| `FakeEquipamientoClientTest` | 5 | El Dobson A, un equipo inexistente y el filtro de aptitud con AMBAS |
+| `AvisoServiceImplTest` | 6 | Aviso en la reserva y en la inscripción con la hora del reloj, reemplazo del anterior, línea en el log, `null` rechazado |
+
+**Verificación manual hecha:** se sacó el conversor de `SeguridadConfig` y `ConversorConectadoTest` falló (SOCIO recibió 403); después se volvió a dejar como estaba.
+
+**No probado:**
+- **Con `docker compose`.** No se levantó el contenedor de ms-observaciones: no hay `.env` en la máquina de la autora, y el Gateway y ms-socios todavía no tienen Dockerfile. La imagen se arma (el JAR empaqueta y trae commons adentro), pero no se comprobó que el contenedor quede healthy.
+- **Por el Gateway, con un token real de Keycloak.** Faltan el Gateway (C) y el realm (A): queda para la etapa 2 del plan 8.2.
+- **El 401 con ProblemDetail.** Depende de `club-commons/seguridad/` (A).
 
 ## 14. Configuración
-Pendiente.
+
+- **Dependencias:** las de la sección 4.1. Versiones fijas: Spring Boot 3.5.16, club-commons 1.0.1, Resilience4j 2.3.0, springdoc 2.8.17.
+- **Puerto:** 8083, sin publicar al host (plan 2.3). Para ver Swagger en desarrollo: `docker-compose.override.yml` local con `8083:8083`, en `http://localhost:8083/swagger-ui.html`.
+- **Perfiles:** `fake` (activa los fakes de la Fase 1) y `demo` (cron cada minuto; reloj desplazado con la variable de abajo).
+- **Variables de entorno:**
+
+| Variable | Para qué | Hoy |
+|---|---|---|
+| `OBSERVACIONES_DB_USER`, `OBSERVACIONES_DB_PASSWORD` | Usuario del esquema `observaciones` (decisión 0001) | En uso |
+| `CLUB_SERVICIO_CLIENT_SECRET` | Token de servicio (B) | El compose la pasa; se usa cuando B registre el cliente en `clientes.yml` |
+| `HORIZONS_URL`, `OPENMETEO_URL` | APIs externas (C) | El compose las pasa; se usan cuando C escriba sus clientes |
+| `DEMO_DESFASERELOJ` | Desfase del reloj en el perfil `demo` (ejemplo `PT25H`) | Opcional; sin ella vale `PT0S` |
+
+- **Comandos:**
+
+```bash
+./scripts/build-all.sh                 # instala commons y empaqueta los servicios
+cd ms-observaciones && ./mvnw test     # 58 tests (necesita Docker)
+docker compose up --build -d           # cuando estén el .env y los demás servicios (no probado)
+```
 
 ## 15. Integración con el resto
-Pendiente.
+
+**Qué ofrece:**
+
+| Pieza | La usan |
+|---|---|
+| Proyecto, `pom.xml` con las dependencias de las cuatro, `application.yml` con los imports | A, B, C |
+| `factibilidad.yml`, `clientes.yml`, `noches.yml`, `data-catalogo.sql` vacíos | C, B, A, C |
+| Bean `Clock` (con desfase en `demo`) | Las cuatro |
+| `SeguridadConfig` (única) y `SwaggerConfig` (único) | Las cuatro: solo agregan `@PreAuthorize`, `@Tag` y `@Operation` |
+| Interfaces y tipos de A.6 con sus fakes, en el paquete de cada dueña | Las cuatro (`docs/contratos/interfaces-observaciones.md`) |
+| `AvisoService` y `Aviso` | A, B, D |
+| `ReservaConsultas` y `ReservaComandos` (hoy fakes) | A, B |
+
+**Qué usa:** club-commons 1.0.1 (errores, manejador global, `FranjaHoraria`).
+
+**Qué no le corresponde:** el conversor y el 401 y 403 de commons (A), el realm (A), el Gateway (C), el compose y `build-all.sh` (B), `docker-compose.demo.yml` (C), las implementaciones reales de las interfaces ajenas y el contenido de los archivos de parámetros de las demás.
 
 ## 16. Relación con el enunciado
-Pendiente.
+
+- **Microservicio Spring Boot con responsabilidad propia:** ms-observaciones, con su esquema de PostgreSQL (dominio §3 y §4).
+- **Seguridad con Keycloak, JWT y Spring Security:** resource server que vuelve a validar el token detrás del Gateway, y autorización por rol con `@PreAuthorize` (dominio §9).
+- **JAR común en el `.m2`:** declara club-commons 1.0.1 y usa su manejador de errores (dominio §10).
+- **OpenAPI/Swagger:** springdoc con el esquema JWT; muestra solo los endpoints que existen.
+- **Docker:** `Dockerfile` del plan 8.3 para el compose integral.
+- **Patrones:** deja preparadas las interfaces sobre las que C arma Strategy y D arma State (dominio §11).
 
 ## 17. Limitaciones y pendientes
-Se completa en el paso 7. Hasta ahora:
 
 - **Recorrido por el Gateway con un token real de Keycloak, sin probar.** El plan 3 pide probar el endpoint protegido por el Gateway, con y sin token. Necesita el Gateway (C) y el realm (A), que todavía no existen. Mientras tanto lo cubren `PingControllerTest` (con `jwt()`) y `ConversorConectadoTest` (con un token como los de Keycloak y el decodificador simulado). Queda para la etapa 2 del plan 8.2.
 - **401 y 403 del filtro sin ProblemDetail.** Cuando Spring Security corta el pedido antes del controller (sin token, token inválido), la respuesta tiene el estado correcto pero el cuerpo por defecto de Spring. Llegan con el `AuthenticationEntryPoint` y el `AccessDeniedHandler` de A en `club-commons/seguridad/`. El 403 de `@PreAuthorize` sí sale con ProblemDetail (`codigo` `PROHIBIDO`), por el manejador de commons.
 - **Conversor de roles temporal.** `config/RolesRealmConverter` se borra cuando A publique el suyo (decisión 0005, punto 2). `ConversorConectadoTest` tiene que seguir pasando después del reemplazo.
 - **La línea del log de los avisos no dice a quién se avisó.** `Reserva` e `Inscripcion` provisorias tienen solo lo del aviso, sin `id`, `socioId` ni `visitanteSub`. Hoy el log dice `Aviso al socio: <mensaje>` o `Aviso al visitante: <mensaje>`. D le suma el socio y el id de la reserva en la tarea 2, y el visitante y el id de la inscripción cuando A agregue esos campos (plan 8.4: avisos legibles en el log). Los dos lugares están marcados con `PENDIENTE` en `AvisoServiceImpl`.
+- **No probado con `docker compose`.** No hay `.env` en la máquina de la autora, y el compose completo tampoco levanta todavía porque el Gateway y ms-socios no tienen Dockerfile. El JAR se empaqueta con commons adentro, pero no se comprobó que el contenedor de ms-observaciones quede healthy. Se prueba con `cp .env.example .env`, `./scripts/build-all.sh` y `docker compose up -d --build postgres keycloak ms-observaciones`, o en la etapa 2 con todo el sistema.
+- **Pregunta abierta para A** (decisión 0005, punto 6): quién traduce el 404 de ms-socios a 422 `R1_SOCIO_NO_HABILITADO`, si `SociosClient` o quien lo llama. `FakeSociosClient` no lo traduce; se ajusta según lo que decida A.
+- **El servicio con fakes en el compose.** Hoy nadie inyecta las interfaces de la Fase 1, así que el servicio arranca sin el perfil `fake`. Cuando D escriba `ReservaService` (tarea 3) y lo inyecte, el servicio va a necesitar el perfil `fake` hasta que estén los clientes reales (Hito 1), o no va a arrancar. Activarlo en el compose (`SPRING_PROFILES_ACTIVE`) es un cambio en el archivo de B: se le avisa y se acuerda antes de esa tarea.
+- **Archivos de las demás vacíos.** `factibilidad.yml`, `clientes.yml` y `noches.yml` solo tienen un comentario, y `data-catalogo.sql` un `SELECT 1;` que C tiene que borrar cuando agregue sus datos (decisión 0005, punto 1).
+- **Fakes con datos fijos.** El evaluador falso siempre dice `FACTIBLE`: los casos `NO_FACTIBLE`, `CONDICIONAL` y con advertencias se prueban con Mockito en los tests de quien lo use. Los fakes se borran cuando cada dueña integre su implementación real.
+- **commons 1.1.0.** Cuando A publique `seguridad/`, commons sube a 1.1.0 (decisión 0004): hay que cambiar `club-commons.version` en el `pom.xml`, usar su conversor en `SeguridadConfig` y borrar `RolesRealmConverter` y su test. `ConversorConectadoTest` tiene que seguir pasando.
+- **Versión fija en el título de Swagger.** `SwaggerConfig` dice "1.0.0" escrito a mano; si cambia la versión del `pom.xml`, hay que cambiarlo también.

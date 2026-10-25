@@ -171,6 +171,32 @@ class EndpointsInternosTest {
     }
 
     @Test
+    void unReportadoPorDeMasDe255CaracteresEs400YNoLlegaALaBase() throws Exception {
+        String cuerpo = """
+                { "reservaId": 42, "reportadoPor": "%s", "descripcion": "El enfocador quedó trabado" }
+                """.formatted("x".repeat(256));
+
+        postear("/internal/equipos/3/danios", cuerpo, Tokens.servicio())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores[0].campo").value("reportadoPor"))
+                .andExpect(jsonPath("$.errores[0].mensaje").value("admite hasta 255 caracteres"));
+        verify(danios, never()).reportarEnCierre(any(), any(), any(), any());
+    }
+
+    @Test
+    void unReportadoPorDe255CaracteresSeAcepta() throws Exception {
+        String reportadoPor = "x".repeat(255);
+        when(danios.reportarEnCierre(3L, 42L, reportadoPor, "El enfocador quedó trabado"))
+                .thenReturn(new ResultadoDanio(new DanioRegistradoDTO(9L, 3L, EstadoEquipo.FUERA_DE_SERVICIO), true));
+
+        postear("/internal/equipos/3/danios", """
+                { "reservaId": 42, "reportadoPor": "%s", "descripcion": "El enfocador quedó trabado" }
+                """.formatted(reportadoPor), Tokens.servicio())
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     void elDanioInternoEsSoloDelServicio() throws Exception {
         postear("/internal/equipos/3/danios", DANIO, Tokens.instructor())
                 .andExpect(status().isForbidden());

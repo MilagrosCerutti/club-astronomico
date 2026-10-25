@@ -10,7 +10,9 @@ import jakarta.validation.constraints.Size;
  */
 public record DanioInternoPedido(
         @NotNull(message = "es obligatorio") Long reservaId,
-        @NotBlank(message = "es obligatorio") String reportadoPor,
+        // 255: el largo de la columna. Sin el tope, un valor más largo llegaba a la base y daba 500
+        @NotBlank(message = "es obligatorio") @Size(max = 255, message = "admite hasta 255 caracteres")
+        String reportadoPor,
         @NotBlank(message = "es obligatoria") @Size(max = 1000, message = "admite hasta 1000 caracteres")
         String descripcion) {
 }

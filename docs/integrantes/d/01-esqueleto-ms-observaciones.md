@@ -1,0 +1,152 @@
+# 01 · Esqueleto de ms-observaciones y avisos
+Autora: Valentina Bolaño (D) · MR: pendiente · Estado: en diseño · Decisiones: `docs/decisiones/0005-esqueleto-ms-observaciones.md`
+
+## 1. Objetivo funcional
+
+ms-observaciones es el servicio donde viven las reservas, el catálogo, la factibilidad del cielo y del clima, el cierre de sesiones y las noches públicas. Lo programamos las cuatro, cada una en sus paquetes. Esta tarea arma la base común del servicio para que A, B y C puedan empezar a trabajar en sus partes desde la Fase 1 sin esperarse entre ellas:
+
+- El proyecto compila, arranca y se conecta a su esquema de PostgreSQL.
+- Cualquier pedido necesita un token válido de Keycloak; la salud del servicio y la documentación de Swagger son públicas.
+- Hay un endpoint de prueba (`GET /api/reservas/ping`) que responde con token y rechaza sin token: es la parte de ms-observaciones del "esqueleto que camina".
+- El "ahora" del servicio sale de un reloj que en el perfil `demo` se puede adelantar, para probar las ventanas de 24 h sin esperar.
+- Cada pieza que una integrante necesita de otra (los clientes de socios y de equipamiento, el evaluador de factibilidad, las consultas de reservas y de noches, el cierre y la reasignación) existe como interfaz con una versión falsa, así cada una programa contra el contrato.
+- Avisar al socio o al visitante: como el club no manda mails, avisar es dejar el último aviso guardado en la reserva o en la inscripción (se ve al consultarla) y escribirlo en el log.
+
+## 2. Relación con el dominio
+
+- **Dominio §4, "Aviso al socio o al visitante":** avisar significa guardar el aviso en la reserva o en la inscripción y registrarlo en el log. Lo implementa `AvisoService` (plan 2.5). Lo usan A (noches: promoción, R19, R20), B (reasignación y cierre) y D (proceso A y reevaluación).
+- **Dominio §9 (seguridad):** el servicio es resource server y vuelve a validar el JWT que ya validó el Gateway (defensa en profundidad). Los permisos finos van con `@PreAuthorize` en cada endpoint, en las tareas siguientes.
+- **Dominio §10 (componente común):** usa club-commons 1.0.1 (errores y `FranjaHoraria`). El conversor de roles todavía no está en commons (sección 4.4).
+- **Dominio §11 (patrones):** esta tarea no implementa ninguno, pero deja las interfaces que los separan: `EvaluadorFactibilidad` (Strategy, C) y los tipos que usará `Reserva` (State, D, tarea 2).
+- **Procesos A–D:** no implementa ningún paso. Deja los contratos del Anexo A.6 que usan los cuatro procesos.
+- **Reglas:** ninguna se implementa acá. Los parámetros de R13, R14, R15 y del proceso B quedan cargados en `reservas.yml` (Anexo A.7) para las tareas siguientes.
+- **Plan 8.2, etapa 2 (esqueleto que camina):** ping protegido con token 200 y sin token 401. **Plan 8.5 (perfil `demo`):** reloj desplazado y cron rápido.
+
+## 3. Responsabilidad arquitectónica
+
+El plan 2.6 me asigna `ms-observaciones/` como proyecto: `pom.xml`, `application.yml`, `config/SeguridadConfig`, el `Dockerfile` (cada proyecto, su dueña) y los paquetes `reserva/`, `reevaluacion/` y `aviso/`. El plan 4 resume la parte transversal de D: "configuración de ms-observaciones" y "seguridad de ms-observaciones". El plan 2.5 dice que D crea en la Fase 1 cada interfaz de ms-observaciones con su implementación falsa **en el paquete de la dueña**, y que al fusionarse ese código pasa a ser de la dueña.
+
+`AvisoService` es de D (plan 2.5) porque el aviso al socio se guarda en la `Reserva`, que es de D, y porque lo usan las cuatro: tiene que estar desde el principio y no depender de ningún otro paquete.
+
+**Qué no le corresponde a esta tarea:**
+- `club-commons/seguridad/` (conversor de roles, constantes, 401 y 403 con ProblemDetail): es de A. Mientras no exista, uso un conversor temporal propio (sección 4.4).
+- El realm de Keycloak (A), el Gateway y sus rutas (C), el `docker-compose.yml` (B) y el `docker-compose.demo.yml` (C).
+- El contenido de `factibilidad.yml` (C), `clientes.yml` (B), `noches.yml` (A) y `data-catalogo.sql` (C): los creo vacíos para que el servicio arranque, y cada dueña los completa.
+- Las implementaciones reales de las interfaces ajenas: cada dueña escribe la suya y borra el fake.
+- La entidad `Reserva` con sus campos y el patrón State (tarea 2), el proceso A y R15 (tareas 3 y 4) y la reevaluación (tarea 5).
+
+## 4. Decisiones de diseño
+
+Las que no están en el dominio ni en el plan están en la decisión 0005, con estado "propuesta".
+
+### 4.1 Proyecto y dependencias
+
+| Decisión | Alternativas | Elegida y por qué |
+|---|---|---|
+| Versión | — | Spring Boot 3.5.16 (decisión 0002), Java 21, `groupId` `ar.edu.utn.frc.club`, `artifactId` `ms-observaciones`, paquete base `ar.edu.utn.frc.club.observaciones` (plan 2.1). Sin Spring Cloud: en este servicio nada lo usa (Resilience4j no depende de él) |
+| Dependencias | Agregar cada una cuando la integrante la necesite | **Todas las de 2.1 juntas ahora** (plan 6.4), porque el pom es uno solo para las cuatro: `web`, `validation`, `data-jpa`, `oauth2-resource-server`, `oauth2-client` (token de servicio, B), `resilience4j-spring-boot3` 2.3.0 (la última 2.3.x) + `aop` (B y C), `cache` + `caffeine` (C), `springdoc-openapi-starter-webmvc-ui` 2.8.17 (la misma que ms-equipamiento), `actuator` (healthcheck), `postgresql`, `club-commons` 1.0.1 (decisión 0004). Tests: `spring-boot-starter-test`, `spring-security-test`, Testcontainers PostgreSQL |
+| Lombok | No declararlo, como ms-equipamiento | **Declarado** porque el plan 2.1 lo lista ("solo en entidades") y así A y C pueden usarlo en sus entidades sin pedirme un cambio en el pom. Yo no lo uso en mi código: una herramienta menos que explicar |
+| Paquetes | Por capa | Por funcionalidad (plan 2.1), con las dueñas de 2.6: `reserva/`, `reevaluacion/`, `aviso/` (D); `catalogo/`, `factibilidad/`, `astro/`, `externo/` (C); `cierre/`, `reasignacion/`, `cliente/equipamiento/` (B); `noche/`, `cliente/socios/` (A); `config/` compartido (`SeguridadConfig` y lo base, D; `ClientesHttpConfig`, B) |
+| Clase principal | `@EnableConfigurationProperties` con la lista de clases | `@ConfigurationPropertiesScan`: los `@ConfigurationProperties` de cada dueña se registran solos, sin que nadie toque la clase principal |
+| Empaquetado e imagen | — | `spring-boot-maven-plugin` y el Dockerfile del plan 8.3 (copia `target/*.jar` sobre `eclipse-temurin:21-jre`, `EXPOSE 8083`). Maven Wrapper 3.9.16, el mismo de ms-equipamiento |
+
+### 4.2 Configuración partida por área
+
+| Decisión | Alternativas | Elegida y por qué |
+|---|---|---|
+| Archivos | Un solo `application.yml` | Plan 2.6: `spring.config.import: classpath:reservas.yml,classpath:factibilidad.yml,classpath:clientes.yml,classpath:noches.yml`. Cada una edita solo su archivo: se evita el conflicto más frecuente en un servicio compartido |
+| Archivos de A, B y C que todavía no existen | a) Prefijo `optional:` en el import; b) crearlos vacíos | **b)** `factibilidad.yml`, `clientes.yml`, `noches.yml` y `data-catalogo.sql`, solo con un comentario que dice quién es la dueña y que D lo creó en el esqueleto para que ella lo complete. El `application.yml` queda literal como en 2.6 y 2.7, y si alguien borra o renombra un archivo el servicio no arranca: el error se ve enseguida. Con `optional:` un nombre mal escrito se ignoraría sin aviso. Decisión 0005, punto 1 |
+| Mis parámetros | Escribirlos cuando los use | Todos los de `reservas.yml` del Anexo A.7 ya cargados, con sus valores iniciales. En esta tarea solo se lee `demo.desfase-reloj`; los demás los leen con `@ConfigurationProperties` las tareas 3 a 5 |
+| Perfil `demo` | `application-demo.yml` | Un segundo documento dentro de `reservas.yml` (`spring.config.activate.on-profile: demo`) con `reevaluacion.cron: "0 * * * * *"` (A.7 y 8.5): los valores normales y los de `demo` se leen juntos |
+
+### 4.3 Persistencia (plan 2.7)
+
+| Decisión | Alternativas | Elegida y por qué |
+|---|---|---|
+| Conexión | — | `jdbc:postgresql://postgres:5432/club?currentSchema=observaciones`, usuario y contraseña de `OBSERVACIONES_DB_USER` y `OBSERVACIONES_DB_PASSWORD` (decisión 0001; el compose ya los pasa) |
+| Esquema y datos | Flyway | `ddl-auto: update`, `default_schema: observaciones`, `defer-datasource-initialization: true`, `sql.init.mode: always` y `data-locations: classpath:data-catalogo.sql` (2.7) |
+| Open in view | El valor por defecto (activado) | `open-in-view: false`, igual que ms-equipamiento: no hay consultas a la base fuera de los servicios y ninguna entidad llega al controller |
+| Tests | H2 | Testcontainers PostgreSQL (plan 2.1) con un script que crea el esquema `observaciones`, y `-Duser.timezone=UTC` en surefire: B encontró que con la zona de la máquina (`America/Buenos_Aires`) PostgreSQL 17 rechaza la conexión (documento 04 de B, 4.1) |
+
+En esta tarea no hay entidades propias: la primera es `Reserva`, en la tarea 2.
+
+### 4.4 Seguridad (plan 2.2)
+
+| Decisión | Alternativas | Elegida y por qué |
+|---|---|---|
+| Resource server | — | `SeguridadConfig` con `oauth2ResourceServer().jwt()`, `@EnableMethodSecurity`, sin sesión (`STATELESS`) y sin CSRF (no hay cookies). `issuer-uri: http://localhost:8180/realms/club` (para comparar el `iss`) y `jwk-set-uri: http://keycloak:8080/realms/club/protocol/openid-connect/certs` (para bajar las claves por la red interna). Con `jwk-set-uri`, Spring no llama a Keycloak al arrancar |
+| Rutas públicas | — | `permitAll` solo en `/actuator/health`, `/actuator/health/**`, `/v3/api-docs/**`, `/swagger-ui/**` y `/swagger-ui.html`; todo lo demás `authenticated()`. Así un anónimo recibe 401 en el filtro y nunca llega al 403 del manejador de commons (documento 03 de B, sección 15) |
+| Conversor de roles | a) Esperar a A; b) escribirlo en `club-commons/seguridad/` | **`club-commons/seguridad/` no existe todavía.** Sin conversor, Spring arma las autoridades con el claim `scope` y ningún `hasRole` funciona. Uso una clase **temporal** en mi paquete, `config/RolesRealmConverter`, igual a la de ms-equipamiento (decisión 0003, punto 6), que lee `realm_access.roles` y los convierte en `ROLE_*`. No toco el paquete de A. Cuando A lo publique, cambia una línea de `SeguridadConfig` y se borra la clase. Decisión 0005, punto 2 |
+| 401 y 403 del filtro | Escribirlos acá | Hasta que existan el `AuthenticationEntryPoint` y el `AccessDeniedHandler` de A, el 401 y el 403 que corta el filtro salen con el estado correcto pero sin ProblemDetail. No duplico código de A |
+| Ping | — | `GET /api/reservas/ping`, cualquier usuario autenticado (A.5), en `reserva/`. Responde `{ servicio, usuario }` con `usuario` = `sub` del token: A.5 no define el cuerpo y uso el mismo que ms-equipamiento (decisión 0003, punto 5) para que los tres pings sean iguales. Decisión 0005, punto 3 |
+| Swagger | Sin configuración | `SwaggerConfig` mínimo: título y esquema bearer JWT, para que la interfaz muestre "Authorize" y se pueda probar con token |
+
+### 4.5 Reloj (plan 2.1, 8.5 y A.7)
+
+| Decisión | Alternativas | Elegida y por qué |
+|---|---|---|
+| Fuente del "ahora" | `Instant.now()` | Un bean `java.time.Clock` en UTC en `config/ClockConfig` (plan 2.1, fija D). Todos lo inyectan; los tests usan un `Clock` fijo |
+| Reloj desplazado del perfil `demo` | Un `Clock` distinto solo con el perfil `demo` | `Clock.offset(Clock.systemUTC(), demo.desfase-reloj)`, con `PT0S` por defecto (A.7). Con desfase cero `Clock.offset` devuelve el reloj del sistema tal cual, así que fuera de `demo` no cambia nada. Se lee con `@ConfigurationProperties("demo")` (`DemoProperties`) |
+| Variable de entorno del desfase | `${DEMO_DESFASE_RELOJ:PT0S}` en el yml, un nombre nuevo | El nombre que Spring deriva solo de la clave (relaxed binding): **`DEMO_DESFASERELOJ`** (puntos por `_`, sin guiones, en mayúsculas). Ejemplo: `DEMO_DESFASERELOJ=PT25H`. No se inventa ningún nombre; queda escrito en `reservas.yml` y en la decisión 0005, punto 4, para que C lo use en `docker-compose.demo.yml` |
+
+### 4.6 Interfaces y fakes de la Fase 1 (plan 2.5 y A.6)
+
+| Decisión | Alternativas | Elegida y por qué |
+|---|---|---|
+| Firmas | — | Exactamente las del Anexo A.6, sin agregar métodos |
+| Dónde | Todas en un paquete `contratos/` | En el paquete de cada dueña (plan 2.5 y tabla de tipos de A.6): al fusionarse, el código pasa a ser de ella |
+| Perfiles | Sin perfil | Cada fake lleva `@Profile("fake")`. La real de cada dueña llevará `@Profile("!fake")`. Nunca hay dos beans de la misma interfaz (CLAUDE.md, regla 7). Hoy, sin el perfil `fake`, esas interfaces no tienen bean: nadie las inyecta todavía, así que el servicio arranca igual |
+| Tipos compartidos | Que cada dueña los cree cuando los use | Todos los de la tabla de A.6, con los valores exactos de A.2, para que nadie los declare dos veces. Quedan para la tarea 2 `EstadoReservaState` y sus clases (State) |
+| Dónde van los tipos de C | — | A.6 dice "`factibilidad` y `catalogo`" sin separar. Mi lectura: `Veredicto`, `Advertencia`, `ResultadoRegla`, `ResultadoEvaluacion` y `ContextoEvaluacion` en `factibilidad/`; `CategoriaObservacion` y `FuenteObjeto`, que son datos del objeto, en `catalogo/`. Decisión 0005, punto 7 |
+| Tipos de Java de `Elegibilidad` y `Equipo` | — | Los mismos campos que los DTO de A.3: fechas como `Instant`, números con decimales como `double`, enteros como `int`, enums como los de A.2. `Equipo.habilitacionRequerida` usa `TipoHabilitacion`, que está en `cliente/socios` (A.6) |
+| Datos de los fakes | Respuestas al azar | `FakeSociosClient` y `FakeEquipamientoClient` devuelven los socios y equipos de la sección 2.8 del plan; un `sub` o un equipo que no está ahí da `RecursoNoEncontradoException` con `SOCIO_NO_ENCONTRADO` o `EQUIPO_NO_ENCONTRADO`. `FakeEvaluadorFactibilidad` devuelve siempre FACTIBLE, sin advertencias y con cielo y clima verificados. Los demás devuelven `false` o una lista vacía, o solo escriben en el log. Decisión 0005, punto 6 |
+| `Reserva` antes de la tarea 2 | Hacer ya la entidad completa | Una clase `Reserva` **provisoria**, sin `@Entity`, que tiene **solo** lo del aviso (`ultimoAviso`, `registrarAviso`, `getUltimoAviso`). Alcanza para que compilen `ReservaConsultas`, `ReservaComandos`, `ReasignacionService.reintentar(Reserva)` y `AvisoService`. La tarea 2 le agrega los campos, `@Entity` y el State; lo del aviso queda igual. Decisión 0005, punto 5 |
+| `Inscripcion` (de A) | Esperar a A | Una clase `Inscripcion` provisoria en `noche/`, con solo lo del aviso. A la convierte en entidad conservando esos métodos. Decisión 0005, punto 5 |
+
+### 4.7 Avisos (dominio §4, plan 2.5)
+
+| Decisión | Alternativas | Elegida y por qué |
+|---|---|---|
+| Qué guarda el aviso | Dos campos sueltos en cada entidad | `Aviso`, un `record` `@Embeddable` (`mensaje`, `fecha`) en `aviso/`. La reserva y la inscripción guardan el último (`ultimoAviso`), con la misma forma que el JSON de A.5 (`ultimoAviso: { mensaje, fecha }`) |
+| Quién lo persiste | `AvisoService` guarda con los repositorios de reservas y de inscripciones | **`AvisoService` no guarda.** Anota el aviso en la entidad (con la fecha del `Clock`), lo escribe en el log, y quien lo llama guarda la entidad en su propia transacción. Motivos: (1) siempre que se avisa, la reserva o la inscripción ya cambió (estado, advertencias, lista de espera) y quien llama la guarda igual; (2) si la operación falla, el aviso tampoco queda guardado (C.1: "la reserva queda exactamente como estaba"); (3) no necesita el repositorio de inscripciones de A, que no es una flecha del grafo del plan 1. Depende solo del `Clock`. Contradice la palabra "repositorio" del grafo y el "guarda" de 2.5: está explicado en la decisión 0005, punto 5, que tiene que aceptar A |
+| Log | — | Una línea por aviso, en INFO, legible (plan 8.4): a quién, sobre qué reserva o inscripción, y el mensaje |
+| Fake | Un `FakeAvisoService` | No hace falta: la real no depende de nada externo. Hay un solo bean, con y sin el perfil `fake` |
+
+## 5. Estructura de archivos
+Pendiente: se completa antes de abrir el MR (plan 7.1).
+
+## 6. Explicación del código
+Pendiente.
+
+## 7. Flujo de ejecución
+Pendiente.
+
+## 8. Interacciones
+Pendiente.
+
+## 9. Persistencia
+Pendiente.
+
+## 10. Validaciones y reglas
+Pendiente.
+
+## 11. Manejo de errores
+Pendiente.
+
+## 12. Seguridad
+Pendiente.
+
+## 13. Pruebas
+Pendiente.
+
+## 14. Configuración
+Pendiente.
+
+## 15. Integración con el resto
+Pendiente.
+
+## 16. Relación con el enunciado
+Pendiente.
+
+## 17. Limitaciones y pendientes
+Pendiente.

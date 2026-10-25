@@ -107,3 +107,22 @@ Consecuencias:
 - Cambiar una firma pública de commons obliga a recompilar los tres servicios: va por MR con las consumidoras como revisoras y sube la versión.
 - Los servicios tienen que declarar `spring-boot-starter-web`, `spring-boot-starter-validation` y `spring-boot-starter-oauth2-resource-server`: commons los usa pero no los trae.
 - El `ObjectMapper` con el que A escriba el 401 tiene que ser el que configura Spring (inyectado), no `new ObjectMapper()`: el que arma Spring es el que pone `codigo` y `regla` al mismo nivel que `status`.
+
+<!-- Secciones 5 a 14: se completan antes del MR -->
+
+## 15. Integración con el resto
+
+### Para A (`seguridad/`): inyectar el `ObjectMapper` de Spring, nunca `new ObjectMapper()`
+
+El `AuthenticationEntryPoint` (401 `NO_AUTENTICADO`) y el `AccessDeniedHandler` (403 `PROHIBIDO`) de `seguridad/` escriben la respuesta a mano, porque corren en el filtro de Spring Security, antes de llegar a un controller. Para que salgan idénticos a los del manejador tienen que:
+
+1. Armar el error con `Problemas.crear(HttpStatus.UNAUTHORIZED, CodigosError.NO_AUTENTICADO, detalle, request.getRequestURI())` (o `FORBIDDEN` y `PROHIBIDO`).
+2. Escribirlo con el **`ObjectMapper` que configura Spring Boot, recibido por constructor**, con `Content-Type: application/problem+json`.
+
+**Por qué no sirve `new ObjectMapper()`.** `codigo`, `regla` y `errores` no son campos de `ProblemDetail`: se guardan en su mapa `properties`. Spring registra en su `ObjectMapper` un *mixin* de Jackson (`ProblemDetailJacksonMixin`) que vuelca ese mapa al mismo nivel que `status`, como pide el Anexo A.4. Un `ObjectMapper` creado con `new` no tiene ese mixin, y el resultado es otro JSON:
+
+```json
+{ "type": "...", "status": 401, "properties": { "codigo": "NO_AUTENTICADO" } }
+```
+
+Un cliente que lea `codigo` no lo encuentra, y la etapa 11 del plan (8.2: "el ProblemDetail es igual en los tres servicios") falla. El test `ProblemasTest.conUnObjectMapperSinConfigurarLasPropiedadesQuedanAnidadas` lo demuestra: con `new ObjectMapper()` no hay `codigo` en la raíz y aparece dentro de `properties`. Los demás tests de `ProblemasTest` usan `Jackson2ObjectMapperBuilder`, el mismo builder con el que Spring Boot arma el suyo, y comparan contra el JSON literal de A.4.

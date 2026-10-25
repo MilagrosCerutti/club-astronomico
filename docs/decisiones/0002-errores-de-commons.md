@@ -42,10 +42,12 @@ En `ar.edu.utn.frc.club.commons.tiempo`: `FranjaHorariaInvalidaException` (extie
 | 409 | Conflicto (códigos de A.4) | — | `conflicto` | Conflicto con el estado actual |
 | 415 | `Content-Type` no soportado | `TIPO_NO_SOPORTADO` | `tipo-no-soportado` | Tipo de contenido no soportado |
 | 422 | Regla de negocio (códigos de A.4) | — | `regla-negocio` (A.4) | Regla de negocio violada (A.4) |
+| Otro 4xx | Cualquier otro error del pedido que pone Spring (406, 413...) | `SOLICITUD_NO_SOPORTADA` | `solicitud-no-soportada` | Solicitud no soportada |
 | 500 | Error inesperado | `ERROR_INTERNO` | `error-interno` | Error interno |
+| Otro 5xx | Cualquier otro error del servidor que pone Spring | `ERROR_INTERNO` | `error-interno` | Error interno |
 | 503 | ms-socios o ms-equipamiento no responden | `SERVICIO_NO_DISPONIBLE` (A.4) | `servicio-no-disponible` | Servicio no disponible |
 
-En el 500 el `detail` es un texto genérico. El mensaje y el stack trace de la excepción van **solo al log**.
+`VALIDACION` queda solo para el 400 de datos. En el 500 el `detail` es un texto genérico. El mensaje y el stack trace de la excepción van **solo al log**.
 
 ## Alternativas
 

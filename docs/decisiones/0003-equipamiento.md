@@ -24,6 +24,11 @@ El dominio v4 y el plan v2 (A.3, A.5, A.7 y C.8) definen los estados del equipo,
 7. **Bloqueo optimista en `Equipo`** (`@Version`). Si dos pedidos cambian el mismo equipo a la vez (por ejemplo, dos cierres que suman horas), el segundo no pisa al primero: falla. ms-equipamiento traduce ese fallo (`OptimisticLockingFailureException`) a **409 con `ConflictoException` de commons**, en su propio advice (`config/ConcurrenciaAdvice`), no en commons. Código: **`MODIFICACION_CONCURRENTE`** (decidido; se suma a los 409 de A.4). Reintentar es seguro: horas y daños son idempotentes por `reservaId`, y el reintento vuelve a leer el equipo.
    - **El mismo pedido dos veces a la vez** (por ejemplo, un reintento de Resilience4j que sale mientras el primero sigue en curso): los dos ven que la `reservaId` no está registrada y los dos insertan. Hibernate hace los `INSERT` antes que los `UPDATE`, así que falla la restricción única de `reserva_id` y no la versión. `ConcurrenciaAdvice` la traduce al mismo 409 `MODIFICACION_CONCURRENTE`, reconociéndola por el SQLState estándar `23505` (en Hibernate 6.6 el dialecto de PostgreSQL no completa `ConstraintKind`). Cualquier otra violación de integridad no es concurrencia: 500 `ERROR_INTERNO`.
    - **A hacer en la tarea de `EquipamientoClient` (B, ms-observaciones):** con A.7 tal como está, Resilience4j no reintenta este 409 (`ignore-exceptions` con los 4xx). El cliente traduce un 409 con `codigo` `MODIFICACION_CONCURRENTE` a una excepción propia que **no** está en `ignore-exceptions`, así se reintenta sola con la configuración de A.7 (4 intentos, 500 ms con espera creciente). Los demás 4xx siguen sin reintentarse. No cambia ningún contrato.
+8. **`ObservacionesClient` no usa Resilience4j** (desvío del plan 2.1, fila "Cliente HTTP", que pide `@Retry` y `@CircuitBreaker` en los clientes). Mantiene lo demás de esa fila: `RestClient` con timeouts de conexión y lectura de 3 s. Motivos:
+   - **El reintento ya existe y es más fuerte.** El evento queda guardado y `ReintentoEventosTarea` lo vuelve a mandar cada minuto, sin límite, también después de un reinicio de ms-equipamiento. Un `@Retry` dentro de cada vuelta solo agregaría intentos seguidos en unos segundos, cuando ms-observaciones probablemente sigue caído.
+   - **El circuit breaker no protege nada acá.** Sirve para que un pedido de una usuaria no espere a un servicio que se sabe caído. Esta llamada la hace solo la tarea programada, un evento por vez y una vuelta por minuto: no hay nadie esperando la respuesta.
+   - **A.7 no define una instancia para este cliente.** Define `socios`, `equipamiento`, `horizons` y `openmeteo`; crear una nueva sería agregar parámetros que el plan no tiene.
+   - Si ms-observaciones está caído, cada evento pendiente tarda en fallar como máximo los timeouts (3 s para conectar más 3 s para leer; con el contenedor detenido, la conexión se rechaza enseguida), y la vuelta siguiente vuelve a intentar.
 
 ## Alternativas
 
@@ -32,6 +37,7 @@ El dominio v4 y el plan v2 (A.3, A.5, A.7 y C.8) definen los estados del equipo,
 - No guardar las horas por reserva: un reintento de Resilience4j las sumaría dos veces.
 - No aplicar R6 en el `PUT` ni en la reparación: quedaría OPERATIVO un equipo con las horas de mantenimiento cumplidas.
 - Escribir el conversor en `club-commons/seguridad/`: es el paquete de A.
+- `@Retry` y `@CircuitBreaker` en `ObservacionesClient`, como dice el plan 2.1: duplican el reintento de la tarea y protegen una espera que no tiene nadie del otro lado (punto 8).
 
 ## Consecuencias
 

@@ -128,6 +128,9 @@ Rutas de código relativas a `club-commons/src/main/java/ar/edu/utn/frc/club/com
 | `error/ErroresAutoConfiguration.java` | Nuevo | Registra el manejador en cada servicio servlet |
 | `src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` | Nuevo | Lista de autoconfiguraciones que Spring Boot lee del JAR |
 | Tests: `tiempo/FranjaHorariaTest`, `error/ExcepcionesTest`, `error/ProblemasTest`, `error/ManejadorGlobalErroresTest`, `error/ControladorPrueba`, `error/ErroresAutoConfigurationTest` | Nuevo | 63 tests (sección 13) |
+| `club-commons/pom.xml` (1.0.1) | Modificado | Versión 1.0.1 (decisión 0004) |
+| `src/main/resources/META-INF/spring/org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureWebMvc.imports` (1.0.1) | Nuevo | Registra `ErroresAutoConfiguration` también para los `@WebMvcTest` de los servicios (decisión 0004) |
+| Tests (1.0.1): `servicioprueba/AplicacionDePrueba`, `servicioprueba/ControladorDelServicio`, `servicioprueba/ManejadorEnWebMvcTest` | Nuevo | Un "servicio" de prueba que comprueba el registro (sección 13) |
 | `docs/decisiones/0002-errores-de-commons.md` | Nuevo | Versión de Spring Boot, excepciones, códigos, `type` y `title` |
 
 ## 6. Explicación del código
@@ -234,7 +237,7 @@ El 422 del ejemplo queda exactamente como el JSON del Anexo A.4 (lo verifica `Pr
 ## 13. Pruebas
 
 ```bash
-cd club-commons && ./mvnw clean install    # 63 tests; si alguno falla, no se instala
+cd club-commons && ./mvnw clean install    # 67 tests; si alguno falla, no se instala
 ```
 
 | Test | Qué prueba |
@@ -244,6 +247,7 @@ cd club-commons && ./mvnw clean install    # 63 tests; si alguno falla, no se in
 | `ProblemasTest` (9) | JSON estricto contra el ejemplo del Anexo A.4; sin `regla` fuera del 422; `errores` ordenados; `type` y `title` por estado, incluido otro 4xx y otro 5xx; con `new ObjectMapper()` las propiedades quedan anidadas |
 | `ManejadorGlobalErroresTest` (18) | MockMvc standalone con `ControladorPrueba`: las cinco excepciones, franja inválida → 400, `AccessDeniedException` → 403, 500 sin el mensaje interno y con el mensaje en el log, 400 por cuerpo, por parámetro de ruta y por `ConstraintViolationException`, JSON mal formado, parámetro faltante y mal tipado, 404 de ruta, 405 con `Allow`, 415, códigos genéricos, prioridad del advice de un servicio |
 | `ErroresAutoConfigurationTest` (4) | La clase está en `.imports`; se registra en una app web; no se registra fuera de la web; no se duplica si el servicio declara el suyo |
+| `ManejadorEnWebMvcTest` (4, desde 1.0.1) | Un `@WebMvcTest` escrito como el de un servicio, **sin** `@ImportAutoConfiguration`: el archivo `AutoConfigureWebMvc.imports` lista la autoconfiguración (leído con `ImportCandidates`, como lo hace Spring Boot), el manejador está en el contexto del slice, una `ReglaNegocioException` sale como el 422 de A.4 y `AccessDeniedException` como 403 `PROHIBIDO`. La aplicación de prueba está en un paquete propio (`servicioprueba`) para que su escaneo no encuentre el manejador: solo puede llegar por la autoconfiguración, como en un servicio real. Comprobado al revés: sin el archivo, los cuatro fallan |
 
 Verificado a mano: el JAR instalado tiene las clases en la raíz (no en `BOOT-INF/`) y el archivo `.imports`; con `spring-boot-starter-data-jpa` agregado, el build falla por la regla `sin-jpa`.
 
@@ -258,13 +262,13 @@ Verificado a mano: el JAR instalado tiene las clases en la raíz (no en `BOOT-IN
 - **Versiones:** Spring Boot 3.5.16 (decisión 0002), Java 21, Maven 3.9.16 por el wrapper.
 - **Parámetros, variables y puertos:** no tiene.
 - **Comandos:** `cd club-commons && ./mvnw clean install` (o `./scripts/build-all.sh` desde la raíz); `./mvnw dependency:tree` para ver que no hay JPA.
-- **En cada servicio:** declarar la dependencia; no hace falta nada más para el manejador.
+- **En cada servicio:** declarar la dependencia; no hace falta nada más para el manejador, tampoco en los `@WebMvcTest` desde 1.0.1 (decisión 0004).
 
 ```xml
 <dependency>
     <groupId>ar.edu.utn.frc.club</groupId>
     <artifactId>club-commons</artifactId>
-    <version>1.0.0</version>
+    <version>1.0.1</version>
 </dependency>
 ```
 
@@ -283,7 +287,7 @@ Verificado a mano: el JAR instalado tiene las clases en la raíz (no en `BOOT-IN
 **Qué usa:** nada de otras integrantes.
 
 **Qué tiene que hacer cada servicio:**
-- Declarar `club-commons` 1.0.0 y los tres starters de la sección 14 (commons los usa como `provided` y no los trae).
+- Declarar `club-commons` 1.0.1 (decisión 0004) y los tres starters de la sección 14 (commons los usa como `provided` y no los trae).
 - Lanzar las excepciones de commons, no `ResponseStatusException`: esa recibe el código genérico del estado (sección 17).
 - Exigir autenticación en todo lo que no sea público (`anyRequest().authenticated()`, plan 2.2), así el anónimo recibe 401 en el filtro y nunca llega al 403 del manejador.
 - Controlar R13 antes de crear la franja, para responder 422 `R13_DURACION` en vez del 400 genérico de `FranjaHorariaInvalidaException` (D y A).
@@ -348,3 +352,4 @@ Si C arma el cuerpo con el `ProblemDetail` de Spring en vez de escribirlo como t
 - **Mensajes de validación.** Los de `errores` salen del idioma del pedido o de la JVM; para tenerlos siempre en español, cada DTO define `message` en sus anotaciones.
 - **Dependencia de los starters.** Si un servicio no declarara `spring-boot-starter-oauth2-resource-server`, el manejador no cargaría (usa `AccessDeniedException`). Los tres lo declaran por el plan 2.1.
 - **Versión.** Cualquier cambio en una firma pública obliga a subir la versión de commons (1.0.0 → 1.1.0) y a actualizar los tres `pom.xml`.
+- **Resuelto en 1.0.1: el manejador no llegaba a los `@WebMvcTest`.** En 1.0.0, `ErroresAutoConfiguration` estaba registrada solo en `AutoConfiguration.imports`. `@WebMvcTest` no carga todas las autoconfiguraciones sino una lista fija, y la de commons no estaba en ella: en los tests de controller de los servicios, los 400, 403 y 404 salían con el formato de Spring y no con el de A.4, y cada test tenía que importarla a mano con `@ImportAutoConfiguration`. Desde 1.0.1 commons también la registra en `AutoConfigureWebMvc.imports` y llega sola (decisión 0004; prueba: `ManejadorEnWebMvcTest`).

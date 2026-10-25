@@ -10,18 +10,25 @@ import ar.edu.utn.frc.club.equipamiento.danio.dto.DanioRegistradoDTO;
 import ar.edu.utn.frc.club.equipamiento.danio.dto.RegistroDanioDTO;
 import ar.edu.utn.frc.club.equipamiento.equipo.Equipo;
 import ar.edu.utn.frc.club.equipamiento.equipo.EquipoService;
+import ar.edu.utn.frc.club.equipamiento.evento.EventoService;
+import ar.edu.utn.frc.club.equipamiento.evento.MotivoEventoEquipo;
 
-/** R7: registrar un daño y dejar el equipo FUERA_DE_SERVICIO, en la misma transacción. */
+/**
+ * R7: registrar un daño, dejar el equipo FUERA_DE_SERVICIO y, si estaba operativo, crear el evento
+ * pendiente, en una sola transacción.
+ */
 @Service
 public class DanioService {
 
     private final EquipoService equipos;
     private final RegistroDanioRepository danios;
+    private final EventoService eventos;
     private final Clock clock;
 
-    public DanioService(EquipoService equipos, RegistroDanioRepository danios, Clock clock) {
+    public DanioService(EquipoService equipos, RegistroDanioRepository danios, EventoService eventos, Clock clock) {
         this.equipos = equipos;
         this.danios = danios;
+        this.eventos = eventos;
         this.clock = clock;
     }
 
@@ -43,10 +50,13 @@ public class DanioService {
                         DanioRegistradoDTO.desde(registrar(equipoId, reservaId, reportadoPor, descripcion)), true));
     }
 
-    /** R7: el equipo queda FUERA_DE_SERVICIO y el daño registrado, en la misma transacción. */
+    /** R7: el equipo queda FUERA_DE_SERVICIO, el evento (si corresponde) y el daño, en la misma transacción. */
     private RegistroDanio registrar(Long equipoId, Long reservaId, String reportadoPor, String descripcion) {
         Equipo equipo = equipos.buscarEquipo(equipoId);
-        equipo.reportarDanio();
+        // Un daño sobre un equipo EN_MANTENIMIENTO o ya roto no avisa de nuevo (C.8)
+        if (equipo.reportarDanio()) {
+            eventos.registrar(equipo, MotivoEventoEquipo.DANIO);
+        }
         return danios.save(new RegistroDanio(equipo, reservaId, reportadoPor, descripcion, clock.instant()));
     }
 

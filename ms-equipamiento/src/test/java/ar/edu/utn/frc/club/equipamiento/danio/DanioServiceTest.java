@@ -27,6 +27,7 @@ import ar.edu.utn.frc.club.equipamiento.equipo.Equipo;
 import ar.edu.utn.frc.club.equipamiento.equipo.EquipoService;
 import ar.edu.utn.frc.club.equipamiento.equipo.TipoEquipo;
 import ar.edu.utn.frc.club.equipamiento.equipo.TipoHabilitacion;
+import ar.edu.utn.frc.club.equipamiento.evento.EventoService;
 
 @ExtendWith(MockitoExtension.class)
 class DanioServiceTest {
@@ -39,11 +40,14 @@ class DanioServiceTest {
     @Mock
     private RegistroDanioRepository danios;
 
+    @Mock
+    private EventoService eventos;
+
     private DanioService servicio;
 
     @BeforeEach
     void crearServicio() {
-        servicio = new DanioService(equipos, danios, Clock.fixed(AHORA, ZoneOffset.UTC));
+        servicio = new DanioService(equipos, danios, eventos, Clock.fixed(AHORA, ZoneOffset.UTC));
     }
 
     @Test

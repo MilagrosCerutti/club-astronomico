@@ -13,10 +13,13 @@ import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
 import ar.edu.utn.frc.club.equipamiento.equipo.dto.EquipoDTO;
 import ar.edu.utn.frc.club.equipamiento.equipo.dto.EquipoPedido;
 import ar.edu.utn.frc.club.equipamiento.equipo.dto.HorasRegistradasDTO;
+import ar.edu.utn.frc.club.equipamiento.evento.EventoService;
+import ar.edu.utn.frc.club.equipamiento.evento.MotivoEventoEquipo;
 
 /**
  * Casos de uso de los equipos. Las reglas están en Equipo; acá se busca, se guarda y se traduce a DTO
- * dentro de la transacción (open-in-view desactivado).
+ * dentro de la transacción (open-in-view desactivado). Si el equipo deja de estar operativo, el evento
+ * pendiente se crea en la misma transacción (C.8).
  */
 @Service
 public class EquipoService {
@@ -25,11 +28,14 @@ public class EquipoService {
 
     private final EquipoRepository equipos;
     private final RegistroHorasRepository registrosHoras;
+    private final EventoService eventos;
     private final Clock clock;
 
-    public EquipoService(EquipoRepository equipos, RegistroHorasRepository registrosHoras, Clock clock) {
+    public EquipoService(EquipoRepository equipos, RegistroHorasRepository registrosHoras, EventoService eventos,
+                         Clock clock) {
         this.equipos = equipos;
         this.registrosHoras = registrosHoras;
+        this.eventos = eventos;
         this.clock = clock;
     }
 
@@ -59,7 +65,9 @@ public class EquipoService {
             return HorasRegistradasDTO.desde(yaRegistrado.get().getEquipo());
         }
         Equipo equipo = buscarEquipo(equipoId);
-        equipo.registrarHoras(horas);
+        if (equipo.registrarHoras(horas)) {
+            eventos.registrar(equipo, MotivoEventoEquipo.MANTENIMIENTO);
+        }
         registrosHoras.save(new RegistroHoras(equipo, reservaId, horas, clock.instant()));
         return HorasRegistradasDTO.desde(equipo);
     }
@@ -79,8 +87,12 @@ public class EquipoService {
     @Transactional
     public EquipoDTO modificar(Long id, EquipoPedido pedido) {
         Equipo equipo = buscarEquipo(id);
-        equipo.modificar(pedido.nombre(), pedido.tipo(), pedido.aptitud(), pedido.habilitacionRequerida(),
-                pedido.umbralVientoKmh(), pedido.horasMantenimiento());
+        boolean dejoDeEstarOperativo = equipo.modificar(pedido.nombre(), pedido.tipo(), pedido.aptitud(),
+                pedido.habilitacionRequerida(), pedido.umbralVientoKmh(), pedido.horasMantenimiento());
+        // Decisión 0003: bajar el límite hasta las horas usadas lo pasa a mantenimiento y avisa
+        if (dejoDeEstarOperativo) {
+            eventos.registrar(equipo, MotivoEventoEquipo.MANTENIMIENTO);
+        }
         return EquipoDTO.desde(equipo);
     }
 
@@ -88,6 +100,7 @@ public class EquipoService {
     public EquipoDTO iniciarMantenimiento(Long id) {
         Equipo equipo = buscarEquipo(id);
         equipo.iniciarMantenimiento();
+        eventos.registrar(equipo, MotivoEventoEquipo.MANTENIMIENTO);
         return EquipoDTO.desde(equipo);
     }
 
@@ -101,6 +114,7 @@ public class EquipoService {
     @Transactional
     public EquipoDTO reparar(Long id) {
         Equipo equipo = buscarEquipo(id);
+        // Nunca avisa, aunque quede EN_MANTENIMIENTO: ya no estaba operativo (decisión 0003)
         equipo.reparar();
         return EquipoDTO.desde(equipo);
     }

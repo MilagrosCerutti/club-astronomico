@@ -16,6 +16,7 @@ import ar.edu.utn.frc.club.equipamiento.equipo.EquipoRepository;
 import ar.edu.utn.frc.club.equipamiento.equipo.EquipoService;
 import ar.edu.utn.frc.club.equipamiento.equipo.EstadoEquipo;
 import ar.edu.utn.frc.club.equipamiento.equipo.dto.HorasRegistradasDTO;
+import ar.edu.utn.frc.club.equipamiento.evento.EventoService;
 
 /**
  * Idempotencia por reservaId de las acciones del sistema (Anexo A.3), con los services reales contra
@@ -23,7 +24,7 @@ import ar.edu.utn.frc.club.equipamiento.equipo.dto.HorasRegistradasDTO;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({PostgresDePrueba.class, EquipoService.class, DanioService.class, ClockConfig.class})
+@Import({PostgresDePrueba.class, EquipoService.class, DanioService.class, EventoService.class, ClockConfig.class})
 class IdempotenciaTest {
 
     @Autowired

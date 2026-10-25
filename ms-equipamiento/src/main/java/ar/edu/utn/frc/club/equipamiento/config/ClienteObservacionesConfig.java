@@ -1,0 +1,67 @@
+package ar.edu.utn.frc.club.equipamiento.config;
+
+import java.time.Duration;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.security.oauth2.client.AuthorizedClientServiceOAuth2AuthorizedClientManager;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientProviderBuilder;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.web.client.OAuth2ClientHttpRequestInterceptor;
+import org.springframework.web.client.RestClient;
+
+/**
+ * Cliente HTTP hacia ms-observaciones para el aviso de eventos (proceso C, paso 5). Lo usa solo la tarea
+ * programada, que no tiene pedido HTTP ni usuaria: siempre va con el token de club-servicio (plan 2.2).
+ */
+@Configuration
+@EnableScheduling
+public class ClienteObservacionesConfig {
+
+    static final String REGISTRO = "club-servicio";
+    static final Duration TIMEOUT = Duration.ofSeconds(3);
+
+    /**
+     * Plan 2.2: AuthorizedClientServiceOAuth2AuthorizedClientManager y no DefaultOAuth2AuthorizedClientManager.
+     * El Default guarda el token en la sesión del pedido HTTP actual, y en una tarea programada no hay
+     * pedido: falla. Este lo guarda en un OAuth2AuthorizedClientService (en memoria) y lo reutiliza hasta
+     * que vence; recién ahí pide uno nuevo a Keycloak con client credentials.
+     */
+    @Bean
+    public OAuth2AuthorizedClientManager gestorClientesServicio(ClientRegistrationRepository registros,
+                                                                OAuth2AuthorizedClientService clientesAutorizados) {
+        AuthorizedClientServiceOAuth2AuthorizedClientManager gestor =
+                new AuthorizedClientServiceOAuth2AuthorizedClientManager(registros, clientesAutorizados);
+        gestor.setAuthorizedClientProvider(OAuth2AuthorizedClientProviderBuilder.builder().clientCredentials().build());
+        return gestor;
+    }
+
+    @Bean
+    public RestClient clienteObservaciones(RestClient.Builder builder, OAuth2AuthorizedClientManager gestor,
+                                           @Value("${clientes.observaciones.url}") String url) {
+        return configurar(builder, gestor, url).build();
+    }
+
+    /**
+     * Separado del @Bean para que los tests apliquen la misma configuración y después enganchen su
+     * servidor simulado (MockRestServiceServer reemplaza la fábrica de pedidos, así que va al final).
+     */
+    public static RestClient.Builder configurar(RestClient.Builder builder, OAuth2AuthorizedClientManager gestor,
+                                         String url) {
+        // Timeouts en el cliente (plan 2.1): sin ellos, un ms-observaciones colgado frena la tarea para siempre
+        SimpleClientHttpRequestFactory fabrica = new SimpleClientHttpRequestFactory();
+        fabrica.setConnectTimeout(TIMEOUT);
+        fabrica.setReadTimeout(TIMEOUT);
+
+        // Pide (o reutiliza) el token de club-servicio y lo agrega como "Authorization: Bearer ..."
+        OAuth2ClientHttpRequestInterceptor token = new OAuth2ClientHttpRequestInterceptor(gestor);
+        token.setClientRegistrationIdResolver(pedido -> REGISTRO);
+
+        return builder.baseUrl(url).requestFactory(fabrica).requestInterceptor(token);
+    }
+}

@@ -33,6 +33,28 @@ spring:
         jwt:
           issuer-uri: http://localhost:8180/realms/club
           jwk-set-uri: http://keycloak:8080/realms/club/protocol/openid-connect/certs
+      # Token de servicio para avisar eventos (plan 2.2): client credentials contra club-servicio.
+      # token-uri por la red interna; con token-uri explícito, Spring no llama a Keycloak al arrancar.
+      client:
+        registration:
+          club-servicio:
+            provider: keycloak
+            client-id: club-servicio
+            client-secret: ${CLUB_SERVICIO_CLIENT_SECRET}
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak:
+            token-uri: http://keycloak:8080/realms/club/protocol/openid-connect/token
+
+# Decisión 0003, punto 5
+clientes:
+  observaciones:
+    url: http://ms-observaciones:8083
+
+# Anexo A.7: reintento de los eventos pendientes, cada minuto
+eventos:
+  reintento:
+    cron: "0 */1 * * * *"
 
 management:
   endpoints:

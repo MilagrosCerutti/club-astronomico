@@ -69,6 +69,20 @@ public class EventoPendiente {
         this.intentos = 0;
     }
 
+    /** ms-observaciones respondió 2xx: no se vuelve a mandar (Anexo A.3). */
+    public void marcarEntregado(Instant ahora) {
+        entregado = true;
+        entregadoEn = ahora;
+        intentos++;
+        ultimoError = null;
+    }
+
+    /** No se pudo entregar: sigue pendiente y la tarea lo vuelve a intentar en la próxima vuelta. */
+    public void registrarFallo(String error) {
+        intentos++;
+        ultimoError = error.length() > 1000 ? error.substring(0, 1000) : error;
+    }
+
     public Long getId() {
         return id;
     }

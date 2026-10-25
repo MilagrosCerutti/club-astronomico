@@ -16,7 +16,6 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -25,7 +24,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import ar.edu.utn.frc.club.commons.error.ErroresAutoConfiguration;
 import ar.edu.utn.frc.club.equipamiento.config.SeguridadConfig;
 import ar.edu.utn.frc.club.equipamiento.danio.DanioInternoController;
 import ar.edu.utn.frc.club.equipamiento.danio.DanioService;
@@ -46,7 +44,6 @@ import ar.edu.utn.frc.club.equipamiento.equipo.dto.HorasRegistradasDTO;
  */
 @WebMvcTest({EquipoInternoController.class, DanioInternoController.class})
 @Import(SeguridadConfig.class)
-@ImportAutoConfiguration(ErroresAutoConfiguration.class)
 class EndpointsInternosTest {
 
     private static final EquipoDTO DOBSON_A = new EquipoDTO(3L, "Dobson 200 mm A", TipoEquipo.TELESCOPIO,

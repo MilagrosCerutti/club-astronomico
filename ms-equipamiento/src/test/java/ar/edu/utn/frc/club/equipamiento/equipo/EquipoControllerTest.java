@@ -18,7 +18,6 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -28,7 +27,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import ar.edu.utn.frc.club.commons.error.ConflictoException;
-import ar.edu.utn.frc.club.commons.error.ErroresAutoConfiguration;
 import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
 import ar.edu.utn.frc.club.equipamiento.Tokens;
 import ar.edu.utn.frc.club.equipamiento.config.SeguridadConfig;
@@ -37,11 +35,10 @@ import ar.edu.utn.frc.club.equipamiento.equipo.dto.EquipoPedido;
 
 /**
  * Permisos por rol de la matriz del dominio (sección 9) y formato de las respuestas.
- * @WebMvcTest no carga autoconfiguraciones de terceros: el manejador de commons se importa a mano.
+ * El manejador de errores de commons llega solo, también en @WebMvcTest (commons 1.0.1, decisión 0004).
  */
 @WebMvcTest(EquipoController.class)
 @Import(SeguridadConfig.class)
-@ImportAutoConfiguration(ErroresAutoConfiguration.class)
 class EquipoControllerTest {
 
     private static final EquipoDTO DOBSON_A = new EquipoDTO(3L, "Dobson 200 mm A", TipoEquipo.TELESCOPIO,

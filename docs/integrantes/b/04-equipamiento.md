@@ -41,7 +41,7 @@ Por qué el evento pendiente vive acá y no en ms-observaciones: el que sabe que
 | Decisión | Alternativas | Elegida y por qué |
 |---|---|---|
 | Versión | — | Spring Boot 3.5.16 (decisión 0002), Java 21, `groupId` `ar.edu.utn.frc.club`, `artifactId` `ms-equipamiento`, paquete base `ar.edu.utn.frc.club.equipamiento` (plan 2.1) |
-| Dependencias | Copiar la lista completa del plan 2.1 | Solo las que este servicio usa: `web`, `validation`, `data-jpa`, `oauth2-resource-server`, `oauth2-client` (token de servicio para el aviso, plan 2.1), `actuator` (healthcheck, 2.3), `springdoc-openapi-starter-webmvc-ui` 2.8.17 (Swagger), `postgresql`, `club-commons` 1.0.0. Tests: `spring-boot-starter-test`, `spring-security-test`, Testcontainers PostgreSQL. **No** lleva Resilience4j ni Caffeine: no consume APIs externas, y para el aviso la tarea programada ya es el reintento (4.6) |
+| Dependencias | Copiar la lista completa del plan 2.1 | Solo las que este servicio usa: `web`, `validation`, `data-jpa`, `oauth2-resource-server`, `oauth2-client` (token de servicio para el aviso, plan 2.1), `actuator` (healthcheck, 2.3), `springdoc-openapi-starter-webmvc-ui` 2.8.17 (Swagger), `postgresql`, `club-commons` 1.0.1 (decisión 0004). Tests: `spring-boot-starter-test`, `spring-security-test`, Testcontainers PostgreSQL. **No** lleva Resilience4j ni Caffeine: no consume APIs externas, y para el aviso la tarea programada ya es el reintento (4.6) |
 | Lombok | Usarlo en las entidades (el plan 2.1 lo permite solo ahí) | Sin Lombok. Las entidades no tienen setters: el estado cambia solo por métodos con reglas (4.4), y los getters escritos a mano son pocos. Una herramienta menos que explicar |
 | Empaquetado | — | Con `spring-boot-maven-plugin` (es una aplicación, al revés que commons). Dockerfile de 8.3: copia `target/*.jar` sobre `eclipse-temurin:21-jre` |
 | Paquetes | Por capa (`controller/`, `service/`...) | Por funcionalidad (plan 2.1): `equipo/`, `danio/`, `evento/`, `config/`, cada uno con su `dto/` |
@@ -122,7 +122,7 @@ Código en `ms-equipamiento/src/main/java/ar/edu/utn/frc/club/equipamiento/` (te
 
 | Archivo | Nuevo o modificado | Responsabilidad |
 |---|---|---|
-| `ms-equipamiento/pom.xml`, `mvnw`, `mvnw.cmd`, `.mvn/wrapper/...`, `Dockerfile` | Nuevo | Proyecto Spring Boot 3.5.16 con `club-commons` 1.0.0; tests en UTC; imagen de 8.3 |
+| `ms-equipamiento/pom.xml`, `mvnw`, `mvnw.cmd`, `.mvn/wrapper/...`, `Dockerfile` | Nuevo | Proyecto Spring Boot 3.5.16 con `club-commons` 1.0.1; tests en UTC; imagen de 8.3 |
 | `src/main/resources/application.yml` | Nuevo | Puerto 8082, persistencia de 2.7, resource server y cliente `club-servicio` (2.2), `clientes.observaciones.url`, `eventos.reintento.cron` |
 | `src/main/resources/data.sql` | Nuevo | Los cinco equipos de 2.8 |
 | `EquipamientoApplication` | Nuevo | Arranque |
@@ -293,7 +293,7 @@ cd ms-equipamiento && ./mvnw clean verify    # 119 tests, en cualquier orden; Do
 | `IdempotenciaTest` (5) | Services + PostgreSQL | Horas y daños repetidos con la misma reserva no duplican; 39,5 + 0,5 → EN_MANTENIMIENTO |
 | `EventosPendientesTest` (10) | Services + PostgreSQL | Cada fila de C.8: daño desde cada estado, horas al límite, inicio de mantenimiento, `PUT` (con evento), reparación con horas cumplidas (sin evento), vuelta a OPERATIVO (sin evento) |
 | `EventoEnLaMismaTransaccionTest` (2) | PostgreSQL, sin transacción del test | Si la transacción falla no queda evento, ni daño, ni cambio de estado; `MANDATORY` impide un evento suelto |
-| `EquipoControllerTest` (11), `DanioControllerTest` (5), `EndpointsInternosTest` (13), `PingControllerTest` (2) | `@WebMvcTest` con la seguridad real | Matriz de permisos fila por fila (2xx y 403), 401, 400, 404, 409; JSON de A.3 en modo estricto (contrato del proveedor); `reportadoPor` del token; 201 y 200 del daño interno |
+| `EquipoControllerTest` (11), `DanioControllerTest` (5), `EndpointsInternosTest` (13), `PingControllerTest` (2) | `@WebMvcTest` con la seguridad real y el manejador de commons, que llega solo desde 1.0.1 | Matriz de permisos fila por fila (2xx y 403), 401, 400, 404, 409; JSON de A.3 en modo estricto (contrato del proveedor); `reportadoPor` del token; 201 y 200 del daño interno |
 | `ConcurrenciaAdviceTest` (3) | MockMvc | Versión → 409, unicidad → 409, otra violación → 500 con ProblemDetail |
 | `ObservacionesClientTest` (3) | `MockRestServiceServer` | JSON de A.3, `Authorization: Bearer`, token pedido para `club-servicio`, 503 como excepción |
 | `ReintentoEventosTareaTest` (5) | Mockito + cliente real | 2xx entrega; 5xx deja pendiente; uno que falla no frena a los demás; **ms-observaciones detenido** (puerto cerrado): pendiente con intentos y entregado al volver |
@@ -334,7 +334,7 @@ cd ms-equipamiento && ./mvnw clean verify    # 119 tests, en cualquier orden; Do
 | B (reasignación, en ms-observaciones) | El aviso de equipo no operativo, hasta un minuto después del cambio |
 | Socios, instructores y comisión por el Gateway | `/api/equipos/**` |
 
-**Usa:** `club-commons` 1.0.0 (excepciones, `Problemas`, manejador); el realm y el cliente `club-servicio` de A; el endpoint de eventos de ms-observaciones (B); la ruta `/api/equipos/**` del Gateway (C).
+**Usa:** `club-commons` 1.0.1 (excepciones, `Problemas`, manejador); el realm y el cliente `club-servicio` de A; el endpoint de eventos de ms-observaciones (B); la ruta `/api/equipos/**` del Gateway (C).
 
 **Para B en `EquipamientoClient`:** traducir el 409 `MODIFICACION_CONCURRENTE` a una excepción que Resilience4j reintente (decisión 0003, punto 7).
 
@@ -358,7 +358,7 @@ Con la sección 12 del dominio v4:
 - **Conversor de roles temporal.** `config/RolesRealmConverter` existe solo porque `club-commons/seguridad/` (A) todavía no está publicado. Cuando A lo publique: subir la versión de commons en el `pom.xml`, usar su conversor en `SeguridadConfig` (una línea) y borrar `RolesRealmConverter` y su test (decisión 0003, punto 6).
 - **401 y 403 del filtro sin ProblemDetail**, por el mismo motivo: llegan con el `AuthenticationEntryPoint` y el `AccessDeniedHandler` de A.
 - **Valores de los enums fijados en la base.** Hibernate crea las columnas de enum (`tipo`, `aptitud`, `habilitacion_requerida`, `estado`) con un `check` que enumera los valores, y `ddl-auto: update` no lo modifica. Si algún día se agrega un valor a un enum, hay que recrear la base con `docker compose down -v`. No se espera que pase: los valores son contrato (A.2).
-- **Autoconfiguración de errores en `@WebMvcTest` (commons 1.0.1, tarea aparte después de este MR).** `@WebMvcTest` solo carga una lista fija de autoconfiguraciones y `ErroresAutoConfiguration` no está en ella, así que sin nada más los 400, 403 y 404 de los tests salen con el formato de Spring y no con el de A.4. Mientras tanto, cada test de controller la importa a mano con `@ImportAutoConfiguration(ErroresAutoConfiguration.class)`. En 1.0.1, commons la registra también en `META-INF/spring/org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureWebMvc.imports` y los tests de las cuatro integrantes dejan de necesitar el import.
+- **Resuelto: autoconfiguración de errores en `@WebMvcTest`.** Con commons 1.0.0, `@WebMvcTest` no cargaba `ErroresAutoConfiguration` y cada test de controller la importaba a mano. Desde commons 1.0.1 (decisión 0004) llega sola: el pom usa 1.0.1, se sacaron los `@ImportAutoConfiguration` de `EquipoControllerTest`, `DanioControllerTest` y `EndpointsInternosTest`, y los 119 tests siguen pasando.
 - **La misma `reservaId` en dos equipos distintos.** Las horas y los daños internos son idempotentes por `reservaId` sin mirar el equipo de la ruta: si una reserva ya registrada llegara con otro equipo, la respuesta devuelve el estado del equipo donde se registró primero, sin error. No debería pasar (una reserva usa un solo equipo y se cierra una vez), así que no se inventó un código para ese caso.
 - **Pendiente para el Hito 2 (etapa 7 del plan 8.2): el aviso de punta a punta.** Con tests quedó probado el cliente (JSON de A.3, cabecera `Authorization`, token pedido para `club-servicio`), la tarea (2xx marca entregado; 5xx o ms-observaciones caído lo deja pendiente con el intento y el error; al volver se entrega) y que la aplicación arranca con el `AuthorizedClientServiceOAuth2AuthorizedClientManager`. Lo que **no** se pudo probar todavía, porque depende de piezas que no existen:
   - **El token real de Keycloak.** Necesita el realm de A (`infra/keycloak/realm-club.json`) con el cliente `club-servicio`, su service account con el rol SERVICIO y el secreto `club-servicio-dev-secret` (decisión 0001). En los tests el gestor de tokens es simulado.

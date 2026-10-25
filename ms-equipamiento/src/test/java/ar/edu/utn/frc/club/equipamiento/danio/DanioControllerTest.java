@@ -18,7 +18,6 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -27,7 +26,6 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import ar.edu.utn.frc.club.commons.error.ErroresAutoConfiguration;
 import ar.edu.utn.frc.club.equipamiento.Tokens;
 import ar.edu.utn.frc.club.equipamiento.config.SeguridadConfig;
 import ar.edu.utn.frc.club.equipamiento.danio.dto.DanioRegistradoDTO;
@@ -36,7 +34,6 @@ import ar.edu.utn.frc.club.equipamiento.equipo.EstadoEquipo;
 
 @WebMvcTest(DanioController.class)
 @Import(SeguridadConfig.class)
-@ImportAutoConfiguration(ErroresAutoConfiguration.class)
 class DanioControllerTest {
 
     @Autowired

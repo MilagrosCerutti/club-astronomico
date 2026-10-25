@@ -153,7 +153,8 @@ public class Equipo {
     private void exigirEstado(EstadoEquipo esperado, String accion) {
         if (estado != esperado) {
             throw new ConflictoException("TRANSICION_INVALIDA",
-                    "No se puede " + accion + " del equipo " + id + ": está " + estado + " y tiene que estar " + esperado);
+                    "Equipo " + id + ": no se puede " + accion + " porque está " + estado
+                            + " (tiene que estar " + esperado + ")");
         }
     }
 

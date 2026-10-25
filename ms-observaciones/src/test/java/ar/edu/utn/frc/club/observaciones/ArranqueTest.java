@@ -11,9 +11,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 import org.springframework.test.web.servlet.MockMvc;
+
+import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
+import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandos;
+import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
 
 /** La aplicación completa arranca contra PostgreSQL, como en el compose, con los cuatro archivos importados. */
 @SpringBootTest
@@ -29,6 +34,9 @@ class ArranqueTest {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private ApplicationContext contexto;
 
     /** Plan 2.6: reservas.yml llega por spring.config.import (los otros tres, vacíos, no rompen el arranque). */
     @Test
@@ -74,5 +82,13 @@ class ArranqueTest {
     @Test
     void pingSinTokenEs401() throws Exception {
         mvc.perform(get("/api/reservas/ping")).andExpect(status().isUnauthorized());
+    }
+
+    /** Plan 2.5: los fakes solo existen con el perfil fake (PerfilFakeTest prueba el otro lado). */
+    @Test
+    void sinPerfilFakeNoHayNingunFake() {
+        assertThat(contexto.getBeansOfType(EvaluadorFactibilidad.class)).isEmpty();
+        assertThat(contexto.getBeansOfType(ReservaConsultas.class)).isEmpty();
+        assertThat(contexto.getBeansOfType(ReservaComandos.class)).isEmpty();
     }
 }

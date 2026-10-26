@@ -1,0 +1,49 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # El issuer del token usa la URL pública; las claves se consultan por la red de Docker.
+          issuer-uri: http://localhost:8180/realms/club
+          jwk-set-uri: http://keycloak:8080/realms/club/protocol/openid-connect/certs
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: socios
+              uri: ${GATEWAY_SOCIOS_URL:http://ms-socios:8081}
+              predicates:
+                - Path=/api/socios/**
+            - id: habilitaciones
+              uri: ${GATEWAY_SOCIOS_URL:http://ms-socios:8081}
+              predicates:
+                - Path=/api/habilitaciones/**
+            - id: equipos
+              uri: ${GATEWAY_EQUIPAMIENTO_URL:http://ms-equipamiento:8082}
+              predicates:
+                - Path=/api/equipos/**
+            - id: reservas
+              uri: ${GATEWAY_OBSERVACIONES_URL:http://ms-observaciones:8083}
+              predicates:
+                - Path=/api/reservas/**
+            - id: catalogo
+              uri: ${GATEWAY_OBSERVACIONES_URL:http://ms-observaciones:8083}
+              predicates:
+                - Path=/api/catalogo/**
+            - id: noches
+              uri: ${GATEWAY_OBSERVACIONES_URL:http://ms-observaciones:8083}
+              predicates:
+                - Path=/api/noches/**
+          # No hay ruta para /internal/**: esos endpoints solo se usan entre servicios.
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

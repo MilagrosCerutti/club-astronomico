@@ -130,7 +130,7 @@ Código en `ms-equipamiento/src/main/java/ar/edu/utn/frc/club/equipamiento/` (te
 | `config/RolesRealmConverter` | Nuevo (temporal) | `realm_access.roles` → `ROLE_*` hasta que exista el de A |
 | `config/ClockConfig` | Nuevo | Bean `Clock` en UTC |
 | `config/ConcurrenciaAdvice` | Nuevo | 409 `MODIFICACION_CONCURRENTE` para `@Version` y para la `reservaId` repetida |
-| `config/ClienteObservacionesConfig` | Nuevo | Gestor de tokens, `RestClient` con timeouts e interceptor OAuth2, `@EnableScheduling` |
+| `config/ClienteObservacionesConfig` | Nuevo | Gestor de tokens (con el pedido del token limitado a 3 s, decisión 0003, punto 9), `RestClient` con timeouts e interceptor OAuth2, `@EnableScheduling` |
 | `config/SwaggerConfig` | Nuevo | Título, esquema `bearer` JWT y los roles de cada endpoint en Swagger (etapa 11) |
 | `equipo/Equipo`, `TipoEquipo`, `Aptitud`, `EstadoEquipo`, `TipoHabilitacion` | Nuevo | Entidad con R6, R7 y C.8; enums de A.2 |
 | `equipo/RegistroHoras` | Nuevo | Idempotencia de las horas por `reservaId` (decisión 0003) |
@@ -146,7 +146,7 @@ Código en `ms-equipamiento/src/main/java/ar/edu/utn/frc/club/equipamiento/` (te
 | `docs/integrantes/b/02-compose-postgres.md` | Modificado | Fila del healthcheck corregida |
 | `docs/decisiones/0003-equipamiento.md` | Nuevo | Decisiones que el plan no define |
 | `docs/contratos/equipamiento.md`, `docs/contratos/eventos.md` | Nuevo | Copias de A.3 (plan 2.4) |
-| Tests: 21 clases, 129 tests | Nuevo | Sección 13 |
+| Tests: 22 clases, 131 tests | Nuevo | Sección 13 |
 
 ## 6. Explicación del código
 
@@ -160,7 +160,7 @@ Código en `ms-equipamiento/src/main/java/ar/edu/utn/frc/club/equipamiento/` (te
 
 **`ReintentoEventosTarea`.** `@Scheduled` con `eventos.reintento.cron`. Por cada evento pendiente: llama a `ObservacionesClient.avisar`, marca entregado o registra el fallo, y guarda. Quién la llama: el planificador de Spring, cada minuto.
 
-**`ClienteObservacionesConfig`.** Arma el `AuthorizedClientServiceOAuth2AuthorizedClientManager` (sección 8) y el `RestClient` con la URL base, timeouts de 3 s y el `OAuth2ClientHttpRequestInterceptor` que agrega el token de `club-servicio`. El método `configurar` está separado del `@Bean` para que los tests usen la misma configuración con un servidor simulado.
+**`ClienteObservacionesConfig`.** Arma el `AuthorizedClientServiceOAuth2AuthorizedClientManager` (sección 8) y el `RestClient` con la URL base, timeouts de 3 s y el `OAuth2ClientHttpRequestInterceptor` que agrega el token de `club-servicio`. El método `configurar` está separado del `@Bean` para que los tests usen la misma configuración con un servidor simulado. `pedidoDeToken()` es el cliente con el que el gestor pide el token a Keycloak: un `RestClientClientCredentialsTokenResponseClient` con la misma fábrica de 3 s (`fabricaConTimeouts()`) y los conversores y el manejador de errores que arma Spring Security por defecto. Sin él, Spring Security pediría el token con un `RestTemplate` propio sin timeouts (decisión 0003, punto 9).
 
 **`ConcurrenciaAdvice`.** `@RestControllerAdvice` con la mayor prioridad, para ganarle al de commons. Traduce el conflicto de versión y la violación de unicidad (`SQLState 23505`) a 409 `MODIFICACION_CONCURRENTE` con `ConflictoException` y `Problemas.desde`. Cualquier otra violación de integridad la responde como el 500 de commons: volver a lanzarla no sirve, porque Spring no le da otra oportunidad al manejador de commons.
 
@@ -230,7 +230,7 @@ sequenceDiagram
 | Con | Qué se pide | Token | Si falla |
 |---|---|---|---|
 | ms-observaciones → ms-equipamiento | `GET /internal/equipos/{id}`, `GET /internal/equipos?...` | De la usuaria o de servicio | Lo decide ms-observaciones (503 al reservar; último estado conocido en la reevaluación) |
-| ms-observaciones → ms-equipamiento | `POST /internal/equipos/{id}/horas` y `/danios` en un cierre | Servicio | 409 `MODIFICACION_CONCURRENTE` se reintenta (pendiente en `EquipamientoClient`, decisión 0003); cualquier otra falla → 503 del cierre y la reserva queda como estaba (C.3). Reintentar es seguro: idempotente por `reservaId` |
+| ms-observaciones → ms-equipamiento | `POST /internal/equipos/{id}/horas` y `/danios` en un cierre | Servicio | 409 `MODIFICACION_CONCURRENTE` se reintenta (`EquipamientoClient`, decisión 0006, punto 4); cualquier otra falla → 503 del cierre y la reserva queda como estaba (C.3). Reintentar es seguro: idempotente por `reservaId` |
 | ms-equipamiento → Keycloak | Token de `club-servicio` por client credentials (`http://keycloak:8080/.../token`) | `client-id` + `client-secret` | El evento sigue pendiente (`OAuth2AuthorizationException` cuenta como fallo) |
 | ms-equipamiento → ms-observaciones | `POST /internal/eventos/equipos-no-operativos` | Servicio | El evento sigue pendiente; se reintenta cada minuto, sin límite (dominio, sección 8) |
 | ms-equipamiento → Keycloak | Claves públicas (`jwk-set-uri`) para validar cada JWT | — | Sin claves no valida tokens: 401 |
@@ -291,7 +291,7 @@ Todos con el ProblemDetail de commons (decisión 0002).
 ## 13. Pruebas
 
 ```bash
-cd ms-equipamiento && ./mvnw clean verify    # 129 tests, en cualquier orden; Docker tiene que estar corriendo (Testcontainers)
+cd ms-equipamiento && ./mvnw clean verify    # 131 tests, en cualquier orden; Docker tiene que estar corriendo (Testcontainers)
 ```
 
 | Test | Tipo | Qué prueba |
@@ -307,6 +307,7 @@ cd ms-equipamiento && ./mvnw clean verify    # 129 tests, en cualquier orden; Do
 | `EquipoControllerTest` (11), `DanioControllerTest` (5), `EndpointsInternosTest` (13), `PingControllerTest` (2) | `@WebMvcTest` con la seguridad real y el manejador de commons, que llega solo desde 1.0.1 | Matriz de permisos fila por fila (2xx y 403), 401, 400, 404, 409; JSON de A.3 en modo estricto (contrato del proveedor); `reportadoPor` del token; 201 y 200 del daño interno |
 | `ConcurrenciaAdviceTest` (3) | MockMvc | Versión → 409, unicidad → 409, otra violación → 500 con ProblemDetail |
 | `ObservacionesClientTest` (3) | `MockRestServiceServer` | JSON de A.3, `Authorization: Bearer`, token pedido para `club-servicio`, 503 como excepción |
+| `PedidoDeTokenTest` (2) | Servidor HTTP real que hace de Keycloak | Con el gestor real de `ClienteObservacionesConfig`: si Keycloak no contesta, el pedido del token falla a los 3 s (`OAuth2AuthorizationException`, causa `SocketTimeoutException`); si contesta, el token se lee bien y el pedido lleva `grant_type=client_credentials`. Comprobado que detecta el problema: con la versión anterior de la configuración, espera 10 s y falla |
 | `ReintentoEventosTareaTest` (5) | Mockito + cliente real | 2xx entrega; 5xx deja pendiente; uno que falla no frena a los demás; **ms-observaciones detenido** (puerto cerrado): pendiente con intentos y entregado al volver |
 | `RolesRealmConverterTest` (4) | Unitario | Roles con prefijo, `sub` como nombre, sin roles |
 | `ArranqueTest` (5) | `@SpringBootTest` + PostgreSQL | Arranca con el `application.yml` real; health y Swagger públicos; ping sin token 401; gestor de tokens y registro `club-servicio` |
@@ -351,7 +352,7 @@ cd ms-equipamiento && ./mvnw clean verify    # 129 tests, en cualquier orden; Do
 
 **Usa:** `club-commons` 1.0.1 (excepciones, `Problemas`, manejador); el realm y el cliente `club-servicio` de A; el endpoint de eventos de ms-observaciones (B); la ruta `/api/equipos/**` del Gateway (C).
 
-**Para B en `EquipamientoClient`:** traducir el 409 `MODIFICACION_CONCURRENTE` a una excepción que Resilience4j reintente (decisión 0003, punto 7).
+**Para B en `EquipamientoClient`:** traducir el 409 `MODIFICACION_CONCURRENTE` a una excepción que Resilience4j reintente (decisión 0003, punto 7). Hecho: documento 05 y decisión 0006, punto 4.
 
 **Para las demás, `SwaggerConfig` se puede copiar** en ms-socios y ms-observaciones (A, D) cambiando solo el título y la descripción del bean `OpenAPI`. El esquema `bearer` JWT y el customizer de roles no dependen de ms-equipamiento: leen el `@PreAuthorize` de cualquier controller. Un cuidado al copiarlo: la traducción de roles solo **resume** las expresiones que son enteramente `hasRole(...)` o `hasAnyRole(...)` ("Roles: X, Y"). Las compuestas, como las de propiedad (por ejemplo, `hasRole('SOCIO') and #id == authentication.name`), se muestran **completas**, con "Permiso: ", para no esconder la condición (sección 6). No hay que "mejorar" la traducción para que las resuma: el permiso real incluye la condición.
 
@@ -381,7 +382,8 @@ Con la sección 12 del dominio v4:
   - **El token real de Keycloak.** Necesita el realm de A (`infra/keycloak/realm-club.json`) con el cliente `club-servicio`, su service account con el rol SERVICIO y el secreto `club-servicio-dev-secret` (decisión 0001). En los tests el gestor de tokens es simulado.
   - **La entrega real a ms-observaciones.** Necesita `POST /internal/eventos/equipos-no-operativos`, que es de B en ms-observaciones (`cierre/` y `reasignacion/`, otra tarea; A.3: "dueña B de los dos lados"), no de D.
   - **El recorrido de la etapa 7:** daño en un cierre → evento → reserva futura reasignada; con ms-observaciones detenido el evento queda pendiente y se entrega al volver. Se prueba con `docker compose` cuando estén las dos piezas.
+- **Resuelto: el pedido del token no tenía timeout.** Spring Security 6.5 pide el token de `club-servicio` con su propio cliente (`DefaultClientCredentialsTokenResponseClient`, con un `RestTemplate` sin timeouts), que no usaba la fábrica de 3 s del `RestClient`. Un Keycloak que aceptara la conexión pero no contestara dejaba la tarea de eventos esperando para siempre, y con ella el hilo de las tareas programadas. Ahora `ClienteObservacionesConfig.pedidoDeToken()` usa la misma fábrica de 3 s (decisión 0003, punto 9; lo prueba `PedidoDeTokenTest`). Peor caso de una vuelta por evento: hasta 6 s para el token, solo cuando no está guardado (se reutiliza hasta 60 s antes de vencer), más 6 s para el aviso, o sea 12 s. Con ms-observaciones o Keycloak detenidos falla enseguida. Lo encontré revisando la misma configuración en ms-observaciones (documento 05, sección 17).
 - **Sin límite de intentos.** Un evento que ms-observaciones rechaza siempre (por ejemplo, un 4xx por un error de contrato) se reintenta cada minuto para siempre y deja un `warn` en el log en cada vuelta. No se descarta para no perder un aviso; si pasa, se ve en el log y en `ultimo_error`.
-- **Reintento del 409 `MODIFICACION_CONCURRENTE` en el cliente.** ms-equipamiento ya responde el 409 reintentable, pero con A.7 tal como está Resilience4j no reintenta los 4xx. Se resuelve en `EquipamientoClient` (B, ms-observaciones), como dice la decisión 0003, punto 7. Hasta entonces, quien cierra la sesión repite el cierre a mano, y es seguro por la idempotencia.
+- **Resuelto: reintento del 409 `MODIFICACION_CONCURRENTE` en el cliente.** `EquipamientoClient` de ms-observaciones lo convierte en `ModificacionConcurrenteException`, que Resilience4j reintenta con los valores de A.7 mientras los demás 4xx siguen sin reintentarse; si se agotan los intentos, el cierre recibe 503 (documento 05; decisión 0006, punto 4).
 - **Errores no documentados en Swagger.** Las operaciones muestran sus respuestas correctas (200 o 201) pero no los errores que pueden dar (400, 401, 403, 404, 409). La etapa 11 no lo exige; documentarlo es agregar `@ApiResponse` por cada error posible en las 14 operaciones. Mientras tanto, los errores están en la sección 11 y en `docs/contratos/equipamiento.md`.
 - **Versión fija en el título de Swagger.** `SwaggerConfig` dice "1.0.0" escrito a mano; si cambia la versión del `pom.xml`, hay que cambiarlo también.

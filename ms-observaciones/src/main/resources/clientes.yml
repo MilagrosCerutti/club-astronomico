@@ -1,5 +1,61 @@
-# Dueña: B (clientes HTTP y token de servicio).
-# Lo creó D en el esqueleto de ms-observaciones, vacío, para que application.yml lo pueda importar
-# (decisión 0005, punto 1). B lo completa con sus parámetros del Anexo A.7: las instancias socios y
-# equipamiento de Resilience4j y lo que necesite su ClientesHttpConfig (por ejemplo, el registro del
-# cliente club-servicio).
+# Dueña: B (clientes HTTP y token de servicio). Lo importa application.yml (plan 2.6).
+# Lo usan SociosClient (A) y EquipamientoClient (B) a través de ClientesHttpConfig.
+
+spring:
+  security:
+    oauth2:
+      # Token de servicio (plan 2.2): client credentials contra club-servicio, para las acciones del
+      # sistema y las tareas programadas. token-uri por la red interna; con token-uri explícito, Spring
+      # no llama a Keycloak al arrancar. Igual que en ms-equipamiento (decisión 0005, punto 9).
+      client:
+        registration:
+          club-servicio:
+            provider: keycloak
+            client-id: club-servicio
+            client-secret: ${CLUB_SERVICIO_CLIENT_SECRET}
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak:
+            token-uri: http://keycloak:8080/realms/club/protocol/openid-connect/token
+
+# URL base de cada servicio interno (puertos del plan 2.3; claves de la decisión 0006)
+clientes:
+  socios:
+    url: http://ms-socios:8081
+  equipamiento:
+    url: http://ms-equipamiento:8082
+
+# Anexo A.7: los mismos valores para las dos instancias. Configuración con nombre (clientes) y no
+# "default", para no cambiarles nada a las instancias de C en factibilidad.yml.
+resilience4j:
+  retry:
+    configs:
+      clientes:
+        max-attempts: 4                      # la primera llamada más 3 reintentos
+        wait-duration: 500ms                 # esperas de 0,5 s, 1 s y 2 s
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        ignore-exceptions:
+          # 4xx: el otro servicio respondió; la segunda vez daría lo mismo (A.7)
+          - org.springframework.web.client.HttpClientErrorException
+          # Circuito abierto: reintentar solo sumaría espera para el mismo rechazo (decisión 0006)
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+    instances:
+      socios:
+        base-config: clientes
+      equipamiento:
+        base-config: clientes
+  circuitbreaker:
+    configs:
+      clientes:
+        sliding-window-size: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        ignore-exceptions:
+          # Un 4xx es una respuesta, no una caída: no cuenta para abrir el circuito (decisión 0006)
+          - org.springframework.web.client.HttpClientErrorException
+    instances:
+      socios:
+        base-config: clientes
+      equipamiento:
+        base-config: clientes

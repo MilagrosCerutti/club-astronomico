@@ -1,5 +1,5 @@
 # 05 · ms-observaciones: clientes HTTP y EquipamientoClient
-Autora: Milagros Cerutti (B) · MR: pendiente · Estado: en diseño (secciones 1 a 4) · Decisiones: `docs/decisiones/0003-equipamiento.md` (punto 7), `docs/decisiones/0006-clientes-http-observaciones.md` (se propone con esta tarea)
+Autora: Milagros Cerutti (B) · MR: pendiente (revisoras: A por `SociosClient`, D por `ArranqueTest`) · Estado: implementado y probado (sin integrar: falta el realm de A para el token real) · Decisiones: `docs/decisiones/0003-equipamiento.md` (punto 7), `docs/decisiones/0006-clientes-http-observaciones.md`
 
 ## 1. Objetivo funcional
 
@@ -50,7 +50,7 @@ En el grafo del plan 1, `EquipamientoClient` es la flecha `EQ` a la que apuntan 
 | Interfaces y tipos de B en el esqueleto contra A.6 | Coinciden: `EquipamientoClient` con las cuatro firmas exactas; `Equipo` con los nueve campos de `EquipoDTO` (A.3) y `habilitacionRequerida` como `TipoHabilitacion` de `cliente/socios`; `TipoEquipo`, `Aptitud` y `EstadoEquipo` con los valores de A.2. También coinciden `SociosClient`, `Elegibilidad`, `ReasignacionService` y `CierreService`. `Reserva` todavía es provisoria (decisión 0005, punto 5): no afecta a esta tarea |
 | `clientes.yml` | Existe, solo con un comentario (decisión 0005, punto 1) y ya importado por el `application.yml` |
 | Registro de `club-servicio` | No está: la decisión 0005, punto 9, lo deja en `clientes.yml`, para B. El compose ya le pasa `CLUB_SERVICIO_CLIENT_SECRET` a ms-observaciones |
-| **Choque con tests de D** | `ArranqueTest.sinPerfilFakeNoHayNingunFake` exige que, **sin** el perfil `fake`, no exista ningún `EquipamientoClient`. En cuanto exista el real con `@Profile("!fake")`, esa línea falla. Y si borro `FakeEquipamientoClient`, como dice la decisión 0005 ("Consecuencias", B), `PerfilFakeTest` deja de compilar porque lo importa. Los dos son archivos de D: no los modifico (pregunta 1, al final) |
+| **Choque con tests de D** | `ArranqueTest.sinPerfilFakeNoHayNingunFake` exige que, **sin** el perfil `fake`, no exista ningún `EquipamientoClient`. En cuanto exista el real con `@Profile("!fake")`, esa línea falla. Y si borro `FakeEquipamientoClient`, como dice la decisión 0005 ("Consecuencias", B), `PerfilFakeTest` deja de compilar porque lo importa. **Resuelto** (decisión 0006, puntos 7 y 8): el fake se mantiene hasta la Fase 3 y cambio una sola línea de `ArranqueTest`, con autorización mía y D como revisora del MR (sección 5) |
 
 ### 4.2 Cliente HTTP y timeouts
 
@@ -58,6 +58,7 @@ En el grafo del plan 1, `EquipamientoClient` es la flecha `EQ` a la que apuntan 
 |---|---|---|
 | Cliente | `RestTemplate`, `WebClient`, OpenFeign | `RestClient` (plan 2.1). Es el cliente síncrono moderno de Spring 6, y la llamada se hace en el mismo hilo del pedido: así el contexto de seguridad (el token de la usuaria) está disponible sin hacer nada |
 | Timeouts | `TimeLimiter` de Resilience4j | En la fábrica de pedidos (`SimpleClientHttpRequestFactory`): conexión 3 s y lectura 3 s (plan 2.1 y A.7). `TimeLimiter` sirve para llamadas asíncronas; en una síncrona, el hilo seguiría bloqueado aunque el límite venza. Es la misma fábrica que usa `ObservacionesClient` en ms-equipamiento |
+| Timeouts del pedido del token | El cliente por defecto de Spring Security | La misma fábrica de 3 s (decisión 0006, punto 9). Spring Security 6.5 pide el token de `club-servicio` con su propio cliente (`DefaultClientCredentialsTokenResponseClient`, un `RestTemplate` sin timeouts), que no pasa por la fábrica del `RestClient`. Se reemplaza por un `RestClientClientCredentialsTokenResponseClient` con un `RestClient` que usa la fábrica de 3 s y los mismos conversores y manejador de errores que arma Spring Security. Así toda salida de red del cliente tiene tope |
 | Un `RestClient` por servicio | Uno solo con la URL completa en cada llamada | Dos beans, `clienteSocios` y `clienteEquipamiento`, cada uno con su URL base, los timeouts y el interceptor de token. Quien lo usa escribe solo la ruta (`/internal/equipos/{id}`). A inyecta `RestClient clienteSocios` (el nombre del parámetro elige el bean, igual que en ms-equipamiento) |
 | URLs base | Escritas en el código | Claves nuevas, con el patrón de `clientes.observaciones.url` (decisión 0003, punto 5): `clientes.socios.url: http://ms-socios:8081` y `clientes.equipamiento.url: http://ms-equipamiento:8082` (puertos de 2.3). A.7 no las define: van en la decisión 0006. Se leen con `@Value`, como en ms-equipamiento: son dos textos sueltos, no un grupo de parámetros |
 | Configuración reutilizable en los tests | Repetirla en cada test | Un método estático `configurar(builder, ...)`, como en ms-equipamiento: el test aplica exactamente la misma configuración y después engancha su servidor simulado |
@@ -89,6 +90,7 @@ Revisé que el reenvío no produzca un 403 inesperado: la consulta de elegibilid
 | **El 409 `MODIFICACION_CONCURRENTE`** (pendiente de la decisión 0003, punto 7) | a) Sacar `HttpClientErrorException` de `ignore-exceptions` y reintentar todos los 4xx; b) `retry-exceptions` con una condición sobre el cuerpo | El cliente reconoce el 409 cuyo ProblemDetail trae `codigo: MODIFICACION_CONCURRENTE` y lo convierte en una excepción propia, `ModificacionConcurrenteException`, que **no** hereda de `HttpClientErrorException`. Como no está en `ignore-exceptions`, Resilience4j la reintenta con los valores de A.7, y los demás 4xx (incluido cualquier otro 409) siguen sin reintentarse. Es seguro: horas y daño son idempotentes por `reservaId`, y el reintento vuelve a leer el equipo. No cambia ningún contrato |
 | 4xx en el circuit breaker | Contarlos como fallas (valor por defecto) | `ignore-exceptions` también en el circuito, con `HttpClientErrorException` y `ModificacionConcurrenteException`. Un 404 o un 409 significan que ms-equipamiento **respondió**; si contaran como fallas, cinco socias pidiendo un equipo inexistente abrirían el circuito y dejarían a todas sin servicio 30 s. Leo así el "`ignore-exceptions` con los errores 4xx" de A.7 (pregunta 3) |
 | Circuito abierto | Reintentarlo como cualquier falla | `CallNotPermittedException` en el `ignore-exceptions` del retry: con el circuito abierto, reintentar solo suma 3,5 s de espera para recibir el mismo rechazo. A.7 no lo dice; va en la decisión 0006 (pregunta 3) |
+| Mínimo de llamadas del circuito | Agregar `minimum-number-of-calls: 10` | No se configura: A.7 no lo nombra. Su valor por defecto es 100, pero con una ventana por cantidad de llamadas Resilience4j lo limita al tamaño de la ventana, así que el circuito decide a partir de 10 llamadas. Lo descubrí porque un primer test que esperaba 10 en la configuración falló; lo reemplacé por uno de comportamiento en el borde (9 fallas no lo abren; 5 éxitos y 5 fallas sí) |
 | Orden | — | El de Resilience4j por defecto: el reintento envuelve al circuito. Cada intento cuenta en el circuito, y cuando se abre, el reintento corta enseguida (fila anterior) |
 
 ### 4.5 `EquipamientoClient` real
@@ -104,29 +106,277 @@ Revisé que el reenvío no produzca un 403 inesperado: la consulta de elegibilid
 | Timeout, conexión rechazada, 5xx, circuito abierto, falla del token | — | `ServicioNoDisponibleException` (503 `SERVICIO_NO_DISPONIBLE`, A.6), con la causa original para el log |
 | 409 `MODIFICACION_CONCURRENTE` después de los 4 intentos | Devolver 409 a la usuaria | `ServicioNoDisponibleException` (503). Para quien cierra la sesión, el resultado es el mismo que una caída: la reserva queda como estaba y el cierre se puede reintentar (dominio §8, última fila). Un 409 le diría que su pedido choca con algo suyo, y no es así (pregunta 4) |
 | Otros 4xx (400, 401, 403, otro 409) | a) 503; b) dejarlos pasar | **b)** Sin traducir: el manejador de commons responde 500 `ERROR_INTERNO` y la causa queda en el log. Indican un error nuestro (un cuerpo mal armado, un token sin el rol SERVICIO), no un servicio caído: un 503 diría "probá más tarde" cuando reintentar no lo arregla (pregunta 4) |
-| Fake | Borrarlo en este MR, como dice la decisión 0005 | Depende de la pregunta 1 |
+| Fake | Borrarlo en este MR, como dice la decisión 0005 | **Se mantiene hasta la Fase 3** (decisión 0006, punto 7). Con `@Profile("fake")` y la real con `@Profile("!fake")` nunca hay dos beans, y D y A siguen trabajando con el perfil `fake` sin levantar ms-equipamiento. Se borra con su test en la integración |
 
-### 4.6 Pruebas previstas (detalle en la sección 13 al terminar)
-
-- **Interceptor:** `GET` con persona autenticada → su token; `GET` sin persona → token de servicio; `POST` con y sin persona → token de servicio; el token de servicio se pide siempre con el mismo dueño, sea quien sea la persona.
-- **Timeouts reales:** un servidor local que tarda 5 s; la llamada falla antes de los 4 s (con `MockRestServiceServer` no se puede probar un timeout de verdad).
-- **`clientes.yml`:** las instancias `socios` y `equipamiento` cargadas tienen los valores de A.7 y el registro `club-servicio` existe con `client_credentials`.
-- **`EquipamientoClient`** con `MockRestServiceServer` y Resilience4j activo (esperas acortadas solo en ese test): 200 de cada método con el JSON de A.3; 404 → `EQUIPO_NO_ENCONTRADO` en un solo intento; timeout y 5xx → 4 intentos y 503; 409 `MODIFICACION_CONCURRENTE` seguido de 200 → éxito; 409 `MODIFICACION_CONCURRENTE` cuatro veces → 503; otro 409 o un 400 → un solo intento; circuito abierto → 503 sin llamar a ms-equipamiento; parámetros `null` de la búsqueda no viajan.
 
 ### Consecuencias
 
 - **Para A:** su `SociosClient` real inyecta `RestClient clienteSocios`, lleva `@Retry(name = "socios")` y `@CircuitBreaker(name = "socios")` y no maneja tokens: la consulta de elegibilidad es `GET` (token de la persona o de servicio) y la inasistencia es `POST` (siempre de servicio). Puede copiar el par `EquipamientoHttp` + `EquipamientoClientImpl`. No toca `ClientesHttpConfig` ni `clientes.yml`.
-- **Para D:** no cambia nada en su código; `obtenerEquipo` ya lanza las mismas excepciones que el fake. Sí hay que ajustar `ArranqueTest` (pregunta 1).
-- **Peor caso de espera:** con A.7, una llamada que siempre vence tarda hasta 4 × 6 s de timeouts más 3,5 s de esperas ≈ 27 s antes del 503. Con el contenedor detenido la conexión se rechaza enseguida y son ≈ 3,5 s. Lo dejo como riesgo en la sección 17; cambiarlo es cambiar A.7.
+- **Para D:** no cambia nada en su código; `obtenerEquipo` lanza las mismas excepciones que el fake. Revisa la línea cambiada de `ArranqueTest` (sección 5).
+- **Para todas:** un endpoint interno de consulta va por `GET`; si fuera `POST`, saldría con el token de servicio (decisión 0006, punto 2).
+- **Peor caso de espera:** ver sección 17.
 
-### Preguntas abiertas (a resolver antes de escribir código)
+### Preguntas resueltas (25/10/2026)
 
-1. **Fake y tests de D.** a) Mantener `FakeEquipamientoClient` hasta la integración (Fase 3), así D y A siguen trabajando con el perfil `fake` sin ms-equipamiento, y D cambia una línea de `ArranqueTest`; b) borrarlo ahora (decisión 0005), y D cambia `ArranqueTest` y `PerfilFakeTest`. En los dos casos el cambio en los tests es de D.
-2. **Token por método HTTP** (`GET` = consulta) en lugar de una marca explícita por llamada.
-3. **4xx y `CallNotPermittedException`** fuera del circuito y del reintento, como lectura de A.7.
-4. **409 agotado → 503** y **otros 4xx → 500**.
-5. **Nombres nuevos** para la decisión 0006: `clientes.socios.url`, `clientes.equipamiento.url`, beans `clienteSocios` y `clienteEquipamiento`.
+| Pregunta | Respuesta | Dónde quedó |
+|---|---|---|
+| 1. Fake y tests de D | Se mantiene el fake hasta la Fase 3; B cambia solo la línea de `ArranqueTest` que choca, con D como revisora del MR | Decisión 0006, puntos 7 y 8; sección 5 |
+| 2. Token por método HTTP | Aceptado como forma de cumplir el plan 2.2, con un test de los seis endpoints de A.3 | Decisión 0006, punto 2; `TokenInterceptorTest` |
+| 3. 4xx y `CallNotPermittedException` | Aceptado | Decisión 0006, punto 3 |
+| 4. 409 agotado → 503; otros 4xx → 500 | Aceptado | Decisión 0006, punto 5 |
+| 5. Nombres nuevos | Aceptados: `clientes.socios.url`, `clientes.equipamiento.url`, `clienteSocios`, `clienteEquipamiento` | Decisión 0006, punto 1 |
 
-## 5 a 17
+## 5. Estructura de archivos
 
-Se completan al terminar la tarea.
+Rutas de Java bajo `ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/` (y `src/test/...` para los tests).
+
+| Archivo | Nuevo o modificado | Responsabilidad |
+|---|---|---|
+| `src/main/resources/clientes.yml` | Modificado (D lo había creado vacío) | Registro de `club-servicio`, URLs de los dos servicios e instancias `socios` y `equipamiento` de Resilience4j |
+| `config/ClientesHttpConfig.java` | Nuevo | Gestor del token de servicio (con el pedido del token limitado a 3 s), timeouts y los beans `clienteSocios` y `clienteEquipamiento` |
+| `config/TokenInterceptor.java` | Nuevo | Elige el token de cada llamada (decisión 0006, punto 2) |
+| `cliente/equipamiento/EquipamientoHttp.java` | Nuevo | Las cuatro llamadas HTTP con `@Retry` y `@CircuitBreaker`; detecta el 409 de concurrencia |
+| `cliente/equipamiento/EquipamientoClientImpl.java` | Nuevo | `EquipamientoClient` real (`@Profile("!fake")`); traduce los errores |
+| `cliente/equipamiento/ModificacionConcurrenteException.java` | Nuevo | El 409 `MODIFICACION_CONCURRENTE`, reintentable |
+| `cliente/equipamiento/dto/HorasDTO.java`, `DanioDTO.java` | Nuevos | Cuerpos de los `POST` de A.3 |
+| `cliente/equipamiento/FakeEquipamientoClient.java` | Sin cambios | Se mantiene hasta la Fase 3 (decisión 0006, punto 7) |
+| Tests: `config/TokenInterceptorTest`, `config/TimeoutTest`, `config/ClientesHttpConfigTest`, `cliente/equipamiento/EquipamientoClientImplTest` | Nuevos | Sección 13 |
+| `ArranqueTest.java` (de D) | **Modificado, una línea** | Ver abajo |
+| `docs/decisiones/0006-clientes-http-observaciones.md` | Nuevo | Lo que el plan no define (sección 4) |
+| `docs/decisiones/0003-equipamiento.md`, `docs/integrantes/b/04-equipamiento.md` | Modificados | El pendiente del 409 queda resuelto |
+
+**El cambio en `ArranqueTest` (archivo de D).** El test `sinPerfilFakeNoHayNingunFake` comprueba que sin el perfil `fake` no se cuela ningún fake, y lo hacía exigiendo que no hubiera **ningún** bean de cada interfaz: en la Fase 1 no había implementaciones reales. Con `EquipamientoClientImpl` eso deja de ser cierto para `EquipamientoClient`, y el test falla aunque no haya ningún fake. Se cambió solo esa línea:
+
+```java
+// Antes
+assertThat(contexto.getBeansOfType(EquipamientoClient.class)).isEmpty();
+// Después
+assertThat(contexto.getBeansOfType(EquipamientoClient.class).values()).singleElement().isInstanceOf(ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClientImpl.class);
+```
+
+Ahora exige que haya exactamente uno y que sea el real: sigue probando lo que dice su nombre (sin perfil, ningún fake) y además que el real está registrado. El nombre completo de la clase evita agregar un import, así el cambio es exactamente una línea. Lo autoricé yo (B) como dueña del cliente, va en el mismo commit que el cliente porque por separado ninguno de los dos compila o pasa, y D lo revisa en el MR (decisión 0006, punto 8). Las otras líneas del test (las de A, C y D) no se tocaron.
+
+## 6. Explicación del código
+
+**`clientes.yml`.** Tres bloques. El registro `club-servicio` es igual al de ms-equipamiento: `client_credentials`, el secreto de `CLUB_SERVICIO_CLIENT_SECRET` y el `token-uri` interno. `clientes.socios.url` y `clientes.equipamiento.url` son las direcciones en la red de Docker. Resilience4j tiene una configuración compartida, `clientes`, con los valores de A.7, y las dos instancias la heredan con `base-config`. La instancia `equipamiento` del circuito repite la lista de `ignore-exceptions` porque una lista de la instancia **reemplaza** a la de la base, no se suma.
+
+**`ClientesHttpConfig`.**
+- `gestorClientesServicio(...)`: arma el `AuthorizedClientServiceOAuth2AuthorizedClientManager` con el proveedor de client credentials. Guarda el token en memoria y lo reutiliza hasta 60 s antes de que venza.
+- `pedidoDeToken()`: el cliente con el que ese proveedor pide el token a Keycloak. Es un `RestClientClientCredentialsTokenResponseClient` con un `RestClient` armado con la fábrica de 3 s, los conversores `FormHttpMessageConverter` (para mandar el formulario de client credentials) y `OAuth2AccessTokenResponseHttpMessageConverter` (para leer la respuesta), y el manejador `OAuth2ErrorResponseErrorHandler` (para leer los errores de OAuth2). Son los mismos que arma Spring Security por defecto; lo único nuevo es la fábrica (decisión 0006, punto 9).
+- `fabricaConTimeouts()`: la `SimpleClientHttpRequestFactory` de 3 s de conexión y 3 s de lectura, que usan las llamadas y el pedido del token.
+- `clienteSocios(...)` y `clienteEquipamiento(...)`: cada uno pide un `RestClient.Builder` (Spring Boot da uno nuevo por inyección, así no se pisan la URL base) y lo arma con `configurar`.
+- `configurar(builder, gestor, url)`: estático y público para que los tests usen la misma configuración. Pone la URL base, la fábrica de pedidos con timeouts de 3 s y el `TokenInterceptor`.
+
+**`TokenInterceptor`.** Se ejecuta antes de cada pedido de los dos clientes. Si el pedido es `GET` y en el `SecurityContextHolder` hay un `JwtAuthenticationToken`, pone ese mismo JWT en `Authorization: Bearer`. Si no, delega en el `OAuth2ClientHttpRequestInterceptor` de Spring, configurado con el registro `club-servicio` y con un dueño fijo (`SERVICIO`, un `AnonymousAuthenticationToken` llamado `ms-observaciones`), que pide o reutiliza el token de servicio. Funciona porque `RestClient` es síncrono: la llamada corre en el mismo hilo que el pedido HTTP, donde Spring Security guardó a la persona.
+
+**`EquipamientoHttp`.** Un método por endpoint de A.3, cada uno con `@Retry(name = "equipamiento")` y `@CircuitBreaker(name = "equipamiento")`:
+- `obtenerEquipo(id)`: `GET /internal/equipos/{id}` y lee el JSON en `Equipo`.
+- `buscarOperativos(tipo, aptitud)`: `GET /internal/equipos?...&estado=OPERATIVO`; `queryParamIfPresent` no agrega los parámetros nulos.
+- `registrarHoras(...)` y `reportarDanio(...)`: `POST` con `HorasDTO` o `DanioDTO`, por medio de `enviar`, que descarta la respuesta y, si llega un 409, mira el `codigo` del ProblemDetail: con `MODIFICACION_CONCURRENTE` lanza `ModificacionConcurrenteException`; si no, deja pasar el 409 original.
+
+Lo llama solo `EquipamientoClientImpl`.
+
+**`EquipamientoClientImpl`.** Implementa `EquipamientoClient` (A.6) y es el bean que reciben D, A y B. Cada método llama a `EquipamientoHttp` dentro de `traducir(equipoId, llamada)`, que aplica la tabla de la decisión 0006, punto 5. `buscarOperativos` pasa `null` como equipo, porque un 404 en la búsqueda no sería "equipo no encontrado".
+
+**`ModificacionConcurrenteException`.** Visible solo dentro del paquete: nunca sale de `EquipamientoClientImpl`, que la convierte en 503 si se agotan los intentos.
+
+## 7. Flujo de ejecución
+
+**Consulta dentro de un pedido** (proceso A, paso 3: D llama a `obtenerEquipo(3)` mientras una socia reserva):
+
+```mermaid
+sequenceDiagram
+    participant R as ReservaService (D)
+    participant C as EquipamientoClientImpl
+    participant P as Proxy Resilience4j
+    participant H as EquipamientoHttp
+    participant T as TokenInterceptor
+    participant E as ms-equipamiento
+    R->>C: obtenerEquipo(3)
+    C->>P: obtenerEquipo(3)
+    P->>H: intento 1 (si el circuito está cerrado)
+    H->>T: GET /internal/equipos/3
+    T->>E: Authorization: Bearer <JWT de la socia>
+    E-->>H: 200 EquipoDTO
+    H-->>C: Equipo
+    C-->>R: Equipo
+```
+
+Si `ms-equipamiento` responde 503 o no contesta en 3 s, el proxy espera 0,5 s, 1 s y 2 s entre intentos; después del cuarto, `EquipamientoClientImpl` lanza `ServicioNoDisponibleException` y la reserva responde 503 (dominio §8). Si responde 404, no hay reintento y `ReservaService` recibe `RecursoNoEncontradoException` `EQUIPO_NO_ENCONTRADO`.
+
+**Acción dentro de un pedido** (proceso C, paso 2: B suma horas en el cierre de una socia): mismo camino, pero `TokenInterceptor` ve un `POST` y pide el token de `club-servicio` al gestor (a Keycloak la primera vez, después de memoria). Si ms-equipamiento responde 409 `MODIFICACION_CONCURRENTE`, `EquipamientoHttp` lanza `ModificacionConcurrenteException`, el proxy reintenta, y como horas es idempotente por `reservaId` el segundo intento suma una sola vez.
+
+**Tarea programada** (proceso B, paso 1: la reevaluación de D consulta el estado del equipo): no hay persona en el contexto, así que el `GET` va con el token de servicio.
+
+## 8. Interacciones
+
+| Con | Qué se pide | Token | Si falla |
+|---|---|---|---|
+| ms-equipamiento `GET /internal/equipos/{id}` | Un equipo (R5, reevaluación, noches, reasignación) | Persona si hay; si no, servicio | 404 → `EQUIPO_NO_ENCONTRADO`; caída → 503 tras 4 intentos |
+| ms-equipamiento `GET /internal/equipos?tipo=&aptitud=&estado=OPERATIVO` | Equivalentes para la reasignación (C.4) y equipos para noches | Persona si hay; si no, servicio | Caída → 503 |
+| ms-equipamiento `POST /internal/equipos/{id}/horas` | Horas de uso del cierre | Siempre servicio | 409 concurrente → se reintenta; 404 → `EQUIPO_NO_ENCONTRADO`; caída → 503 y el cierre no se guarda (C.3) |
+| ms-equipamiento `POST /internal/equipos/{id}/danios` | Daño informado en el cierre | Siempre servicio | Igual que horas |
+| Keycloak `token-uri` (red interna) | Token de `club-servicio` (client credentials), solo para acciones y tareas | Credenciales del cliente | Sin token → 503 |
+| ms-socios (A) | Elegibilidad e inasistencias, por `clienteSocios` | Igual criterio: `GET` persona o servicio, `POST` servicio | Lo traduce el `SociosClient` de A |
+
+## 9. Persistencia
+
+No tiene. Ni el cliente ni la configuración guardan nada en la base. El token de servicio se guarda en memoria (`OAuth2AuthorizedClientService`) y se pierde al reiniciar: se pide uno nuevo.
+
+## 10. Validaciones y reglas
+
+No implementa reglas R1–R20: trae los datos con los que D, A y B las controlan. Dónde está cada regla técnica:
+
+| Regla | Clase y método |
+|---|---|
+| Plan 2.1: timeouts de 3 s | `ClientesHttpConfig.fabricaConTimeouts`, usada en `configurar` (llamadas) y en `pedidoDeToken` (token de servicio) |
+| Plan 2.2: token por método del cliente | `TokenInterceptor.intercept` (decisión 0006, punto 2) |
+| Plan 2.2: gestor que funciona sin pedido HTTP | `ClientesHttpConfig.gestorClientesServicio` |
+| A.7: reintento y circuito | `clientes.yml` + `@Retry` y `@CircuitBreaker` en `EquipamientoHttp` |
+| A.6: 503 si no responde | `EquipamientoClientImpl.traducir` |
+| A.4: 404 → `EQUIPO_NO_ENCONTRADO` | `EquipamientoClientImpl.traducir` |
+| Decisión 0003, punto 7: reintentar el 409 de concurrencia | `EquipamientoHttp.enviar` y `esModificacionConcurrente` |
+
+## 11. Manejo de errores
+
+| Lo que pasó | Intentos | Excepción que sale del cliente | Respuesta si nadie la atrapa |
+|---|---|---|---|
+| 404 de una ruta con equipo | 1 | `RecursoNoEncontradoException` `EQUIPO_NO_ENCONTRADO` | 404 |
+| Timeout o conexión rechazada | 4 | `ServicioNoDisponibleException` (causa `ResourceAccessException`) | 503 |
+| 5xx | 4 | `ServicioNoDisponibleException` (causa `HttpServerErrorException`) | 503 |
+| Circuito abierto | 0 (no llama) | `ServicioNoDisponibleException` (causa `CallNotPermittedException`) | 503 |
+| No se pudo obtener el token de servicio | 4 | `ServicioNoDisponibleException` (causa `OAuth2AuthorizationException`) | 503 |
+| 409 `MODIFICACION_CONCURRENTE` | Hasta 4 | Si alguno pasa, nada; si no, `ServicioNoDisponibleException` | 503 |
+| Otro 4xx (400, 401, 403, otro 409) | 1 | La `HttpClientErrorException` original | 500 `ERROR_INTERNO` (el detalle va al log) |
+
+Las llamadoras deciden según el dominio §8: D devuelve el 503 al reservar y sigue con el último estado conocido en la reevaluación; B deja la reserva en REACOMODO_PENDIENTE en la reasignación y devuelve 503 en un cierre.
+
+Ejemplo de 503, como lo escribe el manejador de commons:
+
+```json
+{
+  "type": "https://club-astronomico.local/errores/servicio-no-disponible",
+  "title": "Servicio no disponible",
+  "status": 503,
+  "detail": "ms-equipamiento no está disponible",
+  "instance": "/api/reservas",
+  "codigo": "SERVICIO_NO_DISPONIBLE"
+}
+```
+
+Ejemplo de 404:
+
+```json
+{
+  "type": "https://club-astronomico.local/errores/no-encontrado",
+  "title": "Recurso no encontrado",
+  "status": 404,
+  "detail": "No existe el equipo 99",
+  "instance": "/api/reservas",
+  "codigo": "EQUIPO_NO_ENCONTRADO"
+}
+```
+
+## 12. Seguridad
+
+- **Reenvío del JWT (dominio §9):** una consulta en nombre de una persona lleva su propio token, así ms-socios y ms-equipamiento aplican sus permisos (por ejemplo, un SOCIO solo ve su elegibilidad, A.3).
+- **Acciones solo con el token de servicio:** sumar horas, registrar un daño o una inasistencia siempre van con `club-servicio` (rol SERVICIO), nunca con el token de la persona. Del otro lado esos endpoints exigen `hasRole('SERVICIO')`, así que una socia no puede llamarlos directamente aunque llegara a la red interna.
+- **Reasignación:** la consulta de elegibilidad de otra persona nunca ocurre dentro del pedido de un SOCIO (ocurre en el endpoint de eventos o en la reevaluación), así que el reenvío no produce un 403 inesperado.
+- **Secreto:** `CLUB_SERVICIO_CLIENT_SECRET` por variable de entorno (decisión 0001); no está en el repositorio.
+- **Dueño fijo del token de servicio:** no se guarda un token de servicio por persona (sección 4.3).
+
+## 13. Pruebas
+
+Comando: `cd ms-observaciones && ./mvnw test` (Docker corriendo, por los tests de D con Testcontainers). Resultado: **107 tests, 0 fallas**, 49 de ellos nuevos.
+
+| Test | Cantidad | Qué prueba |
+|---|---|---|
+| `TokenInterceptorTest` | 14 | Los **seis endpoints de A.3** con una persona autenticada (los 3 `GET` llevan su token; los 3 `POST`, el de servicio) y sin persona (los seis, el de servicio); una consulta con persona no pide token de servicio; el token de servicio se pide para `club-servicio` con el dueño fijo `ms-observaciones` |
+| `TimeoutTest` | 3 | Contra un servidor HTTP real: si ms-equipamiento no contesta, la llamada falla a los 3 s (entre 2,5 y 4,5 s) con `SocketTimeoutException`; si Keycloak no contesta el pedido del token, el gestor real de `ClientesHttpConfig` falla a los 3 s con `OAuth2AuthorizationException` (causa `SocketTimeoutException`); si Keycloak contesta, el token se lee bien y el pedido lleva `grant_type=client_credentials`. Comprobado que detecta el problema: con la versión anterior de `ClientesHttpConfig`, el test del token espera 10 s y falla |
+| `ClientesHttpConfigTest` | 13 | Carga `clientes.yml` como la aplicación: registro `club-servicio` con client credentials y `token-uri` interno; el gestor es el `AuthorizedClientService...`; los dos `RestClient` y sus URLs; para `socios` y `equipamiento`: 4 intentos con esperas de 500, 1000 y 2000 ms, se reintentan timeout y 5xx y no los 4xx ni el circuito abierto; ventana 10, umbral 50 %, 30 s abierto; los 4xx no cuentan; **valores límite**: 9 fallas no abren el circuito, 5 éxitos y 4 fallas tampoco, la quinta falla sí |
+| `EquipamientoClientImplTest` | 19 | Con `MockRestServiceServer` y Resilience4j real (espera entre intentos acortada a 10 ms solo acá): los cuatro métodos con los JSON de A.3 en modo estricto; parámetros nulos que no viajan; 404 → `EQUIPO_NO_ENCONTRADO` en un intento (en la consulta y en horas); 503 y timeout → 4 intentos y 503; caída que se recupera en el tercer intento; sin token de servicio → 503; 409 concurrente → se reintenta y pasa (horas y daño); 409 concurrente cuatro veces → 503; otro 409 y un 400 → un intento, sin traducir; circuito abierto → 503 sin llamar; diez 404 no abren el circuito; las caídas sí, y al abrirse cortan el reintento (exactamente 10 llamadas) |
+| `ArranqueTest` (de D, una línea cambiada) | — | La aplicación completa arranca con `clientes.yml` y el único `EquipamientoClient` sin perfil es el real |
+| `PerfilFakeTest` (de D, sin cambios) | — | Con el perfil `fake`, el único `EquipamientoClient` sigue siendo el falso |
+
+**Lo que NO se probó:**
+- **El token real de Keycloak:** en los tests el gestor es simulado. Necesita el realm de A con `club-servicio` y su rol SERVICIO.
+- **Las llamadas reales a ms-equipamiento por la red de Docker:** se prueban con un servidor simulado. Queda para el E2E del hito 2 con `docker compose`.
+- **El timeout de conexión:** solo se probó el de lectura. Simular una conexión que no se establece depende de la red de cada máquina; el valor está en la misma línea que el de lectura (`ClientesHttpConfig.configurar`).
+- **Las esperas reales de 0,5, 1 y 2 s en una llamada:** se prueban los valores cargados (`ClientesHttpConfigTest`) y el comportamiento con esperas cortas; no se mide el tiempo real de los 4 intentos para no hacer lenta la suite.
+- **`SociosClient` real:** es de A.
+
+## 14. Configuración
+
+- **Dependencias:** ninguna nueva; ya estaban en el pom de D (`spring-boot-starter-oauth2-client`, `resilience4j-spring-boot3` 2.3.0, `spring-boot-starter-aop`, `spring-boot-starter-web`). club-commons 1.0.1.
+- **Parámetros (`clientes.yml`):**
+
+| Clave | Valor | Origen |
+|---|---|---|
+| `spring.security.oauth2.client.registration.club-servicio.*` | `client_credentials`, `client-id: club-servicio`, secreto de `CLUB_SERVICIO_CLIENT_SECRET` | Plan 2.2, decisión 0005 punto 9 |
+| `spring.security.oauth2.client.provider.keycloak.token-uri` | `http://keycloak:8080/realms/club/protocol/openid-connect/token` | Plan 2.2 |
+| `clientes.socios.url` · `clientes.equipamiento.url` | `http://ms-socios:8081` · `http://ms-equipamiento:8082` | Decisión 0006 |
+| `resilience4j.retry.configs.clientes.*` | 4 intentos, 500 ms, exponencial ×2, ignora 4xx y circuito abierto | A.7, decisión 0006 |
+| `resilience4j.circuitbreaker.configs.clientes.*` | Ventana 10, umbral 50, 30 s abierto, ignora 4xx (y el 409 concurrente en `equipamiento`) | A.7, decisión 0006 |
+| Timeouts | Conexión y lectura 3 s, en código (`ClientesHttpConfig.TIMEOUT`), para las llamadas y para el pedido del token | Plan 2.1, A.7, decisión 0006 punto 9 |
+
+- **Variable de entorno:** `CLUB_SERVICIO_CLIENT_SECRET`; el compose ya se la pasa a ms-observaciones. Sin compose (tests), el valor queda sin resolver y no rompe el arranque: Spring solo lo usa al pedir un token.
+- **Puertos:** ninguno nuevo; se llama por la red interna de Docker.
+
+## 15. Integración con el resto
+
+**Ofrece:**
+
+| A quién | Qué |
+|---|---|
+| D (proceso A, reevaluación), A (noches), B (reasignación y cierre) | `EquipamientoClient` real: mismas firmas (A.6) y mismas excepciones que el fake |
+| A (`SociosClient`) | `RestClient clienteSocios` con timeouts y token; instancia `socios` de Resilience4j. No maneja tokens ni toca la configuración |
+| ms-equipamiento | El reintento del 409 `MODIFICACION_CONCURRENTE` que pedía la decisión 0003, punto 7 |
+
+**Usa:** el registro `club-servicio` del realm de A; los endpoints internos de ms-equipamiento (`docs/contratos/equipamiento.md`); el `RestClient.Builder` de Spring Boot; las excepciones de club-commons 1.0.1.
+
+**No le corresponde:** `SociosClient` real y la traducción del 404 de ms-socios (A); qué hace cada llamadora con un 503 (dominio §8); R5 (D); las instancias `horizons` y `openmeteo` (C); `SeguridadConfig` (D).
+
+## 16. Relación con el enunciado
+
+- **Comunicación entre microservicios por REST** con `RestClient`.
+- **Seguridad con Keycloak y OAuth2:** propagación del JWT de la persona y client credentials para las acciones del sistema y las tareas programadas.
+- **Resiliencia:** timeouts, reintentos con espera creciente y circuit breaker con Resilience4j (dominio §8), con valores probados en sus límites.
+- **Manejo de errores coherente:** las fallas de otro servicio llegan al cliente HTTP del club como el ProblemDetail de commons (503 o 404).
+
+## 17. Limitaciones y pendientes
+
+- **Peor caso de espera antes del 503: 27,5 s con el token guardado y 33,5 s si hay que pedirlo.** Historia de este número: la primera versión de este documento decía "unos 27 s" sin contar el token; al revisarlo apareció que el pedido del token a Keycloak no tenía timeout (Spring Security lo hacía con un `RestTemplate` propio), y eso se corrigió (decisión 0006, punto 9). Ahora toda salida de red tiene tope. La cuenta, con el circuito cerrado:
+
+  **Cada intento** tiene hasta tres partes:
+
+  | Parte | Cuánto puede tardar | Por qué |
+  |---|---|---|
+  | Token de servicio (solo en `POST`, o en `GET` sin persona) | **0 s** si está guardado; si hay que pedirlo, hasta **3 s** de conexión + **3 s** de lectura = **6 s** | El gestor lo reutiliza hasta 60 s antes de que venza (`clockSkew` de Spring Security), así que casi siempre está guardado. Cuando hay que pedirlo, `pedidoDeToken()` usa la misma fábrica de 3 s. Un `GET` con persona no pide token: reenvía el suyo |
+  | Conexión con ms-equipamiento | hasta **3 s** | `setConnectTimeout(3 s)` |
+  | Lectura de la respuesta | hasta **3 s** | `setReadTimeout(3 s)`. Es el tiempo máximo **sin recibir datos**, no el total de la respuesta: un servidor que manda un byte cada 2 s no lo dispara. No es el caso de ms-equipamiento ni de Keycloak, que responden de una vez |
+  | **Máximo por intento** | **6 s** con el token guardado; **12 s** si hay que pedirlo | 3 + 3, más 3 + 3 del token |
+
+  El token se pide como mucho en **un** intento: si llega, queda guardado y los siguientes no lo piden; si no llega, ese intento falla sin llamar a ms-equipamiento (`OAuth2AuthorizationException`, que se reintenta).
+
+  **Esperas entre intentos** (`wait-duration: 500ms`, multiplicador 2): después del 1.º, 0,5 s; después del 2.º, 1 s; después del 3.º, 2 s. Después del 4.º no hay espera: se lanza el 503. Total: **0,5 + 1 + 2 = 3,5 s**.
+
+  **Total según la falla** (4 intentos más 3,5 s de esperas):
+
+  | Situación | Cada intento | Cuenta | Total |
+  |---|---|---|---|
+  | Máximo teórico con el token guardado: la conexión tarda casi 3 s y después no llega la respuesta | 3 + 3 = 6 s | 4 × 6 + 3,5 | **27,5 s** |
+  | Máximo teórico absoluto: en el 1.º intento el token llega justo antes de los 6 s, y ms-equipamiento se comporta como en la fila anterior | 1.º: 6 + 6 = 12 s; los otros tres: 6 s | 12 + 3 × 6 + 3,5 | **33,5 s** |
+  | ms-equipamiento acepta la conexión pero no contesta (colgado) | 0 + 3 = 3 s | 4 × 3 + 3,5 | **15,5 s** |
+  | La conexión no se establece (red que descarta paquetes) | 3 s y falla | 4 × 3 + 3,5 | **15,5 s** |
+  | Keycloak acepta la conexión pero no contesta cuando hay que pedir el token | 0 + 3 = 3 s y falla | 4 × 3 + 3,5 | **15,5 s** (antes del arreglo: **sin tope**) |
+  | Keycloak con la conexión que no se establece cuando hay que pedir el token | 3 + 3 = 6 s y falla | 4 × 6 + 3,5 | **27,5 s** |
+  | Contenedor de ms-equipamiento o de Keycloak detenido (el nombre no resuelve o la conexión se rechaza) o 5xx inmediato | ≈ 0 s | 4 × 0 + 3,5 | **≈ 3,5 s** |
+
+  **El circuito acorta las fallas que se repiten.** Cada intento cuenta en la ventana de 10. Con ms-equipamiento colgado, la décima falla llega durante el tercer pedido y el circuito se abre: el resto de ese pedido y los de los próximos 30 s fallan enseguida (`CallNotPermittedException`, que no se reintenta). Los números de la tabla son lo que espera cada uno de los primeros pedidos.
+
+  **Qué se puede cambiar.** Bajar los 27,5 s o los 33,5 s es cambiar A.7 (cantidad de intentos y esperas) o los timeouts del plan 2.1: no lo hago sin el equipo.
+- **El token real todavía no se probó.** El pedido con su tope de 3 s y la lectura de la respuesta se probaron contra un Keycloak de prueba (`TimeoutTest`); contra el Keycloak real falta el realm de A (`club-servicio` con SERVICIO). Se prueba en el E2E del hito 2 con `docker compose`.
+- **Fake hasta la Fase 3.** `FakeEquipamientoClient` y su test se borran en la integración; en ese MR, D quita de `PerfilFakeTest` la línea que lo usa (decisión 0006, punto 7).
+- **Consultas por `GET`.** La elección del token depende de que todo endpoint interno de consulta sea `GET`. Hoy se cumple en A.3; un endpoint nuevo que no lo cumpla tiene que revisarse contra la decisión 0006, punto 2.
+- **`ArranqueTest` y el cliente de A.** Cuando A integre su `SociosClient` real, la línea de `SociosClient` de `sinPerfilFakeNoHayNingunFake` va a fallar igual que la de equipamiento; necesita el mismo cambio, revisado por D.
+- **Swagger:** no aplica; esta tarea no agrega endpoints.

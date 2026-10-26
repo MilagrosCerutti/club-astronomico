@@ -59,3 +59,8 @@ resilience4j:
         base-config: clientes
       equipamiento:
         base-config: clientes
+        # La lista reemplaza a la de la configuración base: se repite el 4xx. El 409 de concurrencia también
+        # es una respuesta: se reintenta (no está en el retry) pero no abre el circuito (decisión 0003, punto 7)
+        ignore-exceptions:
+          - org.springframework.web.client.HttpClientErrorException
+          - ar.edu.utn.frc.club.observaciones.cliente.equipamiento.ModificacionConcurrenteException

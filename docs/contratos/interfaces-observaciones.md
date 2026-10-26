@@ -184,4 +184,10 @@ Aviso getUltimoAviso();
 
 ## Sitio de observación (C)
 
-Pendiente: el plan 2.8 dice que C escribe acá las coordenadas (latitud, longitud y altitud) del sitio 1, el del club, que son las de la prueba técnica y de las que depende el fixture de 26,18°.
+El sitio 1 del club usa las coordenadas de la prueba técnica (`TPVS/src/main/java/ar/edu/tpi/poc/PruebaObservacion.java`): latitud **-34.6037°**, longitud **-58.3816°** y altitud **0 m**. Son los valores del fixture de Marte de 26,18° de elevación (plan 2.8).
+
+## Cuerpos del catálogo (C; decisión 0006 propuesta)
+
+`POST /api/catalogo/objetos` y `PUT /api/catalogo/objetos/{id}` reciben, por ejemplo, `{ "nombre": "Marte", "fuente": "HORIZONS", "categoria": "BRILLANTE", "horizonsId": "499" }` o `{ "nombre": "M31 (Andrómeda)", "fuente": "CATALOGO", "categoria": "CIELO_PROFUNDO", "ascensionRectaGrados": 10.68333333, "declinacionGrados": 41.26666667 }`. La respuesta agrega `id`. Cada fuente exige solo sus propios datos de posición.
+
+`POST /api/catalogo/sitios` recibe `{ "nombre": "Sitio del club", "latitud": -34.6037, "longitud": -58.3816, "altitudMetros": 0 }`; la respuesta agrega `id`. La ascensión recta, declinación, latitud y longitud están en grados decimales; la altitud está en metros.

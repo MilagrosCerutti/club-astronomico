@@ -1,0 +1,40 @@
+package ar.edu.utn.frc.club.observaciones.aviso;
+
+import java.time.Clock;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+import ar.edu.utn.frc.club.observaciones.noche.Inscripcion;
+import ar.edu.utn.frc.club.observaciones.reserva.Reserva;
+
+/**
+ * Solo depende del Clock: ningún repositorio ni otro servicio, así no arma ciclos (plan 1).
+ * Sin fake ni perfil: es el único bean de AvisoService, con y sin el perfil fake.
+ */
+@Service
+public class AvisoServiceImpl implements AvisoService {
+
+    private static final Logger log = LoggerFactory.getLogger(AvisoServiceImpl.class);
+
+    private final Clock reloj;
+
+    public AvisoServiceImpl(Clock reloj) {
+        this.reloj = reloj;
+    }
+
+    /** PENDIENTE (tarea 2): sumar al log el socio y el id de la reserva cuando Reserva los tenga. */
+    @Override
+    public void avisarSocio(Reserva reserva, String mensaje) {
+        reserva.registrarAviso(new Aviso(mensaje, reloj.instant()));
+        log.info("Aviso al socio: {}", mensaje);
+    }
+
+    /** PENDIENTE: sumar al log el visitante y el id de la inscripción cuando A agregue esos campos. */
+    @Override
+    public void avisarVisitante(Inscripcion inscripcion, String mensaje) {
+        inscripcion.registrarAviso(new Aviso(mensaje, reloj.instant()));
+        log.info("Aviso al visitante: {}", mensaje);
+    }
+}

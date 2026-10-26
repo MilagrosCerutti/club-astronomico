@@ -1,0 +1,115 @@
+package ar.edu.utn.frc.club.observaciones;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Clock;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.env.Environment;
+import org.springframework.test.web.servlet.MockMvc;
+
+import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
+import ar.edu.utn.frc.club.observaciones.aviso.AvisoServiceImpl;
+import ar.edu.utn.frc.club.observaciones.cierre.CierreService;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
+import ar.edu.utn.frc.club.observaciones.cliente.socios.SociosClient;
+import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
+import ar.edu.utn.frc.club.observaciones.noche.NocheConsultas;
+import ar.edu.utn.frc.club.observaciones.noche.NochePublicaService;
+import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionService;
+import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandos;
+import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
+
+/** La aplicación completa arranca contra PostgreSQL, como en el compose, con los cuatro archivos importados. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(PostgresDePrueba.class)
+class ArranqueTest {
+
+    @Autowired
+    private Environment entorno;
+
+    @Autowired
+    private Clock reloj;
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private ApplicationContext contexto;
+
+    /** Plan 2.6: reservas.yml llega por spring.config.import (los otros tres, vacíos, no rompen el arranque). */
+    @Test
+    void losParametrosDeReservasLleganPorElImport() {
+        assertThat(entorno.getProperty("reservas.anticipacion.min-horas")).isEqualTo("2");
+        assertThat(entorno.getProperty("demo.desfase-reloj")).isEqualTo("PT0S");
+    }
+
+    /** Anexo A.7: fuera del perfil demo, la reevaluación corre una vez por hora. */
+    @Test
+    void sinPerfilDemoLaReevaluacionEsCadaHora() {
+        assertThat(entorno.getProperty("reevaluacion.cron")).isEqualTo("0 0 * * * *");
+    }
+
+    /** @ConfigurationPropertiesScan registra DemoProperties y reservas.yml trae PT0S: reloj del sistema en UTC. */
+    @Test
+    void elRelojDeLaAplicacionEsUtcSinDesfase() {
+        assertThat(reloj).isEqualTo(Clock.systemUTC());
+    }
+
+    /** Plan 2.2 y 2.3: el healthcheck del compose entra sin token y ve la base. */
+    @Test
+    void healthEsPublicoYDaUpConLaBase() throws Exception {
+        mvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+    }
+
+    /** Muestra el ping y no el controller que existe solo en ConversorConectadoTest. */
+    @Test
+    void laDescripcionDeSwaggerEsPublicaYMuestraSoloLosEndpointsReales() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/reservas/ping']").exists())
+                .andExpect(jsonPath("$.paths['/prueba/solo-socio']").doesNotExist());
+    }
+
+    @Test
+    void laInterfazDeSwaggerEsPublica() throws Exception {
+        mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
+    }
+
+    @Test
+    void pingSinTokenEs401() throws Exception {
+        mvc.perform(get("/api/reservas/ping")).andExpect(status().isUnauthorized());
+    }
+
+    /** Plan 2.5: los fakes solo existen con el perfil fake (PerfilFakeTest prueba el otro lado). */
+    @Test
+    void sinPerfilFakeNoHayNingunFake() {
+        assertThat(contexto.getBeansOfType(EvaluadorFactibilidad.class)).isEmpty();
+        assertThat(contexto.getBeansOfType(ReservaConsultas.class)).isEmpty();
+        assertThat(contexto.getBeansOfType(ReservaComandos.class)).isEmpty();
+        assertThat(contexto.getBeansOfType(SociosClient.class)).isEmpty();
+        assertThat(contexto.getBeansOfType(NocheConsultas.class)).isEmpty();
+        assertThat(contexto.getBeansOfType(NochePublicaService.class)).isEmpty();
+        assertThat(contexto.getBeansOfType(EquipamientoClient.class)).isEmpty();
+        assertThat(contexto.getBeansOfType(ReasignacionService.class)).isEmpty();
+        assertThat(contexto.getBeansOfType(CierreService.class)).isEmpty();
+    }
+
+    /** La única interfaz de la Fase 1 sin fake: existe también sin el perfil fake. */
+    @Test
+    void elServicioDeAvisosExisteSinPerfilFake() {
+        assertThat(contexto.getBeansOfType(AvisoService.class).values())
+                .singleElement().isInstanceOf(AvisoServiceImpl.class);
+    }
+}

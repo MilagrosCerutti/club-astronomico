@@ -1,0 +1,4 @@
+# Dueña: A (noches públicas).
+# Lo creó D en el esqueleto de ms-observaciones, vacío, para que application.yml lo pueda importar
+# (decisión 0005, punto 1). A lo completa con sus parámetros del Anexo A.7: noches.anticipacion-min-horas,
+# noches.visitantes-por-equipo (2 en el perfil demo) y noches.evaluacion-clima-horas.

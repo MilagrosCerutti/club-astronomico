@@ -1,0 +1,146 @@
+package ar.edu.utn.frc.club.observaciones;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.test.context.ActiveProfiles;
+
+import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
+import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
+import ar.edu.utn.frc.club.observaciones.aviso.AvisoServiceImpl;
+import ar.edu.utn.frc.club.observaciones.cierre.CierreService;
+import ar.edu.utn.frc.club.observaciones.cierre.FakeCierreService;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.FakeEquipamientoClient;
+import ar.edu.utn.frc.club.observaciones.cliente.socios.FakeSociosClient;
+import ar.edu.utn.frc.club.observaciones.cliente.socios.SociosClient;
+import ar.edu.utn.frc.club.observaciones.factibilidad.ContextoEvaluacion;
+import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
+import ar.edu.utn.frc.club.observaciones.factibilidad.FakeEvaluadorFactibilidad;
+import ar.edu.utn.frc.club.observaciones.factibilidad.ResultadoEvaluacion;
+import ar.edu.utn.frc.club.observaciones.factibilidad.Veredicto;
+import ar.edu.utn.frc.club.observaciones.noche.FakeNocheConsultas;
+import ar.edu.utn.frc.club.observaciones.noche.FakeNochePublicaService;
+import ar.edu.utn.frc.club.observaciones.noche.NocheConsultas;
+import ar.edu.utn.frc.club.observaciones.noche.NochePublicaService;
+import ar.edu.utn.frc.club.observaciones.reasignacion.FakeReasignacionService;
+import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionService;
+import ar.edu.utn.frc.club.observaciones.reserva.FakeReservaComandos;
+import ar.edu.utn.frc.club.observaciones.reserva.FakeReservaConsultas;
+import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandos;
+import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
+
+/**
+ * Plan 2.5: con el perfil fake, cada interfaz de la Fase 1 tiene exactamente un bean, y es el falso.
+ * ArranqueTest prueba lo contrario: sin el perfil, ninguno.
+ */
+@SpringBootTest
+@ActiveProfiles("fake")
+@Import({ PostgresDePrueba.class, PerfilFakeTest.RelojFijo.class })
+class PerfilFakeTest {
+
+    static final Instant AHORA = Instant.parse("2026-11-10T21:00:00Z");
+
+    /** Reloj fijo solo para este test (CLAUDE.md, regla 8); @Primary le gana al de ClockConfig. */
+    @TestConfiguration(proxyBeanMethods = false)
+    static class RelojFijo {
+
+        @Bean
+        @Primary
+        Clock relojFijo() {
+            return Clock.fixed(AHORA, ZoneOffset.UTC);
+        }
+    }
+
+    @Autowired
+    private ApplicationContext contexto;
+
+    @Test
+    void elEvaluadorEsElFalso() {
+        assertThat(contexto.getBeansOfType(EvaluadorFactibilidad.class).values())
+                .singleElement().isInstanceOf(FakeEvaluadorFactibilidad.class);
+    }
+
+    @Test
+    void lasConsultasDeReservasSonLasFalsas() {
+        assertThat(contexto.getBeansOfType(ReservaConsultas.class).values())
+                .singleElement().isInstanceOf(FakeReservaConsultas.class);
+    }
+
+    @Test
+    void losComandosDeReservasSonLosFalsos() {
+        assertThat(contexto.getBeansOfType(ReservaComandos.class).values())
+                .singleElement().isInstanceOf(FakeReservaComandos.class);
+    }
+
+    @Test
+    void elClienteDeSociosEsElFalso() {
+        assertThat(contexto.getBeansOfType(SociosClient.class).values())
+                .singleElement().isInstanceOf(FakeSociosClient.class);
+    }
+
+    @Test
+    void lasConsultasDeNochesSonLasFalsas() {
+        assertThat(contexto.getBeansOfType(NocheConsultas.class).values())
+                .singleElement().isInstanceOf(FakeNocheConsultas.class);
+    }
+
+    @Test
+    void elServicioDeNochesEsElFalso() {
+        assertThat(contexto.getBeansOfType(NochePublicaService.class).values())
+                .singleElement().isInstanceOf(FakeNochePublicaService.class);
+    }
+
+    @Test
+    void elClienteDeEquipamientoEsElFalso() {
+        assertThat(contexto.getBeansOfType(EquipamientoClient.class).values())
+                .singleElement().isInstanceOf(FakeEquipamientoClient.class);
+    }
+
+    @Test
+    void laReasignacionEsLaFalsa() {
+        assertThat(contexto.getBeansOfType(ReasignacionService.class).values())
+                .singleElement().isInstanceOf(FakeReasignacionService.class);
+    }
+
+    @Test
+    void elCierreEsElFalso() {
+        assertThat(contexto.getBeansOfType(CierreService.class).values())
+                .singleElement().isInstanceOf(FakeCierreService.class);
+    }
+
+    /** AvisoService no tiene fake: también con el perfil fake es la implementación real (decisión 0005, punto 6). */
+    @Test
+    void elServicioDeAvisosEsElRealTambienConElPerfilFake() {
+        assertThat(contexto.getBeansOfType(AvisoService.class).values())
+                .singleElement().isInstanceOf(AvisoServiceImpl.class);
+    }
+
+    /** Decisión 0005, punto 6: lo que pueden esperar del evaluador falso quienes programan contra él. */
+    @Test
+    void elEvaluadorFalsoDevuelveFactibleVerificadoConLaHoraDelReloj() {
+        ContextoEvaluacion pedido = new ContextoEvaluacion(6L, 1L,
+                new FranjaHoraria(Instant.parse("2026-11-15T02:00:00Z"), Instant.parse("2026-11-15T04:00:00Z")), 20.0);
+
+        ResultadoEvaluacion resultado = contexto.getBean(EvaluadorFactibilidad.class).evaluar(pedido);
+
+        assertThat(resultado.veredicto()).isEqualTo(Veredicto.FACTIBLE);
+        assertThat(resultado.regla()).isNull();
+        assertThat(resultado.codigo()).isNull();
+        assertThat(resultado.advertencias()).isEmpty();
+        assertThat(resultado.cieloVerificado()).isTrue();
+        assertThat(resultado.climaVerificado()).isTrue();
+        assertThat(resultado.evaluadoEn()).isEqualTo(AHORA);
+    }
+}

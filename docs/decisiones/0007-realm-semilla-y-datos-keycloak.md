@@ -21,7 +21,7 @@ El plan también dice que `realm-club.json` "no se edita a mano": se cambia en l
 
 1. **Semilla una sola vez y después solo `kc.sh export`.**
    - El primer `realm-club.json` se escribe a mano y contiene solo lo necesario, con los `id` de los usuarios de 2.8. Lo llamamos la semilla.
-   - Se importa con un volumen limpio y enseguida se reexporta con el comando del plan 2.2. La exportación conserva los ids, y es la que queda en el repositorio.
+   - Se importa con un volumen limpio y enseguida se reexporta con el comando del plan 2.2, con la corrección del punto 8 (`--users same_file`). La exportación conserva los ids, y es la que queda en el repositorio.
    - De ahí en adelante rige el plan 6.4 sin excepciones: los cambios se hacen en la consola y se reexporta.
 2. **`default-roles-club` explícito en cada usuario de la semilla.** Cada uno lleva su rol propio más `default-roles-club`, y así tiene VISITANTE. El usuario `visitante` lleva solo `default-roles-club`. Los usuarios que se crean después, por la consola o por autorregistro, reciben los roles por defecto solos, sin hacer nada.
 3. **La service account de `club-servicio` tiene solo SERVICIO.** En la semilla se declara el usuario `service-account-club-servicio` con `realmRoles: ["SERVICIO"]`, sin `default-roles-club`. Es el mínimo privilegio: un token de sistema no necesita inscribirse en noches públicas. Además coincide con el token de servicio que arman los tests de ms-equipamiento (`Tokens.java`).
@@ -39,11 +39,20 @@ El plan también dice que `realm-club.json` "no se edita a mano": se cambia en l
    - nombre y apellido sacados del nombre de usuario: Socio Inicial, Socio Pleno, Socio Investigador, Socio Moroso, Socio Suspendido, Socio Inactivo, Instructor Uno, Instructor Dos, Comisión Directiva y Visitante Prueba;
    - contraseña `club123`, no temporal (plan 2.8);
    - `verifyEmail: false` en el realm: no hay servidor de correo, y el autorregistro no puede pedir una confirmación por mail.
-7. **Roles por defecto como los deja Keycloak, más VISITANTE.** `default-roles-club` conserva `offline_access` y `uma_authorization`, porque el plan dice que VISITANTE "se agrega". Esos dos roles aparecen en `realm_access.roles` y el conversor los transforma en `ROLE_OFFLINE_ACCESS` y `ROLE_UMA_AUTHORIZATION`, que ningún `@PreAuthorize` usa.
+7. **Roles por defecto como los deja Keycloak, más VISITANTE.** `default-roles-club` conserva `offline_access` y `uma_authorization`, porque el plan dice que VISITANTE "se agrega". En `realm_access.roles` aparecen esos dos roles y también el nombre del rol compuesto, `default-roles-club` (Keycloak incluye el compuesto junto con los roles que contiene; se comprobó en las pruebas del documento 01). El conversor les antepone `ROLE_` como a los demás, y ningún `@PreAuthorize` usa esos tres.
 8. **Revisión de cada exportación antes de subirla** (amplía el plan 2.2):
    - el secreto de `club-servicio` tiene que ser `club-servicio-dev-secret`;
    - no puede haber contraseñas en claro (las de los usuarios salen como hash);
    - **se quitan los componentes `org.keycloak.keys.KeyProvider`**, que guardan las claves privadas con las que se firman los tokens. Sin ellos, Keycloak genera claves nuevas en cada importación.
+
+   **Notas sobre el comando de exportación** (comprobadas con Keycloak 26.6.4 al hacer la primera exportación):
+   - El comando del plan 2.2 combina `--file` con `--users realm_file`, y Keycloak lo rechaza: *"Property '--users' can be used only when exporting to a directory, or value set to 'same_file' when exporting to a file"*. Con `--file` va `--users same_file`, que también es el valor por defecto. El resultado es el que pide el plan: un único `realm-club.json` con los usuarios adentro.
+     ```bash
+     docker compose exec keycloak /opt/keycloak/bin/kc.sh export \
+       --realm club --users same_file --file /tmp/realm-club.json
+     docker compose cp keycloak:/tmp/realm-club.json infra/keycloak/realm-club.json
+     ```
+   - Con Keycloak en marcha, `kc.sh export` arranca un segundo proceso en el mismo contenedor. Ese proceso exporta y después falla al abrir el puerto de management, que ya usa el servidor: *"Unable to start the management interface on 0.0.0.0:9000 … Address already in use"*, con código de salida 1. Si antes apareció `KC-SERVICES0035: Export finished successfully`, el archivo está completo y se copia igual. La importación desde cero del paso siguiente lo confirma.
 9. **Todo lo demás queda con los valores por defecto de Keycloak 26:** duración de los tokens, sesiones, `sslRequired: external`, política de contraseñas y tema de login. No se inventan valores que ningún documento pide.
 
 ## Alternativas
@@ -62,6 +71,6 @@ El plan también dice que `realm-club.json` "no se edita a mano": se cambia en l
 - **A** mantiene `realm-club.json` y hace cada cambio por consola, con reexportación y la revisión del punto 8. Los `sub` de 2.8 se repiten en el `data.sql` de ms-socios (plan 8.4).
 - **Todas:**
   - piden los tokens de persona con PKCE contra `club-web`, usando en su herramienta una de las URLs de callback del punto 4;
-  - el token de `club-servicio` trae solo SERVICIO, y los de los usuarios de prueba traen su rol, VISITANTE, `offline_access` y `uma_authorization`.
+  - el token de `club-servicio` trae solo SERVICIO, y los de los usuarios de prueba traen su rol, VISITANTE, `offline_access`, `uma_authorization` y `default-roles-club`.
 - **Después de cada `docker compose down -v`** Keycloak genera claves nuevas: los tokens viejos dejan de servir y hay que pedir uno nuevo. Los servicios bajan las claves nuevas solos por `jwk-set-uri`.
 - **B y C** no tienen que cambiar nada: el compose ya importa la carpeta `infra/keycloak`, y el `iss`, las URLs y el nombre del cliente son los que ya usan.

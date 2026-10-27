@@ -1,5 +1,5 @@
 # 02 · Reserva con patrón State
-Autora: Valentina Bolaño (D) · MR: pendiente · Estado: en diseño (secciones 1 a 4) · Decisiones: `docs/decisiones/0008-reserva-state.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
+Autora: Valentina Bolaño (D) · MR: pendiente · Estado: implementado y probado (sin integrar: todavía nadie llama a estos métodos; los usan las tareas 3 a 5 de D y el cierre y la reasignación de B) · Decisiones: `docs/decisiones/0008-reserva-state.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
 
 ## 1. Objetivo funcional
 
@@ -146,54 +146,290 @@ Lo que agregué o decidí sin que el dominio ni el plan lo digan con esas palabr
 | `fin < finAnteriorA` estricto | Decisión 0008, punto 4 | `<=` como C.9 | 4 |
 | Orden de los resultados (`inicio`/`fin` y después `id`) | A.6 no fija un orden; uno fijo hace que la reasignación de B y los tests sean reproducibles | Sin orden | 4 |
 
+Lo que se decidió al implementar (no estaba en el borrador de esta sección):
+
+| Qué | Por qué se hizo | Alternativa | Paso |
+|---|---|---|---|
+| `ReservaTest`, aparte de `ReservaPersistenciaTest` | Separa lo que no necesita base (cómo nace una reserva, `getFranja()`, nulos) de lo que sí: corre en milisegundos | Probarlo todo contra PostgreSQL | 2 |
+| Mensaje del 409: `No se puede <operación>: la reserva está <ESTADO>` | Un solo formato para las nueve operaciones, que dice qué se intentó y en qué estado estaba. En la cancelación con un motivo que no corresponde dice el motivo (`No se puede cancelar por NO_VIABLE: la reserva está CONFIRMADA`) | Un mensaje distinto por clase | 3 |
+| La fábrica del 409 es un método `static` de la interfaz | Las clases de estado la usan para el motivo que no corresponde; un método `private` de la interfaz no se puede llamar desde las clases que la implementan | Repetir el `new ConflictoException(...)` en cada clase | 3 |
+| Las clases de estado son `final` y visibles solo en el paquete | Nadie fuera de `reserva/` las necesita: se usan a través de los métodos de `Reserva` | Públicas | 3 |
+| Comprobación de que los tests detectan errores | Agregué a propósito una transición que no está en la tabla (cerrar una REACOMODO_PENDIENTE) y fallaron 3 tests; cambié a `<=` los dos bordes de las consultas y fallaron los 2 tests de borde. Después lo dejé como estaba (sección 13) | Confiar en que los tests prueban lo que dicen | 3 y 4 |
+| `ACTIVAS` visible en el paquete | `ReservaService` (tarea 3) cuenta las activas para R2 con el mismo conjunto: así "activa" está escrito en un solo lugar | Repetir los tres estados en cada clase | 4 |
+| Las consultas reciben los estados como parámetro | La lista de estados vive en Java, en `ACTIVAS` y `SIN_CERRAR`, y no repetida dentro del texto de cada consulta | Escribir los valores del enum dentro del JPQL | 4 |
+| `ReservaComandosImplTest` con Mockito | `guardar` solo delega; el mapeo contra la base ya lo prueba `ReservaPersistenciaTest` | Otro `@DataJpaTest` con su propia base | 4 |
+
 ## 5. Estructura de archivos
 
-Se completa al terminar la tarea (paso 5), con lo que realmente quedó.
+Rutas de código bajo `ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/` (`…/`); los tests, en el mismo paquete bajo `src/test/java/`.
+
+| Archivo | Nuevo o modificado | Responsabilidad |
+|---|---|---|
+| `…/reserva/Reserva.java` | Modificado (era provisoria) | Entidad con todos los campos y los nueve métodos de A.6, que delegan en el estado actual |
+| `…/reserva/UltimaEvaluacion.java` | Nuevo | `record` `@Embeddable` con el `ultimaEvaluacion` de `ReservaDTO` |
+| `…/reserva/EstadoReservaState.java` | Nuevo | Interfaz del patrón State: todo da 409 por defecto |
+| `…/reserva/EstadoConfirmada.java`, `EstadoCondicional.java`, `EstadoReacomodoPendiente.java`, `EstadoCancelada.java`, `EstadoFinalizada.java` | Nuevos | Una clase por estado, con las filas de la tabla de §11 que le tocan |
+| `…/reserva/ReservaRepository.java` | Nuevo | `JpaRepository` con las tres consultas en JPQL |
+| `…/reserva/ReservaConsultasImpl.java` | Nuevo | `ReservaConsultas` real, sin `@Profile` |
+| `…/reserva/ReservaComandosImpl.java` | Nuevo | `ReservaComandos` real, sin `@Profile` |
+| `…/reserva/FakeReservaConsultas.java`, `FakeReservaComandos.java` | **Borrados** | Decisión 0008, punto 2 |
+| `…/aviso/AvisoServiceImpl.java` | Modificado | El log dice el socio y el id de la reserva |
+| `EstadoReserva.java`, `MotivoCancelacion.java`, `ReservaConsultas.java`, `ReservaComandos.java` | Sin cambios | Los valores y las firmas de A.2 y A.6 se conservan |
+| test `reserva/ReservasDePrueba.java` | Nuevo | Reservas en cualquier estado, armadas solo con métodos públicos |
+| test `reserva/ReservaTest.java` | Nuevo | Cómo nace una reserva |
+| test `reserva/ReservaEstadosTest.java` | Nuevo | Transiciones y la matriz completa |
+| test `reserva/ReservaPersistenciaTest.java` | Nuevo | Mapeo JPA contra PostgreSQL |
+| test `reserva/ReservaConsultasImplTest.java` | Nuevo | Las tres consultas con sus bordes, contra PostgreSQL |
+| test `reserva/ReservaComandosImplTest.java` | Nuevo | `guardar` delega en el repositorio |
+| test `aviso/AvisoServiceImplTest.java` | Modificado | Usa el constructor real de `Reserva` y revisa el socio en el log |
+| test `ArranqueTest.java`, `PerfilFakeTest.java` | Modificados | Las consultas y los comandos de reservas son los reales, con y sin el perfil `fake` |
+| `docs/integrantes/d/02-reserva-state.md` | Nuevo | Este documento |
+| `docs/decisiones/0008-reserva-state.md` | Nuevo | Lo que el plan no define (propuesta; modifica la 0005 en los fakes de reservas) |
+| `docs/contratos/interfaces-observaciones.md` | Modificado | Fakes actualizados y "Adiciones (decisión 0008)" |
 
 ## 6. Explicación del código
 
-Se completa al terminar la tarea (paso 5).
+- **`Reserva`.** Guarda los datos de la reserva y es el único lugar donde cambia su estado. No tiene setters: el constructor carga los datos del pedido y la deja CONDICIONAL; después, todo cambio pasa por un método de A.6. Cada método sigue el mismo patrón: (1) rechaza argumentos `null`; (2) le pide al objeto de estado el estado siguiente (`estadoActual().cancelar(motivo)`), que lanza el 409 si la operación no corresponde; (3) recién entonces asigna `estado` y cambia los datos que correspondan (motivo, equipo, horas, evaluación). Si el paso 2 falla, el 3 nunca ocurre. Los llaman: `ReservaService` (tarea 3: crear, modificar; tarea 4: cancelar), la reevaluación (tarea 5: confirmar, registrar evaluación, cancelar por NO_VIABLE, CLIMA o EQUIPO_NO_DISPONIBLE) y B (reasignación: `pasarAReacomodo`, `reasignar`, `cancelar`; cierre: `finalizar`, `finalizarAutomaticamente`).
+- **`estadoActual()`** (privado). Un `switch` sobre el enum `estado` que devuelve la clase de estado que corresponde. Existe para que en la base se guarde solo el enum (plan 2.1) y el comportamiento se obtenga en el momento.
+- **`guardarEvaluacion(...)`** (privado). Lo usan `confirmar`, `dejarCondicional` y `registrarEvaluacion`: guarda la `UltimaEvaluacion` y reemplaza las advertencias por las de la evaluación.
+- **`EstadoReservaState`.** Un método por operación que devuelve el `EstadoReserva` siguiente. Los métodos `default` lanzan `ConflictoException("TRANSICION_INVALIDA", …)`; la fábrica `transicionInvalida(operacion, estado)` arma el mensaje. Existe para que la tabla de §11 esté en el código como "lo que cada clase sobrescribe".
+- **Las cinco clases de estado.** Sin campos, solo deciden. `EstadoConfirmada` y `EstadoCondicional` sobrescriben ocho operaciones (todas menos `reasignar`) y tienen un `Set` con sus motivos de cancelación. `EstadoReacomodoPendiente` sobrescribe `reasignar` (devuelve el estado anterior que le pasa `Reserva`) y `cancelar`. `EstadoCancelada` y `EstadoFinalizada` solo dicen su `valor()`.
+- **`UltimaEvaluacion.desde(resultado)`.** Copia de un `ResultadoEvaluacion` (de C) los cinco campos que van al JSON. Existe para no embeber un tipo ajeno en la entidad.
+- **`ReservaRepository`.** Las tres consultas de `ReservaConsultas` en JPQL. `existeSuperpuesta` cuenta en la base en lugar de traer las reservas.
+- **`ReservaConsultasImpl`.** Traduce cada método de A.6 a una consulta del repositorio con el conjunto de estados que corresponde (`ACTIVAS` o `SIN_CERRAR`) y, en `futurasActivasDeEquipo`, la hora del `Clock`. La usan A (al crear una noche, R17) y B (reasignación: equivalente libre; cierre automático: pendientes); D la va a usar en el proceso A (R17).
+- **`ReservaComandosImpl`.** `guardar` = `repositorio.save`. La usa B para guardar lo que cambia en el cierre y la reasignación sin depender de `ReservaService`.
+- **`AvisoServiceImpl.avisarSocio`.** Ahora la línea del log es `Aviso al socio <sub> sobre la reserva <id>: <mensaje>` (plan 8.4).
 
 ## 7. Flujo de ejecución
 
-Se completa al terminar la tarea (paso 5).
+Esta tarea no tiene endpoints: los métodos los van a llamar los servicios de las tareas 3 a 5 y los de B. Estos son los estados y las operaciones que los conectan (la tabla de §11 del dominio):
+
+```mermaid
+stateDiagram-v2
+    [*] --> CONDICIONAL: new Reserva(...)
+    CONDICIONAL --> CONFIRMADA: confirmar
+    CONFIRMADA --> CONDICIONAL: dejarCondicional, solo al modificar
+    CONFIRMADA --> CONFIRMADA: confirmar, modificar, registrarEvaluacion
+    CONDICIONAL --> CONDICIONAL: dejarCondicional, modificar, registrarEvaluacion
+    CONFIRMADA --> REACOMODO_PENDIENTE: pasarAReacomodo
+    CONDICIONAL --> REACOMODO_PENDIENTE: pasarAReacomodo
+    REACOMODO_PENDIENTE --> CONFIRMADA: reasignar, si venía de CONFIRMADA
+    REACOMODO_PENDIENTE --> CONDICIONAL: reasignar, si venía de CONDICIONAL
+    CONFIRMADA --> CANCELADA: cancelar con SOCIO o CLIMA
+    CONDICIONAL --> CANCELADA: cancelar con SOCIO, CLIMA o NO_VIABLE
+    REACOMODO_PENDIENTE --> CANCELADA: cancelar con SOCIO o EQUIPO_NO_DISPONIBLE
+    CONFIRMADA --> FINALIZADA: finalizar o finalizarAutomaticamente
+    CONDICIONAL --> FINALIZADA: finalizar o finalizarAutomaticamente
+    CANCELADA --> [*]
+    FINALIZADA --> [*]
+```
+
+Una operación inválida (por ejemplo, el socio cancela una reserva FINALIZADA, cuando exista el endpoint de la tarea 4):
+
+```mermaid
+sequenceDiagram
+    participant U as Socio (por el Gateway)
+    participant S as ReservaService (tarea 4)
+    participant R as Reserva
+    participant E as EstadoFinalizada
+    participant M as Manejador global (commons)
+    U->>S: POST /api/reservas/42/cancelacion
+    S->>R: cancelar(SOCIO)
+    R->>R: estadoActual(): FINALIZADA → new EstadoFinalizada()
+    R->>E: cancelar(SOCIO)
+    E-->>R: ConflictoException TRANSICION_INVALIDA (método default)
+    R-->>S: la excepción sale antes de cambiar ningún dato
+    S-->>M: @Transactional hace rollback y la excepción sigue
+    M-->>U: 409 ProblemDetail con codigo TRANSICION_INVALIDA
+```
+
+Recorrido de B cuando no hay equipo equivalente (proceso C, paso 6; decisión 0008, punto 5), dentro de una transacción de B:
+
+1. `consultas.futurasActivasDeEquipo(equipoId)` devuelve las reservas futuras del equipo roto.
+2. Para cada una que **no** esté ya en REACOMODO_PENDIENTE (decisión 0008, punto 9): `reserva.pasarAReacomodo()` (guarda CONFIRMADA o CONDICIONAL como estado anterior).
+3. Sin equivalente: `reserva.cancelar(EQUIPO_NO_DISPONIBLE)`; con equivalente: `reserva.reasignar(nuevoEquipoId)` (vuelve al estado anterior).
+4. `avisos.avisarSocio(reserva, …)` y `comandos.guardar(reserva)`.
 
 ## 8. Interacciones
 
-Se completa al terminar la tarea (paso 5).
+- **Con otros servicios, Keycloak o APIs externas:** ninguna. Ninguna clase de esta tarea hace llamadas de red.
+- **Con la base:** `ReservaRepository` lee y escribe las tablas `reserva` y `reserva_advertencia` del esquema `observaciones` (plan 2.7), con el usuario de ms-observaciones. Si la base no responde, la excepción de Spring Data sigue de largo y termina en 500 `ERROR_INTERNO` (decisión 0002): es una falla de infraestructura, no de negocio.
+- **Con otros paquetes de ms-observaciones** (todos por interfaz, sin ciclos: plan 1):
+
+  | Quién | Usa | Para qué |
+  |---|---|---|
+  | A (`noche/`) | `ReservaConsultas.equipoTieneReservaActiva` | R18 y R17: un equipo con reservas activas en la franja no puede ir a una noche |
+  | B (`reasignacion/`) | `ReservaConsultas.equipoTieneReservaActiva`, `futurasActivasDeEquipo`; `Reserva.pasarAReacomodo`, `reasignar`, `cancelar`; `ReservaComandos.guardar` | Proceso C, paso 6, y C.4 |
+  | B (`cierre/`) | `ReservaConsultas.pendientesDeCierre`; `Reserva.finalizar`, `finalizarAutomaticamente`; `ReservaComandos.guardar` | Cierre de sesión y cierre automático |
+  | D (tareas 3 a 5) | `Reserva` y sus métodos; `ReservaRepository`; `ReservaConsultas` | Procesos A y B, R15 |
+
+- **Beans que inyecta esta tarea:** `ReservaConsultasImpl` ← `ReservaRepository` y `Clock`; `ReservaComandosImpl` ← `ReservaRepository`. Ninguno inyecta un servicio.
 
 ## 9. Persistencia
 
-Se completa al terminar la tarea (paso 5).
+**Tabla `reserva`** (la crea Hibernate con `ddl-auto: update`, plan 2.7):
+
+| Columna | Tipo | Nula | De dónde sale |
+|---|---|---|---|
+| `id` | `bigint` identity | No | `@GeneratedValue(IDENTITY)` (plan 2.1) |
+| `socio_id` | texto | No | `sub` del JWT |
+| `categoria_socio` | texto (`INICIAL`, `PLENO`, `INVESTIGADOR`) | No | Copia al reservar (A.5) |
+| `equipo_id`, `objeto_id`, `sitio_id` | `bigint` | No | Ids sin clave foránea (plan 2.1) |
+| `inicio`, `fin` | `timestamp with time zone` | No | La `FranjaHoraria`, en UTC |
+| `estado` | texto | No | `EstadoReserva` |
+| `estado_anterior` | texto | Sí | Lo llena `pasarAReacomodo()` |
+| `motivo_cancelacion` | texto | Sí | `MotivoCancelacion` |
+| `cierre_automatico` | `boolean` | No | `finalizarAutomaticamente()` |
+| `asistio` | `boolean` | Sí | `finalizar(...)` |
+| `horas_uso` | `double precision` | Sí | `finalizar(true, horas)`; `null` sin asistencia |
+| `evaluacion_veredicto`, `evaluacion_regla`, `evaluacion_codigo`, `evaluacion_motivo`, `evaluacion_evaluado_en` | texto y `timestamp with time zone` | Sí | `UltimaEvaluacion` embebida |
+| `aviso_mensaje`, `aviso_fecha` | texto y `timestamp with time zone` | Sí | `Aviso` embebido (decisión 0005, punto 5) |
+| `creada_en` | `timestamp with time zone` | No | `Clock` de quien la crea |
+
+**Tabla `reserva_advertencia`** (`reserva_id`, `advertencia`): una fila por advertencia (`@ElementCollection`), con `advertencia` como texto. Se carga con la reserva (`EAGER`).
+
+Todos los enums se guardan como texto (`EnumType.STRING`, plan 2.1). Lo comprueba `ReservaPersistenciaTest.losEnumsSeGuardanComoTexto` leyendo la fila con SQL directo.
+
+**Consultas propias** (en `ReservaRepository`, JPQL):
+
+| Método | Condición | Orden |
+|---|---|---|
+| `existeSuperpuesta` | `equipoId`, `estado in :estados`, `r.inicio < :fin and :inicio < r.fin`, `(:excluirReservaId is null or r.id <> :excluirReservaId)` | — (`count > 0`) |
+| `buscarFuturasDeEquipo` | `equipoId`, `estado in :estados`, `r.inicio > :ahora` | `inicio`, `id` |
+| `buscarTerminadasAntesDe` | `estado in :estados`, `r.fin < :finAnteriorA` | `fin`, `id` |
+
+No hay índices propios: con el volumen de un club, las consultas recorren pocas filas.
 
 ## 10. Validaciones y reglas
 
-Se completa al terminar la tarea (paso 5).
+| Regla | Dónde | Cómo |
+|---|---|---|
+| Tabla de transiciones (dominio §11) | `EstadoConfirmada`, `EstadoCondicional`, `EstadoReacomodoPendiente`, `EstadoCancelada`, `EstadoFinalizada`; métodos `default` de `EstadoReservaState` | Cada clase sobrescribe solo sus filas; lo demás da 409 |
+| "Nadie cambia el estado a mano" (A.6, CLAUDE.md regla 5) | `Reserva` | Sin setters; `estado` se asigna solo dentro de los métodos de A.6 |
+| La reserva nace CONDICIONAL (dominio §8: nunca confirmar sin verificar) | Constructor de `Reserva` | Decisión 0008, punto 1 |
+| Motivo de cancelación según el estado (tabla de §11) | `cancelar(...)` de las tres clases activas | Un `Set` de motivos por clase; decisión 0008, punto 5 |
+| REACOMODO_PENDIENTE no se cierra ni se reasigna a mano; CANCELADA y FINALIZADA son finales | `EstadoReacomodoPendiente` (no sobrescribe `finalizar` ni `finalizarAutomaticamente`), `EstadoCancelada`, `EstadoFinalizada` | Quedan en el `default` |
+| Reasignar vuelve al estado anterior | `Reserva.pasarAReacomodo()` guarda `estadoAnterior`; `EstadoReacomodoPendiente.reasignar(anterior)` lo devuelve | — |
+| R12: una CONDICIONAL se cierra normalmente | `EstadoCondicional.finalizar()` | — |
+| Cierre automático sin horas ni inasistencia (proceso B, paso 6) | `Reserva.finalizarAutomaticamente()` | Solo marca `cierreAutomatico` |
+| Sin asistencia, las horas se ignoran (A.5) | `Reserva.finalizar(...)` | `horasUso = asistio ? horas : null`; decisión 0008, punto 7 |
+| C.1: si falla, la reserva queda como estaba | Todos los métodos de `Reserva` | Piden el estado siguiente antes de tocar datos |
+| R17: activa = CONFIRMADA, CONDICIONAL o REACOMODO_PENDIENTE; franja semiabierta | `ReservaConsultasImpl.ACTIVAS`; `ReservaRepository.existeSuperpuesta` | `r.inicio < :fin and :inicio < r.fin` |
+| R17 al modificar: no cuenta la propia | `existeSuperpuesta` | `excluirReservaId` |
+| R16: futura = el turno no empezó | `ReservaConsultasImpl.futurasActivasDeEquipo` | `inicio > ahora` con el `Clock`; decisión 0008, punto 3 |
+| Proceso B, paso 6: "más de 24 h" | `ReservaConsultasImpl.pendientesDeCierre` | `fin < finAnteriorA`; decisión 0008, punto 4 |
+
+**Lo que el State no controla, y queda a cargo de quien llama:**
+
+- **La reevaluación nunca llama a `dejarCondicional` sobre una CONFIRMADA.** Eso vale solo al modificar (fila "Modificación por el socio" de la tabla). La entidad no puede distinguir si la llamada viene de una modificación o de la reevaluación, así que acepta `dejarCondicional` en CONFIRMADA y **el control queda a cargo de quien llama** (decisión 0008, punto 6). En la reevaluación, una CONFIRMADA solo puede quedar CONFIRMADA (`registrarEvaluacion`), cancelarse (R14) o pasar a reacomodo.
+- Los plazos de R13 y R15 (anticipación, cancelar o modificar antes del inicio, cerrar hasta 24 h después del fin): necesitan el `Clock` y los controlan `ReservaService` (tareas 3 y 4) y el cierre de B.
+- Decidir con el veredicto si se confirma o queda condicional (A.6, tabla de veredictos): `ReservaService` (tarea 3) y la reevaluación (tarea 5).
+- Que la penalidad de R15 no se aplique al cancelar una REACOMODO_PENDIENTE o una con CLIMA_DESFAVORABLE: tarea 4 (el State solo registra el motivo `SOCIO`).
 
 ## 11. Manejo de errores
 
-Se completa al terminar la tarea (paso 5).
+| Caso | Excepción | HTTP (manejador de commons) | `codigo` |
+|---|---|---|---|
+| Operación que el estado actual no acepta, o motivo de cancelación que no corresponde | `ConflictoException` de commons | 409 | `TRANSICION_INVALIDA` (A.4) |
+| Argumento `null` en el constructor o en un método (error de programación) | `NullPointerException` (`Objects.requireNonNull`) | 500 | `ERROR_INTERNO` |
+| La base no responde | La de Spring Data | 500 | `ERROR_INTERNO` |
+
+Ejemplo del 409, cuando exista el endpoint de cancelación de la tarea 4 (el `type` y el `title` son los de la decisión 0002):
+
+```json
+{
+  "type": "https://club-astronomico.local/errores/conflicto",
+  "title": "Conflicto con el estado actual",
+  "status": 409,
+  "detail": "No se puede cancelar: la reserva está FINALIZADA",
+  "instance": "/api/reservas/42/cancelacion",
+  "codigo": "TRANSICION_INVALIDA"
+}
+```
+
+Con un motivo que no corresponde el `detail` lo dice: `No se puede cancelar por NO_VIABLE: la reserva está CONFIRMADA`.
+
+La excepción es unchecked: dentro de un método `@Transactional` del servicio que llama, hace rollback, y como el estado siguiente se calcula antes de tocar datos, el objeto en memoria tampoco cambió.
 
 ## 12. Seguridad
 
-Se completa al terminar la tarea (paso 5).
+No aplica en esta tarea: no hay endpoints. La entidad nunca sale de un controller (plan 2.1): las tareas 3 y 4 la mapean a `ReservaDTO`. La autorización por rol (`@PreAuthorize`) y por propiedad (R15: 403 si la reserva es ajena) se implementan en la tarea 4. El campo `socioId` es el `sub` del JWT que va a comparar ese control.
 
 ## 13. Pruebas
 
-Se completa al terminar la tarea (paso 5).
+Comando (necesita Docker Desktop corriendo, por Testcontainers):
+
+```powershell
+cd ms-observaciones
+.\mvnw.cmd test                                  # todo: 255 tests
+.\mvnw.cmd test "-Dtest=ReservaEstadosTest"      # solo el State, sin base
+```
+
+Resultado al cerrar la tarea: **255 tests, 0 fallos** (eran 114 antes de la tarea).
+
+| Test | Cantidad | Tipo | Qué prueba |
+|---|---|---|---|
+| `ReservaTest` | 5 | Unitario | Nace CONDICIONAL con los datos del pedido y sin nada de lo que llega después; `getFranja()`; advertencias no modificables por fuera; nulos rechazados |
+| `ReservaEstadosTest` | 111 | Unitario | **46 casos con nombre:** cada transición válida de la tabla, por estado (`@Nested`); al menos una inválida por estado (cerrar una REACOMODO_PENDIENTE, cancelar una FINALIZADA con su mensaje, reasignar una CONFIRMADA, cancelar otra vez una CANCELADA...); CONDICIONAL reasignada sigue CONDICIONAL; reasignar al mismo equipo; recorrido de B sin equivalente (`pasarAReacomodo` → `cancelar(EQUIPO_NO_DISPONIBLE)`); horas en `null` sin asistencia; cierre automático sin asistencia ni horas; una transición inválida no cambia ningún dato. **65 de la matriz:** 5 estados × 9 operaciones y 5 estados × 4 motivos contra la tabla copiada en el test |
+| `ReservaPersistenciaTest` | 6 | `@DataJpaTest` + Testcontainers | Guardar y volver a leer (con `flush` y `clear`) una reserva nueva, con aviso, en REACOMODO_PENDIENTE con advertencias y evaluación, cancelada y finalizadas; enums como texto |
+| `ReservaConsultasImplTest` | 17 | `@DataJpaTest` + Testcontainers + `Clock` fijo | Contiguas 20–21 y 21–22 no chocan; superposición parcial, igual, contenida y que contiene chocan; otro equipo no; solo las activas (5 estados); `excluirReservaId`; `inicio == ahora` no es futura e `inicio == ahora + 1 s` sí; futuras incluyen REACOMODO_PENDIENTE; orden; `fin == finAnteriorA` no está pendiente y `fin == finAnteriorA − 1 s` sí; solo CONFIRMADA y CONDICIONAL; orden |
+| `ReservaComandosImplTest` | 1 | Unitario (Mockito) | `guardar` delega en el repositorio |
+| `AvisoServiceImplTest` | 6 (modificado) | Unitario | Además de lo de la tarea 1, que el log dice el socio |
+| `ArranqueTest` | 10 (uno nuevo) | Aplicación completa | Sin perfil `fake`, un solo bean real de `ReservaConsultas` y de `ReservaComandos` |
+| `PerfilFakeTest` | 11 (dos cambiados) | Aplicación completa con perfil `fake` | Con el perfil `fake`, también un solo bean y es el real |
+
+**Comprobé que los tests detectan errores** (y después dejé el código como estaba):
+
+- Agregué a `EstadoReacomodoPendiente` un `finalizar()` (cerrar a mano una reserva en reacomodo, prohibido por §11): fallaron `cerrarEs409`, la matriz en `REACOMODO_PENDIENTE + FINALIZAR` y `unaTransicionInvalidaNoCambiaNada`.
+- Cambié a `<=` la superposición y el borde de `pendientesDeCierre` (franja cerrada, y cierre inclusivo como C.9): fallaron `losTurnosContiguosNoSeSuperponen` y `elLimiteEsEstricto`.
+
+**Lo que NO se probó:**
+
+- El 409 por HTTP con su ProblemDetail: no hay endpoints en esta tarea. La conversión de `ConflictoException` a 409 la prueba commons (`ManejadorGlobalErroresTest`); el recorrido por el Gateway llega con la tarea 4.
+- Dos operaciones a la vez sobre la misma reserva (sección 17).
+- El uso real desde `ReservaService`, la reevaluación y el cierre y la reasignación de B: todavía no existen.
 
 ## 14. Configuración
 
-Se completa al terminar la tarea (paso 5).
+- **Dependencias:** ninguna nueva. `spring-boot-starter-data-jpa`, Testcontainers y Mockito ya estaban en el `pom.xml` desde la tarea 1.
+- **Parámetros:** ninguno nuevo y ninguno leído en esta tarea. Los de `reservas.yml` (R13, R15, cierre automático) los usan las tareas 3 a 5 y el cierre de B; el de 24 h del cierre automático lo aplica quien calcula `finAnteriorA`.
+- **Base:** las tablas `reserva` y `reserva_advertencia` las crea Hibernate al arrancar (`ddl-auto: update`, plan 2.7). No hay `data.sql` de reservas: los datos de prueba de 2.8 no incluyen reservas.
+- **Tests:** Docker Desktop corriendo (Testcontainers con `postgres:17`, `PostgresDePrueba` de la tarea 1) y `-Duser.timezone=UTC` en surefire (ya configurado en la tarea 1).
 
 ## 15. Integración con el resto
 
-Se completa al terminar la tarea (paso 5).
+**Contratos que ofrece** (A.6, más las adiciones de la decisión 0008 en `docs/contratos/interfaces-observaciones.md`):
+
+- `ReservaConsultas` (A y B), `ReservaComandos` (B) y los nueve métodos de `Reserva` (B y D), con las firmas exactas de A.6.
+
+**Avisos para B** (decisión 0008):
+
+- **Borde del cierre automático (punto 4).** `pendientesDeCierre(finAnteriorA)` usa `fin < finAnteriorA`, estricto como A.6 y el dominio ("más de 24 h"), y no `>=` como C.9. Si `cerrarAutomaticamente(ahora)` pasa `finAnteriorA = ahora − 24 h`, una reserva que terminó **exactamente** hace 24 h todavía no se cierra: se cierra en la vuelta siguiente. **El test del límite del cierre automático tiene que esperar eso** (23 h no actúa y 25 h sí, como dice el plan 3, siguen valiendo).
+- **Motivo de cancelación según el estado (punto 5).** `EQUIPO_NO_DISPONIBLE` solo sale de REACOMODO_PENDIENTE. **Si no hay equivalente, B llama a `pasarAReacomodo()` y después a `cancelar(EQUIPO_NO_DISPONIBLE)`, en la misma transacción.** Cancelar directamente una CONFIRMADA o una CONDICIONAL con `EQUIPO_NO_DISPONIBLE` da 409. Lo muestra `ReservaEstadosTest.DesdeReacomodoPendiente.sinEquivalenteBPasaAReacomodoYDespuesCancelaPorEquipoNoDisponible`.
+- **Reasignación idempotente (punto 9).** `futurasActivasDeEquipo` devuelve también las reservas que ya están en REACOMODO_PENDIENTE, y `pasarAReacomodo()` sobre una de ellas da 409. B mira `getEstado()` antes de pasarla a reacomodo.
+- **Perfil `fake` (punto 2).** Con el perfil `fake`, `ReservaConsultas` y `ReservaComandos` son las reales: responden lo que hay en la base. Un test de B con ese perfil que necesite reservas tiene que crearlas.
+- Una CONDICIONAL se puede cerrar normalmente (R12), y una REACOMODO_PENDIENTE no se puede cerrar (409): el cierre manual de B tiene que contemplarlo.
+
+**Aviso para A** (punto 2): con el perfil `fake`, `ReservaConsultas` es la real.
+
+**Para D (tareas siguientes):** `ReservaService` crea con el constructor y llama enseguida a `confirmar` o `dejarCondicional`; reusa `ReservaConsultasImpl.ACTIVAS` para contar R2; la reevaluación respeta la sección 10 (nunca `dejarCondicional` sobre una CONFIRMADA) y define cómo combina las advertencias (decisión 0008, punto 8).
+
+**Qué NO le corresponde a esta tarea:** los endpoints y `ReservaDTO` (tareas 3 y 4), los plazos de R13 y R15, el cierre y la reasignación (B), los tipos de C y de A (se usan sin cambios) y `EstadoNoche` / `EstadoInscripcion` (A).
 
 ## 16. Relación con el enunciado
 
-Se completa al terminar la tarea (paso 5).
+- **Patrones de diseño:** el State es uno de los tres patrones del dominio (§11 y §12, "Nivel de desafío": "3 patrones de diseño"). Resuelve un problema concreto: qué se puede hacer con una reserva depende de su estado, y con el patrón cada estado acepta solo sus transiciones, sin un `if` por estado en cada servicio.
+- **Persistencia relacional con estrategia explicada:** la entidad vive en el esquema `observaciones`, guarda solo ids de otros servicios y se prueba contra PostgreSQL real.
+- **APIs REST con errores coherentes:** el 409 `TRANSICION_INVALIDA` sale con el ProblemDetail de commons, igual en los tres servicios (dominio §12: "409 estado o conflicto").
+- **Pruebas:** la tabla de transiciones completa y los valores límite de las consultas (turnos contiguos, `inicio == ahora`, el borde de 24 h) están como tests (plan 10.5).
 
 ## 17. Limitaciones y pendientes
 
-Se completa al terminar la tarea (paso 5).
+- **La reevaluación y `dejarCondicional`.** La entidad acepta `dejarCondicional` sobre una CONFIRMADA porque la necesita la modificación, y no puede saber quién la llama. **La reevaluación nunca debe llamar a `dejarCondicional` sobre una CONFIRMADA**; ese control queda a cargo de quien llama (decisión 0008, punto 6). Es un riesgo conocido: un error en la tarea 5 no lo detectaría el State. Lo tiene que cubrir un test de la reevaluación.
+- **Advertencias de cielo y de clima (tarea 5).** `confirmar`, `dejarCondicional` y `registrarEvaluacion` reemplazan el conjunto de advertencias y la última evaluación. C.5 recalcula por separado las de clima y la de cielo, y el dominio §8 pide mantener la última evaluación y agregar ESTADO_NO_CONFIRMADO si Open-Meteo no responde en la reevaluación. Cómo se combina se define en la tarea 5; si hace falta un método nuevo en `Reserva`, es un cambio de contrato con su propia decisión (decisión 0008, punto 8).
+- **Sin control de concurrencia.** `Reserva` no tiene `@Version`: si la reevaluación y el socio cambian la misma reserva a la vez, gana el último que guarda. El plan no lo pide; se puede evaluar en las tareas 4 y 5 (como hizo B con `Equipo`, decisión 0003, punto 7).
+- **Decisión 0008 en estado "propuesta".** La tiene que ratificar el equipo; los puntos 2, 4, 5 y 9 afectan a B y el punto 2 también a A. Modifica la 0005 en los fakes de reservas.
+- **El log del aviso puede decir `reserva null`.** Si se avisa antes de guardar una reserva nueva, todavía no tiene id. Quien llama decide el orden (tarea 3).
+- **Textos de hasta 255 caracteres.** `evaluacion_motivo` y `aviso_mensaje` usan el largo por defecto de las columnas de texto de Hibernate (255). Un motivo más largo de C, o un aviso más largo, fallaría al guardar. Si aparece el caso, se agranda la columna.
+- **Sin integrar.** Nadie llama todavía a estos métodos: `ReservaService` (tareas 3 y 4), la reevaluación (tarea 5) y el cierre y la reasignación de B. El 409 por HTTP se prueba cuando exista el primer endpoint que los use.
+- **Orden de las advertencias en el JSON.** `getAdvertencias()` las devuelve en el orden del enum; el `ReservaDTO` de la tarea 3 puede usar ese orden directamente.

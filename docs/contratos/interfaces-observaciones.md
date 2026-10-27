@@ -93,7 +93,7 @@ public interface AvisoService {
 }
 ```
 
-Métodos de la entidad `Reserva` (State, dueña D). Nadie cambia el estado a mano; cada método delega en el `EstadoReserva` actual y lanza el 409 `TRANSICION_INVALIDA` si no corresponde. **Todavía no están implementados:** llegan con la tarea 2 de D.
+Métodos de la entidad `Reserva` (State, dueña D). Nadie cambia el estado a mano; cada método delega en el `EstadoReserva` actual y lanza el 409 `TRANSICION_INVALIDA` si no corresponde. Implementados en la tarea 2 de D; lo que A.6 no define (estado inicial, operaciones y motivos aceptados en cada estado) está en "Adiciones (decisión 0008)", al final.
 
 ```java
 void confirmar(ResultadoEvaluacion evaluacion);          // desde CONDICIONAL, o desde CONFIRMADA/CONDICIONAL al modificar
@@ -152,11 +152,13 @@ Aviso getUltimoAviso();
 
 - `Aviso` es el `ultimoAviso: { mensaje, fecha }` de `ReservaDTO` e `InscripcionDTO` (A.5).
 - `AvisoService` **registra el último aviso en la entidad y en el log, y no guarda en la base**: quien llama guarda la entidad en su propia transacción. Depende solo del `Clock` (la `fecha` es la de ese reloj).
-- `Reserva` e `Inscripcion` son **provisorias**: hoy tienen solo lo del aviso. D completa `Reserva` en la tarea 2 y A completa `Inscripcion` en su tarea de noches, las dos sin cambiar estos dos métodos.
+- `Reserva` ya es la entidad completa (tarea 2 de D) y conserva estos dos métodos sin cambios; el aviso se guarda en las columnas `aviso_mensaje` y `aviso_fecha` de la tabla `reserva`. `Inscripcion` sigue **provisoria**, con solo lo del aviso, hasta que A la complete en su tarea de noches sin cambiar estos dos métodos.
+- La línea del log de `avisarSocio` dice el socio y el id de la reserva: `Aviso al socio <sub> sobre la reserva <id>: <mensaje>` (el id es `null` si se avisa antes de guardar una reserva nueva).
 
 ### Perfiles y fakes (puntos 6 y 10)
 
 - Cada interfaz tiene un fake con `@Profile("fake")`; la implementación real lleva `@Profile("!fake")`, y su dueña borra el fake en el mismo MR. `AvisoService` no tiene fake: su implementación (`AvisoServiceImpl`) existe con y sin el perfil.
+- **Modificado por la decisión 0008, punto 2:** `ReservaConsultas` y `ReservaComandos` tampoco tienen fake. `FakeReservaConsultas` y `FakeReservaComandos` se borraron, y `ReservaConsultasImpl` y `ReservaComandosImpl` no llevan `@Profile`: existen con y sin el perfil `fake`, porque dependen solo de PostgreSQL (y la de consultas, del `Clock`). Con el perfil `fake`, A y B reciben la implementación real.
 - Qué devuelve cada fake mientras exista:
 
 | Fake | Comportamiento |
@@ -164,8 +166,7 @@ Aviso getUltimoAviso();
 | `FakeEvaluadorFactibilidad` | Siempre `FACTIBLE`, sin advertencias, con cielo y clima verificados y `evaluadoEn` del `Clock` |
 | `FakeSociosClient` | Los seis socios de la sección 2.8 del plan, con los cupos 1, 2 y 4 de A.7; `socio.suspendido`, suspendido hasta ahora + 30 días. `habilitado` es `true` si no se pide habilitación o si el socio la tiene (AVANZADA incluye a BASICA). Cualquier otro `sub` lanza `RecursoNoEncontradoException` (`SOCIO_NO_ENCONTRADO`). `registrarInasistencia` solo escribe en el log |
 | `FakeEquipamientoClient` | Los cinco equipos de 2.8, OPERATIVOS y con `horasUso` 0. `buscarOperativos` filtra como A.3 (PLANETARIA o CIELO_PROFUNDO también devuelven los AMBAS; ordenados por `id`; un parámetro `null` no filtra). Un equipo desconocido lanza `RecursoNoEncontradoException` (`EQUIPO_NO_ENCONTRADO`). `registrarHoras` y `reportarDanio` solo escriben en el log |
-| `FakeReservaConsultas`, `FakeNocheConsultas` | `false` y listas vacías |
-| `FakeReservaComandos` | `guardar` devuelve la misma reserva |
+| `FakeNocheConsultas` | `false` |
 | `FakeNochePublicaService`, `FakeReasignacionService`, `FakeCierreService` | Solo escriben en el log, con el prefijo `[fake]` |
 
 **Pregunta abierta para A** (punto 6): A.4 dice que un 404 de ms-socios para un SOCIO termina en 422 `R1_SOCIO_NO_HABILITADO`, pero no dice si lo traduce `SociosClient` o quien lo llama. El fake no lo traduce.
@@ -179,6 +180,58 @@ Aviso getUltimoAviso();
 ```
 
 `usuario` es el `sub` del token. Mismo formato que `GET /api/equipos/ping` (decisión 0003, punto 5).
+
+---
+
+## Adiciones (decisión 0008)
+
+No forman parte de A.6: completan cómo se comportan la entidad `Reserva` y `ReservaConsultas`. Están registradas en `docs/decisiones/0008-reserva-state.md` (estado: propuesta). Las firmas de A.6 no cambian.
+
+### Reserva
+
+```java
+// Nace CONDICIONAL, sin advertencias ni evaluación (punto 1). Quien la crea llama enseguida a confirmar o dejarCondicional.
+public Reserva(String socioId, CategoriaSocio categoriaSocio, Long equipoId, Long objetoId, Long sitioId,
+               FranjaHoraria franja, Instant creadaEn);   // creadaEn: del Clock de quien la crea
+
+FranjaHoraria getFranja();                 // arma la FranjaHoraria con las columnas inicio y fin
+EstadoReserva getEstado();                 // para consultarlo; no hay setter
+Set<Advertencia> getAdvertencias();        // copia que no se puede modificar, en el orden del enum
+UltimaEvaluacion getUltimaEvaluacion();    // el ultimaEvaluacion de ReservaDTO (A.5)
+
+@Embeddable
+public record UltimaEvaluacion(Veredicto veredicto, String regla, String codigo, String motivo, Instant evaluadoEn) {}
+```
+
+Además tiene un getter por cada campo del `ReservaDTO` (A.5) y `getEstadoAnterior()`. No tiene setters.
+
+Operaciones aceptadas en cada estado. Todo lo que no figura lanza `ConflictoException` con `codigo` `TRANSICION_INVALIDA` (409) y la reserva queda como estaba:
+
+| Operación (A.6) | CONFIRMADA | CONDICIONAL | REACOMODO_PENDIENTE | CANCELADA | FINALIZADA |
+|---|---|---|---|---|---|
+| `confirmar(evaluacion)` | → CONFIRMADA | → CONFIRMADA | 409 | 409 | 409 |
+| `dejarCondicional(evaluacion)` | → CONDICIONAL (solo al modificar) | → CONDICIONAL | 409 | 409 | 409 |
+| `modificar(...)` | sigue igual | sigue igual | 409 | 409 | 409 |
+| `registrarEvaluacion(evaluacion)` | sigue igual | sigue igual | 409 | 409 | 409 |
+| `pasarAReacomodo()` | → REACOMODO_PENDIENTE | → REACOMODO_PENDIENTE | 409 | 409 | 409 |
+| `reasignar(nuevoEquipoId)` | 409 | 409 | → estado anterior | 409 | 409 |
+| `cancelar(motivo)` | `SOCIO`, `CLIMA` | `SOCIO`, `CLIMA`, `NO_VIABLE` | `SOCIO`, `EQUIPO_NO_DISPONIBLE` | 409 | 409 |
+| `finalizar(asistio, horasUso)` | → FINALIZADA | → FINALIZADA | 409 | 409 | 409 |
+| `finalizarAutomaticamente()` | → FINALIZADA | → FINALIZADA | 409 | 409 | 409 |
+
+- `confirmar`, `dejarCondicional` y `registrarEvaluacion` guardan la evaluación como última y **reemplazan** el conjunto de advertencias por el que trae (punto 8).
+- La reevaluación nunca llama a `dejarCondicional` sobre una CONFIRMADA; la entidad no lo puede distinguir de una modificación, así que el control queda a cargo de quien llama (punto 6).
+- `finalizar(false, horas)` guarda `horasUso = null` (punto 7). `finalizarAutomaticamente()` deja `asistio` y `horasUso` en `null` y `cierreAutomatico` en `true`.
+- Sin equivalente, B llama a `pasarAReacomodo()` y después a `cancelar(EQUIPO_NO_DISPONIBLE)` en la misma transacción (punto 5). Una reserva que ya está en REACOMODO_PENDIENTE no se vuelve a pasar a reacomodo: B mira `getEstado()` antes (punto 9).
+- Los plazos de R13 y R15 no los controla la entidad: los controla con el `Clock` el servicio que llama.
+
+### ReservaConsultas
+
+| Método | Qué devuelve |
+|---|---|
+| `equipoTieneReservaActiva(equipoId, franja, excluirReservaId)` | `true` si hay una reserva CONFIRMADA, CONDICIONAL o REACOMODO_PENDIENTE de ese equipo con `inicio < franja.fin` y `franja.inicio < fin` (semiabierta: los turnos contiguos no chocan), sin contar `excluirReservaId` si no es `null` |
+| `futurasActivasDeEquipo(equipoId)` | Las activas de ese equipo con `inicio > ahora` (del `Clock`), incluidas las que ya están en REACOMODO_PENDIENTE, ordenadas por `inicio` y después por `id` (punto 3) |
+| `pendientesDeCierre(finAnteriorA)` | Las CONFIRMADA o CONDICIONAL con `fin < finAnteriorA`, estricto, ordenadas por `fin` y después por `id`. Con `finAnteriorA = ahora - 24 h`, una que terminó exactamente hace 24 h todavía no aparece (punto 4) |
 
 ---
 

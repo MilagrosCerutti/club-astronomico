@@ -26,12 +26,20 @@ final class ReservasDePrueba {
 
     /** Recién construida: CONDICIONAL, sin evaluación (decisión 0008, punto 1). */
     static Reserva nueva() {
-        return new Reserva(SOCIO_PLENO, CategoriaSocio.PLENO, 3L, 6L, 1L, FRANJA, AHORA);
+        return nueva(3L, FRANJA);
+    }
+
+    static Reserva nueva(Long equipoId, FranjaHoraria franja) {
+        return new Reserva(SOCIO_PLENO, CategoriaSocio.PLENO, equipoId, 6L, 1L, franja, AHORA);
     }
 
     /** Desde CONFIRMADA para REACOMODO_PENDIENTE, CANCELADA y FINALIZADA. */
     static Reserva enEstado(EstadoReserva estado) {
-        Reserva reserva = nueva();
+        return enEstado(estado, 3L, FRANJA);
+    }
+
+    static Reserva enEstado(EstadoReserva estado, Long equipoId, FranjaHoraria franja) {
+        Reserva reserva = nueva(equipoId, franja);
         switch (estado) {
             case CONDICIONAL -> reserva.dejarCondicional(cieloSinVerificar());
             case CONFIRMADA -> reserva.confirmar(factible());

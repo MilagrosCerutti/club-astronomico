@@ -26,7 +26,9 @@ import ar.edu.utn.frc.club.observaciones.noche.NocheConsultas;
 import ar.edu.utn.frc.club.observaciones.noche.NochePublicaService;
 import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionService;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandos;
+import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandosImpl;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
+import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultasImpl;
 
 /** La aplicación completa arranca contra PostgreSQL, como en el compose, con los cuatro archivos importados. */
 @SpringBootTest
@@ -96,8 +98,6 @@ class ArranqueTest {
     @Test
     void sinPerfilFakeNoHayNingunFake() {
         assertThat(contexto.getBeansOfType(EvaluadorFactibilidad.class)).isEmpty();
-        assertThat(contexto.getBeansOfType(ReservaConsultas.class)).isEmpty();
-        assertThat(contexto.getBeansOfType(ReservaComandos.class)).isEmpty();
         assertThat(contexto.getBeansOfType(SociosClient.class)).isEmpty();
         assertThat(contexto.getBeansOfType(NocheConsultas.class)).isEmpty();
         assertThat(contexto.getBeansOfType(NochePublicaService.class)).isEmpty();
@@ -106,7 +106,16 @@ class ArranqueTest {
         assertThat(contexto.getBeansOfType(CierreService.class)).isEmpty();
     }
 
-    /** La única interfaz de la Fase 1 sin fake: existe también sin el perfil fake. */
+    /** Decisión 0008, punto 2: sin fake y sin @Profile, un solo bean real (PerfilFakeTest prueba que con fake también). */
+    @Test
+    void lasConsultasYLosComandosDeReservasSonLosReales() {
+        assertThat(contexto.getBeansOfType(ReservaConsultas.class).values())
+                .singleElement().isInstanceOf(ReservaConsultasImpl.class);
+        assertThat(contexto.getBeansOfType(ReservaComandos.class).values())
+                .singleElement().isInstanceOf(ReservaComandosImpl.class);
+    }
+
+    /** Una de las interfaces de la Fase 1 sin fake: existe también sin el perfil fake. */
     @Test
     void elServicioDeAvisosExisteSinPerfilFake() {
         assertThat(contexto.getBeansOfType(AvisoService.class).values())

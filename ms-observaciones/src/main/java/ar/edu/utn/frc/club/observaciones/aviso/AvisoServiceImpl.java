@@ -24,11 +24,11 @@ public class AvisoServiceImpl implements AvisoService {
         this.reloj = reloj;
     }
 
-    /** PENDIENTE (tarea 2): sumar al log el socio y el id de la reserva cuando Reserva los tenga. */
+    /** El id es null si la reserva todavía no se guardó: quien llama decide si avisa antes o después de guardar. */
     @Override
     public void avisarSocio(Reserva reserva, String mensaje) {
         reserva.registrarAviso(new Aviso(mensaje, reloj.instant()));
-        log.info("Aviso al socio: {}", mensaje);
+        log.info("Aviso al socio {} sobre la reserva {}: {}", reserva.getSocioId(), reserva.getId(), mensaje);
     }
 
     /** PENDIENTE: sumar al log el visitante y el id de la inscripción cuando A agregue esos campos. */

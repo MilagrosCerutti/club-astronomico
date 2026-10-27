@@ -36,14 +36,15 @@ import ar.edu.utn.frc.club.observaciones.noche.NocheConsultas;
 import ar.edu.utn.frc.club.observaciones.noche.NochePublicaService;
 import ar.edu.utn.frc.club.observaciones.reasignacion.FakeReasignacionService;
 import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionService;
-import ar.edu.utn.frc.club.observaciones.reserva.FakeReservaComandos;
-import ar.edu.utn.frc.club.observaciones.reserva.FakeReservaConsultas;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandos;
+import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandosImpl;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
+import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultasImpl;
 
 /**
- * Plan 2.5: con el perfil fake, cada interfaz de la Fase 1 tiene exactamente un bean, y es el falso.
- * ArranqueTest prueba lo contrario: sin el perfil, ninguno.
+ * Plan 2.5: con el perfil fake, cada interfaz de la Fase 1 tiene exactamente un bean, y es el falso, salvo
+ * las que no tienen fake porque solo dependen de la base o del Clock (AvisoService, ReservaConsultas y
+ * ReservaComandos: decisiones 0005 y 0008). ArranqueTest prueba lo contrario: sin el perfil, ningún fake.
  */
 @SpringBootTest
 @ActiveProfiles("fake")
@@ -72,16 +73,17 @@ class PerfilFakeTest {
                 .singleElement().isInstanceOf(FakeEvaluadorFactibilidad.class);
     }
 
+    /** Decisión 0008, punto 2 (modifica la 0005): sin fake; con el perfil fake, A y B reciben la real. */
     @Test
-    void lasConsultasDeReservasSonLasFalsas() {
+    void lasConsultasDeReservasSonLasRealesTambienConElPerfilFake() {
         assertThat(contexto.getBeansOfType(ReservaConsultas.class).values())
-                .singleElement().isInstanceOf(FakeReservaConsultas.class);
+                .singleElement().isInstanceOf(ReservaConsultasImpl.class);
     }
 
     @Test
-    void losComandosDeReservasSonLosFalsos() {
+    void losComandosDeReservasSonLosRealesTambienConElPerfilFake() {
         assertThat(contexto.getBeansOfType(ReservaComandos.class).values())
-                .singleElement().isInstanceOf(FakeReservaComandos.class);
+                .singleElement().isInstanceOf(ReservaComandosImpl.class);
     }
 
     @Test

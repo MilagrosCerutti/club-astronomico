@@ -11,6 +11,7 @@ import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.observaciones.aviso.Aviso;
 import ar.edu.utn.frc.club.observaciones.cliente.socios.CategoriaSocio;
 import ar.edu.utn.frc.club.observaciones.factibilidad.Advertencia;
+import ar.edu.utn.frc.club.observaciones.factibilidad.ResultadoEvaluacion;
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.Column;
 import jakarta.persistence.CollectionTable;
@@ -129,9 +130,99 @@ public class Reserva {
         this.estado = EstadoReserva.CONDICIONAL;
     }
 
+    // Métodos del Anexo A.6. Cada uno pide primero al estado actual el estado siguiente (que lanza el 409
+    // TRANSICION_INVALIDA si no corresponde) y recién después cambia datos: si la transición es inválida,
+    // la reserva queda exactamente como estaba. Es el único lugar donde se asigna this.estado.
+
+    /** Desde CONDICIONAL (al crear o en la reevaluación), o desde CONFIRMADA/CONDICIONAL al modificar. */
+    public void confirmar(ResultadoEvaluacion evaluacion) {
+        Objects.requireNonNull(evaluacion, "evaluacion");
+        this.estado = estadoActual().confirmar();
+        guardarEvaluacion(evaluacion);
+    }
+
+    /** Al crear, o desde CONFIRMADA/CONDICIONAL al modificar. La reevaluación no la llama sobre una CONFIRMADA. */
+    public void dejarCondicional(ResultadoEvaluacion evaluacion) {
+        Objects.requireNonNull(evaluacion, "evaluacion");
+        this.estado = estadoActual().dejarCondicional();
+        guardarEvaluacion(evaluacion);
+    }
+
+    /** Solo CONFIRMADA o CONDICIONAL. Después, quien llama confirma o la deja condicional con la evaluación nueva. */
+    public void modificar(Long equipoId, Long objetoId, Long sitioId, FranjaHoraria franja) {
+        Objects.requireNonNull(equipoId, "equipoId");
+        Objects.requireNonNull(objetoId, "objetoId");
+        Objects.requireNonNull(sitioId, "sitioId");
+        Objects.requireNonNull(franja, "franja");
+        this.estado = estadoActual().modificar();
+        this.equipoId = equipoId;
+        this.objetoId = objetoId;
+        this.sitioId = sitioId;
+        this.inicio = franja.inicio();
+        this.fin = franja.fin();
+    }
+
+    /** Sin cambiar el estado: guarda la evaluación y reemplaza las advertencias (decisión 0008, punto 8). */
+    public void registrarEvaluacion(ResultadoEvaluacion evaluacion) {
+        Objects.requireNonNull(evaluacion, "evaluacion");
+        this.estado = estadoActual().registrarEvaluacion();
+        guardarEvaluacion(evaluacion);
+    }
+
+    /** Guarda el estado que tenía, para volver a él al reasignar. */
+    public void pasarAReacomodo() {
+        EstadoReserva siguiente = estadoActual().pasarAReacomodo();
+        this.estadoAnterior = this.estado;
+        this.estado = siguiente;
+    }
+
+    /** Vuelve al estado anterior con el equipo nuevo (que puede ser el original, C.4). */
+    public void reasignar(Long nuevoEquipoId) {
+        Objects.requireNonNull(nuevoEquipoId, "nuevoEquipoId");
+        this.estado = estadoActual().reasignar(estadoAnterior);
+        this.equipoId = nuevoEquipoId;
+    }
+
+    /** El motivo aceptado depende del estado (decisión 0008, punto 5). */
+    public void cancelar(MotivoCancelacion motivo) {
+        Objects.requireNonNull(motivo, "motivo");
+        this.estado = estadoActual().cancelar(motivo);
+        this.motivoCancelacion = motivo;
+    }
+
+    /** Cierre de sesión. Si no asistió, las horas se ignoran (A.5; decisión 0008, punto 7). */
+    public void finalizar(boolean asistio, double horasUso) {
+        this.estado = estadoActual().finalizar();
+        this.asistio = asistio;
+        this.horasUso = asistio ? horasUso : null;
+    }
+
+    /** Cierre automático: sin horas ni inasistencia (proceso B, paso 6). */
+    public void finalizarAutomaticamente() {
+        this.estado = estadoActual().finalizarAutomaticamente();
+        this.cierreAutomatico = true;
+    }
+
     /** Reemplaza el último aviso (dominio §4: se ve al consultar la reserva). Lo llama AvisoService. */
     public void registrarAviso(Aviso aviso) {
         this.ultimoAviso = Objects.requireNonNull(aviso, "aviso");
+    }
+
+    /** El enum es lo que se guarda; el objeto de estado se obtiene en el momento (no guarda datos). */
+    private EstadoReservaState estadoActual() {
+        return switch (estado) {
+            case CONFIRMADA -> new EstadoConfirmada();
+            case CONDICIONAL -> new EstadoCondicional();
+            case REACOMODO_PENDIENTE -> new EstadoReacomodoPendiente();
+            case CANCELADA -> new EstadoCancelada();
+            case FINALIZADA -> new EstadoFinalizada();
+        };
+    }
+
+    private void guardarEvaluacion(ResultadoEvaluacion evaluacion) {
+        this.ultimaEvaluacion = UltimaEvaluacion.desde(evaluacion);
+        this.advertencias.clear();
+        this.advertencias.addAll(evaluacion.advertencias());
     }
 
     public FranjaHoraria getFranja() {

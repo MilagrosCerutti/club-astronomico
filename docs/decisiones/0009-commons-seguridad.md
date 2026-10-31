@@ -31,7 +31,7 @@ Quedan sin definir:
 
 2. **Constantes de roles.**
    - `Roles` es una clase `final` con constructor privado, como `CodigosError`. Tiene `SOCIO`, `INSTRUCTOR`, `COMISION`, `VISITANTE` y `SERVICIO`, cada una con su nombre en Keycloak (`"SOCIO"`...), y `PREFIJO = "ROLE_"`.
-   - En `@PreAuthorize` el rol se sigue escribiendo como texto: `@PreAuthorize("hasRole('SOCIO')")`. El valor de una anotación tiene que ser una constante que Java conozca al compilar, y las otras formas son ilegibles (concatenar, o `T(...)` en SpEL) o necesitan una constante por cada combinación de roles de la matriz.
+   - En `@PreAuthorize` el rol se sigue escribiendo como texto: `@PreAuthorize("hasRole('SOCIO')")`. Las constantes son de compilación y se podrían concatenar (`"hasRole('" + Roles.SOCIO + "')"`) o usar desde SpEL con `T(...)`, pero las dos formas son difíciles de leer, sobre todo con `hasAnyRole` de varios roles. Una constante por expresión necesitaría una por cada combinación de roles de la matriz. Se elige el texto por legibilidad.
    - Las constantes son para el código Java que mira roles: tests (`new SimpleGrantedAuthority(Roles.PREFIJO + Roles.SOCIO)`) y controles a mano. Por ejemplo, "un SOCIO ve solo sus reservas" o "`asistio: false` solo lo envía INSTRUCTOR" (C.3).
    - Un error de tipeo en una anotación no lo detecta la constante: lo detectan los tests de la matriz de permisos (plan 3, tareas compartidas, A).
 
@@ -81,7 +81,7 @@ Quedan sin definir:
 6. **Quién responde cada error dentro de un servicio.**
    - El 401 siempre lo responde `RespuestasSeguridad`.
    - El 403 de `@PreAuthorize` lo responde el manejador global de B: la excepción ocurre dentro del controller (documento 03 de B, sección 4).
-   - El 403 del filtro (`RespuestasSeguridad`) aparece solo si un servicio agrega reglas por URL con rol. Hoy ninguno lo hace (decisión 0005, punto 10), pero queda cubierto con el mismo cuerpo.
+   - El 403 del filtro (`RespuestasSeguridad`) aparece solo si un servicio agrega reglas por URL con rol. Hoy las `SeguridadConfig` de ms-equipamiento y ms-observaciones no tienen ninguna (en ms-observaciones, además, la decisión 0005, punto 10, pide autorizar solo con `@PreAuthorize`), pero queda cubierto con el mismo cuerpo.
 
 7. **Versión 1.1.0 y los `pom.xml` de los servicios en el mismo MR.**
    - Commons pasa de 1.0.1 a 1.1.0, porque agrega clases públicas (0004).

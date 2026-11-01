@@ -51,6 +51,30 @@ class ArranqueTest {
                 .andExpect(jsonPath("$.status").value("UP"));
     }
 
+    /** Swagger muestra el ping y no el controller que existe solo en ConversorConectadoTest. */
+    @Test
+    void laDescripcionDeSwaggerEsPublicaYMuestraSoloLosEndpointsReales() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/socios/ping']").exists())
+                .andExpect(jsonPath("$.paths['/prueba/solo-socio']").doesNotExist());
+    }
+
+    /** Se pide index.html porque /swagger-ui.html solo redirige ahí. */
+    @Test
+    void laInterfazDeSwaggerEsPublica() throws Exception {
+        mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
+    }
+
+    /** SwaggerConfig declara el token: sin esto, la interfaz no muestra "Authorize". */
+    @Test
+    void laDescripcionDeclaraElTokenJwt() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.components.securitySchemes['bearer-jwt'].type").value("http"))
+                .andExpect(jsonPath("$.components.securitySchemes['bearer-jwt'].scheme").value("bearer"))
+                .andExpect(jsonPath("$.security[0]['bearer-jwt']").exists());
+    }
+
     /** En la aplicación real, no solo en el @WebMvcTest: el 401 sale con el ProblemDetail de commons. */
     @Test
     void pingSinTokenEs401ConProblemDetail() throws Exception {

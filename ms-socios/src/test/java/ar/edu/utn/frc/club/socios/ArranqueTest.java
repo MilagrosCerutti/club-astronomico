@@ -1,0 +1,85 @@
+package ar.edu.utn.frc.club.socios;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Clock;
+import java.time.ZoneOffset;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+
+/** La aplicación completa arranca contra PostgreSQL, como en el compose. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(PostgresDePrueba.class)
+class ArranqueTest {
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private Clock clock;
+
+    @Autowired
+    private MockMvc mvc;
+
+    /** El servicio se conecta a la base y trabaja en su esquema, no en public. */
+    @Test
+    void arrancaYSeConectaAlEsquemaSocios() {
+        assertThat(jdbc.queryForObject("SELECT current_schema()", String.class)).isEqualTo("socios");
+    }
+
+    /** Plan 2.1: todo instante en UTC. */
+    @Test
+    void elRelojEstaEnUtc() {
+        assertThat(clock.getZone()).isEqualTo(ZoneOffset.UTC);
+    }
+
+    /** Plan 2.3: el healthcheck del compose lo pide sin token y busca "UP"; con la base conectada. */
+    @Test
+    void healthEsPublicoYDaUpConLaBase() throws Exception {
+        mvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+    }
+
+    /** Swagger muestra el ping y no el controller que existe solo en ConversorConectadoTest. */
+    @Test
+    void laDescripcionDeSwaggerEsPublicaYMuestraSoloLosEndpointsReales() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/socios/ping']").exists())
+                .andExpect(jsonPath("$.paths['/prueba/solo-socio']").doesNotExist());
+    }
+
+    /** Se pide index.html porque /swagger-ui.html solo redirige ahí. */
+    @Test
+    void laInterfazDeSwaggerEsPublica() throws Exception {
+        mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
+    }
+
+    /** SwaggerConfig declara el token: sin esto, la interfaz no muestra "Authorize". */
+    @Test
+    void laDescripcionDeclaraElTokenJwt() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.components.securitySchemes['bearer-jwt'].type").value("http"))
+                .andExpect(jsonPath("$.components.securitySchemes['bearer-jwt'].scheme").value("bearer"))
+                .andExpect(jsonPath("$.security[0]['bearer-jwt']").exists());
+    }
+
+    /** En la aplicación real, no solo en el @WebMvcTest: el 401 sale con el ProblemDetail de commons. */
+    @Test
+    void pingSinTokenEs401ConProblemDetail() throws Exception {
+        mvc.perform(get("/api/socios/ping"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("NO_AUTENTICADO"));
+    }
+}

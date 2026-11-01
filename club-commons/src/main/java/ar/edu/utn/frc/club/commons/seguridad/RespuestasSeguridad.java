@@ -21,7 +21,7 @@ import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * 401 y 403 que corta el filtro de Spring Security, antes de llegar a un controller, con el mismo ProblemDetail
- * que el manejador global (plan 2.2; decisión 0009, puntos 4 a 6). Es la versión servlet de la clase del mismo
+ * que el manejador global (plan 2.2; decisión 0011, puntos 4 a 6). Es la versión servlet de la clase del mismo
  * nombre del Gateway. Cada servicio la crea en su SeguridadConfig y la registra en exceptionHandling y en
  * oauth2ResourceServer: así cubre el pedido sin token y también el token vencido, con firma inválida o mal formado.
  * El mensaje de la excepción no va a la respuesta: diría, por ejemplo, cuándo venció el token.

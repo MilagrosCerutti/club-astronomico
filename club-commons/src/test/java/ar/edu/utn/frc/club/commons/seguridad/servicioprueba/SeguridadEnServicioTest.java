@@ -38,7 +38,7 @@ import ar.edu.utn.frc.club.commons.error.ManejadorGlobalErrores;
 
 /**
  * La seguridad de un servicio por el camino real: filtro → JwtDecoder (simulado, para no depender de Keycloak)
- * → RolesRealmConverter → @PreAuthorize, con RespuestasSeguridad registrada como dice la decisión 0009 (punto 5).
+ * → RolesRealmConverter → @PreAuthorize, con RespuestasSeguridad registrada como dice la decisión 0011 (punto 5).
  * Los cuatro casos de 401 llegan por caminos distintos dentro de Spring Security y los cuatro tienen que salir
  * con el mismo ProblemDetail.
  */
@@ -165,7 +165,7 @@ class SeguridadEnServicioTest {
 
     /**
      * El 403 de @PreAuthorize lo responde el manejador de B; el del filtro, RespuestasSeguridad. Tienen que ser
-     * iguales salvo instance (decisión 0009, punto 4): si alguien cambia el texto de uno de los dos, falla acá.
+     * iguales salvo instance (decisión 0011, punto 4): si alguien cambia el texto de uno de los dos, falla acá.
      * Para que compare dos clases distintas y no RespuestasSeguridad consigo misma, comprueba que el manejador
      * está en el contexto y que fue él quien resolvió el 403 de @PreAuthorize.
      */

@@ -12,7 +12,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
 /**
- * Convierte el JWT de Keycloak en la autenticación de Spring (plan 2.2; decisión 0009, punto 3).
+ * Convierte el JWT de Keycloak en la autenticación de Spring (plan 2.2; decisión 0011, punto 3).
  * Keycloak pone los roles del realm en realm_access.roles, pero Spring, por defecto, solo lee el claim scope
  * (autoridades SCOPE_*): sin este conversor ningún hasRole funciona. A cada rol le antepone ROLE_ sin cambiarlo
  * (decisión 0007, punto 7). El nombre de la autenticación es el sub, que los servicios comparan con el dueño

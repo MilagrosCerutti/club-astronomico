@@ -1,5 +1,5 @@
 # 02 · Seguridad de club-commons
-Autora: Trinidad Sivoff (A) · MR: pendiente · Estado: implementado y probado en commons (1.1.0); integración en los servicios pendiente (B y D) · Decisiones: `docs/decisiones/0009-commons-seguridad.md` (y las que usa: 0002, 0004, 0007)
+Autora: Trinidad Sivoff (A) · MR: pendiente · Estado: implementado y probado en commons (1.1.0); integración en los servicios pendiente (B y D) · Decisiones: `docs/decisiones/0011-commons-seguridad.md` (y las que usa: 0002, 0004, 0007)
 
 ## 1. Objetivo funcional
 
@@ -27,32 +27,32 @@ No implementa reglas R1–R20, pero todas las que dependen del rol pasan por ac�
 - **El 403 de `@PreAuthorize` no es de esta tarea:** lo responde el manejador global de B (`error/`), porque la excepción ocurre dentro del controller. Esta tarea cubre lo que el filtro de seguridad corta antes de llegar al controller.
 
 **Lo que no le corresponde:**
-- conectar el conversor y las respuestas en la `SeguridadConfig` de ms-equipamiento (B) y de ms-observaciones (D), y borrar sus conversores temporales: lo hacen ellas después de este MR (0009, Consecuencias);
-- el pom de commons, `error/`, `tiempo/` y los `.imports` (B). De archivos ajenos, este MR cambia solo la versión de commons en tres `pom.xml` (0009, punto 7);
+- conectar el conversor y las respuestas en la `SeguridadConfig` de ms-equipamiento (B) y de ms-observaciones (D), y borrar sus conversores temporales: lo hacen ellas después de este MR (0011, Consecuencias);
+- el pom de commons, `error/`, `tiempo/` y los `.imports` (B). De archivos ajenos, este MR cambia solo la versión de commons en tres `pom.xml` (0011, punto 7);
 - el 401 del Gateway (C).
 
 ## 4. Decisiones de diseño
 
-Lo que no estaba en el plan queda en la decisión 0009.
+Lo que no estaba en el plan queda en la decisión 0011.
 
 | Tema | Alternativas | Elegida y por qué |
 |---|---|---|
-| Nombres | a) `Roles`, `RolesRealmConverter`, `RespuestasSeguridad`; b) nombres nuevos, o dos clases para el 401 y el 403 | **a)** El conversor se llama igual que los temporales, así reemplazarlo es cambiar un `import`. `RespuestasSeguridad` se llama igual que la del Gateway y hace lo mismo para servlet (0009, punto 1) |
-| Constantes en `@PreAuthorize` | a) Constantes con el nombre del rol y la anotación como texto; b) concatenar; c) `T(...)` en SpEL; d) una constante por expresión | **a)** Por legibilidad. b) y c) funcionan, porque las constantes son de compilación, pero son difíciles de leer, sobre todo con `hasAnyRole`; d) necesita una constante por cada combinación de roles. Las constantes se usan en el código Java y en los tests. Los errores de tipeo en las anotaciones los atrapan los tests de la matriz (0009, punto 2) |
-| Mayúsculas y roles de Keycloak | a) Solo anteponer `ROLE_`; b) pasar a mayúsculas o filtrar `offline_access`, `uma_authorization` y `default-roles-club` | **a)** Lo dice la 0007 (punto 7) y es lo que hacen los temporales: el reemplazo no cambia el comportamiento (0009, punto 3) |
-| `SCOPE_*` | a) Descartarlos, como los temporales; b) sumarlos | **a)** Nadie los usa, y sumarlos cambiaría el comportamiento al reemplazar (0009, punto 3) |
-| Cómo llega a cada servicio | a) Autoconfiguración; b) `new` en cada `SeguridadConfig`; c) un método que configure todo | **b)** Cada servicio ve toda su seguridad en un archivo, no se tocan los `.imports` de B y no hay riesgo de romper los `@WebMvcTest` (el problema de la 0004). El fragmento exacto está en la 0009, punto 5, y el test de commons lo usa tal cual |
-| 401 de token vencido o inválido | a) Registrar el entry point solo en `exceptionHandling`; b) también en `oauth2ResourceServer` | **b)** El token inválido lo corta el filtro del Bearer, que usa el entry point de `oauth2ResourceServer`. Con a), ese 401 saldría sin cuerpo (0009, punto 5) |
+| Nombres | a) `Roles`, `RolesRealmConverter`, `RespuestasSeguridad`; b) nombres nuevos, o dos clases para el 401 y el 403 | **a)** El conversor se llama igual que los temporales, así reemplazarlo es cambiar un `import`. `RespuestasSeguridad` se llama igual que la del Gateway y hace lo mismo para servlet (0011, punto 1) |
+| Constantes en `@PreAuthorize` | a) Constantes con el nombre del rol y la anotación como texto; b) concatenar; c) `T(...)` en SpEL; d) una constante por expresión | **a)** Por legibilidad. b) y c) funcionan, porque las constantes son de compilación, pero son difíciles de leer, sobre todo con `hasAnyRole`; d) necesita una constante por cada combinación de roles. Las constantes se usan en el código Java y en los tests. Los errores de tipeo en las anotaciones los atrapan los tests de la matriz (0011, punto 2) |
+| Mayúsculas y roles de Keycloak | a) Solo anteponer `ROLE_`; b) pasar a mayúsculas o filtrar `offline_access`, `uma_authorization` y `default-roles-club` | **a)** Lo dice la 0007 (punto 7) y es lo que hacen los temporales: el reemplazo no cambia el comportamiento (0011, punto 3) |
+| `SCOPE_*` | a) Descartarlos, como los temporales; b) sumarlos | **a)** Nadie los usa, y sumarlos cambiaría el comportamiento al reemplazar (0011, punto 3) |
+| Cómo llega a cada servicio | a) Autoconfiguración; b) `new` en cada `SeguridadConfig`; c) un método que configure todo | **b)** Cada servicio ve toda su seguridad en un archivo, no se tocan los `.imports` de B y no hay riesgo de romper los `@WebMvcTest` (el problema de la 0004). El fragmento exacto está en la 0011, punto 5, y el test de commons lo usa tal cual |
+| 401 de token vencido o inválido | a) Registrar el entry point solo en `exceptionHandling`; b) también en `oauth2ResourceServer` | **b)** El token inválido lo corta el filtro del Bearer, que usa el entry point de `oauth2ResourceServer`. Con a), ese 401 saldría sin cuerpo (0011, punto 5) |
 | `ObjectMapper` | a) `new ObjectMapper()`; b) el de Spring, por constructor | **b)** Sin la configuración de Spring, `codigo` queda anidado en `properties` (documento 03 de B, sección 15; `ProblemasTest`) |
-| `detail` del 401 | a) El del Gateway; b) uno nuevo | **a)** El 401 es igual lo corte el Gateway o el servicio (0009, punto 4) |
-| `detail` del 403 | a) El del manejador de B; b) el del Gateway | **a)** Dentro de un servicio, el 403 del filtro y el de `@PreAuthorize` son idénticos. Un test lo compara (0009, punto 4) |
+| `detail` del 401 | a) El del Gateway; b) uno nuevo | **a)** El 401 es igual lo corte el Gateway o el servicio (0011, punto 4) |
+| `detail` del 403 | a) El del manejador de B; b) el del Gateway | **a)** Dentro de un servicio, el 403 del filtro y el de `@PreAuthorize` son idénticos. Un test lo compara (0011, punto 4) |
 | Encabezado del 401 | a) `WWW-Authenticate: Bearer`; b) con el detalle del error | **a)** Lo pide el estándar de Bearer (RFC 6750), igual que el Gateway |
-| Versión | a) 1.1.0 solo en commons; b) 1.1.0 en commons y en los dos servicios, en un commit aparte | **b)** Así `develop` no queda sin compilar en un clon limpio. B y D revisan ese commit (0009, punto 7) |
+| Versión | a) 1.1.0 solo en commons; b) 1.1.0 en commons y en los dos servicios, en un commit aparte | **b)** Así `develop` no queda sin compilar en un clon limpio. B y D revisan ese commit (0011, punto 7) |
 
 **Consecuencias:**
 
 - Hasta que B y D conecten las piezas nuevas, sus servicios siguen con el conversor temporal y con el 401 sin cuerpo. Compilan contra 1.1.0, pero no la usan todavía.
-- Si un servicio registra `RespuestasSeguridad` solo en `exceptionHandling`, el 401 de un token vencido sale sin ProblemDetail. Por eso el fragmento de la 0009 va completo.
+- Si un servicio registra `RespuestasSeguridad` solo en `exceptionHandling`, el 401 de un token vencido sale sin ProblemDetail. Por eso el fragmento de la 0011 va completo.
 
 ## 5. Estructura de archivos
 
@@ -64,10 +64,10 @@ Lo que no estaba en el plan queda en la decisión 0009.
 | `club-commons/src/test/java/.../commons/seguridad/RolesTest.java` | Nuevo | Nombres de los roles y prefijo que espera `hasRole` |
 | `club-commons/src/test/java/.../commons/seguridad/RolesRealmConverterTest.java` | Nuevo | El conversor con un `Jwt` armado a mano |
 | `club-commons/src/test/java/.../commons/seguridad/RespuestasSeguridadTest.java` | Nuevo | El JSON literal del 401 y del 403, sin contexto de Spring |
-| `club-commons/src/test/java/.../commons/seguridad/servicioprueba/` (`AplicacionSeguridadPrueba`, `SeguridadDePrueba`, `ControladorSeguridadPrueba`, `SeguridadEnServicioTest`) | Nuevos | Un servicio de prueba con la `SeguridadConfig` de la 0009 (punto 5), probado por el camino real del filtro |
+| `club-commons/src/test/java/.../commons/seguridad/servicioprueba/` (`AplicacionSeguridadPrueba`, `SeguridadDePrueba`, `ControladorSeguridadPrueba`, `SeguridadEnServicioTest`) | Nuevos | Un servicio de prueba con la `SeguridadConfig` de la 0011 (punto 5), probado por el camino real del filtro |
 | `club-commons/pom.xml` (de B) | Modificado, una línea | `<version>` 1.0.1 → 1.1.0 |
 | `ms-equipamiento/pom.xml` (de B) y `ms-observaciones/pom.xml` (de D) | Modificados, una línea cada uno | `club-commons.version` 1.0.1 → 1.1.0 |
-| `docs/decisiones/0009-commons-seguridad.md` | Nuevo | Lo que el plan no definía (0009) |
+| `docs/decisiones/0011-commons-seguridad.md` | Nuevo | Lo que el plan no definía (0011) |
 | `docs/integrantes/a/02-commons-seguridad.md` | Nuevo | Este documento |
 
 Los `...` abrevian `ar/edu/utn/frc/club`. No cambió ningún archivo de `error/`, `tiempo/`, los `.imports`, las `SeguridadConfig` ni los conversores temporales de los servicios.
@@ -77,7 +77,7 @@ Los `...` abrevian `ar/edu/utn/frc/club`. No cambió ningún archivo de `error/`
 **`Roles`**
 - **Qué es:** una clase `final` con constructor privado (nadie la instancia ni la extiende) y seis constantes `String`: `SOCIO`, `INSTRUCTOR`, `COMISION`, `VISITANTE`, `SERVICIO` y `PREFIJO = "ROLE_"`.
 - **Por qué existe:** el plan 2.2 y el dominio §10 piden los nombres de los roles en un solo lugar.
-- **Quién la usa:** el conversor (`PREFIJO`) y, en los servicios, el código Java y los tests que miran roles (0009, punto 2). En `@PreAuthorize` el rol se escribe como texto, por legibilidad.
+- **Quién la usa:** el conversor (`PREFIJO`) y, en los servicios, el código Java y los tests que miran roles (0011, punto 2). En `@PreAuthorize` el rol se escribe como texto, por legibilidad.
 
 **`RolesRealmConverter`**
 - **Qué es:** implementa `Converter<Jwt, AbstractAuthenticationToken>`, la interfaz que Spring Security pide para "convertir un token ya validado en una autenticación". El método `convert` arma un `JwtAuthenticationToken` con tres cosas:
@@ -97,12 +97,12 @@ Los `...` abrevian `ar/edu/utn/frc/club`. No cambió ningún archivo de `error/`
 - **Por qué se escriben los bytes a mano:** el filtro corre antes de Spring MVC, que es el que convierte objetos en JSON en los controllers.
 - **Por qué el `ObjectMapper` de Spring, recibido por constructor:** sin la configuración de Spring, `codigo` quedaría anidado en `properties` (documento 03 de B, sección 15).
 - **El mensaje de la excepción no va a la respuesta.** Por ejemplo, "Jwt expired at…" es un detalle interno.
-- **Los textos:** el `detail` del 401 es el del Gateway, y el del 403 es el del manejador de B (0009, punto 4). Están en constantes package-private (`DETALLE_NO_AUTENTICADO`, `DETALLE_PROHIBIDO`).
+- **Los textos:** el `detail` del 401 es el del Gateway, y el del 403 es el del manejador de B (0011, punto 4). Están en constantes package-private (`DETALLE_NO_AUTENTICADO`, `DETALLE_PROHIBIDO`).
 - **Quién la llama:** los filtros de Spring Security de cada servicio, que la reciben en `exceptionHandling` y en `oauth2ResourceServer` (sección 7).
 
 **El servicio de prueba (`seguridad/servicioprueba/`, solo en los tests)**
 - `AplicacionSeguridadPrueba` hace de aplicación de un servicio, igual que `AplicacionDePrueba` de B. Está en un paquete propio, así cada test encuentra la suya.
-- `SeguridadDePrueba` es la `SeguridadConfig` de un servicio con el fragmento de la 0009 (punto 5), tal cual. Además tiene una regla por URL (`/prueba/instructor-por-url` exige INSTRUCTOR) que existe solo para poder probar el 403 del filtro.
+- `SeguridadDePrueba` es la `SeguridadConfig` de un servicio con el fragmento de la 0011 (punto 5), tal cual. Además tiene una regla por URL (`/prueba/instructor-por-url` exige INSTRUCTOR) que existe solo para poder probar el 403 del filtro.
 - `ControladorSeguridadPrueba` tiene un endpoint con `@PreAuthorize("hasRole('SOCIO')")` que devuelve el nombre de la autenticación, y el endpoint de la regla por URL.
 
 ## 7. Flujo de ejecución
@@ -148,7 +148,7 @@ sequenceDiagram
 ```
 
 - **Por qué hay que registrar `RespuestasSeguridad` en dos lugares:** el pedido sin token lo rechaza la regla `authenticated()` y responde el entry point de `exceptionHandling`. El encabezado mal formado, la firma inválida y el token vencido los corta antes el filtro del Bearer, que usa el entry point de `oauth2ResourceServer`. Si `RespuestasSeguridad` estuviera solo en `exceptionHandling`, esos tres saldrían con el 401 sin cuerpo de Spring.
-- **El 403 del filtro** (`RespuestasSeguridad.handle`) aparece solo con una regla por URL con rol. Hoy ninguna `SeguridadConfig` la tiene (0009, punto 6).
+- **El 403 del filtro** (`RespuestasSeguridad.handle`) aparece solo con una regla por URL con rol. Hoy ninguna `SeguridadConfig` la tiene (0011, punto 6).
 
 ## 8. Interacciones
 
@@ -245,7 +245,7 @@ En el último test, para que compare dos clases distintas y no `RespuestasSeguri
 | `./mvnw dependency:tree -Dincludes=ar.edu.utn.frc.club:club-commons` | `club-commons:jar:1.1.0:compile` en los dos servicios |
 
 **No probado:**
-- **Las piezas conectadas en un servicio real.** ms-equipamiento y ms-observaciones compilan contra 1.1.0, pero siguen con su conversor temporal y su 401 sin cuerpo hasta que B y D apliquen el fragmento de la 0009.
+- **Las piezas conectadas en un servicio real.** ms-equipamiento y ms-observaciones compilan contra 1.1.0, pero siguen con su conversor temporal y su 401 sin cuerpo hasta que B y D apliquen el fragmento de la 0011.
 - **Un token real de Keycloak** pasando por estas clases. Los tests usan un `Jwt` armado a mano y un `JwtDecoder` simulado. La forma del token es la que se comprobó en el documento 01, sección 13.
 - **ms-socios:** no existe todavía.
 - **Qué pasa si el servicio no puede bajar las claves de Keycloak** (`jwk-set-uri` caído). Ver la sección 17.
@@ -255,7 +255,7 @@ En el último test, para que compare dos clases distintas y no `RespuestasSeguri
 - **Versión:** `ar.edu.utn.frc.club:club-commons:1.1.0`.
 - **Dependencias:** ninguna nueva. Commons ya tenía, de B, `spring-boot-starter-oauth2-resource-server` y `spring-boot-starter-web` con scope `provided`, y `spring-security-test` para los tests. Spring Boot 3.5.16 trae Spring Security 6.5.11.
 - **Sin parámetros ni variables de entorno:** commons no lee `application.yml`.
-- **Sin autoconfiguración:** las clases no son beans. Cada servicio las crea en su `SeguridadConfig` con el fragmento de la 0009, punto 5 (`new RespuestasSeguridad(objectMapper)` y `new RolesRealmConverter()`).
+- **Sin autoconfiguración:** las clases no son beans. Cada servicio las crea en su `SeguridadConfig` con el fragmento de la 0011, punto 5 (`new RespuestasSeguridad(objectMapper)` y `new RolesRealmConverter()`).
 - **Comandos:**
 
   ```bash
@@ -269,13 +269,13 @@ En el último test, para que compare dos clases distintas y no `RespuestasSeguri
 
 **Ofrece (club-commons 1.1.0):**
 - `Roles`, `RolesRealmConverter` y `RespuestasSeguridad`, en `ar.edu.utn.frc.club.commons.seguridad`. Son firmas públicas: cambiarlas requiere acuerdo (plan 6.4).
-- El fragmento de `SeguridadConfig` de la 0009, punto 5, probado en `SeguridadEnServicioTest`.
+- El fragmento de `SeguridadConfig` de la 0011, punto 5, probado en `SeguridadEnServicioTest`.
 
 **Consume:** `Problemas` y `CodigosError` (B, `error/`).
 
 **Qué tiene que hacer cada una:**
 - **B (ms-equipamiento) y D (ms-observaciones):**
-  - aplicar el fragmento de la 0009 en su `SeguridadConfig`: el `import` del `RolesRealmConverter` de commons, `ObjectMapper` como parámetro del método `@Bean`, y `RespuestasSeguridad` en `exceptionHandling` **y** en `oauth2ResourceServer`;
+  - aplicar el fragmento de la 0011 en su `SeguridadConfig`: el `import` del `RolesRealmConverter` de commons, `ObjectMapper` como parámetro del método `@Bean`, y `RespuestasSeguridad` en `exceptionHandling` **y** en `oauth2ResourceServer`;
   - borrar su `config/RolesRealmConverter` y su `RolesRealmConverterTest`;
   - opcional: agregar `$.codigo == "NO_AUTENTICADO"` a sus tests de 401;
   - D: `ConversorConectadoTest` tiene que seguir pasando.
@@ -303,4 +303,4 @@ Se citan el enunciado preliminar de la cátedra (2026-10-05), que no está en el
 - **Un error de tipeo en `@PreAuthorize`** (por ejemplo, `hasRole('SOSIO')`) no lo detecta el compilador. Lo detectan los tests de la matriz de autorización, que son otra tarea de A.
 - **La regla por URL de `SeguridadDePrueba`** existe solo en el test. En ms-observaciones, la decisión 0005 (punto 10) pide autorizar solo con `@PreAuthorize`. En ms-equipamiento, hoy tampoco hay reglas por URL con rol.
 - **No hay pipeline de CI** (`.gitlab-ci.yml` no existe). Si C lo agrega como el ejemplo del plan 6.5, instala commons antes de compilar los servicios y funciona con 1.1.0.
-- **La decisión 0009 está "propuesta"** hasta que el equipo la acepte con este MR. B y D son revisoras del commit de versión.
+- **La decisión 0011 está "propuesta"** hasta que el equipo la acepte con este MR. B y D son revisoras del commit de versión.

@@ -15,7 +15,7 @@ import ar.edu.utn.frc.club.commons.seguridad.RespuestasSeguridad;
 import ar.edu.utn.frc.club.commons.seguridad.RolesRealmConverter;
 
 /**
- * La SeguridadConfig de un servicio, con el fragmento de la decisión 0009 (punto 5) tal cual.
+ * La SeguridadConfig de un servicio, con el fragmento de la decisión 0011 (punto 5) tal cual.
  * Si el test pasa con esta configuración, pasa en los servicios que la copien.
  */
 @Configuration
@@ -29,7 +29,7 @@ class SeguridadDePrueba {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
-                        // Solo para probar el 403 del filtro: ningún servicio tiene reglas por URL con rol (0009, punto 6)
+                        // Solo para probar el 403 del filtro: ningún servicio tiene reglas por URL con rol (0011, punto 6)
                         .requestMatchers("/prueba/instructor-por-url").hasRole(Roles.INSTRUCTOR)
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e

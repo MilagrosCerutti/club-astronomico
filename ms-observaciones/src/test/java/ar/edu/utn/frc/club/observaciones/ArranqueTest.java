@@ -29,6 +29,7 @@ import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandos;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandosImpl;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultasImpl;
+import ar.edu.utn.frc.club.observaciones.reserva.ReservasProperties;
 
 /** La aplicación completa arranca contra PostgreSQL, como en el compose, con los cuatro archivos importados. */
 @SpringBootTest
@@ -48,11 +49,25 @@ class ArranqueTest {
     @Autowired
     private ApplicationContext contexto;
 
+    @Autowired
+    private ReservasProperties parametrosDeReservas;
+
     /** Plan 2.6: reservas.yml llega por spring.config.import (los otros tres, vacíos, no rompen el arranque). */
     @Test
     void losParametrosDeReservasLleganPorElImport() {
         assertThat(entorno.getProperty("reservas.anticipacion.min-horas")).isEqualTo("2");
         assertThat(entorno.getProperty("demo.desfase-reloj")).isEqualTo("PT0S");
+    }
+
+    /** Los valores del Anexo A.7: los tests de R13 arman las properties a mano, un nombre mal escrito se ve acá. */
+    @Test
+    void losParametrosDeReservasSeLeenConConfigurationProperties() {
+        assertThat(parametrosDeReservas.anticipacion().minHoras()).isEqualTo(2);
+        assertThat(parametrosDeReservas.anticipacion().maxDias()).isEqualTo(30);
+        assertThat(parametrosDeReservas.turno().minMinutos()).isEqualTo(30);
+        assertThat(parametrosDeReservas.turno().maxHoras()).isEqualTo(6);
+        assertThat(parametrosDeReservas.turno().multiploMinutos()).isEqualTo(30);
+        assertThat(parametrosDeReservas.sitioPorDefecto()).isEqualTo(1L);
     }
 
     /** Anexo A.7: fuera del perfil demo, la reevaluación corre una vez por hora. */

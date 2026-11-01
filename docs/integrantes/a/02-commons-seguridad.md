@@ -1,5 +1,5 @@
 # 02 · Seguridad de club-commons
-Autora: Trinidad Sivoff (A) · MR: pendiente · Estado: implementado y probado en commons (1.1.0); integración en los servicios pendiente (B y D) · Decisiones: `docs/decisiones/0011-commons-seguridad.md` (y las que usa: 0002, 0004, 0007)
+Autora: Trinidad Sivoff (A) · MR: !15 · Estado: implementado y probado en commons (1.1.0); integración en los servicios pendiente (B y D) · Decisiones: `docs/decisiones/0011-commons-seguridad.md` (y las que usa: 0002, 0004, 0007)
 
 ## 1. Objetivo funcional
 

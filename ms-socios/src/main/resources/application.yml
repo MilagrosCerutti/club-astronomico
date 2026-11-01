@@ -1,0 +1,42 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: ms-socios
+
+  # Plan 2.7: cada servicio en su esquema, con su usuario
+  datasource:
+    url: jdbc:postgresql://postgres:5432/club?currentSchema=socios
+    username: ${SOCIOS_DB_USER}
+    password: ${SOCIOS_DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        default_schema: socios
+    # data.sql después de que Hibernate cree las tablas
+    defer-datasource-initialization: true
+    # Sin consultas a la base fuera del service: las entidades no salen del controller
+    open-in-view: false
+  sql:
+    init:
+      # Ejecutar data.sql también contra PostgreSQL (no es una base embebida).
+      # Todavía no hay data.sql: Spring lo busca como opcional (los socios de 2.8 llegan en la etapa 4)
+      mode: always
+
+  # Plan 2.2: iss con la URL pública; las claves, por la red interna. Con jwk-set-uri
+  # Spring no llama a Keycloak al arrancar.
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/club
+          jwk-set-uri: http://keycloak:8080/realms/club/protocol/openid-connect/certs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

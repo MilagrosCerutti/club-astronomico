@@ -1,5 +1,5 @@
 # 03 · Esqueleto de ms-socios
-Autora: Trinidad Sivoff (A) · MR: pendiente · Estado: implementado y probado (15 tests y prueba de punta a punta con Docker Compose desde cero) · Decisiones: las que usa: 0001, 0002, 0003 (punto 5), 0004, 0005 (punto 3), 0011
+Autora: Trinidad Sivoff (A) · MR: !16 · Estado: implementado y probado (15 tests y prueba de punta a punta con Docker Compose desde cero) · Decisiones: las que usa: 0001, 0002, 0003 (punto 5), 0004, 0005 (punto 3), 0011
 
 ## 1. Objetivo funcional
 

@@ -1,4 +1,53 @@
-# Dueña: C (factibilidad, APIs externas y cachés).
-# Lo creó D en el esqueleto de ms-observaciones, vacío, para que application.yml lo pueda importar
-# (decisión 0005, punto 1). C lo completa con sus parámetros del Anexo A.7: factibilidad.*,
-# externo.horizons.url, externo.openmeteo.url y las instancias horizons y openmeteo de Resilience4j.
+# Dueña: C. Valores del plan v2, Anexo A.7 y C.6.
+factibilidad:
+  muestreo-minutos: 30
+  elevacion-minima-grados: 25
+  sol:
+    max-cielo-profundo-grados: -18
+    max-brillante-grados: -6
+  luna:
+    max-iluminacion-porcentaje: 50
+    elevacion-horizonte-grados: 0
+  clima:
+    max-nubosidad-porcentaje: 40
+    humedad-advertencia-porcentaje: 85
+    pronostico-alcance-dias: 16
+  cache:
+    pronostico-minutos: 60
+
+externo:
+  horizons:
+    url: ${HORIZONS_URL:https://ssd.jpl.nasa.gov/api/horizons.api}
+  openmeteo:
+    url: ${OPENMETEO_URL:https://api.open-meteo.com/v1/forecast}
+
+# Ambas APIs externas son públicas: mismo timeout, reintento exponencial y circuit breaker (plan 2.1/A.7).
+resilience4j:
+  retry:
+    configs:
+      externas:
+        max-attempts: 4
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        ignore-exceptions:
+          - org.springframework.web.client.HttpClientErrorException
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+    instances:
+      horizons:
+        base-config: externas
+      openmeteo:
+        base-config: externas
+  circuitbreaker:
+    configs:
+      externas:
+        sliding-window-size: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        ignore-exceptions:
+          - org.springframework.web.client.HttpClientErrorException
+    instances:
+      horizons:
+        base-config: externas
+      openmeteo:
+        base-config: externas

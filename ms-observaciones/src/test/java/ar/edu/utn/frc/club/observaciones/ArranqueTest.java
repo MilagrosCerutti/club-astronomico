@@ -97,7 +97,8 @@ class ArranqueTest {
     /** Plan 2.5: los fakes solo existen con el perfil fake (PerfilFakeTest prueba el otro lado). */
     @Test
     void sinPerfilFakeNoHayNingunFake() {
-        assertThat(contexto.getBeansOfType(EvaluadorFactibilidad.class)).isEmpty();
+        assertThat(contexto.getBeansOfType(EvaluadorFactibilidad.class).values()).singleElement()
+                .isInstanceOf(ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidadImpl.class);
         assertThat(contexto.getBeansOfType(SociosClient.class)).isEmpty();
         assertThat(contexto.getBeansOfType(NocheConsultas.class)).isEmpty();
         assertThat(contexto.getBeansOfType(NochePublicaService.class)).isEmpty();

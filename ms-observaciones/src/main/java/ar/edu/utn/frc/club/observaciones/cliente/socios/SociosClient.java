@@ -9,7 +9,9 @@ import java.time.Instant;
  */
 public interface SociosClient {
 
+    /** @throws SocioNoEncontradoException si ms-socios responde 404 para ese sub (decisión 0013, punto 5) */
     Elegibilidad consultarElegibilidad(String socioId, TipoHabilitacion habilitacion);
 
+    /** @throws SocioNoEncontradoException si ms-socios responde 404 para ese sub (decisión 0014, punto 5) */
     void registrarInasistencia(String socioId, Long reservaId, Instant fecha, MotivoInasistencia motivo);
 }

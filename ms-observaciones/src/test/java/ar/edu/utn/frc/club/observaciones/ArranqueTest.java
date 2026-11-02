@@ -129,6 +129,16 @@ class ArranqueTest {
     }
 
     @Test
+    void swaggerMuestraCancelarReservaSinCuerpo() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/reservas/{id}/cancelacion'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/reservas/{id}/cancelacion'].post.parameters.length()").value(1))
+                .andExpect(jsonPath("$.paths['/api/reservas/{id}/cancelacion'].post.parameters[0].name").value("id"))
+                .andExpect(jsonPath("$.paths['/api/reservas/{id}/cancelacion'].post.requestBody").doesNotExist());
+    }
+
+    @Test
     void laInterfazDeSwaggerEsPublica() throws Exception {
         mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
     }

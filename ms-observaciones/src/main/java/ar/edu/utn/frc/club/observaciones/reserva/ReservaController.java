@@ -30,7 +30,7 @@ import jakarta.validation.Valid;
  */
 @RestController
 @RequestMapping("/api/reservas")
-@Tag(name = "Reservas", description = "Crear y modificar reservas (proceso A) y consultarlas (R15)")
+@Tag(name = "Reservas", description = "Crear y modificar reservas (proceso A), y consultarlas y cancelarlas (R15)")
 public class ReservaController {
 
     /** Decisión 0014, punto 4: con cualquiera de estos dos roles ve todas, aunque también tenga SOCIO. */
@@ -82,5 +82,18 @@ public class ReservaController {
     public ReservaDTO modificar(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt,
                                 @Valid @RequestBody ReservaPedido pedido) {
         return servicio.modificar(id, jwt.getSubject(), pedido);
+    }
+
+    /**
+     * Sin cuerpo: el motivo es siempre SOCIO (decisión 0014, punto 2). No recibe los roles: cancelar es solo del SOCIO
+     * dueño, sin importar qué otros roles tenga (punto 4).
+     */
+    @PostMapping("/{id}/cancelacion")
+    @PreAuthorize("hasRole('SOCIO')")
+    @Operation(summary = "Cancelar una reserva propia",
+            description = "Solo antes de que empiece. Con menos de 3 h cuenta como inasistencia, salvo con la "
+                    + "advertencia CLIMA_DESFAVORABLE o en REACOMODO_PENDIENTE")
+    public ReservaDTO cancelar(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return servicio.cancelar(id, jwt.getSubject());
     }
 }

@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.ZoneOffset;
 
 import org.junit.jupiter.api.Test;
@@ -16,7 +17,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
+import ar.edu.utn.frc.club.socios.inasistencia.InasistenciasProperties;
 import ar.edu.utn.frc.club.socios.socio.CupoProperties;
+import ar.edu.utn.frc.club.socios.suspension.SuspensionProperties;
 
 /** La aplicación completa arranca contra PostgreSQL, como en el compose. */
 @SpringBootTest
@@ -35,6 +38,12 @@ class ArranqueTest {
 
     @Autowired
     private CupoProperties cupos;
+
+    @Autowired
+    private InasistenciasProperties inasistencias;
+
+    @Autowired
+    private SuspensionProperties suspension;
 
     /** El servicio se conecta a la base y trabaja en su esquema, no en public. */
     @Test
@@ -63,6 +72,13 @@ class ArranqueTest {
     @Test
     void losCuposSeLeenDelApplicationYml() {
         assertThat(cupos).isEqualTo(new CupoProperties(1, 2, 4));
+    }
+
+    /** Anexo A.7: los parámetros de R4 se leen del application.yml, en días de 24 h. */
+    @Test
+    void losParametrosDeR4SeLeenDelApplicationYml() {
+        assertThat(inasistencias).isEqualTo(new InasistenciasProperties(Duration.ofDays(90), 3));
+        assertThat(suspension).isEqualTo(new SuspensionProperties(Duration.ofDays(30)));
     }
 
     /** Plan 2.1: todo instante en UTC. */

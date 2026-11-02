@@ -1,5 +1,6 @@
 package ar.edu.utn.frc.club.observaciones.reevaluacion;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
@@ -9,9 +10,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
+import ar.edu.utn.frc.club.observaciones.cierre.CierreService;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.Equipo;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EstadoEquipo;
+import ar.edu.utn.frc.club.observaciones.noche.NochePublicaService;
 import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionService;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
 
@@ -27,20 +30,59 @@ public class ReevaluacionService {
     private final ReservaConsultas consultas;
     private final EquipamientoClient equipamiento;
     private final ReevaluadorReserva reevaluador;
+    private final Clock reloj;
     private final ReasignacionService reasignacion;
+    private final CierreService cierre;
+    private final NochePublicaService noches;
 
     public ReevaluacionService(ReservaConsultas consultas, EquipamientoClient equipamiento,
-                               ReevaluadorReserva reevaluador,
-                               // TODO: quitar @Lazy cuando B integre la real (decisión 0015, punto 11)
-                               @Lazy ReasignacionService reasignacion) {
+                               ReevaluadorReserva reevaluador, Clock reloj,
+                               // TODO: quitar cada @Lazy cuando B y A integren las reales (decisión 0015, punto 11)
+                               @Lazy ReasignacionService reasignacion, @Lazy CierreService cierre,
+                               @Lazy NochePublicaService noches) {
         this.consultas = consultas;
         this.equipamiento = equipamiento;
         this.reevaluador = reevaluador;
+        this.reloj = reloj;
         this.reasignacion = reasignacion;
+        this.cierre = cierre;
+        this.noches = noches;
+    }
+
+    /**
+     * Una pasada, con un solo ahora. Cada paso está protegido por separado: que falle uno, por ejemplo porque no se
+     * puede leer la base o falta un bean, no impide los demás. R20 como red de seguridad está pendiente con A (0015).
+     */
+    public void ejecutar() {
+        Instant ahora = reloj.instant();
+        paso("cancelar los reacomodos vencidos", () -> cancelarReacomodosVencidos(ahora));
+        paso("reevaluar las reservas futuras", () -> reevaluarReservasFuturas(ahora));
+        paso("cerrar automáticamente", () -> cierre.cerrarAutomaticamente(ahora));
+        paso("evaluar las noches próximas", noches::evaluarNochesProximas);
+        paso("finalizar las noches terminadas", noches::finalizarNochesTerminadas);
+    }
+
+    private static void paso(String nombre, Runnable accion) {
+        try {
+            accion.run();
+        } catch (RuntimeException e) {
+            log.warn("No se pudo {} en esta reevaluación", nombre, e);
+        }
+    }
+
+    /** Proceso B, paso 5. */
+    private void cancelarReacomodosVencidos(Instant ahora) {
+        for (Long reservaId : consultas.reacomodosEmpezados(ahora)) {
+            try {
+                reevaluador.cancelarReacomodoVencido(reservaId);
+            } catch (RuntimeException e) {
+                log.warn("La reserva {} queda como estaba en esta reevaluación", reservaId, e);
+            }
+        }
     }
 
     /** Proceso B, pasos 1 a 4. Primero los equipos: la reasignación cambia el estado de las reservas que se listan después. */
-    public void reevaluarReservasFuturas(Instant ahora) {
+    private void reevaluarReservasFuturas(Instant ahora) {
         Map<Long, Equipo> operativos = revisarEquipos(ahora);
         for (Long reservaId : consultas.futurasActivas(ahora)) {
             try {

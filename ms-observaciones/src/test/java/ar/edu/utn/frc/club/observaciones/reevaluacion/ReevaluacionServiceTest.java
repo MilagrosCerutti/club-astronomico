@@ -10,7 +10,9 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 
@@ -26,17 +28,19 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import ar.edu.utn.frc.club.commons.error.ServicioNoDisponibleException;
+import ar.edu.utn.frc.club.observaciones.cierre.CierreService;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.Aptitud;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.Equipo;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EstadoEquipo;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.TipoEquipo;
 import ar.edu.utn.frc.club.observaciones.cliente.socios.TipoHabilitacion;
+import ar.edu.utn.frc.club.observaciones.noche.NochePublicaService;
 import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionService;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservasDePrueba;
 
-/** La orquestación de una pasada: una consulta por equipo, el orden, y que un error no corte a las demás. */
+/** La orquestación de una pasada: el orden, una consulta por equipo, y que un error no corte el resto. */
 @ExtendWith({ MockitoExtension.class, OutputCaptureExtension.class })
 class ReevaluacionServiceTest {
 
@@ -50,6 +54,10 @@ class ReevaluacionServiceTest {
     private ReevaluadorReserva reevaluador;
     @Mock
     private ReasignacionService reasignacion;
+    @Mock
+    private CierreService cierre;
+    @Mock
+    private NochePublicaService noches;
     @Captor
     private ArgumentCaptor<Map<Long, Equipo>> operativos;
 
@@ -57,7 +65,8 @@ class ReevaluacionServiceTest {
 
     @BeforeEach
     void crearServicio() {
-        servicio = new ReevaluacionService(consultas, equipamiento, reevaluador, reasignacion);
+        servicio = new ReevaluacionService(consultas, equipamiento, reevaluador, Clock.fixed(AHORA, ZoneOffset.UTC),
+                reasignacion, cierre, noches);
     }
 
     private static Equipo equipo(Long id, EstadoEquipo estado) {
@@ -68,18 +77,75 @@ class ReevaluacionServiceTest {
         return new ServicioNoDisponibleException("ms-equipamiento no está disponible", new RuntimeException());
     }
 
+    private static IllegalStateException falla() {
+        return new IllegalStateException("Falla de prueba");
+    }
+
     private void hay(List<Long> equipos, List<Long> reservas) {
         when(consultas.equiposConReservasFuturas(AHORA)).thenReturn(equipos);
         when(consultas.futurasActivas(AHORA)).thenReturn(reservas);
     }
 
+    /** Los pasos que no se cortan nunca: lo que tiene que ocurrir aunque antes haya fallado otra cosa. */
+    private void cierreYNochesSeEjecutaron() {
+        verify(cierre).cerrarAutomaticamente(AHORA);
+        verify(noches).evaluarNochesProximas();
+        verify(noches).finalizarNochesTerminadas();
+    }
+
+    // --- Orden de la pasada (decisión 0015, punto 2) ----------------------------------------------
+
     @Test
-    void cadaReservaSeReevaluaConLosEquiposOperativosYElMismoAhora() {
+    void cadaPasoCorreEnOrdenYConElMismoAhora() {
+        when(consultas.reacomodosEmpezados(AHORA)).thenReturn(List.of(20L));
+        hay(List.of(3L), List.of(10L));
+        when(equipamiento.obtenerEquipo(3L)).thenReturn(equipo(3L, EstadoEquipo.OPERATIVO));
+
+        servicio.ejecutar();
+
+        InOrder orden = inOrder(reevaluador, equipamiento, cierre, noches);
+        orden.verify(reevaluador).cancelarReacomodoVencido(20L);
+        orden.verify(equipamiento).obtenerEquipo(3L);
+        orden.verify(reevaluador).reevaluar(eq(10L), any(), eq(AHORA));
+        orden.verify(cierre).cerrarAutomaticamente(AHORA);
+        orden.verify(noches).evaluarNochesProximas();
+        orden.verify(noches).finalizarNochesTerminadas();
+    }
+
+    /** Las reservas se listan después de reasignar, para reevaluarlas como quedaron. */
+    @Test
+    void primeroLaReasignacionYDespuesLasReservas() {
+        hay(List.of(3L), List.of(10L));
+        when(equipamiento.obtenerEquipo(3L)).thenReturn(equipo(3L, EstadoEquipo.FUERA_DE_SERVICIO));
+
+        servicio.ejecutar();
+
+        InOrder orden = inOrder(reasignacion, consultas, reevaluador);
+        orden.verify(reasignacion).procesarEquipoNoOperativo(3L);
+        orden.verify(consultas).futurasActivas(AHORA);
+        orden.verify(reevaluador).reevaluar(eq(10L), any(), eq(AHORA));
+    }
+
+    /** Proceso B, paso 7: la pasada no decide nada de las noches, solo las invoca. */
+    @Test
+    void sinReservasIgualCierraYRevisaLasNoches() {
+        servicio.ejecutar();
+
+        verify(equipamiento, never()).obtenerEquipo(any());
+        verify(reevaluador, never()).reevaluar(any(), any(), any());
+        verify(reevaluador, never()).cancelarReacomodoVencido(any());
+        cierreYNochesSeEjecutaron();
+    }
+
+    // --- Equipos (proceso B, paso 1) --------------------------------------------------------------
+
+    @Test
+    void cadaReservaSeReevaluaConLosEquiposOperativos() {
         hay(List.of(3L), List.of(10L, 11L));
         Equipo operativo = equipo(3L, EstadoEquipo.OPERATIVO);
         when(equipamiento.obtenerEquipo(3L)).thenReturn(operativo);
 
-        servicio.reevaluarReservasFuturas(AHORA);
+        servicio.ejecutar();
 
         verify(reevaluador).reevaluar(10L, Map.of(3L, operativo), AHORA);
         verify(reevaluador).reevaluar(11L, Map.of(3L, operativo), AHORA);
@@ -93,7 +159,7 @@ class ReevaluacionServiceTest {
         when(equipamiento.obtenerEquipo(3L)).thenReturn(equipo(3L, EstadoEquipo.OPERATIVO));
         when(equipamiento.obtenerEquipo(4L)).thenReturn(equipo(4L, EstadoEquipo.OPERATIVO));
 
-        servicio.reevaluarReservasFuturas(AHORA);
+        servicio.ejecutar();
 
         verify(equipamiento, times(1)).obtenerEquipo(3L);
         verify(equipamiento, times(1)).obtenerEquipo(4L);
@@ -106,7 +172,7 @@ class ReevaluacionServiceTest {
         when(equipamiento.obtenerEquipo(3L)).thenReturn(equipo(3L, EstadoEquipo.FUERA_DE_SERVICIO));
         when(equipamiento.obtenerEquipo(4L)).thenReturn(equipo(4L, EstadoEquipo.EN_MANTENIMIENTO));
 
-        servicio.reevaluarReservasFuturas(AHORA);
+        servicio.ejecutar();
 
         verify(reasignacion).procesarEquipoNoOperativo(3L);
         verify(reasignacion).procesarEquipoNoOperativo(4L);
@@ -114,19 +180,7 @@ class ReevaluacionServiceTest {
         assertThat(operativos.getValue()).isEmpty();
     }
 
-    /** Las reservas se listan después de reasignar, para reevaluarlas como quedaron. */
-    @Test
-    void primeroLaReasignacionYDespuesLasReservas() {
-        hay(List.of(3L), List.of(10L));
-        when(equipamiento.obtenerEquipo(3L)).thenReturn(equipo(3L, EstadoEquipo.FUERA_DE_SERVICIO));
-
-        servicio.reevaluarReservasFuturas(AHORA);
-
-        InOrder orden = inOrder(reasignacion, consultas, reevaluador);
-        orden.verify(reasignacion).procesarEquipoNoOperativo(3L);
-        orden.verify(consultas).futurasActivas(AHORA);
-        orden.verify(reevaluador).reevaluar(eq(10L), any(), eq(AHORA));
-    }
+    // --- Un error no corta el resto ---------------------------------------------------------------
 
     /** Dominio §8: se sigue con el último estado conocido, sin reasignar, y la tarea sigue con los demás. */
     @Test
@@ -136,10 +190,11 @@ class ReevaluacionServiceTest {
         when(equipamiento.obtenerEquipo(3L)).thenThrow(caido());
         when(equipamiento.obtenerEquipo(4L)).thenReturn(otro);
 
-        servicio.reevaluarReservasFuturas(AHORA);
+        servicio.ejecutar();
 
         verify(reasignacion, never()).procesarEquipoNoOperativo(any());
         verify(reevaluador).reevaluar(10L, Map.of(4L, otro), AHORA);
+        cierreYNochesSeEjecutaron();
         assertThat(salida).contains("No se pudo revisar el equipo 3");
     }
 
@@ -149,9 +204,9 @@ class ReevaluacionServiceTest {
         Equipo otro = equipo(4L, EstadoEquipo.OPERATIVO);
         when(equipamiento.obtenerEquipo(3L)).thenReturn(equipo(3L, EstadoEquipo.FUERA_DE_SERVICIO));
         when(equipamiento.obtenerEquipo(4L)).thenReturn(otro);
-        doThrow(new IllegalStateException("Falla de prueba")).when(reasignacion).procesarEquipoNoOperativo(3L);
+        doThrow(falla()).when(reasignacion).procesarEquipoNoOperativo(3L);
 
-        servicio.reevaluarReservasFuturas(AHORA);
+        servicio.ejecutar();
 
         verify(reevaluador).reevaluar(10L, Map.of(4L, otro), AHORA);
         assertThat(salida).contains("No se pudo revisar el equipo 3");
@@ -161,22 +216,79 @@ class ReevaluacionServiceTest {
     @Test
     void unErrorEnUnaReservaNoCortaLasDemas(CapturedOutput salida) {
         hay(List.of(), List.of(10L, 11L, 12L));
-        doThrow(new IllegalStateException("Falla de prueba")).when(reevaluador).reevaluar(eq(11L), any(), any());
+        doThrow(falla()).when(reevaluador).reevaluar(eq(11L), any(), any());
 
-        servicio.reevaluarReservasFuturas(AHORA);
+        servicio.ejecutar();
 
         verify(reevaluador).reevaluar(eq(10L), any(), eq(AHORA));
         verify(reevaluador).reevaluar(eq(12L), any(), eq(AHORA));
+        cierreYNochesSeEjecutaron();
         assertThat(salida).contains("La reserva 11 queda como estaba").contains("Falla de prueba");
     }
 
     @Test
-    void sinReservasFuturasNoLlamaANadie() {
-        hay(List.of(), List.of());
+    void unErrorEnUnReacomodoVencidoNoCortaLosDemas(CapturedOutput salida) {
+        when(consultas.reacomodosEmpezados(AHORA)).thenReturn(List.of(20L, 21L));
+        doThrow(falla()).when(reevaluador).cancelarReacomodoVencido(20L);
 
-        servicio.reevaluarReservasFuturas(AHORA);
+        servicio.ejecutar();
 
-        verify(equipamiento, never()).obtenerEquipo(any());
-        verify(reevaluador, never()).reevaluar(any(), any(), any());
+        verify(reevaluador).cancelarReacomodoVencido(21L);
+        cierreYNochesSeEjecutaron();
+        assertThat(salida).contains("La reserva 20 queda como estaba");
+    }
+
+    /** Por ejemplo, la base no responde: se intentan igual los pasos siguientes. */
+    @Test
+    void siNoSePuedenListarLosReacomodosSigueConLasReservas(CapturedOutput salida) {
+        when(consultas.reacomodosEmpezados(AHORA)).thenThrow(falla());
+        hay(List.of(), List.of(10L));
+
+        servicio.ejecutar();
+
+        verify(reevaluador).reevaluar(eq(10L), any(), eq(AHORA));
+        cierreYNochesSeEjecutaron();
+        assertThat(salida).contains("No se pudo cancelar los reacomodos vencidos");
+    }
+
+    @Test
+    void siNoSePuedenListarLasReservasIgualCierraYRevisaLasNoches(CapturedOutput salida) {
+        when(consultas.futurasActivas(AHORA)).thenThrow(falla());
+
+        servicio.ejecutar();
+
+        cierreYNochesSeEjecutaron();
+        assertThat(salida).contains("No se pudo reevaluar las reservas futuras");
+    }
+
+    /** Es lo que pasa hoy sin el perfil fake: el proxy de @Lazy no encuentra el bean (decisión 0015, punto 11). */
+    @Test
+    void unaFallaDelCierreNoImpideLasNoches(CapturedOutput salida) {
+        doThrow(falla()).when(cierre).cerrarAutomaticamente(AHORA);
+
+        servicio.ejecutar();
+
+        verify(noches).evaluarNochesProximas();
+        verify(noches).finalizarNochesTerminadas();
+        assertThat(salida).contains("No se pudo cerrar automáticamente");
+    }
+
+    @Test
+    void unaFallaAlEvaluarLasNochesNoImpideFinalizarlas(CapturedOutput salida) {
+        doThrow(falla()).when(noches).evaluarNochesProximas();
+
+        servicio.ejecutar();
+
+        verify(noches).finalizarNochesTerminadas();
+        assertThat(salida).contains("No se pudo evaluar las noches próximas");
+    }
+
+    @Test
+    void unaFallaAlFinalizarLasNochesNoSaleDeLaPasada(CapturedOutput salida) {
+        doThrow(falla()).when(noches).finalizarNochesTerminadas();
+
+        servicio.ejecutar();
+
+        assertThat(salida).contains("No se pudo finalizar las noches terminadas");
     }
 }

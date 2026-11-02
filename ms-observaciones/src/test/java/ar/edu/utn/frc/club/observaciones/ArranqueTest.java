@@ -1,6 +1,7 @@
 package ar.edu.utn.frc.club.observaciones;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -14,6 +15,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
+import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor;
+import org.springframework.scheduling.config.CronTask;
 import org.springframework.test.web.servlet.MockMvc;
 
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
@@ -27,6 +30,7 @@ import ar.edu.utn.frc.club.observaciones.noche.NochePublicaService;
 import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionService;
 import ar.edu.utn.frc.club.observaciones.reevaluacion.ReevaluacionProperties;
 import ar.edu.utn.frc.club.observaciones.reevaluacion.ReevaluacionService;
+import ar.edu.utn.frc.club.observaciones.reevaluacion.ReevaluacionTarea;
 import ar.edu.utn.frc.club.observaciones.reevaluacion.ReevaluadorReserva;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandos;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandosImpl;
@@ -188,8 +192,23 @@ class ArranqueTest {
      */
     @Test
     void laReevaluacionExisteSinPerfilFake() {
+        assertThat(contexto.getBeansOfType(ReevaluacionTarea.class)).hasSize(1);
         assertThat(contexto.getBeansOfType(ReevaluacionService.class)).hasSize(1);
         assertThat(contexto.getBeansOfType(ReevaluadorReserva.class)).hasSize(1);
+    }
+
+    /** Sin el perfil fake, el cierre y las noches no tienen bean todavía: esos pasos se registran y la pasada no se corta. */
+    @Test
+    void sinPerfilFakeUnaPasadaNoLanzaNada() {
+        assertThatCode(() -> contexto.getBean(ReevaluacionService.class).ejecutar()).doesNotThrowAnyException();
+    }
+
+    /** La tarea quedó registrada de verdad, con el cron de reservas.yml y sin ningún valor fijo en el código. */
+    @Test
+    void laTareaQuedaProgramadaConElCronDelParametro() {
+        assertThat(contexto.getBean(ScheduledAnnotationBeanPostProcessor.class).getScheduledTasks())
+                .extracting(tarea -> ((CronTask) tarea.getTask()).getExpression())
+                .containsExactly("0 0 * * * *");
     }
 
     /** Anexo A.7: los tests de R14 arman el parámetro a mano, un nombre mal escrito se ve acá. */

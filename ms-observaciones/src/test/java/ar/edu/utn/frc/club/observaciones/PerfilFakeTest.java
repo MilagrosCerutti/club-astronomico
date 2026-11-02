@@ -14,6 +14,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor;
 import org.springframework.test.context.ActiveProfiles;
 
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
@@ -52,7 +53,7 @@ import ar.edu.utn.frc.club.observaciones.reserva.dto.ReservaPedido;
  * las que no tienen fake porque solo dependen de la base o del Clock (AvisoService, ReservaConsultas y
  * ReservaComandos: decisiones 0005 y 0008). ArranqueTest prueba lo contrario: sin el perfil, ningún fake.
  */
-@SpringBootTest
+@SpringBootTest(properties = "reevaluacion.cron=-")
 @ActiveProfiles("fake")
 @Import({ PostgresDePrueba.class, PerfilFakeTest.RelojFijo.class })
 class PerfilFakeTest {
@@ -133,6 +134,12 @@ class PerfilFakeTest {
     void elServicioDeAvisosEsElRealTambienConElPerfilFake() {
         assertThat(contexto.getBeansOfType(AvisoService.class).values())
                 .singleElement().isInstanceOf(AvisoServiceImpl.class);
+    }
+
+    /** Decisión 0015, punto 12: con este valor Spring apaga el @Scheduled, y la tarea no toca las reservas de los tests. */
+    @Test
+    void conElCronEnGuionNoHayNingunaTareaProgramada() {
+        assertThat(contexto.getBean(ScheduledAnnotationBeanPostProcessor.class).getScheduledTasks()).isEmpty();
     }
 
     /** Decisión 0005, punto 6: lo que pueden esperar del evaluador falso quienes programan contra él. */

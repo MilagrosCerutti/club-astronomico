@@ -193,6 +193,44 @@ class ReevaluadorReservaTest {
         verifyNoInteractions(evaluador, reasignacion);
     }
 
+    // --- Proceso B, paso 5, y R16: reacomodo con el turno empezado ---------------------------------
+
+    /** El equipo que se dejó de usar no cambia, y no se llama a nadie más: es sin penalidad. */
+    @Test
+    void unReacomodoVencidoSeCancelaPorEquipoNoDisponibleYSeAvisa() {
+        Reserva reserva = existe(EstadoReserva.REACOMODO_PENDIENTE, Duration.ofMinutes(-5));
+
+        reevaluador.cancelarReacomodoVencido(ID);
+
+        assertThat(reserva.getEstado()).isEqualTo(EstadoReserva.CANCELADA);
+        assertThat(reserva.getMotivoCancelacion()).isEqualTo(MotivoCancelacion.EQUIPO_NO_DISPONIBLE);
+        assertThat(reserva.getUltimoAviso().mensaje()).isEqualTo(ReevaluadorReserva.AVISO_EQUIPO_NO_DISPONIBLE);
+        verifyNoInteractions(evaluador, reasignacion);
+    }
+
+    /** Desde que se listó la pudo reasignar un aviso de ms-equipamiento, o cancelar el socio. */
+    @ParameterizedTest
+    @EnumSource(value = EstadoReserva.class, names = { "CONFIRMADA", "CONDICIONAL", "CANCELADA", "FINALIZADA" })
+    void siYaNoEstaEnReacomodoNoSeCancela(EstadoReserva estado) {
+        Reserva reserva = existe(estado, Duration.ofMinutes(-5));
+        MotivoCancelacion motivo = reserva.getMotivoCancelacion();
+
+        reevaluador.cancelarReacomodoVencido(ID);
+
+        assertThat(reserva.getEstado()).isEqualTo(estado);
+        assertThat(reserva.getMotivoCancelacion()).isEqualTo(motivo);
+        assertThat(reserva.getUltimoAviso()).isNull();
+    }
+
+    @Test
+    void unReacomodoVencidoQueYaNoExisteNoEsUnError() {
+        when(consultas.buscarPorId(ID)).thenReturn(Optional.empty());
+
+        reevaluador.cancelarReacomodoVencido(ID);
+
+        verifyNoInteractions(evaluador, reasignacion);
+    }
+
     // --- Proceso B, paso 2: cielo pendiente ------------------------------------------------------
 
     @Test

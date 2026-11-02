@@ -40,6 +40,8 @@ public class ReevaluadorReserva {
             "Tu reserva se canceló sin penalidad porque el pronóstico no cumple las condiciones. Podés volver a reservar";
     static final String AVISO_NO_VIABLE =
             "Tu reserva se canceló sin penalidad porque el cielo no permite la observación en ese turno";
+    static final String AVISO_EQUIPO_NO_DISPONIBLE =
+            "Tu reserva se canceló sin penalidad porque no se pudo reasignar a otro equipo antes del inicio del turno";
 
     /** C.5: se recalculan en cada evaluación del clima. CIELO_SIN_VERIFICAR, en cada evaluación del cielo. */
     private static final Set<Advertencia> DE_CLIMA = EnumSet.of(Advertencia.RIESGO_ROCIO,
@@ -87,6 +89,20 @@ public class ReevaluadorReserva {
             case CANCELADA, FINALIZADA -> {
             }
         }
+    }
+
+    /**
+     * Proceso B, paso 5, y R16: el turno empezó y no se pudo reasignar. Si desde que se listó se reasignó, o la canceló
+     * el socio, no se toca. Sin penalidad: no se llama a ms-socios.
+     */
+    @Transactional
+    public void cancelarReacomodoVencido(Long reservaId) {
+        consultas.buscarPorId(reservaId)
+                .filter(reserva -> reserva.getEstado() == EstadoReserva.REACOMODO_PENDIENTE)
+                .ifPresent(reserva -> {
+                    reserva.cancelar(MotivoCancelacion.EQUIPO_NO_DISPONIBLE);
+                    avisos.avisarSocio(reserva, AVISO_EQUIPO_NO_DISPONIBLE);
+                });
     }
 
     /** Pasos 2 a 4. Nunca llama a dejarCondicional: vale solo al modificar (decisión 0008, punto 6). */

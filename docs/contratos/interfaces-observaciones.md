@@ -164,7 +164,7 @@ Aviso getUltimoAviso();
 | Fake | Comportamiento |
 |---|---|
 | `FakeEvaluadorFactibilidad` | Siempre `FACTIBLE`, sin advertencias, con cielo y clima verificados y `evaluadoEn` del `Clock` |
-| `FakeSociosClient` | Los seis socios de la sección 2.8 del plan, con los cupos 1, 2 y 4 de A.7; `socio.suspendido`, suspendido hasta ahora + 30 días. `habilitado` es `true` si no se pide habilitación o si el socio la tiene (AVANZADA incluye a BASICA). Cualquier otro `sub` lanza `RecursoNoEncontradoException` (`SOCIO_NO_ENCONTRADO`). `registrarInasistencia` solo escribe en el log |
+| `FakeSociosClient` | Los seis socios de la sección 2.8 del plan, con los cupos 1, 2 y 4 de A.7; `socio.suspendido`, suspendido hasta ahora + 30 días. `habilitado` es `true` si no se pide habilitación o si el socio la tiene (AVANZADA incluye a BASICA). Cualquier otro `sub` lanza `SocioNoEncontradoException` (`SOCIO_NO_ENCONTRADO`) en los dos métodos. `registrarInasistencia` escribe en el log solo si el socio existe |
 | `FakeEquipamientoClient` | Los cinco equipos de 2.8, OPERATIVOS y con `horasUso` 0. `buscarOperativos` filtra como A.3 (PLANETARIA o CIELO_PROFUNDO también devuelven los AMBAS; ordenados por `id`; un parámetro `null` no filtra). Un equipo desconocido lanza `RecursoNoEncontradoException` (`EQUIPO_NO_ENCONTRADO`). `registrarHoras` y `reportarDanio` solo escriben en el log |
 | `FakeNocheConsultas` | `false` |
 | `FakeNochePublicaService`, `FakeReasignacionService`, `FakeCierreService` | Solo escriben en el log, con el prefijo `[fake]` |
@@ -260,7 +260,7 @@ Pasa en CONFIRMADA y CONDICIONAL. En los demás estados lanza `ConflictoExceptio
 
 ## Adiciones (decisión 0014)
 
-No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0014-consulta-y-cancelacion-reservas.md` (estado: propuesta; el punto 5 afecta a A).
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0014-consulta-y-cancelacion-reservas.md` (estado: propuesta, se acepta con el MR !21; A aceptó el punto 5).
 
 ### Reserva (punto 1)
 
@@ -272,7 +272,7 @@ Pasa con los motivos que `cancelar` acepta en cada estado (tabla de "Adiciones (
 
 ### `SociosClient.registrarInasistencia` (punto 5)
 
-- Ante un 404, el `SociosClient` real lanza `SocioNoEncontradoException`, sin reintentar y afuera de `SociosHttp`, igual que `consultarElegibilidad` (decisión 0013, punto 5). Afecta a A.
+- Ante un 404, el `SociosClient` real lanza `SocioNoEncontradoException`, sin reintentar y afuera de `SociosHttp`, igual que `consultarElegibilidad` (decisión 0013, punto 5). La excepción ya existe en `cliente/socios`, creada en el MR !21 (D, con el OK de A), y A la reutiliza en el cliente real. `FakeSociosClient` ya la lanza en los dos métodos.
 - `ReservaService` no lo traduce: la respuesta es 404 `SOCIO_NO_ENCONTRADO` y la reserva queda como estaba. La traducción a 422 `R1_SOCIO_NO_HABILITADO` vale solo para `consultarElegibilidad`.
 - Si ms-socios no responde, sigue siendo `ServicioNoDisponibleException` (503).
 

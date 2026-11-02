@@ -37,7 +37,7 @@ public class RespuestasSeguridad implements ServerAuthenticationEntryPoint, Serv
     @Override
     public Mono<Void> handle(ServerWebExchange exchange, AccessDeniedException error) {
         return responder(exchange, HttpStatus.FORBIDDEN, "prohibido", "Acceso prohibido",
-                "PROHIBIDO", "No tenés permiso para acceder a este recurso");
+                "PROHIBIDO", "No tiene permiso para realizar esta operación");
     }
 
     private Mono<Void> responder(ServerWebExchange exchange, HttpStatus estado, String tipo,

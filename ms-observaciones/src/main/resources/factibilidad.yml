@@ -3,15 +3,15 @@ factibilidad:
   muestreo-minutos: 30
   elevacion-minima-grados: 25
   sol:
-    max-cielo-profundo-grados: -18
-    max-brillante-grados: -6
+    max-cielo-profundo: -18
+    max-brillante: -6
   luna:
-    max-iluminacion-porcentaje: 50
+    max-iluminacion: 50
     elevacion-horizonte-grados: 0
   clima:
-    max-nubosidad-porcentaje: 40
-    humedad-advertencia-porcentaje: 85
-    pronostico-alcance-dias: 16
+    max-nubosidad: 40
+    humedad-advertencia: 85
+  pronostico-alcance-dias: 16
   cache:
     pronostico-minutos: 60
 

@@ -2,8 +2,10 @@ package ar.edu.utn.frc.club.observaciones.factibilidad;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -29,13 +31,16 @@ import ar.edu.utn.frc.club.observaciones.externo.horizons.ProveedorEfemerides;
 import ar.edu.utn.frc.club.observaciones.externo.openmeteo.ErrorPronosticoExterno;
 import ar.edu.utn.frc.club.observaciones.externo.openmeteo.MuestraClima;
 import ar.edu.utn.frc.club.observaciones.externo.openmeteo.OpenMeteoClient;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 
 class EvaluadorFactibilidadImplTest {
     private static final Instant INICIO = Instant.parse("2026-10-20T08:30:00Z");
     private static final FactibilidadProperties PARAMETROS = new FactibilidadProperties(25,
             new FactibilidadProperties.Sol(-18, -6), new FactibilidadProperties.Luna(50, 0),
-            new FactibilidadProperties.Clima(40, 85, 16), 30,
-            new FactibilidadProperties.Cache(60));
+            new FactibilidadProperties.Clima(40, 85), 30,
+            new FactibilidadProperties.Cache(60), 16);
     private final ObjetoCelesteRepository objetos = mock(ObjetoCelesteRepository.class);
     private final SitioObservacionRepository sitios = mock(SitioObservacionRepository.class);
     private final ProveedorEfemerides efemerides = mock(ProveedorEfemerides.class);
@@ -107,6 +112,37 @@ class EvaluadorFactibilidadImplTest {
     }
 
     @Test
+    void circuitoAbiertoDeHorizonsDejaElCieloSinVerificar() {
+        CircuitBreaker circuito = CircuitBreaker.of("horizons-abierto", CircuitBreakerConfig.ofDefaults());
+        circuito.transitionToOpenState();
+        when(objetos.findById(7L)).thenReturn(Optional.of(new ObjetoCeleste("Marte", FuenteObjeto.HORIZONS,
+                CategoriaObservacion.BRILLANTE, "499", null, null)));
+        when(efemerides.posiciones(eq("499"), any(CoordenadasSitio.class), eq(INICIO),
+                eq(INICIO.plusSeconds(3600)), eq(30)))
+                .thenThrow(CallNotPermittedException.createCallNotPermittedException(circuito));
+
+        ResultadoEvaluacion resultado = evaluador.evaluarCielo(new ContextoEvaluacion(7L, 1L,
+                new FranjaHoraria(INICIO, INICIO.plusSeconds(3600)), 20));
+
+        assertThat(resultado.veredicto()).isEqualTo(Veredicto.CIELO_SIN_VERIFICAR);
+        assertThat(resultado.advertencias()).containsExactly(Advertencia.CIELO_SIN_VERIFICAR);
+    }
+
+    @Test
+    void circuitoAbiertoDeOpenMeteoDejaElClimaSinVerificar() {
+        CircuitBreaker circuito = CircuitBreaker.of("openmeteo-abierto", CircuitBreakerConfig.ofDefaults());
+        circuito.transitionToOpenState();
+        when(clima.pronostico(any()))
+                .thenThrow(CallNotPermittedException.createCallNotPermittedException(circuito));
+
+        ResultadoEvaluacion resultado = evaluador.evaluarClima(new ContextoEvaluacion(null, 1L,
+                new FranjaHoraria(INICIO, INICIO.plusSeconds(3600)), 20));
+
+        assertThat(resultado.veredicto()).isEqualTo(Veredicto.CLIMA_SIN_VERIFICAR);
+        assertThat(resultado.advertencias()).containsExactly(Advertencia.CLIMA_SIN_VERIFICAR);
+    }
+
+    @Test
     void verificaMuestrasDeObjetoYSolYNoConsultaLunaParaObjetoBrillante() {
         when(objetos.findById(7L)).thenReturn(Optional.of(new ObjetoCeleste("Marte", FuenteObjeto.HORIZONS,
                 CategoriaObservacion.BRILLANTE, "499", null, null)));
@@ -130,5 +166,6 @@ class EvaluadorFactibilidadImplTest {
                 eq(INICIO.plusSeconds(3600)), eq(30));
         verify(efemerides).posiciones(eq("10"), any(CoordenadasSitio.class), eq(INICIO),
                 eq(INICIO.plusSeconds(3600)), eq(30));
+        verify(efemerides, never()).posiciones(eq("301"), any(CoordenadasSitio.class), any(), any(), anyInt());
     }
 }

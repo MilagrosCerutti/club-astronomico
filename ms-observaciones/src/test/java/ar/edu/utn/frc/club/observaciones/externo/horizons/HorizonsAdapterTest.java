@@ -22,6 +22,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ar.edu.utn.frc.club.observaciones.externo.cache.CacheConfig;
+import ar.edu.utn.frc.club.observaciones.factibilidad.FactibilidadProperties;
 
 @SpringJUnitConfig(classes = { HorizonsAdapter.class, CacheConfig.class, HorizonsAdapterTest.Beans.class })
 @TestPropertySource(properties = "factibilidad.cache.pronostico-minutos=60")
@@ -91,5 +92,10 @@ class HorizonsAdapterTest {
     static class Beans {
         @Bean HorizonsHttp horizonsHttp() { return mock(HorizonsHttp.class); }
         @Bean ObjectMapper objectMapper() { return new ObjectMapper(); }
+        @Bean FactibilidadProperties factibilidadProperties() {
+            return new FactibilidadProperties(25, new FactibilidadProperties.Sol(-18, -6),
+                    new FactibilidadProperties.Luna(50, 0), new FactibilidadProperties.Clima(40, 85),
+                    30, new FactibilidadProperties.Cache(60), 16);
+        }
     }
 }

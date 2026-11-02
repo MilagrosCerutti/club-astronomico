@@ -1,6 +1,7 @@
 package ar.edu.utn.frc.club.observaciones.reserva;
 
 import java.time.Clock;
+import java.util.List;
 
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -93,8 +94,7 @@ public class ReservaService {
      */
     @Transactional
     public ReservaDTO modificar(Long reservaId, String socioId, ReservaPedido pedido) {
-        Reserva reserva = repositorio.findById(reservaId).orElseThrow(() -> new RecursoNoEncontradoException(
-                "RESERVA_NO_ENCONTRADA", "No existe la reserva " + reservaId));
+        Reserva reserva = buscar(reservaId);
         if (!reserva.getSocioId().equals(socioId)) {
             throw new ProhibidoException("Solo podés modificar tus propias reservas");
         }
@@ -109,6 +109,29 @@ public class ReservaService {
         aplicar(verificacion, reserva);
         avisos.avisarSocio(reserva, mensajeDe(verificacion));
         return ReservaDTO.desde(reserva);
+    }
+
+    /** R15: veTodas lo calcula el controller con los roles del token (decisión 0014, puntos 4 y 10). */
+    @Transactional(readOnly = true)
+    public List<ReservaDTO> listar(String socioId, boolean veTodas) {
+        List<Reserva> reservas = veTodas ? repositorio.findAllByOrderByIdAsc()
+                : repositorio.findBySocioIdOrderByIdAsc(socioId);
+        return reservas.stream().map(ReservaDTO::desde).toList();
+    }
+
+    /** 404 y después 403, como al modificar: para saber de quién es la reserva hay que leerla (decisión 0014, punto 9). */
+    @Transactional(readOnly = true)
+    public ReservaDTO consultar(Long reservaId, String socioId, boolean veTodas) {
+        Reserva reserva = buscar(reservaId);
+        if (!veTodas && !reserva.getSocioId().equals(socioId)) {
+            throw new ProhibidoException("Solo podés consultar tus propias reservas");
+        }
+        return ReservaDTO.desde(reserva);
+    }
+
+    private Reserva buscar(Long reservaId) {
+        return repositorio.findById(reservaId).orElseThrow(() -> new RecursoNoEncontradoException(
+                "RESERVA_NO_ENCONTRADA", "No existe la reserva " + reservaId));
     }
 
     /** Lo que los controles averiguaron. confirmar es false si la reserva queda CONDICIONAL. */

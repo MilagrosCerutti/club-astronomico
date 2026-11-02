@@ -35,8 +35,8 @@ El dominio v4 (proceso B, paso 6; proceso C, pasos 1 a 4; R15; §8; §9; tabla d
 
    | # | Control | Si falla |
    |---|---|---|
-   | 1 | Rol SOCIO o INSTRUCTOR | 403 `PROHIBIDO` |
-   | 2 | Cuerpo del pedido (punto 8) | 400 `VALIDACION` |
+   | 1 | Cuerpo del pedido (punto 8) | 400 `VALIDACION` |
+   | 2 | Rol SOCIO o INSTRUCTOR | 403 `PROHIBIDO` |
    | 3 | La reserva existe | 404 `RESERVA_NO_ENCONTRADA` |
    | 4 | Sin INSTRUCTOR, el `sub` es el dueño | 403 `PROHIBIDO` |
    | 5 | `asistio: false` solo con INSTRUCTOR | 403 `PROHIBIDO` |
@@ -46,6 +46,7 @@ El dominio v4 (proceso B, paso 6; proceso C, pasos 1 a 4; R15; §8; §9; tabla d
    | 9 | Llamadas remotas (punto 7) | 503 `SERVICIO_NO_DISPONIBLE` |
    | 10 | Guardar | — |
 
+   - **El cuerpo se controla antes que el rol.** El equipo había acordado el rol primero, pero Spring valida `@Valid` al armar los argumentos del controller, antes de invocar el método donde actúa `@PreAuthorize`. Es lo mismo que pasa en `ReservaController` (`ReservaControllerTest.elCuerpoInvalidoSeControlaAntesQueElRol`). Un COMISION con un cuerpo inválido recibe 400 y no 403; no ve ningún dato, porque todavía no se leyó la reserva. Sin token, sigue siendo 401 antes que todo, porque lo resuelve el filtro de seguridad.
    - **El 409 va antes que la ventana,** el mismo criterio de D al modificar y al cancelar (decisiones 0013, punto 3, y 0014, punto 1): una reserva FINALIZADA o CANCELADA dice cuál es el problema real, y no que está fuera de plazo.
    - **El tope de las horas va después de la propiedad** porque necesita leer la reserva: no se puede controlar junto con el resto del cuerpo, y así no le cuenta la duración de un turno a quien no es su dueño. Va antes del estado y de la ventana para seguir la regla general de que un 400 sale antes que un 409 o un 422.
 
@@ -99,6 +100,7 @@ El dominio v4 (proceso B, paso 6; proceso C, pasos 1 a 4; R15; §8; §9; tabla d
 - **Mantener `FakeCierreService`** (punto 3): D no podría probar el cierre automático real desde la reevaluación con el perfil `fake`.
 - **Esperar a que A integre `SociosClient`** (punto 4): frena el cierre manual sin una fecha cierta.
 - **`@Profile("fake")` en `CierreSesionService` y su controller** (punto 4): el endpoint no existiría en el compose ni en Swagger.
+- **Controlar el rol antes que el cuerpo** (punto 5): haría falta sacar el `@Valid` y validar a mano dentro del método, o declarar el rol en `SeguridadConfig`, que es de D. Un JSON mal formado seguiría dando 400 antes que el rol, y este endpoint quedaría distinto de los demás de `/api/reservas`.
 - **La ventana antes que el estado** (punto 5): una reserva FINALIZADA diría que está fuera de plazo.
 - **Llamar primero a los otros servicios y validar el estado después** (punto 6): el cierre de una reserva CANCELADA sumaría horas a un equipo.
 - **`@Transactional` en todo el cierre** (punto 6): dejaría una conexión tomada mientras se espera a otro servicio.
@@ -112,7 +114,7 @@ El dominio v4 (proceso B, paso 6; proceso C, pasos 1 a 4; R15; §8; §9; tabla d
 
 ## Consecuencias
 
-- **A:** quita el `@Lazy` y el `TODO` de `CierreSesionService` cuando integra `SociosClient`, y cambia lo que corresponda en su MR (punto 4). Hasta entonces, sin el perfil `fake`, un cierre con `asistio: false` da 500.
+- **A:** quita el `@Lazy` y el `TODO` de `CierreSesionService` cuando integra `SociosClient`, y en ese mismo MR borra el test `CierreSinSociosClientTest.conAsistioFalseEs500HastaQueAIntegreSociosClientYNoGuardaNada`, que va a dejar de pasar a propósito (punto 4). Hasta entonces, sin el perfil `fake`, un cierre con `asistio: false` da 500.
 - **D:** revisa `buscarPorId`, las líneas de `ArranqueTest` y `PerfilFakeTest`, y las adiciones al contrato. Llama a `cerrarAutomaticamente` desde la reevaluación sin una transacción propia (punto 11).
 - **Reintentos con datos distintos.** Las llamadas son idempotentes por `reservaId`: la primera que llegó es la que vale. Si un cierre registra las horas, falla al reportar el daño y se reintenta con otros valores, ms-equipamiento conserva las primeras horas y la reserva guarda las segundas. Si se reintenta con `asistio: false`, quedan las horas y además la inasistencia.
 - **Carrera entre el cierre automático y el manual: reducida, no eliminada.** Con la relectura (punto 11), el automático ya no pisa un cierre manual que se guardó antes de releer. Quedan dos casos, porque no hay bloqueo ni `@Version` en `Reserva`:

@@ -1,5 +1,5 @@
 # 03 · Proceso A: crear y modificar reservas
-Autora: Valentina Bolaño (D) · MR: pendiente · Estado: implementado y probado contra fakes (sin integrar: faltan las implementaciones reales de A; decisión 0013 aceptada por A y C, B la revisa en el MR) · Decisiones: `docs/decisiones/0013-proceso-a-reservas.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
+Autora: Valentina Bolaño (D) · MR: !19 · Estado: implementado y probado contra fakes (sin integrar: faltan las implementaciones reales de A; decisión 0013 aceptada por A y C, B la revisa en el MR) · Decisiones: `docs/decisiones/0013-proceso-a-reservas.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
 
 ## 1. Objetivo funcional
 

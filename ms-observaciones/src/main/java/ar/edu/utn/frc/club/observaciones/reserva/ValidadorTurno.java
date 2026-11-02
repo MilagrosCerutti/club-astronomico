@@ -34,6 +34,18 @@ public class ValidadorTurno {
         validarDuracion(franja.duracion());
     }
 
+    /**
+     * R13 y Anexo C.1: para modificar, el inicio actual también tiene que estar a 2 h o más. El código es de R15,
+     * haya empezado o no el turno (decisión 0013, punto 6).
+     */
+    public void validarPlazoParaModificar(Instant inicioActual) {
+        int minHoras = parametros.anticipacion().minHoras();
+        if (Duration.between(reloj.instant(), inicioActual).compareTo(Duration.ofHours(minHoras)) < 0) {
+            throw new ReglaNegocioException("R15", "R15_FUERA_DE_PLAZO",
+                    "Una reserva se puede modificar hasta " + minHoras + " horas antes de que empiece");
+        }
+    }
+
     /** Límites inclusivos (dominio §5: "en 2 h pasa"). Un inicio en el pasado da una anticipación negativa. */
     private void validarAnticipacion(Instant inicio) {
         Duration anticipacion = Duration.between(reloj.instant(), inicio);

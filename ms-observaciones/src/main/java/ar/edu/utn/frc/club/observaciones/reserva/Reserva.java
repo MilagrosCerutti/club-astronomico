@@ -162,6 +162,14 @@ public class Reserva {
         this.fin = franja.fin();
     }
 
+    /**
+     * Pregunta lo mismo que modificar, sin cambiar nada: lanza el 409 si el estado no lo permite. Existe porque al
+     * modificar las llamadas remotas van antes de tocar la entidad, y el 409 tiene que salir antes (decisión 0013, punto 3).
+     */
+    public void verificarModificable() {
+        estadoActual().modificar();
+    }
+
     /** Sin cambiar el estado: guarda la evaluación y reemplaza las advertencias (decisión 0008, punto 8). */
     public void registrarEvaluacion(ResultadoEvaluacion evaluacion) {
         Objects.requireNonNull(evaluacion, "evaluacion");

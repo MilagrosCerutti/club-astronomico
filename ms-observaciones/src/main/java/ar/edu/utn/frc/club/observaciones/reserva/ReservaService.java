@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.utn.frc.club.commons.error.ConflictoException;
+import ar.edu.utn.frc.club.commons.error.ProhibidoException;
 import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
 import ar.edu.utn.frc.club.commons.error.ReglaNegocioException;
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
@@ -74,23 +75,61 @@ public class ReservaService {
     @Transactional
     public ReservaDTO crear(String socioId, ReservaPedido pedido) {
         FranjaHoraria franja = new FranjaHoraria(pedido.inicio(), pedido.fin());
-        Long sitioId = pedido.sitioId() != null ? pedido.sitioId() : parametros.sitioPorDefecto();
+        Long sitioId = sitioDe(pedido);
         Verificacion verificacion = verificar(socioId, pedido.equipoId(), pedido.objetoId(), sitioId, franja, null);
 
         Reserva reserva = new Reserva(socioId, verificacion.elegibilidad().categoria(), pedido.equipoId(),
                 pedido.objetoId(), sitioId, franja, reloj.instant());
+        aplicar(verificacion, reserva);
+        Reserva guardada = repositorio.save(reserva);
+        avisos.avisarSocio(guardada, mensajeDe(verificacion));
+        return ReservaDTO.desde(guardada);
+    }
+
+    /**
+     * Anexo C.1, en el orden de la decisión 0013, punto 3: 404, 403, 409, R15 y después los controles de crear, sin
+     * contar a la reserva misma. Todos terminan antes de tocarla, así que un rechazo la deja como estaba; si algo
+     * falla después, @Transactional deshace el cambio. Sin save: la entidad está administrada y se guarda al confirmar.
+     */
+    @Transactional
+    public ReservaDTO modificar(Long reservaId, String socioId, ReservaPedido pedido) {
+        Reserva reserva = repositorio.findById(reservaId).orElseThrow(() -> new RecursoNoEncontradoException(
+                "RESERVA_NO_ENCONTRADA", "No existe la reserva " + reservaId));
+        if (!reserva.getSocioId().equals(socioId)) {
+            throw new ProhibidoException("Solo podés modificar tus propias reservas");
+        }
+        reserva.verificarModificable();
+        validador.validarPlazoParaModificar(reserva.getFranja().inicio());
+
+        FranjaHoraria franja = new FranjaHoraria(pedido.inicio(), pedido.fin());
+        Long sitioId = sitioDe(pedido);
+        Verificacion verificacion = verificar(socioId, pedido.equipoId(), pedido.objetoId(), sitioId, franja, reservaId);
+
+        reserva.modificar(pedido.equipoId(), pedido.objetoId(), sitioId, franja);
+        aplicar(verificacion, reserva);
+        avisos.avisarSocio(reserva, mensajeDe(verificacion));
+        return ReservaDTO.desde(reserva);
+    }
+
+    /** Lo que los controles averiguaron. confirmar es false si la reserva queda CONDICIONAL. */
+    private record Verificacion(Elegibilidad elegibilidad, ResultadoEvaluacion evaluacion, boolean confirmar) {
+    }
+
+    /** Anexo A.5: sin sitioId, el sitio por defecto, también en un PUT (decisión 0013, punto 8). */
+    private Long sitioDe(ReservaPedido pedido) {
+        return pedido.sitioId() != null ? pedido.sitioId() : parametros.sitioPorDefecto();
+    }
+
+    private static void aplicar(Verificacion verificacion, Reserva reserva) {
         if (verificacion.confirmar()) {
             reserva.confirmar(verificacion.evaluacion());
         } else {
             reserva.dejarCondicional(verificacion.evaluacion());
         }
-        Reserva guardada = repositorio.save(reserva);
-        avisos.avisarSocio(guardada, verificacion.confirmar() ? AVISO_CONFIRMADA : AVISO_CONDICIONAL);
-        return ReservaDTO.desde(guardada);
     }
 
-    /** Lo que los controles averiguaron. confirmar es false si la reserva queda CONDICIONAL. */
-    private record Verificacion(Elegibilidad elegibilidad, ResultadoEvaluacion evaluacion, boolean confirmar) {
+    private static String mensajeDe(Verificacion verificacion) {
+        return verificacion.confirmar() ? AVISO_CONFIRMADA : AVISO_CONDICIONAL;
     }
 
     /**

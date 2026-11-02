@@ -114,4 +114,24 @@ class ValidadorTurnoTest {
     void siFallanLasDosElErrorEsElDeLaAnticipacion() {
         rechaza(turno(Duration.ofHours(1), Duration.ofMinutes(45)), R13_ANTICIPACION);
     }
+
+    // --- Inicio actual al modificar (Anexo C.1) -------------------------------------------------
+
+    /** Decisión 0013, punto 6: a menos de 2 h, haya empezado o no, el código es de R15. */
+    @ParameterizedTest
+    @ValueSource(strings = { "PT1H59M", "PT0S", "PT-30M" })
+    void aMenosDeDosHorasDelInicioActualNoSePuedeModificar(Duration anticipacion) {
+        assertThatThrownBy(() -> validador.validarPlazoParaModificar(AHORA.plus(anticipacion)))
+                .isInstanceOfSatisfying(ReglaNegocioException.class, e -> {
+                    assertThat(e.getRegla()).isEqualTo("R15");
+                    assertThat(e.getCodigo()).isEqualTo("R15_FUERA_DE_PLAZO");
+                });
+    }
+
+    /** Dominio, R13: "a 2 h o más". */
+    @Test
+    void aDosHorasExactasDelInicioActualSePuedeModificar() {
+        assertThatCode(() -> validador.validarPlazoParaModificar(AHORA.plus(Duration.ofHours(2))))
+                .doesNotThrowAnyException();
+    }
 }

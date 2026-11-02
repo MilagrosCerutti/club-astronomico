@@ -1,5 +1,5 @@
 # 03 · Proceso A: crear y modificar reservas
-Autora: Valentina Bolaño (D) · MR: pendiente · Estado: implementado y probado contra fakes (sin integrar: faltan las implementaciones reales de A y que el equipo acepte la decisión 0013) · Decisiones: `docs/decisiones/0013-proceso-a-reservas.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
+Autora: Valentina Bolaño (D) · MR: pendiente · Estado: implementado y probado contra fakes (sin integrar: faltan las implementaciones reales de A; decisión 0013 aceptada por A y C, B la revisa en el MR) · Decisiones: `docs/decisiones/0013-proceso-a-reservas.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
 
 ## 1. Objetivo funcional
 
@@ -34,7 +34,7 @@ El plan 2.6 y 3 me asignan el paquete `reserva/` y la fila "`reserva` (proceso A
 
 `ReservaService` es el que orquesta y no decide lo que no le toca: R5 lo calcula con los datos de ms-equipamiento y del catálogo, R1 y R3 con los de ms-socios, cielo y clima los decide el evaluador, y los cambios de estado los decide el State.
 
-Depende solo de lo que figura como flecha en el grafo del plan 1 (`EvaluadorFactibilidad`, `SociosClient`, `EquipamientoClient`, `NocheConsultas`, `AvisoService`, y lo mío), más la flecha al catálogo que propone la decisión 0013, punto 2. Programa contra las interfaces, no contra los fakes: cuando A, B y C enchufen las reales en el Hito 1, lo único que cambia acá es quitar los `@Lazy` (sección 4.2).
+Depende solo de lo que figura como flecha en el grafo del plan 1 (`EvaluadorFactibilidad`, `SociosClient`, `EquipamientoClient`, `NocheConsultas`, `AvisoService`, y lo mío), más la flecha al catálogo de la decisión 0013, punto 2, que C aceptó. Programa contra las interfaces, no contra los fakes: cuando A, B y C enchufen las reales, lo único que cambia acá es quitar los `@Lazy`, y lo hace A en su MR, con D como revisora (sección 4.2).
 
 **Qué no le corresponde a esta tarea:**
 - Consultar reservas y cancelar (R15): tarea 4. La reevaluación: tarea 5.
@@ -44,7 +44,7 @@ Depende solo de lo que figura como flecha en el grafo del plan 1 (`EvaluadorFact
 
 ## 4. Decisiones de diseño
 
-Las que no están en el dominio ni en el plan están en la decisión 0013, con estado "propuesta".
+Las que no están en el dominio ni en el plan están en la decisión 0013, aceptada por A (puntos 1 y 5) y C (punto 2); B la revisa en el MR.
 
 ### 4.1 Orden de los controles
 
@@ -67,8 +67,8 @@ Una caída de ms-equipamiento o de ms-socios da 503 `SERVICIO_NO_DISPONIBLE`. Ha
 
 | Decisión | Alternativas | Elegida y por qué |
 |---|---|---|
-| Arranque sin el perfil `fake` | a) `@Profile("fake")` en el service; b) esperar a A; c) un fake siempre activo | **`@Lazy` temporal en `SociosClient` y `NocheConsultas`, con un `TODO` que dice que se quita en el Hito 1.** Hoy solo tienen fake, y el compose y `ArranqueTest` corren sin ese perfil: con una dependencia normal, ms-observaciones no arrancaría para ninguna de las cuatro. a) sacaría los endpoints del compose y de Swagger, y obligaría a cambiar código; c) dejaría pasar R17 sin controlar las noches. Costo: sin el perfil `fake`, un pedido que llegue ahí da 500 hasta el Hito 1. Decisión 0013, punto 1 |
-| Categoría del objeto para R5 | a) Los repositorios de C; b) agregarla a un contrato de A.6 | **`CatalogoService.buscarObjeto` y `buscarSitio`.** Dependen solo de repositorios, así que no arman ciclo, y C ya previó ese uso. a) repite los 404; b) cambia contratos por un dato que el catálogo ya tiene. **C tiene que aceptar la flecha.** Decisión 0013, punto 2 |
+| Arranque sin el perfil `fake` | a) `@Profile("fake")` en el service; b) esperar a A; c) un fake siempre activo | **`@Lazy` temporal en `SociosClient` y `NocheConsultas`, con un `TODO`. Lo quita A en el MR en que integra cada implementación real, con D como revisora.** Hoy solo tienen fake, y el compose y `ArranqueTest` corren sin ese perfil: con una dependencia normal, ms-observaciones no arrancaría para ninguna de las cuatro. a) sacaría los endpoints del compose y de Swagger, y obligaría a cambiar código; c) dejaría pasar R17 sin controlar las noches. Costo: sin el perfil `fake`, un pedido que llegue ahí da 500 hasta que esté la implementación real. Decisión 0013, punto 1 |
+| Categoría del objeto para R5 | a) Los repositorios de C; b) agregarla a un contrato de A.6 | **`CatalogoService.buscarObjeto` y `buscarSitio`.** Dependen solo de repositorios, así que no arman ciclo, y C ya previó ese uso. a) repite los 404; b) cambia contratos por un dato que el catálogo ya tiene. **C aceptó la flecha.** Decisión 0013, punto 2 |
 | Dónde van los 404 de objeto y sitio | Al controlar la aptitud | **Después de R17 y antes de ms-equipamiento,** para no hacer una llamada remota en vano |
 | Leer reservas | Agregar el conteo a `ReservaConsultas` | R17 por `ReservaConsultas`, como pide CLAUDE.md. El conteo de R2 por `ReservaRepository`, porque solo lo usa `ReservaService` y agregarlo a la interfaz cambiaría A.6 para nadie más |
 
@@ -102,7 +102,7 @@ Una caída de ms-equipamiento o de ms-socios da 503 `SERVICIO_NO_DISPONIBLE`. Ha
 | Aplicar el veredicto (A.6) | a) Una cadena de `if`; b) un `switch` como sentencia | **Un `switch` como expresión sobre `Veredicto`, dentro de los controles:** `FACTIBLE` da confirmar; `CLIMA_FUERA_DE_ALCANCE`, `CLIMA_SIN_VERIFICAR` y `CIELO_SIN_VERIFICAR` dan dejar condicional; `NO_FACTIBLE` lanza el 422 antes de tocar la reserva. Solo la expresión obliga a cubrir todos los valores: si alguien agrega uno al enum, no compila hasta decidir qué hace. La sentencia b) lo dejaría pasar en silencio |
 | Advertencias | Agregar una para el turno fuera de alcance | Las que trae el resultado, sin agregar nada: `confirmar` y `dejarCondicional` ya las guardan. `CLIMA_FUERA_DE_ALCANCE` queda CONDICIONAL sin advertencia, como dice A.6 |
 | `registrarEvaluacion` | — | No se usa en este proceso: `confirmar` y `dejarCondicional` ya guardan la evaluación |
-| 404 de ms-socios | Traducirlo en `SociosClient` | **En `ReservaService`, a 422 `R1_SOCIO_NO_HABILITADO`** (A.4), con un `catch` solo alrededor de `consultarElegibilidad`. B usa el mismo cliente con otro token, y ahí un 404 no significa lo mismo. Decisión 0013, punto 5 |
+| 404 de ms-socios | Traducirlo en `SociosClient` | **En `ReservaService`, a 422 `R1_SOCIO_NO_HABILITADO`** (A.4), con un `catch` solo alrededor de `consultarElegibilidad`. B usa el mismo cliente con otro token, y ahí un 404 no significa lo mismo. Acordado con A: `SociosClientImpl` va a lanzar `SocioNoEncontradoException`, que hereda de `RecursoNoEncontradoException`, así que el `catch` la atrapa sin cambios. Decisión 0013, punto 5 |
 
 ### 4.6 Modificar y transacción
 
@@ -193,7 +193,7 @@ Rutas de código bajo `ms-observaciones/src/main/java/ar/edu/utn/frc/club/observ
 | test `ArranqueTest.java` | Modificado | Parámetros desde el yml, el servicio arranca sin `fake`, Swagger |
 | test `PerfilFakeTest.java` | Modificado | Crear de punta a punta contra los fakes |
 | `docs/integrantes/d/03-proceso-a-crear-modificar.md` | Nuevo | Este documento |
-| `docs/decisiones/0013-proceso-a-reservas.md` | Nuevo | Lo que el plan no define (propuesta) |
+| `docs/decisiones/0013-proceso-a-reservas.md` | Nuevo | Lo que el plan no define (aceptada por A y C; B la revisa en el MR) |
 | `docs/contratos/interfaces-observaciones.md` | Modificado | "Adiciones (decisión 0013)" y la respuesta a la pregunta para A |
 
 `reservas.yml` no cambia: ya tenía todas las claves desde la tarea 1.
@@ -427,15 +427,15 @@ Ningún test hace llamadas HTTP de verdad ni depende del clima o de la hora: con
 
 **Contratos que ofrece:** `POST /api/reservas` y `PUT /api/reservas/{id}` (A.5), con el pedido y el `ReservaDTO` tal como están ahí.
 
-**Lo que agrega, como propuesta** (decisión 0013; "Adiciones (decisión 0013)" en `docs/contratos/interfaces-observaciones.md`): `Reserva.verificarModificable()` y la flecha de `ReservaService` a `CatalogoService`.
+**Lo que agrega** (decisión 0013, aceptada por A y C; "Adiciones (decisión 0013)" en `docs/contratos/interfaces-observaciones.md`): `Reserva.verificarModificable()` y la flecha de `ReservaService` a `CatalogoService`.
 
 **Avisos:**
 
-- **Para A:** el `SociosClient` real deja pasar el 404 como `RecursoNoEncontradoException` con `SOCIO_NO_ENCONTRADO`, porque lo traduce `ReservaService` (punto 5). Al integrar `SociosClient` y `NocheConsultas`, le pide a D cambiar las líneas de `ArranqueTest.sinPerfilFakeNoHayNingunFake` que exigen que no existan.
-- **Para C:** acepta o no la flecha del punto 2. Cambiar las firmas de `buscarObjeto` y `buscarSitio` pasa a afectar a D. Además, el circuito abierto (sección 17).
-- **Para B:** nada cambia. `SociosClient` sigue con el 404 sin traducir.
+- **Con A (acordado):** `SociosClientImpl` lanza `SocioNoEncontradoException` ante un 404; hereda de `RecursoNoEncontradoException` y sale afuera de `SociosHttp`, el bean con `@Retry` y `@CircuitBreaker` (punto 5). A integra `SociosClient` y `NocheConsultas` en MR separados, `NocheConsultas` antes del Hito 1. En cada uno, con D como revisora, quita su `@Lazy` y cambia la línea de `ArranqueTest.sinPerfilFakeNoHayNingunFake` que exige que no exista (punto 1).
+- **Para C:** aceptó la flecha del punto 2, así que cambiar las firmas de `buscarObjeto` y `buscarSitio` pasa a afectar a D. Su arreglo del circuito abierto tiene que entrar a `develop` (sección 17).
+- **Para B:** revisa la decisión en el MR. En la reasignación recibe `SocioNoEncontradoException`, que sigue siendo una `RecursoNoEncontradoException`.
 
-**Para D, en el Hito 1:** quitar los `@Lazy` y su `TODO`.
+**Para D:** revisar los MR de A que quitan los `@Lazy` y su `TODO`.
 
 **Qué NO le corresponde a esta tarea:** consultar y cancelar (tarea 4), la reevaluación (tarea 5), las implementaciones reales de A, B y C, y `SeguridadConfig` (otro MR).
 
@@ -450,12 +450,13 @@ Ningún test hace llamadas HTTP de verdad ni depende del clima o de la hora: con
 
 ## 17. Limitaciones y pendientes
 
-- **`@Lazy` temporal.** `ReservaService` recibe `SociosClient` y `NocheConsultas` con `@Lazy`, porque hoy solo tienen fake, y el compose y `ArranqueTest` corren sin ese perfil. Hasta el Hito 1, sin el perfil `fake`, un pedido que llegue a esas llamadas da 500. **Se quita en el Hito 1:** el código tiene un `TODO`, y al quitarlo vuelve el fallo al arrancar si falta un bean (decisión 0013, punto 1).
-- **La decisión 0013 es una propuesta.** Se ratifica en equipo: C tiene que aceptar el punto 2, y A los puntos 1 y 5. Si C no acepta la flecha al catálogo, hay que cambiar `ReservaService`.
+- **`@Lazy` temporal.** `ReservaService` recibe `SociosClient` y `NocheConsultas` con `@Lazy`, porque hoy solo tienen fake, y el compose y `ArranqueTest` corren sin ese perfil. Hasta que estén las reales, sin el perfil `fake`, un pedido que llegue a esas llamadas da 500. **Lo quita A,** en el MR en que integra cada implementación real, con D como revisora (acordado): el código tiene un `TODO`, y al quitarlo vuelve el fallo al arrancar si falta un bean (decisión 0013, punto 1).
+- **`NocheConsultas` real, antes del Hito 1.** El plan deja las noches para después del Hito 1 (5.4, `H1 --> A5`), y con solo `SociosClient`, sin el perfil `fake`, R17 seguiría dando 500. Acordado con A: la adelanta, en un MR separado del de `SociosClient`. Hasta que entre, el recorrido E2E del proceso A no pasa (decisión 0013, punto 1).
+- **`SocioNoEncontradoException` todavía no existe.** Acordado con A: hereda de `RecursoNoEncontradoException` y la lanza `SociosClientImpl`, afuera de `SociosHttp` (decisión 0013, punto 5). Mi código ya la atrapa sin cambios, pero hasta ese MR solo está probado con la clase madre. Al revisarlo, miro que siga dando 422 `R1_SOCIO_NO_HABILITADO` y que un 404 no se reintente.
 - **El 401 sale sin ProblemDetail.** `SeguridadConfig` sigue con el conversor temporal: falta aplicar el fragmento de commons 1.1.0 (decisión 0011). Va en otro MR, que además suma `$.codigo` a los tests de 401.
 - **Carrera en R17 y R2.** Dos pedidos simultáneos pueden pasar los dos controles, porque no hay bloqueo ni restricción en la base, y las llamadas remotas agrandan esa ventana. `Reserva` tampoco tiene `@Version`: si la reevaluación y el socio la cambian a la vez, gana el último. El plan no lo pide; resolverlo necesita una decisión del equipo.
 - **Conexión retenida.** C.1 pide todo en una transacción, así que se retiene una conexión a la base durante las llamadas remotas, y cada cliente puede tardar hasta unos 33,5 s en el peor caso (decisión 0006). Con varios pedidos así, se puede agotar el pool de conexiones.
-- **Circuito abierto en el evaluador (para C).** `EvaluadorFactibilidadImpl` captura `RestClientException` y `ErrorRespuestaExterna`, y `CallNotPermittedException` no es ninguna de las dos. Con Horizons u Open-Meteo caídos un rato, la reserva daría 500 en lugar de CONDICIONAL (dominio §8). Lo vi leyendo el código, sin ejecutarlo.
+- **Circuito abierto en el evaluador.** Según C, ya está resuelto en su rama, pero todavía no está en `develop`, y no lo pude revisar. Hasta que entre, `EvaluadorFactibilidadImpl` captura `RestClientException` y `ErrorRespuestaExterna`, y `CallNotPermittedException` no es ninguna de las dos: con Horizons u Open-Meteo caídos un rato, la reserva daría 500 en lugar de CONDICIONAL (dominio §8). Lo vi leyendo el código, sin ejecutarlo.
 - **`Location` apunta a una ruta que todavía no existe.** `GET /api/reservas/{id}` es de la tarea 4.
 - **Colección E2E del proceso A.** Es mía y queda para el Hito 1 (plan 3 y 8.2, etapa 5).
 - **Textos de hasta 255 caracteres.** El `motivo` del evaluador se guarda en `evaluacion_motivo`. Un motivo más largo fallaría al guardar: hoy no pasa, porque un rechazo no se guarda.

@@ -169,7 +169,7 @@ Aviso getUltimoAviso();
 | `FakeNocheConsultas` | `false` |
 | `FakeNochePublicaService`, `FakeReasignacionService`, `FakeCierreService` | Solo escriben en el log, con el prefijo `[fake]` |
 
-**Pregunta para A** (punto 6): A.4 dice que un 404 de ms-socios para un SOCIO termina en 422 `R1_SOCIO_NO_HABILITADO`, pero no dice si lo traduce `SociosClient` o quien lo llama. El fake no lo traduce. La decisión 0013, punto 5 (propuesta), responde que lo traduce quien llama: ver "Adiciones (decisión 0013)".
+**Pregunta para A, ya respondida** (punto 6): A.4 dice que un 404 de ms-socios para un SOCIO termina en 422 `R1_SOCIO_NO_HABILITADO`, pero no dice si lo traduce `SociosClient` o quien lo llama. El fake no lo traduce. La decisión 0013, punto 5, responde que lo traduce quien llama: ver "Adiciones (decisión 0013)".
 
 ### Ping (punto 3)
 
@@ -237,7 +237,7 @@ Operaciones aceptadas en cada estado. Todo lo que no figura lanza `ConflictoExce
 
 ## Adiciones (decisión 0013)
 
-**Son una propuesta, pendiente de que A, B y C acepten la decisión `docs/decisiones/0013-proceso-a-reservas.md`.** No forman parte de A.6 y sus firmas no cambian. Lo que la decisión les pide a cada una: C acepta el punto 2, y A los puntos 1 y 5.
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0013-proceso-a-reservas.md` (estado: aceptada por A, puntos 1 y 5, y C, punto 2; B la revisa en el MR).
 
 ### Reserva (punto 3)
 
@@ -253,8 +253,8 @@ Pasa en CONFIRMADA y CONDICIONAL. En los demás estados lanza `ConflictoExceptio
 
 ### `SociosClient` y `NocheConsultas` (puntos 1 y 5)
 
-- `ReservaService` los recibe con `@Lazy` hasta el Hito 1, porque hoy solo tienen fake. Sin el perfil `fake`, un pedido que llegue a esas llamadas responde 500. Se quita en el Hito 1.
-- El 404 de ms-socios lo traduce `ReservaService` a 422 `R1_SOCIO_NO_HABILITADO`. El `SociosClient` real deja pasar el 404 como `RecursoNoEncontradoException` con `SOCIO_NO_ENCONTRADO`, igual que el fake.
+- `ReservaService` los recibe con `@Lazy` porque hoy solo tienen fake. Sin el perfil `fake`, un pedido que llegue a esas llamadas responde 500. Acordado con A: integra `SociosClient` y `NocheConsultas` en MR separados, `NocheConsultas` antes del Hito 1, y quita cada `@Lazy` en el suyo, con D como revisora.
+- El 404 de ms-socios lo traduce `ReservaService` a 422 `R1_SOCIO_NO_HABILITADO`. Acordado con A: `SociosClientImpl` lanza `SocioNoEncontradoException`, sin reintentar, con `codigo` `SOCIO_NO_ENCONTRADO`. Hereda de `RecursoNoEncontradoException`, que es lo que atrapa `ReservaService`, y se lanza afuera de `SociosHttp`, el bean con `@Retry` y `@CircuitBreaker`. Si ms-socios no responde, sigue siendo `ServicioNoDisponibleException` (503).
 
 ---
 

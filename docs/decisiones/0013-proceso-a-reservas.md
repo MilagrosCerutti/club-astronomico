@@ -1,6 +1,6 @@
 # 0013 · Proceso A: lo que el plan no define
 
-Propone: Valentina Bolaño (D) · Fecha: 01/11/2026 · Estado: propuesta (se ratifica en equipo; C tiene que aceptar el punto 2, y A los puntos 1 y 5)
+Propone: Valentina Bolaño (D) · Fecha: 01/11/2026 · Estado: aceptada por A (puntos 1 y 5) y C (punto 2); B la revisa en el MR
 
 ## Contexto
 
@@ -20,7 +20,8 @@ El dominio v4 (proceso A, R13, R15 y R17) y el plan v2 (A.4, A.5, A.6, C.1 y C.2
 
 1. **`@Lazy` temporal en `SociosClient` y `NocheConsultas`.** Hoy esas dos interfaces solo tienen fake (`@Profile("fake")`), y el compose y `ArranqueTest` corren sin ese perfil. Si `ReservaService` las pidiera por constructor de la forma normal, ms-observaciones no arrancaría, para ninguna de las cuatro. Con `@Lazy` en esos dos parámetros, Spring inyecta un proxy y busca el bean recién en la primera llamada.
    - **Mientras tanto:** sin el perfil `fake`, un `POST` o un `PUT` que llegue a esas llamadas responde 500 `ERROR_INTERNO`. Es un error de integración pendiente, no de negocio: en esa situación no se guarda nada.
-   - **Se quita en el Hito 1.** El código lleva un `TODO` que lo dice. Al quitarlo vuelve el fallo al arrancar si falta un bean, que `@Lazy` esconde.
+   - **Lo quita A, en el MR en que integra cada implementación real, con D como revisora.** `ReservaService` es de D: esto es una excepción acordada a la regla de dueñas (CLAUDE.md, regla 3), acotada a esos `@Lazy` y su `TODO`. Acordado con A: integra las dos interfaces en MR separados y quita cada `@Lazy` en el suyo. Al quitarlos vuelve el fallo al arrancar si falta un bean, que `@Lazy` esconde.
+   - **A adelanta `NocheConsultas` real para antes del Hito 1** (`equipoComprometido` e `instructorComprometido`), en un MR separado del de `SociosClient`. Acordado con A. El plan pone `SociosClient` en el Hito 1 (5.2, F3) y deja las noches para después (5.4, `H1 --> A5`): con solo `SociosClient`, sin el perfil `fake`, R17 seguiría dando 500 y el recorrido E2E del proceso A (plan 8.2, etapa 5) no pasaría. El resto del proceso D sigue llegando después.
 
 2. **Flecha nueva en el grafo: `R --> CAT`.** R5 compara la aptitud del equipo con la categoría del objeto, y `ContextoEvaluacion` no la expone. `ReservaService` usa `CatalogoService.buscarObjeto` y `buscarSitio`:
    - `CatalogoService` depende solo de sus repositorios, así que no arma ningún ciclo (plan 1), y `CI --> CAT` ya existe por el mismo motivo;
@@ -35,6 +36,9 @@ El dominio v4 (proceso A, R13, R15 y R17) y el plan v2 (A.4, A.5, A.6, C.1 y C.2
 4. **`inicio` y `fin` en minuto exacto, o 400 `VALIDACION`.** `HorizonsAdapter` lanza `IllegalArgumentException` si un instante tiene segundos, y el evaluador no la captura. R13 solo mira la duración, así que un `inicio` `02:00:30Z` pasaría todos los controles y terminaría en 500. `ReservaPedido` lo rechaza con un `@AssertTrue`, como hace `ObjetoPedido`. Es una regla técnica de entrada, no una regla de negocio nueva: por eso es 400 y no 422.
 
 5. **El 404 de ms-socios lo traduce `ReservaService` a 422 `R1_SOCIO_NO_HABILITADO`** (A.4), con un `catch` solo alrededor de `consultarElegibilidad`. A.4 ata esa traducción al `sub` de un token con rol SOCIO, y `SociosClient` también lo usa B en la reasignación, con el token de servicio, donde un 404 no significa lo mismo. Cierra la pregunta de la decisión 0005, punto 6.
+   - **Qué lanza el cliente.** Ante un 404, el `SociosClient` real lanza `SocioNoEncontradoException` (paquete `cliente/socios`, de A), sin reintentar, con `codigo` `SOCIO_NO_ENCONTRADO` (A.4). Si ms-socios no responde, sigue siendo `ServicioNoDisponibleException` (503).
+   - **Acordado con A: hereda de `RecursoNoEncontradoException`.** Es la clase que atrapa `ReservaService`, que así no cambia, y que también lanza el fake. Si heredara directamente de `ClubException`, el socio recibiría 404 en lugar de 422; si heredara de `RuntimeException`, 500.
+   - **Acordado con A: la lanza `SociosClientImpl`, afuera de `SociosHttp`,** que es el bean con `@Retry` y `@CircuitBreaker`, como `EquipamientoClientImpl` y `EquipamientoHttp` (decisión 0006, punto 6). `clientes.yml` ignora `HttpClientErrorException`, no esta excepción: lanzada adentro, se reintentaría 4 veces y contaría para abrir el circuito.
 
 6. **Códigos al modificar.** Si el inicio actual está a menos de 2 h: 422 `R15_FUERA_DE_PLAZO`, haya empezado o no. Si el inicio nuevo está a menos de 2 h: 422 `R13_ANTICIPACION`. A.4 describe `R15_FUERA_DE_PLAZO` como "reserva empezada"; acá cubre también las últimas 2 h antes del inicio, porque es la misma situación para el socio: ya no puede modificar esa reserva.
 
@@ -56,14 +60,16 @@ El dominio v4 (proceso A, R13, R15 y R17) y el plan v2 (A.4, A.5, A.6, C.1 y C.2
 - **Llamar a `modificar` primero y confiar en el rollback** (punto 3): el objeto queda cambiado durante las llamadas remotas, y las consultas de R17 y R2 harían un flush de datos sin validar.
 - **Redondear los segundos** (punto 4): el socio recibiría un turno distinto del que pidió, sin enterarse.
 - **Que C trate esa excepción como CIELO_SIN_VERIFICAR** (punto 4): la reserva quedaría CONDICIONAL con un cielo que nunca se podría verificar.
-- **Traducir el 404 en `SociosClient`** (punto 5): el cliente no sabe quién lo llama.
+- **Que D quite los `@Lazy` en el Hito 1** (punto 1): A es quien sabe cuándo cada implementación queda integrada, y así el cambio llega en el mismo MR que la hace posible.
+- **Traducir el 404 a R1 en `SociosClient`** (punto 5): el cliente no sabe quién lo llama.
+- **Agregar `SocioNoEncontradoException` a los `ignore-exceptions` de `clientes.yml`** (punto 5): el archivo es de B y traducirla afuera del bean no lo necesita.
 - **Conservar el sitio anterior en un `PUT`** (punto 8): `POST` y `PUT` tendrían reglas distintas para el mismo campo.
 - **Avisar antes de guardar** (punto 9): el log diría `reserva null` en cada reserva nueva.
 
 ## Consecuencias
 
-- **A:** el `SociosClient` real deja pasar el 404 como `RecursoNoEncontradoException` con `SOCIO_NO_ENCONTRADO`, igual que el fake (punto 5). Al integrar `SociosClient` y `NocheConsultas`, le pide a D que cambie las líneas de `ArranqueTest.sinPerfilFakeNoHayNingunFake` que exigen que no existan (decisión 0006, consecuencias de A).
-- **C:** revisa y acepta la flecha del punto 2 y que `ReservaService` use `buscarObjeto` y `buscarSitio`; cambiar esas firmas pasa a afectar a D. No tiene que cambiar código.
-- **B:** no cambia nada. Sigue usando `SociosClient` con el 404 sin traducir (punto 5).
-- **D:** en el Hito 1 quita los `@Lazy` y su `TODO` (punto 1). Documenta la limitación en la sección 17 del documento 03.
+- **A** (acordado): escribe `SocioNoEncontradoException` como dice el punto 5 y actualiza `docs/contratos/socios.md`, que todavía deja abierto quién traduce el 404. Hace dos MR separados, uno para `SociosClient` y otro para `NocheConsultas`, este último antes del Hito 1 (punto 1). En cada uno, con D como revisora, quita su `@Lazy` y cambia la línea de `ArranqueTest.sinPerfilFakeNoHayNingunFake` que exige que no exista.
+- **C:** aceptó la flecha del punto 2 y que `ReservaService` use `buscarObjeto` y `buscarSitio`; cambiar esas firmas pasa a afectar a D. No tiene que cambiar código por esta decisión.
+- **B:** revisa la decisión en el MR. En la reasignación recibe `SocioNoEncontradoException`, que sigue siendo una `RecursoNoEncontradoException` (punto 5).
+- **D:** revisa los MR de A que quitan los `@Lazy` y su `TODO` (punto 1). Documenta la limitación en la sección 17 del documento 03.
 - En el grafo del plan 1, `ReservaService` (R) apunta a F, SO, EQ, NC, AV y ahora CAT. Sigue sin depender de `NochePublicaService` ni de ningún servicio que a su vez dependa de él.

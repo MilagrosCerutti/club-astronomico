@@ -37,6 +37,17 @@ class ArranqueTest {
         assertThat(jdbc.queryForObject("SELECT current_schema()", String.class)).isEqualTo("socios");
     }
 
+    /** Hibernate (ddl-auto: update) crea las tablas de las entidades en el esquema socios, y ninguna en public. */
+    @Test
+    void hibernateCreaLasTablasEnElEsquemaSocios() {
+        String consulta = "SELECT table_name FROM information_schema.tables WHERE table_schema = ?";
+
+        assertThat(jdbc.queryForList(consulta, String.class, "socios"))
+                .contains("socio", "habilitacion", "suspension");
+        assertThat(jdbc.queryForList(consulta, String.class, "public"))
+                .doesNotContain("socio", "habilitacion", "suspension");
+    }
+
     /** Plan 2.1: todo instante en UTC. */
     @Test
     void elRelojEstaEnUtc() {

@@ -110,13 +110,17 @@ class ArranqueTest {
                 .andExpect(jsonPath("$.status").value("UP"));
     }
 
-    /** Swagger muestra el ping y la elegibilidad, y no el controller que existe solo en ConversorConectadoTest. */
+    /**
+     * Swagger muestra el ping, la elegibilidad y las inasistencias, y no el controller que existe solo en
+     * ConversorConectadoTest.
+     */
     @Test
     void laDescripcionDeSwaggerEsPublicaYMuestraSoloLosEndpointsReales() throws Exception {
         mvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paths['/api/socios/ping']").exists())
                 .andExpect(jsonPath("$.paths['/internal/socios/{sub}/elegibilidad'].get").exists())
+                .andExpect(jsonPath("$.paths['/internal/socios/{sub}/inasistencias'].post").exists())
                 .andExpect(jsonPath("$.paths['/prueba/solo-socio']").doesNotExist());
     }
 

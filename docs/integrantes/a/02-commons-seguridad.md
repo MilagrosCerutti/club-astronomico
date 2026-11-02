@@ -147,8 +147,45 @@ sequenceDiagram
   end
 ```
 
-- **Por qué hay que registrar `RespuestasSeguridad` en dos lugares:** el pedido sin token lo rechaza la regla `authenticated()` y responde el entry point de `exceptionHandling`. El encabezado mal formado, la firma inválida y el token vencido los corta antes el filtro del Bearer, que usa el entry point de `oauth2ResourceServer`. Si `RespuestasSeguridad` estuviera solo en `exceptionHandling`, esos tres saldrían con el 401 sin cuerpo de Spring.
-- **El 403 del filtro** (`RespuestasSeguridad.handle`) aparece solo con una regla por URL con rol. Hoy ninguna `SeguridadConfig` la tiene (0011, punto 6).
+### Por qué `RespuestasSeguridad` se registra en dos lugares
+
+**En corto.** Spring puede responder 401 por dos caminos: el pedido trae un token que no sirve (lo corta el filtro del Bearer) o no trae token (lo rechaza la regla de autorización). Por eso `RespuestasSeguridad` se registra en los dos. La línea de `oauth2ResourceServer` es necesaria. La de `exceptionHandling` hoy no cambia nada, porque el resource server ya registra el mismo objeto como predeterminado, pero se deja para no depender de ese detalle interno de Spring (0011). Los 403 de `@PreAuthorize` no pasan por acá: los escribe el manejador global de commons (0004).
+
+**Los dos lugares y qué cubre cada uno.** Hay dos caminos distintos por los que Spring Security puede responder 401, y cada uno usa su propio entry point:
+
+| Lugar en la `SeguridadConfig` | Qué pedidos cubre | Test de commons |
+|---|---|---|
+| `oauth2ResourceServer(...).authenticationEntryPoint(respuestas)` | El pedido trae `Authorization: Bearer ...`, pero el token no sirve: mal formado, con firma inválida o vencido. Lo corta el filtro del Bearer, antes de la regla de autorización | `conEncabezadoMalFormadoResponde401ConProblemDetail`, `conFirmaInvalidaResponde401ConProblemDetail`, `conTokenVencidoResponde401ConProblemDetail` |
+| `exceptionHandling(...).authenticationEntryPoint(respuestas)` | El pedido no trae token y la ruta exige autenticación: lo rechaza `anyRequest().authenticated()` | `sinTokenResponde401ConProblemDetail` |
+
+**Lo que se comprobó al hacer ms-socios** (documento 03, secciones 4.5 y 13). Su `SeguridadConfig` tiene el mismo fragmento de la 0011, y ahí se sacó cada línea a propósito:
+
+- **Sin la línea de `oauth2ResourceServer`:** el token mal formado sale con el 401 por defecto de Spring: sin cuerpo y con `error_description` en `WWW-Authenticate`, que muestra un detalle interno. El test del token mal formado falla. **Esta línea es necesaria.** La de `exceptionHandling` no puede reemplazarla: el filtro del Bearer responde el 401 por su cuenta, así que el pedido nunca llega al manejo de excepciones donde está registrado ese entry point.
+- **Sin la línea de `exceptionHandling`:** no falla ningún test, y el pedido sin token sigue saliendo con el ProblemDetail. El motivo está en el código de Spring Security 6.5.11:
+  - al configurarse, `OAuth2ResourceServerConfigurer` registra su entry point (el nuestro, `respuestas`) como *predeterminado* de `exceptionHandling` (`registerDefaultEntryPoint`, que llama a `defaultAuthenticationEntryPointFor`);
+  - cuando nadie le dio a `exceptionHandling` un entry point explícito, `ExceptionHandlingConfigurer.createDefaultEntryPoint` usa ese predeterminado para todos los pedidos, si es el único.
+
+  **Hoy esta línea es redundante.**
+- **Por qué se deja igual:** la decisión 0011 (punto 5) pide registrar `RespuestasSeguridad` en los dos lugares para no depender de cómo Spring combina sus valores por defecto. Si un servicio sumara otro configurador que registra su propio predeterminado (por ejemplo, `httpBasic()` o `formLogin()`), habría más de uno, y `createDefaultEntryPoint` armaría un `DelegatingAuthenticationEntryPoint` que elige según el pedido. Con la línea explícita, el 401 sin token no depende de eso. Este caso no está probado: es lo que muestra el código de `createDefaultEntryPoint` cuando hay más de un predeterminado.
+
+El resource server hace lo mismo con el manejador del 403 (`registerDefaultAccessDeniedHandler`). Ningún test muestra cuál de los dos registros responde el 403 de una regla por URL. Como los dos son el mismo objeto (`respuestas`), la respuesta es la misma.
+
+**Quién escribe cada respuesta:**
+
+| Respuesta | Quién la escribe | Dónde se prueba |
+|---|---|---|
+| 401 sin token | `RespuestasSeguridad.commence`, por `exceptionHandling` | `sinTokenResponde401ConProblemDetail` |
+| 401 con token mal formado, firma inválida o vencido | `RespuestasSeguridad.commence`, por `oauth2ResourceServer` | Los tres tests de 401 con token |
+| 403 de una regla por URL con rol | `RespuestasSeguridad.handle`: el pedido nunca llega al controller | `unaReglaPorUrlRespondeEl403DelFiltroConProblemDetail`; en `el403DelFiltroEsIgualAlDePreAuthorize`, `getResolvedException()` es `null`, porque ningún `@ExceptionHandler` intervino |
+| 403 de `@PreAuthorize` | `ManejadorGlobalErrores` (B), **no** `RespuestasSeguridad`: la `AccessDeniedException` ocurre dentro del controller y la resuelve un `@ExceptionHandler`. En los `@WebMvcTest` existe gracias a la decisión 0004 | `el403DelFiltroEsIgualAlDePreAuthorize`: comprueba que el manejador está en el contexto y que resolvió la `AccessDeniedException` |
+
+Los dos 403 tienen el mismo cuerpo salvo `instance`, y el mismo test lo compara. El 403 del filtro aparece solo con una regla por URL con rol: hoy ninguna `SeguridadConfig` la tiene (0011, punto 6). Esa regla existe solo en `SeguridadDePrueba`.
+
+**Un token inválido da 401 también en una ruta pública.** Se comprobó a mano en ms-socios (documento 03, sección 13, filas 7 y 8):
+- `/actuator/health` sin encabezado responde 200 `UP`;
+- con `Authorization: Bearer basura` responde 401 `NO_AUTENTICADO`, con `instance: /actuator/health`.
+
+Es el comportamiento normal de Spring Security: el filtro del Bearer, el primer paso del diagrama, intenta autenticar todo pedido que trae el encabezado, antes de la regla de autorización. Si el token no sirve, responde 401 y el `permitAll` no llega a evaluarse. Un pedido sin encabezado, como el healthcheck del compose, no se ve afectado. Este caso **no tiene test automático**, ni en commons ni en ms-socios.
 
 ## 8. Interacciones
 
@@ -239,7 +276,7 @@ En el último test, para que compare dos clases distintas y no `RespuestasSeguri
 
 | Comando | Resultado |
 |---|---|
-| `./scripts/build-all.sh` | Commons 1.1.0 instalado en el `.m2`; api-gateway, ms-equipamiento y ms-observaciones empaquetados (ms-socios no tiene `pom.xml`) |
+| `./scripts/build-all.sh` | Commons 1.1.0 instalado en el `.m2`; api-gateway, ms-equipamiento y ms-observaciones empaquetados (ms-socios todavía no tenía `pom.xml` al momento del MR !15; se agregó en el MR !16, ver documento 03) |
 | `cd ms-equipamiento && ./mvnw test` | 131 tests, 0 fallas |
 | `cd ms-observaciones && ./mvnw test` | 255 tests, 0 fallas, incluido `ConversorConectadoTest` |
 | `./mvnw dependency:tree -Dincludes=ar.edu.utn.frc.club:club-commons` | `club-commons:jar:1.1.0:compile` en los dos servicios |
@@ -247,7 +284,7 @@ En el último test, para que compare dos clases distintas y no `RespuestasSeguri
 **No probado:**
 - **Las piezas conectadas en un servicio real.** ms-equipamiento y ms-observaciones compilan contra 1.1.0, pero siguen con su conversor temporal y su 401 sin cuerpo hasta que B y D apliquen el fragmento de la 0011.
 - **Un token real de Keycloak** pasando por estas clases. Los tests usan un `Jwt` armado a mano y un `JwtDecoder` simulado. La forma del token es la que se comprobó en el documento 01, sección 13.
-- **ms-socios:** no existe todavía.
+- **ms-socios:** todavía no existía al momento del MR !15. Se agregó en el MR !16 (ver documento 03).
 - **Qué pasa si el servicio no puede bajar las claves de Keycloak** (`jwk-set-uri` caído). Ver la sección 17.
 
 ## 14. Configuración
@@ -296,11 +333,12 @@ Se citan el enunciado preliminar de la cátedra (2026-10-05), que no está en el
 
 ## 17. Limitaciones y pendientes
 
-- **Integración pendiente.** El criterio de A en el plan 3 ("con `docker compose up` desde cero... los tres servicios autorizan con `hasRole`") se cumple cuando B y D conecten las piezas y exista ms-socios. Hasta entonces, sus 401 del filtro siguen sin cuerpo.
+- **Integración pendiente.** El criterio de A en el plan 3 ("con `docker compose up` desde cero... los tres servicios autorizan con `hasRole`") se cumple cuando B y D conecten las piezas. Al momento del MR !15 tampoco existía ms-socios: se agregó en el MR !16 y ya responde el 401 con ProblemDetail (ver documento 03). Hasta que B y D las conecten, los 401 del filtro de ms-equipamiento y ms-observaciones siguen sin cuerpo.
 - **Claves de Keycloak inaccesibles: no probado.** Si un servicio no puede bajar las claves por `jwk-set-uri`, el error no es de "token inválido" y no se sabe con certeza qué responde el servicio. El resultado depende de cómo cada servicio trate `/error`, que también pasa por la seguridad (`anyRequest().authenticated()`). Si el equipo quiere un comportamiento definido, va en una decisión aparte.
 - **El texto del 403 está repetido** en `RespuestasSeguridad` y en el manejador de B, porque la constante de B es package-private. Lo protege `el403DelFiltroEsIgualAlDePreAuthorize`: si una de las dos cambia el texto, el test falla.
 - **El 403 del Gateway tiene otro texto** ("No tenés permiso..."). A.4 no fija el `detail`, y en la práctica ese 403 no ocurre, porque el Gateway no tiene reglas por rol.
 - **Un error de tipeo en `@PreAuthorize`** (por ejemplo, `hasRole('SOSIO')`) no lo detecta el compilador. Lo detectan los tests de la matriz de autorización, que son otra tarea de A.
 - **La regla por URL de `SeguridadDePrueba`** existe solo en el test. En ms-observaciones, la decisión 0005 (punto 10) pide autorizar solo con `@PreAuthorize`. En ms-equipamiento, hoy tampoco hay reglas por URL con rol.
+- **Ningún test detecta que falte la línea de `exceptionHandling`:** hoy es redundante (sección 7). Se deja por la decisión 0011, punto 5.
 - **No hay pipeline de CI** (`.gitlab-ci.yml` no existe). Si C lo agrega como el ejemplo del plan 6.5, instala commons antes de compilar los servicios y funciona con 1.1.0.
 - **La decisión 0011 está "propuesta"** hasta que el equipo la acepte con este MR. B y D son revisoras del commit de versión.

@@ -20,6 +20,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import ar.edu.utn.frc.club.observaciones.externo.cache.CacheConfig;
+import ar.edu.utn.frc.club.observaciones.factibilidad.FactibilidadProperties;
 import ar.edu.utn.frc.club.observaciones.externo.horizons.CoordenadasSitio;
 
 @SpringJUnitConfig(classes = { OpenMeteoClient.class, OpenMeteoParser.class, CacheConfig.class,
@@ -59,5 +60,10 @@ class OpenMeteoClientTest {
     static class Beans {
         @Bean OpenMeteoHttp openMeteoHttp() { return mock(OpenMeteoHttp.class); }
         @Bean ObjectMapper objectMapper() { return new ObjectMapper(); }
+        @Bean FactibilidadProperties factibilidadProperties() {
+            return new FactibilidadProperties(25, new FactibilidadProperties.Sol(-18, -6),
+                    new FactibilidadProperties.Luna(50, 0), new FactibilidadProperties.Clima(40, 85),
+                    30, new FactibilidadProperties.Cache(60), 16);
+        }
     }
 }

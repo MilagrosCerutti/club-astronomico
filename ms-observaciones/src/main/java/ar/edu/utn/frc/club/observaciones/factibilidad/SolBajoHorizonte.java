@@ -20,7 +20,7 @@ public class SolBajoHorizonte implements ReglaFactibilidad {
     @Override
     public EvaluacionRegla evaluar(ContextoRegla contexto) {
         double limite = contexto.objeto().getCategoria() == CategoriaObservacion.CIELO_PROFUNDO
-                ? parametros.sol().maxCieloProfundoGrados() : parametros.sol().maxBrillanteGrados();
+                ? parametros.sol().maxCieloProfundo() : parametros.sol().maxBrillante();
         Posicion critica = contexto.posicionesSol().stream()
                 .filter(p -> p.elevacionGrados() >= limite)
                 .findFirst().orElse(null);

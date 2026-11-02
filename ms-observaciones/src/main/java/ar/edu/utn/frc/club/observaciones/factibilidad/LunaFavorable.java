@@ -23,7 +23,7 @@ public class LunaFavorable implements ReglaFactibilidad {
     public EvaluacionRegla evaluar(ContextoRegla contexto) {
         Posicion desfavorable = contexto.posicionesLuna().stream()
                 .filter(p -> p.elevacionGrados() > parametros.luna().elevacionHorizonteGrados())
-                .filter(p -> p.iluminacionPorcentaje() > parametros.luna().maxIluminacionPorcentaje())
+                .filter(p -> p.iluminacionPorcentaje() > parametros.luna().maxIluminacion())
                 .findFirst().orElse(null);
         if (desfavorable != null) {
             return new EvaluacionRegla(ResultadoRegla.RECHAZO, "R10", "R10_LUNA_DESFAVORABLE",

@@ -57,9 +57,24 @@ class ArranqueTest {
         String consulta = "SELECT table_name FROM information_schema.tables WHERE table_schema = ?";
 
         assertThat(jdbc.queryForList(consulta, String.class, "socios"))
-                .contains("socio", "habilitacion", "suspension");
+                .contains("socio", "habilitacion", "suspension", "inasistencia");
         assertThat(jdbc.queryForList(consulta, String.class, "public"))
-                .doesNotContain("socio", "habilitacion", "suspension");
+                .doesNotContain("socio", "habilitacion", "suspension", "inasistencia");
+    }
+
+    /** Documento 05, 4.3: la base garantiza una sola inasistencia por reserva, aunque lleguen dos pedidos a la vez. */
+    @Test
+    void laTablaInasistenciaTieneLaRestriccionUnicaEnReservaId() {
+        String consulta = """
+                SELECT ccu.column_name
+                FROM information_schema.table_constraints tc
+                JOIN information_schema.constraint_column_usage ccu
+                  ON ccu.constraint_name = tc.constraint_name AND ccu.table_schema = tc.table_schema
+                WHERE tc.table_schema = 'socios' AND tc.table_name = 'inasistencia'
+                  AND tc.constraint_type = 'UNIQUE' AND tc.constraint_name = 'uk_inasistencia_reserva'
+                """;
+
+        assertThat(jdbc.queryForList(consulta, String.class)).containsExactly("reserva_id");
     }
 
     /** src/test/resources/application.properties apaga data.sql: los tests no dependen de los socios de prueba. */

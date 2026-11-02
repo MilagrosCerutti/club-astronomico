@@ -99,7 +99,7 @@ Una caída de ms-equipamiento o de ms-socios da 503 `SERVICIO_NO_DISPONIBLE`. Ha
 
 | Decisión | Alternativas | Elegida y por qué |
 |---|---|---|
-| Aplicar el veredicto (A.6) | Una cadena de `if` | **Un `switch` exhaustivo sobre `Veredicto`:** `FACTIBLE` llama a `confirmar`; `CLIMA_FUERA_DE_ALCANCE`, `CLIMA_SIN_VERIFICAR` y `CIELO_SIN_VERIFICAR` llaman a `dejarCondicional`; `NO_FACTIBLE` lanza el 422. Si alguien agrega un valor al enum, no compila hasta decidir qué hace |
+| Aplicar el veredicto (A.6) | a) Una cadena de `if`; b) un `switch` como sentencia | **Un `switch` como expresión sobre `Veredicto`, dentro de los controles:** `FACTIBLE` da confirmar; `CLIMA_FUERA_DE_ALCANCE`, `CLIMA_SIN_VERIFICAR` y `CIELO_SIN_VERIFICAR` dan dejar condicional; `NO_FACTIBLE` lanza el 422 antes de tocar la reserva. Solo la expresión obliga a cubrir todos los valores: si alguien agrega uno al enum, no compila hasta decidir qué hace. La sentencia b) lo dejaría pasar en silencio |
 | Advertencias | Agregar una para el turno fuera de alcance | Las que trae el resultado, sin agregar nada: `confirmar` y `dejarCondicional` ya las guardan. `CLIMA_FUERA_DE_ALCANCE` queda CONDICIONAL sin advertencia, como dice A.6 |
 | `registrarEvaluacion` | — | No se usa en este proceso: `confirmar` y `dejarCondicional` ya guardan la evaluación |
 | 404 de ms-socios | Traducirlo en `SociosClient` | **En `ReservaService`, a 422 `R1_SOCIO_NO_HABILITADO`** (A.4), con un `catch` solo alrededor de `consultarElegibilidad`. B usa el mismo cliente con otro token, y ahí un 404 no significa lo mismo. Decisión 0013, punto 5 |

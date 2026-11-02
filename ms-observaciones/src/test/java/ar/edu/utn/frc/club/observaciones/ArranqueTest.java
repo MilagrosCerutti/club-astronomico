@@ -29,6 +29,7 @@ import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandos;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandosImpl;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultasImpl;
+import ar.edu.utn.frc.club.observaciones.reserva.ReservaService;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservasProperties;
 
 /** La aplicación completa arranca contra PostgreSQL, como en el compose, con los cuatro archivos importados. */
@@ -129,6 +130,15 @@ class ArranqueTest {
                 .singleElement().isInstanceOf(ReservaConsultasImpl.class);
         assertThat(contexto.getBeansOfType(ReservaComandos.class).values())
                 .singleElement().isInstanceOf(ReservaComandosImpl.class);
+    }
+
+    /**
+     * Decisión 0013, punto 1: sin el perfil fake, SociosClient y NocheConsultas no existen (arriba), y el servicio
+     * arranca igual gracias a @Lazy. Este test sigue valiendo cuando se quite en el Hito 1.
+     */
+    @Test
+    void elServicioDeReservasExisteSinPerfilFake() {
+        assertThat(contexto.getBeansOfType(ReservaService.class)).hasSize(1);
     }
 
     /** Una de las interfaces de la Fase 1 sin fake: existe también sin el perfil fake. */

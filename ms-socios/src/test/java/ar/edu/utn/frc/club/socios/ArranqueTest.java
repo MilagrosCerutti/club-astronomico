@@ -16,6 +16,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
+import ar.edu.utn.frc.club.socios.socio.CupoProperties;
+
 /** La aplicación completa arranca contra PostgreSQL, como en el compose. */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -30,6 +32,9 @@ class ArranqueTest {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private CupoProperties cupos;
 
     /** El servicio se conecta a la base y trabaja en su esquema, no en public. */
     @Test
@@ -46,6 +51,12 @@ class ArranqueTest {
                 .contains("socio", "habilitacion", "suspension");
         assertThat(jdbc.queryForList(consulta, String.class, "public"))
                 .doesNotContain("socio", "habilitacion", "suspension");
+    }
+
+    /** Anexo A.7: los cupos de R2 se leen del application.yml. */
+    @Test
+    void losCuposSeLeenDelApplicationYml() {
+        assertThat(cupos).isEqualTo(new CupoProperties(1, 2, 4));
     }
 
     /** Plan 2.1: todo instante en UTC. */

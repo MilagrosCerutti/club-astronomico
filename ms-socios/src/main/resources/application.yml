@@ -40,3 +40,10 @@ management:
     web:
       exposure:
         include: health
+
+# Anexo A.7: cupo semanal de R2 por categoría (CupoProperties). ms-socios lo informa; las reservas las cuenta ms-observaciones
+socios:
+  cupo:
+    inicial: 1
+    pleno: 2
+    investigador: 4

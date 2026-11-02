@@ -278,6 +278,41 @@ Pasa con los motivos que `cancelar` acepta en cada estado (tabla de "Adiciones (
 
 ---
 
+## Adiciones (decisión 0015)
+
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0015-reevaluacion-horaria.md` (estado: propuesta).
+
+### `ReservaConsultas` (punto 3)
+
+```java
+Optional<Reserva> buscarPorId(Long reservaId);
+List<Long> futurasActivas(Instant ahora);
+List<Long> reacomodosEmpezados(Instant ahora);
+List<Long> equiposConReservasFuturas(Instant ahora);
+```
+
+| Método | Qué devuelve |
+|---|---|
+| `buscarPorId(reservaId)` | La reserva, o vacío si no existe |
+| `futurasActivas(ahora)` | Los ids de las CONFIRMADA, CONDICIONAL o REACOMODO_PENDIENTE con `inicio > ahora`, ordenados por `inicio` y después por `id` |
+| `reacomodosEmpezados(ahora)` | Los ids de las REACOMODO_PENDIENTE con `inicio <= ahora`, ordenados por `inicio` y después por `id`. Es el borde opuesto de `futurasActivas`: una reserva cae en una sola de las dos |
+| `equiposConReservasFuturas(ahora)` | Los ids de los equipos, sin repetir y ordenados, de las CONFIRMADA o CONDICIONAL con `inicio > ahora` |
+
+Las usa la reevaluación horaria (D). A y B no tienen que cambiar nada.
+
+### Cómo llama la reevaluación a las interfaces de A.6
+
+- **`ReasignacionService` (B):** `procesarEquipoNoOperativo(equipoId)` sin ninguna transacción abierta, y `reintentar(reserva)` dentro de la transacción de esa reserva, con la entidad administrada (puntos 1 y 4).
+- **`EvaluadorFactibilidad` (C):** `evaluarCielo` solo si la reserva es CONDICIONAL con `CIELO_SIN_VERIFICAR`, y `evaluarClima` en las CONFIRMADA y CONDICIONAL cuyo equipo está operativo. No usa `evaluar` (punto 5).
+- **`Reserva` (D):** `registrarEvaluacion` y `confirmar` reciben las advertencias ya combinadas. Si Open-Meteo no responde, la última evaluación se conserva. No hay métodos nuevos (puntos 6 y 7).
+- **`ReasignacionService`, `CierreService` y `NochePublicaService`:** los recibe con `@Lazy` porque hoy solo tienen fake. Sin el perfil `fake`, esos pasos se registran en el log y la pasada sigue. Cada dueña lo quita en el MR en que integra la real, con D como revisora (punto 11).
+
+### Pendiente con A
+
+R20 como red de seguridad necesita un método nuevo en `NochePublicaService`, que todavía no existe ni forma parte de este contrato (sección "Pendientes" de la decisión 0015).
+
+---
+
 ## Sitio de observación (C)
 
 El sitio 1 del club usa las coordenadas de la prueba técnica (`TPVS/src/main/java/ar/edu/tpi/poc/PruebaObservacion.java`): latitud **-34.6037°**, longitud **-58.3816°** y altitud **0 m**. Son los valores del fixture de Marte de 26,18° de elevación (plan 2.8).

@@ -14,31 +14,31 @@ import ar.edu.utn.frc.club.observaciones.factibilidad.Veredicto;
  * como lo haría el código real: no hay setters ni reflexión, así que los tests no tienen una puerta trasera.
  * Datos de la sección 2.8 del plan: socio.pleno, Dobson 200 mm A (3), M42 (6), sitio del club (1).
  */
-final class ReservasDePrueba {
+public final class ReservasDePrueba {
 
-    static final String SOCIO_PLENO = "22222222-2222-2222-2222-222222222222";
-    static final Instant AHORA = Instant.parse("2026-11-10T21:00:00Z");
-    static final FranjaHoraria FRANJA = new FranjaHoraria(Instant.parse("2026-11-15T02:00:00Z"),
+    public static final String SOCIO_PLENO = "22222222-2222-2222-2222-222222222222";
+    public static final Instant AHORA = Instant.parse("2026-11-10T21:00:00Z");
+    public static final FranjaHoraria FRANJA = new FranjaHoraria(Instant.parse("2026-11-15T02:00:00Z"),
             Instant.parse("2026-11-15T04:00:00Z"));
 
     private ReservasDePrueba() {
     }
 
     /** Recién construida: CONDICIONAL, sin evaluación (decisión 0008, punto 1). */
-    static Reserva nueva() {
+    public static Reserva nueva() {
         return nueva(3L, FRANJA);
     }
 
-    static Reserva nueva(Long equipoId, FranjaHoraria franja) {
+    public static Reserva nueva(Long equipoId, FranjaHoraria franja) {
         return new Reserva(SOCIO_PLENO, CategoriaSocio.PLENO, equipoId, 6L, 1L, franja, AHORA);
     }
 
     /** Desde CONFIRMADA para REACOMODO_PENDIENTE, CANCELADA y FINALIZADA. */
-    static Reserva enEstado(EstadoReserva estado) {
+    public static Reserva enEstado(EstadoReserva estado) {
         return enEstado(estado, 3L, FRANJA);
     }
 
-    static Reserva enEstado(EstadoReserva estado, Long equipoId, FranjaHoraria franja) {
+    public static Reserva enEstado(EstadoReserva estado, Long equipoId, FranjaHoraria franja) {
         Reserva reserva = nueva(equipoId, franja);
         switch (estado) {
             case CONDICIONAL -> reserva.dejarCondicional(cieloSinVerificar());
@@ -59,12 +59,12 @@ final class ReservasDePrueba {
         return reserva;
     }
 
-    static ResultadoEvaluacion factible(Advertencia... advertencias) {
+    public static ResultadoEvaluacion factible(Advertencia... advertencias) {
         return new ResultadoEvaluacion(Veredicto.FACTIBLE, null, null, null, List.of(advertencias), true, true, AHORA);
     }
 
     /** Horizons no respondió: CONDICIONAL con CIELO_SIN_VERIFICAR (A.6). */
-    static ResultadoEvaluacion cieloSinVerificar() {
+    public static ResultadoEvaluacion cieloSinVerificar() {
         return new ResultadoEvaluacion(Veredicto.CIELO_SIN_VERIFICAR, null, null, "Horizons no respondió",
                 List.of(Advertencia.CIELO_SIN_VERIFICAR), false, true, AHORA);
     }

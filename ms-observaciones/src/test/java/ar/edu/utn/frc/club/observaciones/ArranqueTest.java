@@ -25,6 +25,9 @@ import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
 import ar.edu.utn.frc.club.observaciones.noche.NocheConsultas;
 import ar.edu.utn.frc.club.observaciones.noche.NochePublicaService;
 import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionService;
+import ar.edu.utn.frc.club.observaciones.reevaluacion.ReevaluacionProperties;
+import ar.edu.utn.frc.club.observaciones.reevaluacion.ReevaluacionService;
+import ar.edu.utn.frc.club.observaciones.reevaluacion.ReevaluadorReserva;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandos;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandosImpl;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
@@ -177,6 +180,22 @@ class ArranqueTest {
     @Test
     void elServicioDeReservasExisteSinPerfilFake() {
         assertThat(contexto.getBeansOfType(ReservaService.class)).hasSize(1);
+    }
+
+    /**
+     * Decisión 0015, punto 11: sin el perfil fake, ReasignacionService no existe (arriba), y la reevaluación arranca
+     * igual gracias a @Lazy. Este test sigue valiendo cuando B integre la real y se quite.
+     */
+    @Test
+    void laReevaluacionExisteSinPerfilFake() {
+        assertThat(contexto.getBeansOfType(ReevaluacionService.class)).hasSize(1);
+        assertThat(contexto.getBeansOfType(ReevaluadorReserva.class)).hasSize(1);
+    }
+
+    /** Anexo A.7: los tests de R14 arman el parámetro a mano, un nombre mal escrito se ve acá. */
+    @Test
+    void elParametroDeR14SeLeeConConfigurationProperties() {
+        assertThat(contexto.getBean(ReevaluacionProperties.class).cancelacionClimaHoras()).isEqualTo(24);
     }
 
     /** Una de las interfaces de la Fase 1 sin fake: existe también sin el perfil fake. */

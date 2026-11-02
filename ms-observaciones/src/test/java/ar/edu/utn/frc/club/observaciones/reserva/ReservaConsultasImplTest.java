@@ -202,4 +202,84 @@ class ReservaConsultasImplTest {
         assertThat(consultas.pendientesDeCierre(AHORA.minus(Duration.ofHours(24)))).extracting(Reserva::getId)
                 .containsExactly(terminaAntes1.getId(), terminaAntes2.getId(), terminaDespues.getId());
     }
+
+    // --- Adiciones de la decisión 0015, punto 3 (reevaluación horaria) ----------------------------
+
+    private static FranjaHoraria deUnaHoraDesde(Instant inicio) {
+        return new FranjaHoraria(inicio, inicio.plus(Duration.ofHours(1)));
+    }
+
+    @Test
+    void buscarPorIdDevuelveLaReservaOVacio() {
+        Reserva reserva = guardada(CONFIRMADA, 3L, franja("20:00", "21:00"));
+
+        assertThat(consultas.buscarPorId(reserva.getId())).containsSame(reserva);
+        assertThat(consultas.buscarPorId(reserva.getId() + 1000)).isEmpty();
+    }
+
+    /** Decisión 0008, punto 3: un turno que empieza justo ahora ya no es futuro. Solo activas, de cualquier equipo. */
+    @Test
+    void futurasActivasDevuelveLosIdsDeLasActivasConInicioPosterior() {
+        guardada(CONFIRMADA, 3L, deUnaHoraDesde(AHORA));
+        Reserva confirmada = guardada(CONFIRMADA, 3L, deUnaHoraDesde(AHORA.plusSeconds(1)));
+        Reserva condicional = guardada(CONDICIONAL, 4L, franja("20:00", "21:00"));
+        Reserva reacomodo = guardada(REACOMODO_PENDIENTE, 1L, franja("22:00", "23:00"));
+        guardada(CANCELADA, 3L, franja("20:00", "21:00"));
+        guardada(FINALIZADA, 3L, franja("20:00", "21:00"));
+
+        assertThat(consultas.futurasActivas(AHORA))
+                .containsExactly(confirmada.getId(), condicional.getId(), reacomodo.getId());
+    }
+
+    @Test
+    void futurasActivasOrdenaPorInicioYDespuesPorId() {
+        Reserva tarde = guardada(CONFIRMADA, 3L, franja("23:00", "23:30"));
+        Reserva temprano1 = guardada(CONFIRMADA, 3L, franja("20:00", "21:00"));
+        Reserva temprano2 = guardada(CONDICIONAL, 4L, franja("20:00", "21:00"));
+
+        assertThat(consultas.futurasActivas(AHORA))
+                .containsExactly(temprano1.getId(), temprano2.getId(), tarde.getId());
+    }
+
+    /** R16: "si llega el inicio". Es el borde opuesto de futurasActivas: la que empieza justo ahora cae acá. */
+    @Test
+    void reacomodosEmpezadosIncluyeElInicioExactoYNoLoFuturo() {
+        Reserva empiezaAhora = guardada(REACOMODO_PENDIENTE, 3L, deUnaHoraDesde(AHORA));
+        Reserva yaEmpezo = guardada(REACOMODO_PENDIENTE, 4L, deUnaHoraDesde(AHORA.minusSeconds(1)));
+        guardada(REACOMODO_PENDIENTE, 1L, deUnaHoraDesde(AHORA.plusSeconds(1)));
+
+        assertThat(consultas.reacomodosEmpezados(AHORA)).containsExactly(yaEmpezo.getId(), empiezaAhora.getId());
+    }
+
+    @Test
+    void reacomodosEmpezadosSoloMiraEseEstado() {
+        for (EstadoReserva estado : EstadoReserva.values()) {
+            if (estado != REACOMODO_PENDIENTE) {
+                guardada(estado, 3L, deUnaHoraDesde(AHORA.minus(Duration.ofHours(2))));
+            }
+        }
+
+        assertThat(consultas.reacomodosEmpezados(AHORA)).isEmpty();
+    }
+
+    /** Sin repetir y ordenados: cada equipo se consulta una vez por pasada. REACOMODO_PENDIENTE no cuenta. */
+    @Test
+    void equiposConReservasFuturasNoRepiteYSoloMiraConfirmadasYCondicionales() {
+        guardada(CONFIRMADA, 4L, franja("20:00", "21:00"));
+        guardada(CONDICIONAL, 4L, franja("21:00", "22:00"));
+        guardada(CONFIRMADA, 2L, franja("20:00", "21:00"));
+        guardada(REACOMODO_PENDIENTE, 1L, franja("20:00", "21:00"));
+        guardada(CANCELADA, 5L, franja("20:00", "21:00"));
+        guardada(FINALIZADA, 5L, franja("20:00", "21:00"));
+
+        assertThat(consultas.equiposConReservasFuturas(AHORA)).containsExactly(2L, 4L);
+    }
+
+    @Test
+    void equiposConReservasFuturasNoCuentaUnTurnoQueEmpiezaAhora() {
+        guardada(CONFIRMADA, 3L, deUnaHoraDesde(AHORA));
+        guardada(CONFIRMADA, 4L, deUnaHoraDesde(AHORA.plusSeconds(1)));
+
+        assertThat(consultas.equiposConReservasFuturas(AHORA)).containsExactly(4L);
+    }
 }

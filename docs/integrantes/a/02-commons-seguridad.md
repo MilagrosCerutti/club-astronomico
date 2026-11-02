@@ -276,7 +276,7 @@ En el último test, para que compare dos clases distintas y no `RespuestasSeguri
 
 | Comando | Resultado |
 |---|---|
-| `./scripts/build-all.sh` | Commons 1.1.0 instalado en el `.m2`; api-gateway, ms-equipamiento y ms-observaciones empaquetados (ms-socios no tiene `pom.xml`) |
+| `./scripts/build-all.sh` | Commons 1.1.0 instalado en el `.m2`; api-gateway, ms-equipamiento y ms-observaciones empaquetados (ms-socios todavía no tenía `pom.xml` al momento del MR !15; se agregó en el MR !16, ver documento 03) |
 | `cd ms-equipamiento && ./mvnw test` | 131 tests, 0 fallas |
 | `cd ms-observaciones && ./mvnw test` | 255 tests, 0 fallas, incluido `ConversorConectadoTest` |
 | `./mvnw dependency:tree -Dincludes=ar.edu.utn.frc.club:club-commons` | `club-commons:jar:1.1.0:compile` en los dos servicios |
@@ -284,7 +284,7 @@ En el último test, para que compare dos clases distintas y no `RespuestasSeguri
 **No probado:**
 - **Las piezas conectadas en un servicio real.** ms-equipamiento y ms-observaciones compilan contra 1.1.0, pero siguen con su conversor temporal y su 401 sin cuerpo hasta que B y D apliquen el fragmento de la 0011.
 - **Un token real de Keycloak** pasando por estas clases. Los tests usan un `Jwt` armado a mano y un `JwtDecoder` simulado. La forma del token es la que se comprobó en el documento 01, sección 13.
-- **ms-socios:** no existe todavía.
+- **ms-socios:** todavía no existía al momento del MR !15. Se agregó en el MR !16 (ver documento 03).
 - **Qué pasa si el servicio no puede bajar las claves de Keycloak** (`jwk-set-uri` caído). Ver la sección 17.
 
 ## 14. Configuración
@@ -333,7 +333,7 @@ Se citan el enunciado preliminar de la cátedra (2026-10-05), que no está en el
 
 ## 17. Limitaciones y pendientes
 
-- **Integración pendiente.** El criterio de A en el plan 3 ("con `docker compose up` desde cero... los tres servicios autorizan con `hasRole`") se cumple cuando B y D conecten las piezas y exista ms-socios. Hasta entonces, sus 401 del filtro siguen sin cuerpo.
+- **Integración pendiente.** El criterio de A en el plan 3 ("con `docker compose up` desde cero... los tres servicios autorizan con `hasRole`") se cumple cuando B y D conecten las piezas. Al momento del MR !15 tampoco existía ms-socios: se agregó en el MR !16 y ya responde el 401 con ProblemDetail (ver documento 03). Hasta que B y D las conecten, los 401 del filtro de ms-equipamiento y ms-observaciones siguen sin cuerpo.
 - **Claves de Keycloak inaccesibles: no probado.** Si un servicio no puede bajar las claves por `jwk-set-uri`, el error no es de "token inválido" y no se sabe con certeza qué responde el servicio. El resultado depende de cómo cada servicio trate `/error`, que también pasa por la seguridad (`anyRequest().authenticated()`). Si el equipo quiere un comportamiento definido, va en una decisión aparte.
 - **El texto del 403 está repetido** en `RespuestasSeguridad` y en el manejador de B, porque la constante de B es package-private. Lo protege `el403DelFiltroEsIgualAlDePreAuthorize`: si una de las dos cambia el texto, el test falla.
 - **El 403 del Gateway tiene otro texto** ("No tenés permiso..."). A.4 no fija el `detail`, y en la práctica ese 403 no ocurre, porque el Gateway no tiene reglas por rol.

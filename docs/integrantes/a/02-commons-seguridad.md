@@ -160,7 +160,7 @@ sequenceDiagram
 
 **Lo que se comprobó al hacer ms-socios** (documento 03, secciones 4.5 y 13). Su `SeguridadConfig` tiene el mismo fragmento de la 0011, y ahí se sacó cada línea a propósito:
 
-- **Sin la línea de `oauth2ResourceServer`:** el token mal formado sale con el 401 por defecto de Spring: sin cuerpo y con `WWW-Authenticate: Bearer error="invalid_token", error_description="..."`, que muestra un detalle interno. El test del token mal formado falla. **Esta línea es necesaria.** La de `exceptionHandling` no puede reemplazarla: el filtro del Bearer responde el 401 por su cuenta, así que el pedido nunca llega al manejo de excepciones donde está registrado ese entry point.
+- **Sin la línea de `oauth2ResourceServer`:** el token mal formado sale con el 401 por defecto de Spring: sin cuerpo y con `error_description` en `WWW-Authenticate`, que muestra un detalle interno. El test del token mal formado falla. **Esta línea es necesaria.** La de `exceptionHandling` no puede reemplazarla: el filtro del Bearer responde el 401 por su cuenta, así que el pedido nunca llega al manejo de excepciones donde está registrado ese entry point.
 - **Sin la línea de `exceptionHandling`:** no falla ningún test, y el pedido sin token sigue saliendo con el ProblemDetail. El motivo está en el código de Spring Security 6.5.11:
   - al configurarse, `OAuth2ResourceServerConfigurer` registra su entry point (el nuestro, `respuestas`) como *predeterminado* de `exceptionHandling` (`registerDefaultEntryPoint`, que llama a `defaultAuthenticationEntryPointFor`);
   - cuando nadie le dio a `exceptionHandling` un entry point explícito, `ExceptionHandlingConfigurer.createDefaultEntryPoint` usa ese predeterminado para todos los pedidos, si es el único.

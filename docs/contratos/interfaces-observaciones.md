@@ -169,7 +169,7 @@ Aviso getUltimoAviso();
 | `FakeNocheConsultas` | `false` |
 | `FakeNochePublicaService`, `FakeReasignacionService`, `FakeCierreService` | Solo escriben en el log, con el prefijo `[fake]` |
 
-**Pregunta abierta para A** (punto 6): A.4 dice que un 404 de ms-socios para un SOCIO termina en 422 `R1_SOCIO_NO_HABILITADO`, pero no dice si lo traduce `SociosClient` o quien lo llama. El fake no lo traduce.
+**Pregunta para A, ya respondida** (punto 6): A.4 dice que un 404 de ms-socios para un SOCIO termina en 422 `R1_SOCIO_NO_HABILITADO`, pero no dice si lo traduce `SociosClient` o quien lo llama. El fake no lo traduce. La decisión 0013, punto 5, responde que lo traduce quien llama: ver "Adiciones (decisión 0013)".
 
 ### Ping (punto 3)
 
@@ -232,6 +232,29 @@ Operaciones aceptadas en cada estado. Todo lo que no figura lanza `ConflictoExce
 | `equipoTieneReservaActiva(equipoId, franja, excluirReservaId)` | `true` si hay una reserva CONFIRMADA, CONDICIONAL o REACOMODO_PENDIENTE de ese equipo con `inicio < franja.fin` y `franja.inicio < fin` (semiabierta: los turnos contiguos no chocan), sin contar `excluirReservaId` si no es `null` |
 | `futurasActivasDeEquipo(equipoId)` | Las activas de ese equipo con `inicio > ahora` (del `Clock`), incluidas las que ya están en REACOMODO_PENDIENTE, ordenadas por `inicio` y después por `id` (punto 3) |
 | `pendientesDeCierre(finAnteriorA)` | Las CONFIRMADA o CONDICIONAL con `fin < finAnteriorA`, estricto, ordenadas por `fin` y después por `id`. Con `finAnteriorA = ahora - 24 h`, una que terminó exactamente hace 24 h todavía no aparece (punto 4) |
+
+---
+
+## Adiciones (decisión 0013)
+
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0013-proceso-a-reservas.md` (estado: aceptada por A, puntos 1 y 5, y C, punto 2; B la revisa en el MR).
+
+### Reserva (punto 3)
+
+```java
+void verificarModificable();   // pregunta lo mismo que modificar, sin cambiar ningún dato
+```
+
+Pasa en CONFIRMADA y CONDICIONAL. En los demás estados lanza `ConflictoException` con `codigo` `TRANSICION_INVALIDA` (409). Existe porque, al modificar, las llamadas remotas van antes de tocar la entidad y el 409 tiene que salir antes que ellas. El orden al modificar es: 404, 403, 409, R15 sobre el inicio actual, R13 sobre el turno nuevo y, después, igual que al crear desde R17.
+
+### Dependencia nueva en el grafo: reservas y catálogo (punto 2)
+
+`ReservaService` usa `CatalogoService.buscarObjeto(id)` y `buscarSitio(id)`, de C, para la categoría que necesita R5 y para los 404 `OBJETO_NO_ENCONTRADO` y `SITIO_NO_ENCONTRADO`. Van después de R17 y antes de la llamada a ms-equipamiento. Cambiar esas dos firmas pasa a afectar a D.
+
+### `SociosClient` y `NocheConsultas` (puntos 1 y 5)
+
+- `ReservaService` los recibe con `@Lazy` porque hoy solo tienen fake. Sin el perfil `fake`, un pedido que llegue a esas llamadas responde 500. Acordado con A: integra `SociosClient` y `NocheConsultas` en MR separados, `NocheConsultas` antes del Hito 1, y quita cada `@Lazy` en el suyo, con D como revisora.
+- El 404 de ms-socios lo traduce `ReservaService` a 422 `R1_SOCIO_NO_HABILITADO`. Acordado con A: `SociosClientImpl` lanza `SocioNoEncontradoException`, sin reintentar, con `codigo` `SOCIO_NO_ENCONTRADO`. Hereda de `RecursoNoEncontradoException`, que es lo que atrapa `ReservaService`, y se lanza afuera de `SociosHttp`, el bean con `@Retry` y `@CircuitBreaker`. Si ms-socios no responde, sigue siendo `ServicioNoDisponibleException` (503).
 
 ---
 

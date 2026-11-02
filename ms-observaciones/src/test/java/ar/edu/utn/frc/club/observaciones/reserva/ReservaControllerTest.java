@@ -1,0 +1,344 @@
+package ar.edu.utn.frc.club.observaciones.reserva;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Instant;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+import ar.edu.utn.frc.club.commons.error.ConflictoException;
+import ar.edu.utn.frc.club.commons.error.ProhibidoException;
+import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
+import ar.edu.utn.frc.club.commons.error.ReglaNegocioException;
+import ar.edu.utn.frc.club.commons.error.ServicioNoDisponibleException;
+import ar.edu.utn.frc.club.commons.tiempo.FranjaHorariaInvalidaException;
+import ar.edu.utn.frc.club.observaciones.aviso.Aviso;
+import ar.edu.utn.frc.club.observaciones.cliente.socios.CategoriaSocio;
+import ar.edu.utn.frc.club.observaciones.config.SeguridadConfig;
+import ar.edu.utn.frc.club.observaciones.factibilidad.Advertencia;
+import ar.edu.utn.frc.club.observaciones.factibilidad.Veredicto;
+import ar.edu.utn.frc.club.observaciones.reserva.dto.ReservaDTO;
+import ar.edu.utn.frc.club.observaciones.reserva.dto.ReservaPedido;
+
+/**
+ * Rutas, roles, validación y formato de los errores (Anexo A.4 y A.5), con el servicio simulado. El 401 se verifica
+ * solo por el estado: su ProblemDetail depende del cambio de SeguridadConfig de la decisión 0011, que va en otro MR.
+ */
+@WebMvcTest(ReservaController.class)
+@Import(SeguridadConfig.class)
+class ReservaControllerTest {
+
+    private static final String SOCIO = ReservasDePrueba.SOCIO_PLENO;
+    private static final Instant INICIO = Instant.parse("2026-11-15T02:00:00Z");
+    private static final Instant FIN = Instant.parse("2026-11-15T04:00:00Z");
+    private static final Instant CREADA_EN = Instant.parse("2026-10-22T21:15:00Z");
+
+    /** El pedido de A.5. */
+    private static final String PEDIDO = """
+            { "equipoId": 3, "objetoId": 6, "sitioId": 1, "inicio": "2026-11-15T02:00:00Z", "fin": "2026-11-15T04:00:00Z" }
+            """;
+    private static final ReservaPedido PEDIDO_LEIDO = new ReservaPedido(3L, 6L, 1L, INICIO, FIN);
+
+    /** La respuesta de A.5, con todos sus campos. */
+    private static final ReservaDTO RESERVA = new ReservaDTO(42L, SOCIO, CategoriaSocio.PLENO, 3L, 6L, 1L, INICIO, FIN,
+            EstadoReserva.CONFIRMADA, List.of(Advertencia.RIESGO_ROCIO), null, false, null, null,
+            new UltimaEvaluacion(Veredicto.FACTIBLE, null, null, null, CREADA_EN),
+            new Aviso("Tu reserva quedó confirmada", CREADA_EN), CREADA_EN);
+
+    @Autowired
+    private MockMvc mvc;
+
+    @MockitoBean
+    private ReservaService servicio;
+
+    private static JwtRequestPostProcessor conRol(String rol) {
+        return jwt().jwt(j -> j.subject(SOCIO)).authorities(new SimpleGrantedAuthority("ROLE_" + rol));
+    }
+
+    private static JwtRequestPostProcessor socio() {
+        return conRol("SOCIO");
+    }
+
+    private ResultActions crear(String cuerpo) throws Exception {
+        return mvc.perform(post("/api/reservas").with(socio()).contentType(MediaType.APPLICATION_JSON).content(cuerpo));
+    }
+
+    private ResultActions modificar(String cuerpo) throws Exception {
+        return mvc.perform(put("/api/reservas/42").with(socio()).contentType(MediaType.APPLICATION_JSON).content(cuerpo));
+    }
+
+    // --- POST: éxito -----------------------------------------------------------------------------
+
+    @Test
+    void crearResponde201ConLocationYElJsonDeA5() throws Exception {
+        when(servicio.crear(SOCIO, PEDIDO_LEIDO)).thenReturn(RESERVA);
+
+        crear(PEDIDO)
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/api/reservas/42"))
+                .andExpect(jsonPath("$.id").value(42))
+                .andExpect(jsonPath("$.socioId").value(SOCIO))
+                .andExpect(jsonPath("$.categoriaSocio").value("PLENO"))
+                .andExpect(jsonPath("$.equipoId").value(3))
+                .andExpect(jsonPath("$.objetoId").value(6))
+                .andExpect(jsonPath("$.sitioId").value(1))
+                .andExpect(jsonPath("$.inicio").value("2026-11-15T02:00:00Z"))
+                .andExpect(jsonPath("$.fin").value("2026-11-15T04:00:00Z"))
+                .andExpect(jsonPath("$.estado").value("CONFIRMADA"))
+                .andExpect(jsonPath("$.advertencias[0]").value("RIESGO_ROCIO"))
+                .andExpect(jsonPath("$.motivoCancelacion").isEmpty())
+                .andExpect(jsonPath("$.cierreAutomatico").value(false))
+                .andExpect(jsonPath("$.asistio").isEmpty())
+                .andExpect(jsonPath("$.horasUso").isEmpty())
+                .andExpect(jsonPath("$.ultimaEvaluacion.veredicto").value("FACTIBLE"))
+                .andExpect(jsonPath("$.ultimaEvaluacion.regla").isEmpty())
+                .andExpect(jsonPath("$.ultimaEvaluacion.codigo").isEmpty())
+                .andExpect(jsonPath("$.ultimaEvaluacion.motivo").isEmpty())
+                .andExpect(jsonPath("$.ultimaEvaluacion.evaluadoEn").value("2026-10-22T21:15:00Z"))
+                .andExpect(jsonPath("$.ultimoAviso.mensaje").value("Tu reserva quedó confirmada"))
+                .andExpect(jsonPath("$.ultimoAviso.fecha").value("2026-10-22T21:15:00Z"))
+                .andExpect(jsonPath("$.creadaEn").value("2026-10-22T21:15:00Z"));
+    }
+
+    /** Proceso A, paso 1: el socio es el sub del token. Un socioId en el cuerpo no llega a ningún lado. */
+    @Test
+    void elSocioEsElDelTokenAunqueElCuerpoTraigaOtro() throws Exception {
+        when(servicio.crear(any(), any())).thenReturn(RESERVA);
+
+        crear("""
+                { "socioId": "33333333-3333-3333-3333-333333333333", "equipoId": 3, "objetoId": 6, "sitioId": 1,
+                  "inicio": "2026-11-15T02:00:00Z", "fin": "2026-11-15T04:00:00Z" }
+                """).andExpect(status().isCreated());
+
+        verify(servicio).crear(SOCIO, PEDIDO_LEIDO);
+    }
+
+    @Test
+    void elSitioEsOpcional() throws Exception {
+        when(servicio.crear(any(), any())).thenReturn(RESERVA);
+
+        crear("""
+                { "equipoId": 3, "objetoId": 6, "inicio": "2026-11-15T02:00:00Z", "fin": "2026-11-15T04:00:00Z" }
+                """).andExpect(status().isCreated());
+
+        verify(servicio).crear(SOCIO, new ReservaPedido(3L, 6L, null, INICIO, FIN));
+    }
+
+    // --- POST: rol y token -----------------------------------------------------------------------
+
+    /** Dominio §9: reservar es solo del rol SOCIO. */
+    @ParameterizedTest
+    @ValueSource(strings = { "INSTRUCTOR", "COMISION", "VISITANTE" })
+    void conOtroRolCrearEs403(String rol) throws Exception {
+        mvc.perform(post("/api/reservas").with(conRol(rol)).contentType(MediaType.APPLICATION_JSON).content(PEDIDO))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.codigo").value("PROHIBIDO"))
+                .andExpect(jsonPath("$.instance").value("/api/reservas"));
+        verifyNoInteractions(servicio);
+    }
+
+    @Test
+    void sinTokenCrearEs401() throws Exception {
+        mvc.perform(post("/api/reservas").contentType(MediaType.APPLICATION_JSON).content(PEDIDO))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(servicio);
+    }
+
+    /** Spring valida el cuerpo al armar los argumentos, antes del método donde actúa @PreAuthorize. */
+    @Test
+    void elCuerpoInvalidoSeControlaAntesQueElRol() throws Exception {
+        mvc.perform(post("/api/reservas").with(conRol("VISITANTE")).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"));
+        verifyNoInteractions(servicio);
+    }
+
+    // --- POST: 400 -------------------------------------------------------------------------------
+
+    @Test
+    void siFaltaUnCampoEs400ConElCampo() throws Exception {
+        crear("""
+                { "objetoId": 6, "inicio": "2026-11-15T02:00:00Z", "fin": "2026-11-15T04:00:00Z" }
+                """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("https://club-astronomico.local/errores/validacion"))
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.instance").value("/api/reservas"))
+                .andExpect(jsonPath("$.errores[0].campo").value("equipoId"));
+        verifyNoInteractions(servicio);
+    }
+
+    /** Decisión 0013, punto 4: sin este control, HorizonsAdapter lo rechazaría y el pedido terminaría en 500. */
+    @Test
+    void unInicioConSegundosEs400() throws Exception {
+        crear("""
+                { "equipoId": 3, "objetoId": 6, "inicio": "2026-11-15T02:00:30Z", "fin": "2026-11-15T04:00:00Z" }
+                """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores[0].campo").value("instantesEnMinutoExacto"));
+        verifyNoInteractions(servicio);
+    }
+
+    @Test
+    void unJsonMalFormadoEs400() throws Exception {
+        crear("{ esto no es JSON")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"));
+        verifyNoInteractions(servicio);
+    }
+
+    /** Decisión 0002: la franja al revés la rechaza FranjaHoraria, dentro del servicio, y commons la traduce a 400. */
+    @Test
+    void unInicioPosteriorAlFinEs400() throws Exception {
+        when(servicio.crear(any(), any())).thenThrow(new FranjaHorariaInvalidaException("El inicio tiene que ser anterior al fin"));
+
+        crear(PEDIDO)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"));
+    }
+
+    // --- POST: errores del servicio, con el formato de A.4 ----------------------------------------
+
+    @Test
+    void unaReglaVioladaEs422ConReglaYCodigo() throws Exception {
+        when(servicio.crear(any(), any())).thenThrow(
+                new ReglaNegocioException("R13", "R13_ANTICIPACION", "El turno empieza demasiado pronto"));
+
+        crear(PEDIDO)
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.type").value("https://club-astronomico.local/errores/regla-negocio"))
+                .andExpect(jsonPath("$.title").value("Regla de negocio violada"))
+                .andExpect(jsonPath("$.status").value(422))
+                .andExpect(jsonPath("$.detail").value("El turno empieza demasiado pronto"))
+                .andExpect(jsonPath("$.instance").value("/api/reservas"))
+                .andExpect(jsonPath("$.codigo").value("R13_ANTICIPACION"))
+                .andExpect(jsonPath("$.regla").value("R13"));
+    }
+
+    @Test
+    void unSolapamientoEs409() throws Exception {
+        when(servicio.crear(any(), any())).thenThrow(new ConflictoException("SOLAPAMIENTO", "El equipo ya está reservado"));
+
+        crear(PEDIDO).andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("SOLAPAMIENTO"));
+    }
+
+    @Test
+    void unEquipoInexistenteEs404() throws Exception {
+        when(servicio.crear(any(), any())).thenThrow(new RecursoNoEncontradoException("EQUIPO_NO_ENCONTRADO", "No existe"));
+
+        crear(PEDIDO).andExpect(status().isNotFound()).andExpect(jsonPath("$.codigo").value("EQUIPO_NO_ENCONTRADO"));
+    }
+
+    @Test
+    void conUnServicioCaidoEs503() throws Exception {
+        when(servicio.crear(any(), any())).thenThrow(
+                new ServicioNoDisponibleException("ms-socios no está disponible", new RuntimeException()));
+
+        crear(PEDIDO)
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.codigo").value("SERVICIO_NO_DISPONIBLE"));
+    }
+
+    // --- PUT -------------------------------------------------------------------------------------
+
+    @Test
+    void modificarResponde200ConElIdDeLaRutaYElSocioDelToken() throws Exception {
+        when(servicio.modificar(42L, SOCIO, PEDIDO_LEIDO)).thenReturn(RESERVA);
+
+        modificar(PEDIDO)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(42))
+                .andExpect(jsonPath("$.estado").value("CONFIRMADA"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "INSTRUCTOR", "COMISION", "VISITANTE" })
+    void conOtroRolModificarEs403(String rol) throws Exception {
+        mvc.perform(put("/api/reservas/42").with(conRol(rol)).contentType(MediaType.APPLICATION_JSON).content(PEDIDO))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.codigo").value("PROHIBIDO"));
+        verifyNoInteractions(servicio);
+    }
+
+    @Test
+    void sinTokenModificarEs401() throws Exception {
+        mvc.perform(put("/api/reservas/42").contentType(MediaType.APPLICATION_JSON).content(PEDIDO))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(servicio);
+    }
+
+    @Test
+    void modificarConUnCuerpoInvalidoEs400() throws Exception {
+        modificar("{}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores").isNotEmpty());
+        verifyNoInteractions(servicio);
+    }
+
+    @Test
+    void unIdQueNoEsUnNumeroEs400() throws Exception {
+        mvc.perform(put("/api/reservas/abc").with(socio()).contentType(MediaType.APPLICATION_JSON).content(PEDIDO))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"));
+        verifyNoInteractions(servicio);
+    }
+
+    /** Plan 2.1: reserva ajena, 403 PROHIBIDO. El rol alcanzó: lo decide el servicio al comparar el dueño. */
+    @Test
+    void unaReservaAjenaEs403() throws Exception {
+        when(servicio.modificar(any(), any(), any())).thenThrow(new ProhibidoException("Solo tus propias reservas"));
+
+        modificar(PEDIDO)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.codigo").value("PROHIBIDO"))
+                .andExpect(jsonPath("$.instance").value("/api/reservas/42"));
+    }
+
+    @Test
+    void unaReservaInexistenteEs404() throws Exception {
+        when(servicio.modificar(any(), any(), any())).thenThrow(new RecursoNoEncontradoException("RESERVA_NO_ENCONTRADA", "No existe"));
+
+        modificar(PEDIDO).andExpect(status().isNotFound()).andExpect(jsonPath("$.codigo").value("RESERVA_NO_ENCONTRADA"));
+    }
+
+    @Test
+    void unEstadoInvalidoEs409() throws Exception {
+        when(servicio.modificar(any(), any(), any())).thenThrow(new ConflictoException("TRANSICION_INVALIDA", "No se puede modificar"));
+
+        modificar(PEDIDO).andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("TRANSICION_INVALIDA"));
+    }
+
+    @Test
+    void fueraDePlazoEs422ConReglaR15() throws Exception {
+        when(servicio.modificar(any(), any(), any())).thenThrow(
+                new ReglaNegocioException("R15", "R15_FUERA_DE_PLAZO", "Ya no se puede modificar"));
+
+        modificar(PEDIDO)
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.codigo").value("R15_FUERA_DE_PLAZO"))
+                .andExpect(jsonPath("$.regla").value("R15"));
+    }
+}

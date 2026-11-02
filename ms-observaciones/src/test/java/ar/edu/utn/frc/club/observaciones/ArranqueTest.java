@@ -29,6 +29,8 @@ import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandos;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandosImpl;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultasImpl;
+import ar.edu.utn.frc.club.observaciones.reserva.ReservaService;
+import ar.edu.utn.frc.club.observaciones.reserva.ReservasProperties;
 
 /** La aplicación completa arranca contra PostgreSQL, como en el compose, con los cuatro archivos importados. */
 @SpringBootTest
@@ -48,11 +50,25 @@ class ArranqueTest {
     @Autowired
     private ApplicationContext contexto;
 
+    @Autowired
+    private ReservasProperties parametrosDeReservas;
+
     /** Plan 2.6: reservas.yml llega por spring.config.import (los otros tres, vacíos, no rompen el arranque). */
     @Test
     void losParametrosDeReservasLleganPorElImport() {
         assertThat(entorno.getProperty("reservas.anticipacion.min-horas")).isEqualTo("2");
         assertThat(entorno.getProperty("demo.desfase-reloj")).isEqualTo("PT0S");
+    }
+
+    /** Los valores del Anexo A.7: los tests de R13 arman las properties a mano, un nombre mal escrito se ve acá. */
+    @Test
+    void losParametrosDeReservasSeLeenConConfigurationProperties() {
+        assertThat(parametrosDeReservas.anticipacion().minHoras()).isEqualTo(2);
+        assertThat(parametrosDeReservas.anticipacion().maxDias()).isEqualTo(30);
+        assertThat(parametrosDeReservas.turno().minMinutos()).isEqualTo(30);
+        assertThat(parametrosDeReservas.turno().maxHoras()).isEqualTo(6);
+        assertThat(parametrosDeReservas.turno().multiploMinutos()).isEqualTo(30);
+        assertThat(parametrosDeReservas.sitioPorDefecto()).isEqualTo(1L);
     }
 
     /** Anexo A.7: fuera del perfil demo, la reevaluación corre una vez por hora. */
@@ -82,6 +98,22 @@ class ArranqueTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paths['/api/reservas/ping']").exists())
                 .andExpect(jsonPath("$.paths['/prueba/solo-socio']").doesNotExist());
+    }
+
+    /** Muestra los dos endpoints del proceso A, y no el JWT como parámetro ni lo que el pedido no acepta. */
+    @Test
+    void swaggerMuestraCrearYModificarReservas() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/reservas'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/reservas'].post.parameters").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/reservas/{id}'].put").exists())
+                .andExpect(jsonPath("$.paths['/api/reservas/{id}'].put.parameters.length()").value(1))
+                .andExpect(jsonPath("$.paths['/api/reservas/{id}'].put.parameters[0].name").value("id"))
+                .andExpect(jsonPath("$.components.schemas.ReservaPedido.properties.sitioId").exists())
+                .andExpect(jsonPath("$.components.schemas.ReservaPedido.properties.socioId").doesNotExist())
+                .andExpect(jsonPath("$.components.schemas.ReservaPedido.properties.instantesEnMinutoExacto").doesNotExist())
+                .andExpect(jsonPath("$.components.schemas.ReservaDTO.properties.ultimaEvaluacion").exists());
     }
 
     @Test
@@ -114,6 +146,15 @@ class ArranqueTest {
                 .singleElement().isInstanceOf(ReservaConsultasImpl.class);
         assertThat(contexto.getBeansOfType(ReservaComandos.class).values())
                 .singleElement().isInstanceOf(ReservaComandosImpl.class);
+    }
+
+    /**
+     * Decisión 0013, punto 1: sin el perfil fake, SociosClient y NocheConsultas no existen (arriba), y el servicio
+     * arranca igual gracias a @Lazy. Este test sigue valiendo cuando se quite en el Hito 1.
+     */
+    @Test
+    void elServicioDeReservasExisteSinPerfilFake() {
+        assertThat(contexto.getBeansOfType(ReservaService.class)).hasSize(1);
     }
 
     /** Una de las interfaces de la Fase 1 sin fake: existe también sin el perfil fake. */

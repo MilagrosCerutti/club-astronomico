@@ -36,10 +36,16 @@ import ar.edu.utn.frc.club.observaciones.noche.NocheConsultas;
 import ar.edu.utn.frc.club.observaciones.noche.NochePublicaService;
 import ar.edu.utn.frc.club.observaciones.reasignacion.FakeReasignacionService;
 import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionService;
+import ar.edu.utn.frc.club.observaciones.reserva.EstadoReserva;
+import ar.edu.utn.frc.club.observaciones.reserva.Reserva;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandos;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandosImpl;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultasImpl;
+import ar.edu.utn.frc.club.observaciones.reserva.ReservaRepository;
+import ar.edu.utn.frc.club.observaciones.reserva.ReservaService;
+import ar.edu.utn.frc.club.observaciones.reserva.dto.ReservaDTO;
+import ar.edu.utn.frc.club.observaciones.reserva.dto.ReservaPedido;
 
 /**
  * Plan 2.5: con el perfil fake, cada interfaz de la Fase 1 tiene exactamente un bean, y es el falso, salvo
@@ -144,5 +150,26 @@ class PerfilFakeTest {
         assertThat(resultado.cieloVerificado()).isTrue();
         assertThat(resultado.climaVerificado()).isTrue();
         assertThat(resultado.evaluadoEn()).isEqualTo(AHORA);
+    }
+
+    /**
+     * Proceso A de punta a punta contra los fakes, el catálogo cargado y PostgreSQL. Sin red ni clima real: con este
+     * perfil, EquipamientoClient y EvaluadorFactibilidad son los falsos (los tests de arriba) y las clases que hacen
+     * HTTP ni se crean. Lee de la base después de la transacción: el aviso se registra después de guardar y tiene que
+     * llegar igual (decisión 0013, punto 9). También prueba que los proxies de @Lazy encuentran a los fakes.
+     */
+    @Test
+    void conLosFakesUnSocioCreaUnaReservaYElAvisoQuedaGuardado() {
+        ReservaPedido pedido = new ReservaPedido(3L, 6L, null,
+                Instant.parse("2026-11-15T02:00:00Z"), Instant.parse("2026-11-15T04:00:00Z"));
+
+        ReservaDTO creada = contexto.getBean(ReservaService.class).crear("22222222-2222-2222-2222-222222222222", pedido);
+
+        assertThat(creada.estado()).isEqualTo(EstadoReserva.CONFIRMADA);
+        assertThat(creada.sitioId()).isEqualTo(1L);
+        Reserva guardada = contexto.getBean(ReservaRepository.class).findById(creada.id()).orElseThrow();
+        assertThat(guardada.getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
+        assertThat(guardada.getUltimoAviso().mensaje()).isEqualTo("Tu reserva quedó confirmada");
+        assertThat(guardada.getUltimoAviso().fecha()).isEqualTo(AHORA);
     }
 }

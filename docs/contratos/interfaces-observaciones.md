@@ -278,6 +278,18 @@ Pasa con los motivos que `cancelar` acepta en cada estado (tabla de "Adiciones (
 
 ---
 
+## Adiciones (decisión 0015)
+
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0015-cierre-sesion.md` (estado: propuesta; D revisa).
+
+### ReservaConsultas (punto 1)
+
+```java
+Optional<Reserva> buscarPorId(Long id);   // vacío si no existe; quien llama responde el 404 RESERVA_NO_ENCONTRADA
+```
+
+---
+
 ## Sitio de observación (C)
 
 El sitio 1 del club usa las coordenadas de la prueba técnica (`TPVS/src/main/java/ar/edu/tpi/poc/PruebaObservacion.java`): latitud **-34.6037°**, longitud **-58.3816°** y altitud **0 m**. Son los valores del fixture de Marte de 26,18° de elevación (plan 2.8).

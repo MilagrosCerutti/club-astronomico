@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 import org.springframework.stereotype.Component;
@@ -52,5 +53,11 @@ public class ReservaConsultasImpl implements ReservaConsultas {
     public List<Reserva> pendientesDeCierre(Instant finAnteriorA) {
         Objects.requireNonNull(finAnteriorA, "finAnteriorA");
         return repositorio.buscarTerminadasAntesDe(SIN_CERRAR, finAnteriorA);
+    }
+
+    @Override
+    public Optional<Reserva> buscarPorId(Long id) {
+        Objects.requireNonNull(id, "id");
+        return repositorio.findById(id);
     }
 }

@@ -20,7 +20,7 @@ import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoServiceImpl;
 import ar.edu.utn.frc.club.observaciones.cierre.CierreService;
-import ar.edu.utn.frc.club.observaciones.cierre.FakeCierreService;
+import ar.edu.utn.frc.club.observaciones.cierre.CierreServiceImpl;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.FakeEquipamientoClient;
 import ar.edu.utn.frc.club.observaciones.cliente.socios.FakeSociosClient;
@@ -125,7 +125,7 @@ class PerfilFakeTest {
     @Test
     void elCierreEsElFalso() {
         assertThat(contexto.getBeansOfType(CierreService.class).values())
-                .singleElement().isInstanceOf(FakeCierreService.class);
+                .singleElement().isInstanceOf(CierreServiceImpl.class);
     }
 
     /** AvisoService no tiene fake: también con el perfil fake es la implementación real (decisión 0005, punto 6). */

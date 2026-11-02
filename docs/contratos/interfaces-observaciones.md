@@ -167,7 +167,7 @@ Aviso getUltimoAviso();
 | `FakeSociosClient` | Los seis socios de la sección 2.8 del plan, con los cupos 1, 2 y 4 de A.7; `socio.suspendido`, suspendido hasta ahora + 30 días. `habilitado` es `true` si no se pide habilitación o si el socio la tiene (AVANZADA incluye a BASICA). Cualquier otro `sub` lanza `RecursoNoEncontradoException` (`SOCIO_NO_ENCONTRADO`). `registrarInasistencia` solo escribe en el log |
 | `FakeEquipamientoClient` | Los cinco equipos de 2.8, OPERATIVOS y con `horasUso` 0. `buscarOperativos` filtra como A.3 (PLANETARIA o CIELO_PROFUNDO también devuelven los AMBAS; ordenados por `id`; un parámetro `null` no filtra). Un equipo desconocido lanza `RecursoNoEncontradoException` (`EQUIPO_NO_ENCONTRADO`). `registrarHoras` y `reportarDanio` solo escriben en el log |
 | `FakeNocheConsultas` | `false` |
-| `FakeNochePublicaService`, `FakeReasignacionService`, `FakeCierreService` | Solo escriben en el log, con el prefijo `[fake]` |
+| `FakeNochePublicaService`, `FakeReasignacionService` | Solo escriben en el log, con el prefijo `[fake]` |
 
 **Pregunta para A, ya respondida** (punto 6): A.4 dice que un 404 de ms-socios para un SOCIO termina en 422 `R1_SOCIO_NO_HABILITADO`, pero no dice si lo traduce `SociosClient` o quien lo llama. El fake no lo traduce. La decisión 0013, punto 5, responde que lo traduce quien llama: ver "Adiciones (decisión 0013)".
 
@@ -287,6 +287,11 @@ No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/dec
 ```java
 Optional<Reserva> buscarPorId(Long id);   // vacío si no existe; quien llama responde el 404 RESERVA_NO_ENCONTRADA
 ```
+
+### CierreService (puntos 3 y 11)
+
+- `FakeCierreService` se borró. `CierreServiceImpl` no lleva `@Profile`: existe con y sin el perfil `fake`, porque depende solo de `ReservaConsultas`, `ReservaComandos`, un parámetro y el `TransactionTemplate` de Spring. Con el perfil `fake`, D recibe la implementación real.
+- `cerrarAutomaticamente(ahora)` usa el `ahora` que recibe, y cierra las de `pendientesDeCierre(ahora - reservas.cierre-automatico-horas)`. Hay una transacción por reserva, que la relee con `buscarPorId`: si ya no se puede cerrar, queda como está, y si falla, registra un WARN y sigue con las demás. **La reevaluación no tiene que llamarlo dentro de una transacción propia.**
 
 ---
 

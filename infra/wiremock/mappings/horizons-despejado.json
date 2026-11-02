@@ -1,0 +1,4 @@
+{
+  "request": { "method": "GET", "urlPath": "/horizons/despejado" },
+  "response": { "status": 200, "headers": { "Content-Type": "application/json" }, "bodyFileName": "horizons/despejado.json" }
+}

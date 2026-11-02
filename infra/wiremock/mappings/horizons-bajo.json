@@ -1,0 +1,4 @@
+{
+  "request": { "method": "GET", "urlPath": "/horizons/bajo" },
+  "response": { "status": 200, "headers": { "Content-Type": "application/json" }, "bodyFileName": "horizons/bajo.json" }
+}

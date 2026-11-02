@@ -1,0 +1,4 @@
+{
+  "request": { "method": "GET", "urlPath": "/horizons/sin-soe" },
+  "response": { "status": 200, "headers": { "Content-Type": "application/json" }, "bodyFileName": "horizons/sin-soe.json" }
+}

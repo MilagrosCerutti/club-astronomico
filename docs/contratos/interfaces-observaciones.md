@@ -258,6 +258,26 @@ Pasa en CONFIRMADA y CONDICIONAL. En los demás estados lanza `ConflictoExceptio
 
 ---
 
+## Adiciones (decisión 0014)
+
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0014-consulta-y-cancelacion-reservas.md` (estado: propuesta; el punto 5 afecta a A).
+
+### Reserva (punto 1)
+
+```java
+void verificarCancelable(MotivoCancelacion motivo);   // pregunta lo mismo que cancelar, sin cambiar ningún dato
+```
+
+Pasa con los motivos que `cancelar` acepta en cada estado (tabla de "Adiciones (decisión 0008)"). En los demás casos lanza `ConflictoException` con `codigo` `TRANSICION_INVALIDA` (409). Existe porque, al cancelar, la llamada a ms-socios va antes de tocar la entidad y el 409 tiene que salir antes que ella. El orden al cancelar es: 404, 403, 409, plazo de R15, inasistencia si corresponde y cambio local.
+
+### `SociosClient.registrarInasistencia` (punto 5)
+
+- Ante un 404, el `SociosClient` real lanza `SocioNoEncontradoException`, sin reintentar y afuera de `SociosHttp`, igual que `consultarElegibilidad` (decisión 0013, punto 5). Afecta a A.
+- `ReservaService` no lo traduce: la respuesta es 404 `SOCIO_NO_ENCONTRADO` y la reserva queda como estaba. La traducción a 422 `R1_SOCIO_NO_HABILITADO` vale solo para `consultarElegibilidad`.
+- Si ms-socios no responde, sigue siendo `ServicioNoDisponibleException` (503).
+
+---
+
 ## Sitio de observación (C)
 
 El sitio 1 del club usa las coordenadas de la prueba técnica (`TPVS/src/main/java/ar/edu/tpi/poc/PruebaObservacion.java`): latitud **-34.6037°**, longitud **-58.3816°** y altitud **0 m**. Son los valores del fixture de Marte de 26,18° de elevación (plan 2.8).

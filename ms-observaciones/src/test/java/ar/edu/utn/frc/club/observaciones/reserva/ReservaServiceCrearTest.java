@@ -96,7 +96,7 @@ class ReservaServiceCrearTest {
     void todoEnOrden() {
         Clock reloj = Clock.fixed(AHORA, ZoneOffset.UTC);
         ReservasProperties parametros = new ReservasProperties(new ReservasProperties.Anticipacion(2, 30),
-                new ReservasProperties.Turno(30, 6, 30), 1L);
+                new ReservasProperties.Turno(30, 6, 30), 1L, 3);
         servicio = new ReservaService(repositorio, consultas, new ValidadorTurno(reloj, parametros), parametros,
                 catalogo, equipamiento, evaluador, new AvisoServiceImpl(reloj), reloj, socios, noches);
 

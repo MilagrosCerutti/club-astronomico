@@ -1,6 +1,8 @@
 package ar.edu.utn.frc.club.observaciones.reserva;
 
 import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
 
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -20,7 +22,9 @@ import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EstadoEquipo;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.Equipo;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.TipoEquipo;
 import ar.edu.utn.frc.club.observaciones.cliente.socios.Elegibilidad;
+import ar.edu.utn.frc.club.observaciones.cliente.socios.MotivoInasistencia;
 import ar.edu.utn.frc.club.observaciones.cliente.socios.SociosClient;
+import ar.edu.utn.frc.club.observaciones.factibilidad.Advertencia;
 import ar.edu.utn.frc.club.observaciones.factibilidad.ContextoEvaluacion;
 import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
 import ar.edu.utn.frc.club.observaciones.factibilidad.ResultadoEvaluacion;
@@ -93,8 +97,7 @@ public class ReservaService {
      */
     @Transactional
     public ReservaDTO modificar(Long reservaId, String socioId, ReservaPedido pedido) {
-        Reserva reserva = repositorio.findById(reservaId).orElseThrow(() -> new RecursoNoEncontradoException(
-                "RESERVA_NO_ENCONTRADA", "No existe la reserva " + reservaId));
+        Reserva reserva = buscar(reservaId);
         if (!reserva.getSocioId().equals(socioId)) {
             throw new ProhibidoException("Solo podés modificar tus propias reservas");
         }
@@ -109,6 +112,58 @@ public class ReservaService {
         aplicar(verificacion, reserva);
         avisos.avisarSocio(reserva, mensajeDe(verificacion));
         return ReservaDTO.desde(reserva);
+    }
+
+    /** R15: veTodas lo calcula el controller con los roles del token (decisión 0014, puntos 4 y 10). */
+    @Transactional(readOnly = true)
+    public List<ReservaDTO> listar(String socioId, boolean veTodas) {
+        List<Reserva> reservas = veTodas ? repositorio.findAllByOrderByIdAsc()
+                : repositorio.findBySocioIdOrderByIdAsc(socioId);
+        return reservas.stream().map(ReservaDTO::desde).toList();
+    }
+
+    /** 404 y después 403, como al modificar: para saber de quién es la reserva hay que leerla (decisión 0014, punto 9). */
+    @Transactional(readOnly = true)
+    public ReservaDTO consultar(Long reservaId, String socioId, boolean veTodas) {
+        Reserva reserva = buscar(reservaId);
+        if (!veTodas && !reserva.getSocioId().equals(socioId)) {
+            throw new ProhibidoException("Solo podés consultar tus propias reservas");
+        }
+        return ReservaDTO.desde(reserva);
+    }
+
+    /**
+     * R15 y Anexo C.3, en el orden de la decisión 0014, punto 1: 404, 403, 409, plazo, inasistencia y cambio local.
+     * La llamada a ms-socios va antes de cancelar: si falla, la reserva queda como estaba. Si responde y después falla
+     * el guardado, reintentar es seguro, porque la inasistencia es idempotente por reservaId. Sin save, como modificar.
+     */
+    @Transactional
+    public ReservaDTO cancelar(Long reservaId, String socioId) {
+        Reserva reserva = buscar(reservaId);
+        if (!reserva.getSocioId().equals(socioId)) {
+            throw new ProhibidoException("Solo podés cancelar tus propias reservas");
+        }
+        reserva.verificarCancelable(MotivoCancelacion.SOCIO);
+        Instant inicio = reserva.getFranja().inicio();
+        validador.validarPlazoParaCancelar(inicio);
+
+        if (cuentaComoInasistencia(reserva)) {
+            socios.registrarInasistencia(socioId, reservaId, inicio, MotivoInasistencia.CANCELACION_TARDIA);
+        }
+        reserva.cancelar(MotivoCancelacion.SOCIO);
+        return ReservaDTO.desde(reserva);
+    }
+
+    /** R15: tardía, salvo sus dos excepciones. Se lee antes de cancelar: después el estado cambió (decisión 0014, punto 11). */
+    private boolean cuentaComoInasistencia(Reserva reserva) {
+        return validador.esCancelacionTardia(reserva.getFranja().inicio())
+                && reserva.getEstado() != EstadoReserva.REACOMODO_PENDIENTE
+                && !reserva.getAdvertencias().contains(Advertencia.CLIMA_DESFAVORABLE);
+    }
+
+    private Reserva buscar(Long reservaId) {
+        return repositorio.findById(reservaId).orElseThrow(() -> new RecursoNoEncontradoException(
+                "RESERVA_NO_ENCONTRADA", "No existe la reserva " + reservaId));
     }
 
     /** Lo que los controles averiguaron. confirmar es false si la reserva queda CONDICIONAL. */

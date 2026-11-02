@@ -93,6 +93,7 @@ class ReservaEstadosTest {
             assertThatNullPointerException().isThrownBy(() -> nueva().dejarCondicional(null));
             assertThatNullPointerException().isThrownBy(() -> nueva().registrarEvaluacion(null));
             assertThatNullPointerException().isThrownBy(() -> nueva().cancelar(null));
+            assertThatNullPointerException().isThrownBy(() -> nueva().verificarCancelable(null));
         }
     }
 
@@ -615,6 +616,23 @@ class ReservaEstadosTest {
             operacion.accion.accept(reserva);
             assertThat(reserva.getEstado()).isEqualTo(esperado);
         }
+    }
+
+    /** Decisión 0014, punto 1: acepta lo mismo que cancelar, y no cambia ningún dato. */
+    @ParameterizedTest(name = "{0} verificada por {1}")
+    @MethodSource("estadosPorMotivos")
+    void verificarCancelableAceptaLoMismoQueCancelarSinCambiarNada(EstadoReserva desde, MotivoCancelacion motivo) {
+        Reserva reserva = enEstado(desde);
+        MotivoCancelacion motivoAnterior = reserva.getMotivoCancelacion();
+
+        if (MOTIVOS.get(desde).contains(motivo)) {
+            assertThatCode(() -> reserva.verificarCancelable(motivo)).doesNotThrowAnyException();
+        } else {
+            assertTransicionInvalida(() -> reserva.verificarCancelable(motivo));
+        }
+
+        assertThat(reserva.getEstado()).isEqualTo(desde);
+        assertThat(reserva.getMotivoCancelacion()).isEqualTo(motivoAnterior);
     }
 
     @ParameterizedTest(name = "{0} cancelada por {1}")

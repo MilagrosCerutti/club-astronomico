@@ -30,7 +30,7 @@ class ValidadorTurnoTest {
 
     private final ValidadorTurno validador = new ValidadorTurno(Clock.fixed(AHORA, ZoneOffset.UTC),
             new ReservasProperties(new ReservasProperties.Anticipacion(2, 30),
-                    new ReservasProperties.Turno(30, 6, 30), 1L));
+                    new ReservasProperties.Turno(30, 6, 30), 1L, 3));
 
     private static FranjaHoraria turno(Duration anticipacion, Duration duracion) {
         Instant inicio = AHORA.plus(anticipacion);
@@ -113,6 +113,38 @@ class ValidadorTurnoTest {
     @Test
     void siFallanLasDosElErrorEsElDeLaAnticipacion() {
         rechaza(turno(Duration.ofHours(1), Duration.ofMinutes(45)), R13_ANTICIPACION);
+    }
+
+    // --- Cancelar (decisión 0014, puntos 7 y 8) ---------------------------------------------------
+
+    /** Dominio, R15: se cancela "antes de que empiece". En el inicio exacto ya no. */
+    @ParameterizedTest
+    @ValueSource(strings = { "PT0S", "PT-1S", "PT-30M" })
+    void desdeElInicioNoSePuedeCancelar(Duration anticipacion) {
+        assertThatThrownBy(() -> validador.validarPlazoParaCancelar(AHORA.plus(anticipacion)))
+                .isInstanceOfSatisfying(ReglaNegocioException.class, e -> {
+                    assertThat(e.getRegla()).isEqualTo("R15");
+                    assertThat(e.getCodigo()).isEqualTo("R15_FUERA_DE_PLAZO");
+                });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "PT1S", "PT1H59M", "P2D" })
+    void antesDelInicioSePuedeCancelar(Duration anticipacion) {
+        assertThatCode(() -> validador.validarPlazoParaCancelar(AHORA.plus(anticipacion))).doesNotThrowAnyException();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "PT1S", "PT2H59M", "PT2H59M59S" })
+    void conMenosDeTresHorasEsTardia(Duration anticipacion) {
+        assertThat(validador.esCancelacionTardia(AHORA.plus(anticipacion))).isTrue();
+    }
+
+    /** R15: "menos de 3 h". A 3 h exactas no es tardía. */
+    @ParameterizedTest
+    @ValueSource(strings = { "PT3H", "PT3H1S", "P2D" })
+    void conTresHorasOMasNoEsTardia(Duration anticipacion) {
+        assertThat(validador.esCancelacionTardia(AHORA.plus(anticipacion))).isFalse();
     }
 
     // --- Inicio actual al modificar (Anexo C.1) -------------------------------------------------

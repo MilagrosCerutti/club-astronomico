@@ -69,6 +69,7 @@ class ArranqueTest {
         assertThat(parametrosDeReservas.turno().maxHoras()).isEqualTo(6);
         assertThat(parametrosDeReservas.turno().multiploMinutos()).isEqualTo(30);
         assertThat(parametrosDeReservas.sitioPorDefecto()).isEqualTo(1L);
+        assertThat(parametrosDeReservas.cancelacionTardiaHoras()).isEqualTo(3);
     }
 
     /** Anexo A.7: fuera del perfil demo, la reevaluación corre una vez por hora. */
@@ -114,6 +115,27 @@ class ArranqueTest {
                 .andExpect(jsonPath("$.components.schemas.ReservaPedido.properties.socioId").doesNotExist())
                 .andExpect(jsonPath("$.components.schemas.ReservaPedido.properties.instantesEnMinutoExacto").doesNotExist())
                 .andExpect(jsonPath("$.components.schemas.ReservaDTO.properties.ultimaEvaluacion").exists());
+    }
+
+    @Test
+    void swaggerMuestraConsultarReservas() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/reservas'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/reservas'].get.parameters").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/reservas/{id}'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/reservas/{id}'].get.parameters.length()").value(1))
+                .andExpect(jsonPath("$.paths['/api/reservas/{id}'].get.parameters[0].name").value("id"));
+    }
+
+    @Test
+    void swaggerMuestraCancelarReservaSinCuerpo() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/reservas/{id}/cancelacion'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/reservas/{id}/cancelacion'].post.parameters.length()").value(1))
+                .andExpect(jsonPath("$.paths['/api/reservas/{id}/cancelacion'].post.parameters[0].name").value("id"))
+                .andExpect(jsonPath("$.paths['/api/reservas/{id}/cancelacion'].post.requestBody").doesNotExist());
     }
 
     @Test

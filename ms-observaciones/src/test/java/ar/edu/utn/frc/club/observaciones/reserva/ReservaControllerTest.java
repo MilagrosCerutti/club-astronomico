@@ -5,6 +5,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -21,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -74,6 +76,12 @@ class ReservaControllerTest {
 
     private static JwtRequestPostProcessor conRol(String rol) {
         return jwt().jwt(j -> j.subject(SOCIO)).authorities(new SimpleGrantedAuthority("ROLE_" + rol));
+    }
+
+    /** roles separados por coma, por ejemplo "SOCIO,INSTRUCTOR". */
+    private static JwtRequestPostProcessor conRoles(String roles) {
+        return jwt().jwt(j -> j.subject(SOCIO))
+                .authorities(AuthorityUtils.commaSeparatedStringToAuthorityList("ROLE_" + roles.replace(",", ",ROLE_")));
     }
 
     private static JwtRequestPostProcessor socio() {
@@ -261,6 +269,151 @@ class ReservaControllerTest {
                 .andExpect(jsonPath("$.codigo").value("SERVICIO_NO_DISPONIBLE"));
     }
 
+    // --- GET: la lista -----------------------------------------------------------------------------
+
+    /** VISITANTE no cambia nada: lo tienen todos los usuarios del realm (dominio §9). */
+    @ParameterizedTest
+    @ValueSource(strings = { "SOCIO", "SOCIO,VISITANTE" })
+    void unSocioListaConElSubDelTokenYSinVerTodas(String roles) throws Exception {
+        when(servicio.listar(SOCIO, false)).thenReturn(List.of(RESERVA));
+
+        mvc.perform(get("/api/reservas").with(conRoles(roles)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(42))
+                .andExpect(jsonPath("$[0].socioId").value(SOCIO))
+                .andExpect(jsonPath("$[0].estado").value("CONFIRMADA"));
+    }
+
+    /** Decisión 0014, punto 4: con INSTRUCTOR o COMISION ve todas, aunque también tenga SOCIO. */
+    @ParameterizedTest
+    @ValueSource(strings = { "INSTRUCTOR", "COMISION", "SOCIO,INSTRUCTOR", "SOCIO,COMISION", "INSTRUCTOR,VISITANTE" })
+    void conInstructorOComisionListaViendoTodas(String roles) throws Exception {
+        when(servicio.listar(SOCIO, true)).thenReturn(List.of(RESERVA));
+
+        mvc.perform(get("/api/reservas").with(conRoles(roles)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(42));
+    }
+
+    @Test
+    void sinReservasLaListaEstaVacia() throws Exception {
+        when(servicio.listar(SOCIO, false)).thenReturn(List.of());
+
+        mvc.perform(get("/api/reservas").with(socio()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    /** Dominio §9: un VISITANTE no consulta reservas. SERVICIO es solo para los endpoints internos. */
+    @ParameterizedTest
+    @ValueSource(strings = { "VISITANTE", "SERVICIO" })
+    void conOtroRolListarEs403(String rol) throws Exception {
+        mvc.perform(get("/api/reservas").with(conRol(rol)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.codigo").value("PROHIBIDO"))
+                .andExpect(jsonPath("$.instance").value("/api/reservas"));
+        verifyNoInteractions(servicio);
+    }
+
+    @Test
+    void sinTokenListarEs401() throws Exception {
+        mvc.perform(get("/api/reservas")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(servicio);
+    }
+
+    // --- GET: una reserva ---------------------------------------------------------------------------
+
+    @Test
+    void consultarResponde200ConElJsonDeA5() throws Exception {
+        when(servicio.consultar(42L, SOCIO, false)).thenReturn(RESERVA);
+
+        mvc.perform(get("/api/reservas/42").with(socio()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(42))
+                .andExpect(jsonPath("$.socioId").value(SOCIO))
+                .andExpect(jsonPath("$.categoriaSocio").value("PLENO"))
+                .andExpect(jsonPath("$.equipoId").value(3))
+                .andExpect(jsonPath("$.objetoId").value(6))
+                .andExpect(jsonPath("$.sitioId").value(1))
+                .andExpect(jsonPath("$.inicio").value("2026-11-15T02:00:00Z"))
+                .andExpect(jsonPath("$.fin").value("2026-11-15T04:00:00Z"))
+                .andExpect(jsonPath("$.estado").value("CONFIRMADA"))
+                .andExpect(jsonPath("$.advertencias[0]").value("RIESGO_ROCIO"))
+                .andExpect(jsonPath("$.motivoCancelacion").isEmpty())
+                .andExpect(jsonPath("$.cierreAutomatico").value(false))
+                .andExpect(jsonPath("$.asistio").isEmpty())
+                .andExpect(jsonPath("$.horasUso").isEmpty())
+                .andExpect(jsonPath("$.ultimaEvaluacion.veredicto").value("FACTIBLE"))
+                .andExpect(jsonPath("$.ultimoAviso.mensaje").value("Tu reserva quedó confirmada"))
+                .andExpect(jsonPath("$.creadaEn").value("2026-10-22T21:15:00Z"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "SOCIO", "SOCIO,VISITANTE" })
+    void unSocioConsultaSinVerTodas(String roles) throws Exception {
+        when(servicio.consultar(42L, SOCIO, false)).thenReturn(RESERVA);
+
+        mvc.perform(get("/api/reservas/42").with(conRoles(roles))).andExpect(status().isOk());
+
+        verify(servicio).consultar(42L, SOCIO, false);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "INSTRUCTOR", "COMISION", "SOCIO,INSTRUCTOR", "SOCIO,COMISION" })
+    void conInstructorOComisionConsultaViendoTodas(String roles) throws Exception {
+        when(servicio.consultar(42L, SOCIO, true)).thenReturn(RESERVA);
+
+        mvc.perform(get("/api/reservas/42").with(conRoles(roles))).andExpect(status().isOk());
+
+        verify(servicio).consultar(42L, SOCIO, true);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "VISITANTE", "SERVICIO" })
+    void conOtroRolConsultarEs403(String rol) throws Exception {
+        mvc.perform(get("/api/reservas/42").with(conRol(rol)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.codigo").value("PROHIBIDO"));
+        verifyNoInteractions(servicio);
+    }
+
+    @Test
+    void sinTokenConsultarEs401() throws Exception {
+        mvc.perform(get("/api/reservas/42")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(servicio);
+    }
+
+    /** R15 y plan 2.1: el rol alcanzó, y el 403 lo decide el servicio al comparar el dueño. */
+    @Test
+    void consultarUnaAjenaEs403() throws Exception {
+        when(servicio.consultar(42L, SOCIO, false)).thenThrow(new ProhibidoException("Solo tus propias reservas"));
+
+        mvc.perform(get("/api/reservas/42").with(socio()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.type").value("https://club-astronomico.local/errores/prohibido"))
+                .andExpect(jsonPath("$.codigo").value("PROHIBIDO"))
+                .andExpect(jsonPath("$.instance").value("/api/reservas/42"));
+    }
+
+    @Test
+    void consultarUnaInexistenteEs404() throws Exception {
+        when(servicio.consultar(42L, SOCIO, false)).thenThrow(new RecursoNoEncontradoException("RESERVA_NO_ENCONTRADA", "No existe"));
+
+        mvc.perform(get("/api/reservas/42").with(socio()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("RESERVA_NO_ENCONTRADA"))
+                .andExpect(jsonPath("$.instance").value("/api/reservas/42"));
+    }
+
+    @Test
+    void consultarConUnIdQueNoEsUnNumeroEs400() throws Exception {
+        mvc.perform(get("/api/reservas/abc").with(socio()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"));
+        verifyNoInteractions(servicio);
+    }
+
     // --- PUT -------------------------------------------------------------------------------------
 
     @Test
@@ -340,5 +493,152 @@ class ReservaControllerTest {
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.codigo").value("R15_FUERA_DE_PLAZO"))
                 .andExpect(jsonPath("$.regla").value("R15"));
+    }
+
+    // --- POST: cancelación -------------------------------------------------------------------------
+
+    private static final String CANCELACION = "/api/reservas/42/cancelacion";
+
+    /** La respuesta de A.5, después de cancelar. El último aviso no cambia (decisión 0014, punto 6). */
+    private static final ReservaDTO CANCELADA = new ReservaDTO(42L, SOCIO, CategoriaSocio.PLENO, 3L, 6L, 1L, INICIO, FIN,
+            EstadoReserva.CANCELADA, List.of(), MotivoCancelacion.SOCIO, false, null, null,
+            new UltimaEvaluacion(Veredicto.FACTIBLE, null, null, null, CREADA_EN),
+            new Aviso("Tu reserva quedó confirmada", CREADA_EN), CREADA_EN);
+
+    private ResultActions cancelar() throws Exception {
+        return mvc.perform(post(CANCELACION).with(socio()));
+    }
+
+    /** Decisión 0014, punto 2: sin cuerpo, 200 con la reserva. */
+    @Test
+    void cancelarResponde200ConLaReservaCancelada() throws Exception {
+        when(servicio.cancelar(42L, SOCIO)).thenReturn(CANCELADA);
+
+        cancelar()
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(42))
+                .andExpect(jsonPath("$.socioId").value(SOCIO))
+                .andExpect(jsonPath("$.estado").value("CANCELADA"))
+                .andExpect(jsonPath("$.motivoCancelacion").value("SOCIO"))
+                .andExpect(jsonPath("$.ultimoAviso.mensaje").value("Tu reserva quedó confirmada"));
+    }
+
+    /** Decisión 0014, punto 4: otro rol además de SOCIO no da ningún permiso; el dueño lo controla el servicio. */
+    @ParameterizedTest
+    @ValueSource(strings = { "SOCIO", "SOCIO,VISITANTE", "SOCIO,INSTRUCTOR", "SOCIO,COMISION" })
+    void conRolSocioCancelaConElIdDeLaRutaYElSubDelToken(String roles) throws Exception {
+        when(servicio.cancelar(42L, SOCIO)).thenReturn(CANCELADA);
+
+        mvc.perform(post(CANCELACION).with(conRoles(roles))).andExpect(status().isOk());
+
+        verify(servicio).cancelar(42L, SOCIO);
+    }
+
+    /** Dominio §9: cancelar es solo del SOCIO. */
+    @ParameterizedTest
+    @ValueSource(strings = { "INSTRUCTOR", "COMISION", "VISITANTE", "SERVICIO" })
+    void conOtroRolCancelarEs403(String rol) throws Exception {
+        mvc.perform(post(CANCELACION).with(conRol(rol)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.codigo").value("PROHIBIDO"))
+                .andExpect(jsonPath("$.instance").value(CANCELACION));
+        verifyNoInteractions(servicio);
+    }
+
+    @Test
+    void sinTokenCancelarEs401() throws Exception {
+        mvc.perform(post(CANCELACION)).andExpect(status().isUnauthorized());
+        verifyNoInteractions(servicio);
+    }
+
+    /** Decisión 0014, punto 2: el cliente no puede elegir el motivo. Un cuerpo se ignora. */
+    @Test
+    void cancelarIgnoraUnCuerpoConOtroMotivo() throws Exception {
+        when(servicio.cancelar(42L, SOCIO)).thenReturn(CANCELADA);
+
+        mvc.perform(post(CANCELACION).with(socio()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"motivo\": \"CLIMA\" }"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.motivoCancelacion").value("SOCIO"));
+
+        verify(servicio).cancelar(42L, SOCIO);
+    }
+
+    @Test
+    void cancelarConUnIdQueNoEsUnNumeroEs400() throws Exception {
+        mvc.perform(post("/api/reservas/abc/cancelacion").with(socio()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"));
+        verifyNoInteractions(servicio);
+    }
+
+    /** R15 y plan 2.1: el rol alcanzó, y el 403 lo decide el servicio al comparar el dueño. */
+    @Test
+    void cancelarUnaAjenaEs403() throws Exception {
+        when(servicio.cancelar(42L, SOCIO)).thenThrow(new ProhibidoException("Solo tus propias reservas"));
+
+        cancelar()
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.type").value("https://club-astronomico.local/errores/prohibido"))
+                .andExpect(jsonPath("$.codigo").value("PROHIBIDO"))
+                .andExpect(jsonPath("$.instance").value(CANCELACION));
+    }
+
+    @Test
+    void cancelarUnaInexistenteEs404() throws Exception {
+        when(servicio.cancelar(42L, SOCIO)).thenThrow(new RecursoNoEncontradoException("RESERVA_NO_ENCONTRADA", "No existe"));
+
+        cancelar()
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("RESERVA_NO_ENCONTRADA"))
+                .andExpect(jsonPath("$.instance").value(CANCELACION));
+    }
+
+    /** Decisión 0014, punto 5: el 404 de ms-socios llega sin traducir. */
+    @Test
+    void siMsSociosNoConoceAlSocioCancelarEs404() throws Exception {
+        when(servicio.cancelar(42L, SOCIO)).thenThrow(new RecursoNoEncontradoException("SOCIO_NO_ENCONTRADO", "No existe"));
+
+        cancelar()
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("SOCIO_NO_ENCONTRADO"));
+    }
+
+    /** Plan 9.2: el estado no acepta cancelar y el manejador de commons lo convierte en 409. */
+    @Test
+    void cancelarEnUnEstadoInvalidoEs409() throws Exception {
+        when(servicio.cancelar(42L, SOCIO)).thenThrow(
+                new ConflictoException("TRANSICION_INVALIDA", "No se puede cancelar: la reserva está FINALIZADA"));
+
+        cancelar()
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value("https://club-astronomico.local/errores/conflicto"))
+                .andExpect(jsonPath("$.codigo").value("TRANSICION_INVALIDA"))
+                .andExpect(jsonPath("$.detail").value("No se puede cancelar: la reserva está FINALIZADA"))
+                .andExpect(jsonPath("$.instance").value(CANCELACION));
+    }
+
+    @Test
+    void cancelarFueraDePlazoEs422ConReglaR15() throws Exception {
+        when(servicio.cancelar(42L, SOCIO)).thenThrow(
+                new ReglaNegocioException("R15", "R15_FUERA_DE_PLAZO", "El turno ya empezó"));
+
+        cancelar()
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.codigo").value("R15_FUERA_DE_PLAZO"))
+                .andExpect(jsonPath("$.regla").value("R15"))
+                .andExpect(jsonPath("$.instance").value(CANCELACION));
+    }
+
+    /** Dominio §8: ms-socios no responde en una cancelación tardía. */
+    @Test
+    void conMsSociosCaidoCancelarEs503() throws Exception {
+        when(servicio.cancelar(42L, SOCIO)).thenThrow(
+                new ServicioNoDisponibleException("ms-socios no está disponible", new RuntimeException()));
+
+        cancelar()
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.codigo").value("SERVICIO_NO_DISPONIBLE"))
+                .andExpect(jsonPath("$.instance").value(CANCELACION));
     }
 }

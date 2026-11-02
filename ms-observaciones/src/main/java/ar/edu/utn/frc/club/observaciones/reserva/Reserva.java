@@ -170,6 +170,15 @@ public class Reserva {
         estadoActual().modificar();
     }
 
+    /**
+     * Pregunta lo mismo que cancelar, sin cambiar nada: lanza el 409 si el estado no lo permite. Existe porque al
+     * cancelar la llamada a ms-socios va antes de tocar la entidad, y el 409 tiene que salir antes (decisión 0014, punto 1).
+     */
+    public void verificarCancelable(MotivoCancelacion motivo) {
+        Objects.requireNonNull(motivo, "motivo");
+        estadoActual().cancelar(motivo);
+    }
+
     /** Sin cambiar el estado: guarda la evaluación y reemplaza las advertencias (decisión 0008, punto 8). */
     public void registrarEvaluacion(ResultadoEvaluacion evaluacion) {
         Objects.requireNonNull(evaluacion, "evaluacion");

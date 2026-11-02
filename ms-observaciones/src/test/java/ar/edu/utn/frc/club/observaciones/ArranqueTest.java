@@ -69,6 +69,7 @@ class ArranqueTest {
         assertThat(parametrosDeReservas.turno().maxHoras()).isEqualTo(6);
         assertThat(parametrosDeReservas.turno().multiploMinutos()).isEqualTo(30);
         assertThat(parametrosDeReservas.sitioPorDefecto()).isEqualTo(1L);
+        assertThat(parametrosDeReservas.cancelacionTardiaHoras()).isEqualTo(3);
     }
 
     /** Anexo A.7: fuera del perfil demo, la reevaluación corre una vez por hora. */

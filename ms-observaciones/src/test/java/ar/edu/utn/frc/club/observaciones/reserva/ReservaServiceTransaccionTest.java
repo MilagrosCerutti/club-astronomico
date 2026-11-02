@@ -3,10 +3,15 @@ package ar.edu.utn.frc.club.observaciones.reserva;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -25,9 +30,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import ar.edu.utn.frc.club.commons.error.ReglaNegocioException;
+import ar.edu.utn.frc.club.commons.error.ServicioNoDisponibleException;
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.observaciones.PostgresDePrueba;
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
+import ar.edu.utn.frc.club.observaciones.cliente.socios.MotivoInasistencia;
+import ar.edu.utn.frc.club.observaciones.cliente.socios.SociosClient;
 import ar.edu.utn.frc.club.observaciones.factibilidad.Advertencia;
 import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
 import ar.edu.utn.frc.club.observaciones.factibilidad.ResultadoEvaluacion;
@@ -70,6 +78,10 @@ class ReservaServiceTransaccionTest {
     @MockitoSpyBean
     private AvisoService avisos;
 
+    /** El FakeSociosClient real, salvo cuando un test lo hace fallar. */
+    @MockitoSpyBean
+    private SociosClient socios;
+
     @Autowired
     private ReservaService servicio;
 
@@ -104,6 +116,62 @@ class ReservaServiceTransaccionTest {
 
     private static ReservaPedido otroTurno() {
         return new ReservaPedido(4L, 7L, 1L, Instant.parse("2026-11-13T02:00:00Z"), Instant.parse("2026-11-13T04:00:00Z"));
+    }
+
+    /** Un turno a 2 h 30 min: R13 deja crearlo y, al cancelarlo, es tardío. */
+    private static Instant inicioTardio() {
+        return AHORA.plus(Duration.ofMinutes(150));
+    }
+
+    private Long reservaConTurnoTardio() {
+        return servicio.crear(SOCIO_PLENO,
+                new ReservaPedido(3L, 6L, 1L, inicioTardio(), inicioTardio().plus(Duration.ofHours(1)))).id();
+    }
+
+    private void msSociosFalla() {
+        doThrow(new ServicioNoDisponibleException("ms-socios no está disponible", new RuntimeException()))
+                .when(socios).registrarInasistencia(any(), any(), any(), any());
+    }
+
+    /** Sin save, como modificar: la entidad está administrada y el cambio se guarda al confirmar la transacción. */
+    @Test
+    void alCancelarElCambioQuedaEnLaBase() {
+        Long id = servicio.crear(SOCIO_PLENO, PEDIDO).id();
+
+        servicio.cancelar(id, SOCIO_PLENO);
+
+        Reserva guardada = enLaBase(id);
+        assertThat(guardada.getEstado()).isEqualTo(EstadoReserva.CANCELADA);
+        assertThat(guardada.getMotivoCancelacion()).isEqualTo(MotivoCancelacion.SOCIO);
+        assertThat(guardada.getUltimoAviso().mensaje()).isEqualTo(CONFIRMADA);
+        verify(socios, never()).registrarInasistencia(any(), any(), any(), any());
+    }
+
+    /** Dominio §8: ms-socios no responde en una cancelación tardía, 503 y la reserva queda como estaba. */
+    @Test
+    void siMsSociosNoRespondeLaFilaQuedaComoEstaba() {
+        Long id = reservaConTurnoTardio();
+        msSociosFalla();
+
+        assertThatThrownBy(() -> servicio.cancelar(id, SOCIO_PLENO)).isInstanceOf(ServicioNoDisponibleException.class);
+
+        Reserva guardada = enLaBase(id);
+        assertThat(guardada.getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
+        assertThat(guardada.getMotivoCancelacion()).isNull();
+    }
+
+    /** Anexo C.3: se puede reintentar, con los mismos datos, porque ms-socios es idempotente por reservaId. */
+    @Test
+    void despuesDeUn503ReintentarCancela() {
+        Long id = reservaConTurnoTardio();
+        msSociosFalla();
+        assertThatThrownBy(() -> servicio.cancelar(id, SOCIO_PLENO)).isInstanceOf(ServicioNoDisponibleException.class);
+        doNothing().when(socios).registrarInasistencia(any(), any(), any(), any());
+
+        servicio.cancelar(id, SOCIO_PLENO);
+
+        assertThat(enLaBase(id).getEstado()).isEqualTo(EstadoReserva.CANCELADA);
+        verify(socios, times(2)).registrarInasistencia(SOCIO_PLENO, id, inicioTardio(), MotivoInasistencia.CANCELACION_TARDIA);
     }
 
     /** Sin save en modificar: la entidad está administrada y los cambios se guardan al confirmar la transacción. */

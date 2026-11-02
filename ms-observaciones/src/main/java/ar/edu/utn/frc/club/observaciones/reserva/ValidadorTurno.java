@@ -46,6 +46,20 @@ public class ValidadorTurno {
         }
     }
 
+    /** R15: se cancela solo antes de que empiece. En el inicio exacto ya no (decisión 0014, punto 7). */
+    public void validarPlazoParaCancelar(Instant inicio) {
+        if (!reloj.instant().isBefore(inicio)) {
+            throw new ReglaNegocioException("R15", "R15_FUERA_DE_PLAZO",
+                    "Una reserva se puede cancelar solo antes de que empiece");
+        }
+    }
+
+    /** R15: "menos de 3 h", estricto: a 3 h exactas no es tardía (decisión 0014, punto 8). */
+    public boolean esCancelacionTardia(Instant inicio) {
+        Duration anticipacion = Duration.between(reloj.instant(), inicio);
+        return anticipacion.compareTo(Duration.ofHours(parametros.cancelacionTardiaHoras())) < 0;
+    }
+
     /** Límites inclusivos (dominio §5: "en 2 h pasa"). Un inicio en el pasado da una anticipación negativa. */
     private void validarAnticipacion(Instant inicio) {
         Duration anticipacion = Duration.between(reloj.instant(), inicio);

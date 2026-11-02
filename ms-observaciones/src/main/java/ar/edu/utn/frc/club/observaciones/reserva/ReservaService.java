@@ -1,6 +1,7 @@
 package ar.edu.utn.frc.club.observaciones.reserva;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 
 import org.springframework.context.annotation.Lazy;
@@ -21,7 +22,9 @@ import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EstadoEquipo;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.Equipo;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.TipoEquipo;
 import ar.edu.utn.frc.club.observaciones.cliente.socios.Elegibilidad;
+import ar.edu.utn.frc.club.observaciones.cliente.socios.MotivoInasistencia;
 import ar.edu.utn.frc.club.observaciones.cliente.socios.SociosClient;
+import ar.edu.utn.frc.club.observaciones.factibilidad.Advertencia;
 import ar.edu.utn.frc.club.observaciones.factibilidad.ContextoEvaluacion;
 import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
 import ar.edu.utn.frc.club.observaciones.factibilidad.ResultadoEvaluacion;
@@ -127,6 +130,35 @@ public class ReservaService {
             throw new ProhibidoException("Solo podés consultar tus propias reservas");
         }
         return ReservaDTO.desde(reserva);
+    }
+
+    /**
+     * R15 y Anexo C.3, en el orden de la decisión 0014, punto 1: 404, 403, 409, plazo, inasistencia y cambio local.
+     * La llamada a ms-socios va antes de cancelar: si falla, la reserva queda como estaba. Si responde y después falla
+     * el guardado, reintentar es seguro, porque la inasistencia es idempotente por reservaId. Sin save, como modificar.
+     */
+    @Transactional
+    public ReservaDTO cancelar(Long reservaId, String socioId) {
+        Reserva reserva = buscar(reservaId);
+        if (!reserva.getSocioId().equals(socioId)) {
+            throw new ProhibidoException("Solo podés cancelar tus propias reservas");
+        }
+        reserva.verificarCancelable(MotivoCancelacion.SOCIO);
+        Instant inicio = reserva.getFranja().inicio();
+        validador.validarPlazoParaCancelar(inicio);
+
+        if (cuentaComoInasistencia(reserva)) {
+            socios.registrarInasistencia(socioId, reservaId, inicio, MotivoInasistencia.CANCELACION_TARDIA);
+        }
+        reserva.cancelar(MotivoCancelacion.SOCIO);
+        return ReservaDTO.desde(reserva);
+    }
+
+    /** R15: tardía, salvo sus dos excepciones. Se lee antes de cancelar: después el estado cambió (decisión 0014, punto 11). */
+    private boolean cuentaComoInasistencia(Reserva reserva) {
+        return validador.esCancelacionTardia(reserva.getFranja().inicio())
+                && reserva.getEstado() != EstadoReserva.REACOMODO_PENDIENTE
+                && !reserva.getAdvertencias().contains(Advertencia.CLIMA_DESFAVORABLE);
     }
 
     private Reserva buscar(Long reservaId) {

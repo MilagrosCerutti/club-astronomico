@@ -26,7 +26,11 @@ final class CierreDePrueba {
     }
 
     static Reserva enEstado(EstadoReserva estado, FranjaHoraria franja) {
-        Reserva reserva = new Reserva(SOCIO_PLENO, CategoriaSocio.PLENO, EQUIPO, 6L, 1L, franja, CREADA_EN);
+        return enEstado(estado, franja, SOCIO_PLENO);
+    }
+
+    static Reserva enEstado(EstadoReserva estado, FranjaHoraria franja, String socioId) {
+        Reserva reserva = new Reserva(socioId, CategoriaSocio.PLENO, EQUIPO, 6L, 1L, franja, CREADA_EN);
         switch (estado) {
             case CONDICIONAL -> reserva.dejarCondicional(evaluacion(Veredicto.CIELO_SIN_VERIFICAR, Advertencia.CIELO_SIN_VERIFICAR));
             case CONFIRMADA -> reserva.confirmar(evaluacion(Veredicto.FACTIBLE, Advertencia.RIESGO_ROCIO));

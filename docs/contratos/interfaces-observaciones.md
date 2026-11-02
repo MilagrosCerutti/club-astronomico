@@ -293,6 +293,11 @@ Optional<Reserva> buscarPorId(Long id);   // vacío si no existe; quien llama re
 - `FakeCierreService` se borró. `CierreServiceImpl` no lleva `@Profile`: existe con y sin el perfil `fake`, porque depende solo de `ReservaConsultas`, `ReservaComandos`, un parámetro y el `TransactionTemplate` de Spring. Con el perfil `fake`, D recibe la implementación real.
 - `cerrarAutomaticamente(ahora)` usa el `ahora` que recibe, y cierra las de `pendientesDeCierre(ahora - reservas.cierre-automatico-horas)`. Hay una transacción por reserva, que la relee con `buscarPorId`: si ya no se puede cerrar, queda como está, y si falla, registra un WARN y sigue con las demás. **La reevaluación no tiene que llamarlo dentro de una transacción propia.**
 
+### `SociosClient` en el cierre (puntos 4 y 7)
+
+- `CierreSesionService` lo recibe con `@Lazy` porque hoy solo tiene fake. Sin el perfil `fake`, un cierre con `asistio: false` responde 500 hasta que A integre el real. **A quita este `@Lazy` y su `TODO` en ese mismo MR,** además del de `ReservaService` (decisión 0013, punto 1).
+- `SocioNoEncontradoException` en `registrarInasistencia` no se traduce: la respuesta es 404 `SOCIO_NO_ENCONTRADO` y la reserva queda como estaba, igual que al cancelar (decisión 0014, punto 5).
+
 ---
 
 ## Sitio de observación (C)

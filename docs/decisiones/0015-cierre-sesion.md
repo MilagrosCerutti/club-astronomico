@@ -57,7 +57,7 @@ El dominio v4 (proceso B, paso 6; proceso C, pasos 1 a 4; R15; §8; §9; tabla d
    - **Un daño con `asistio: false` se acepta:** A.5 dice solo que `danio` es opcional, y un instructor puede encontrar el equipo dañado aunque el socio no haya venido.
    - **El token lo pone `TokenInterceptor`:** las tres son `POST`, así que usa siempre el de `club-servicio` (decisión 0006, punto 2). Lo cumple también el cliente de socios de A, si respeta ese interceptor.
    - **Los errores de los clientes no se traducen.** Un 503 queda 503, y un 404 de ms-equipamiento queda `EQUIPO_NO_ENCONTRADO`. En todos estos casos la reserva queda como estaba.
-   - **El 404 de `registrarInasistencia` queda 404 `SOCIO_NO_ENCONTRADO`, y la reserva queda como estaba,** igual que en la cancelación (decisión 0014, punto 5). La traducción a 422 `R1_SOCIO_NO_HABILITADO` (A.4; decisión 0013, punto 5) vale solo para `consultarElegibilidad`, al reservar y al modificar: acá impediría cerrar una sesión por una regla que controla quién puede reservar. Es un caso raro, porque los socios no se borran (A.5).
+   - **El 404 de `registrarInasistencia` queda 404 `SOCIO_NO_ENCONTRADO`, y la reserva queda como estaba,** igual que en la cancelación (decisión 0014, punto 5). `CierreSesionService` deja pasar la `SocioNoEncontradoException` de `cliente/socios`, sin atraparla. La traducción a 422 `R1_SOCIO_NO_HABILITADO` (A.4; decisión 0013, punto 5) vale solo para `consultarElegibilidad`, al reservar y al modificar: acá impediría cerrar una sesión por una regla que controla quién puede reservar. Es un caso raro, porque los socios no se borran (A.5).
 
 8. **Pedido.** `{ "asistio": true, "horasUso": 2.0, "danio": { "descripcion": "..." } }` (A.5):
 

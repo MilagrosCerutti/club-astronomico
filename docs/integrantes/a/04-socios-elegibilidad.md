@@ -1,5 +1,5 @@
 # 04 · Elegibilidad de los socios
-Autora: Trinidad Sivoff (A) · MR: (pendiente) · Estado: implementado y probado (74 tests y prueba de punta a punta con Docker Compose desde cero) · Decisiones que usa: 0002, 0004, 0011, 0012 (punto 5)
+Autora: Trinidad Sivoff (A) · MR: !20 · Estado: implementado y probado (74 tests y prueba de punta a punta con Docker Compose desde cero) · Decisiones que usa: 0002, 0004, 0011, 0012 (punto 5)
 
 ## 1. Objetivo funcional
 

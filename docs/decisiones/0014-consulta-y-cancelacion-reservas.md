@@ -1,6 +1,6 @@
 # 0014 · Consulta y cancelación de reservas: lo que el plan no define
 
-Propone: Valentina Bolaño (D) · Fecha: 02/11/2026 · Estado: propuesta (se acepta con el MR; el punto 5 afecta a A)
+Propone: Valentina Bolaño (D) · Fecha: 02/11/2026 · Estado: propuesta (se acepta con el MR !21; A aceptó el punto 5)
 
 ## Contexto
 
@@ -34,6 +34,8 @@ El dominio v4 (R15, §8, §9 y la tabla de estados de §11) y el plan v2 (A.4, A
 5. **404 de ms-socios al registrar la inasistencia.** No se traduce: la respuesta es 404 `SOCIO_NO_ENCONTRADO` y la reserva queda como estaba. La traducción a 422 `R1_SOCIO_NO_HABILITADO` de A.4 y de la decisión 0013, punto 5, sigue valiendo solo para `consultarElegibilidad`, al reservar y al modificar: acá impediría cancelar por una regla que controla quién puede reservar. Es un caso raro, porque los socios no se borran (A.5) y uno INACTIVO recibe inasistencias igual (`docs/contratos/socios.md`).
 
    **Afecta al cliente de socios de A:** ante un 404, `SociosClientImpl.registrarInasistencia` también lanza `SocioNoEncontradoException`, sin reintentar y afuera de `SociosHttp`, como dice la decisión 0013, punto 5, para la elegibilidad. Si dejara pasar la `HttpClientErrorException`, la respuesta sería 500 (decisión 0006, punto 5).
+
+   **Aceptado por A.** `SocioNoEncontradoException` finalmente se crea en el MR !21 (D, con el OK de A), y no en el MR del cliente real como decía la decisión 0013, punto 5, que en lo demás sigue vigente. A la reutiliza en `SociosClientImpl`. El mensaje es `"No existe el socio " + sub`, el mismo de ms-socios. `FakeSociosClient` ya la lanza en `consultarElegibilidad` y en `registrarInasistencia`.
 
 6. **Sin aviso al socio.** La cancelación por el socio no llama a `AvisoService`. El dominio pide avisar en otros casos (R14, R19, R20 y proceso C, paso 6), pero no en R15, y el socio ve el resultado en la respuesta. **Consecuencia:** una reserva cancelada conserva su `ultimoAviso` anterior, por ejemplo "Tu reserva quedó confirmada". El estado que vale es el del campo `estado`. La flecha `R --> AV` del grafo sigue existiendo para crear y modificar.
 
@@ -71,7 +73,7 @@ El dominio v4 (R15, §8, §9 y la tabla de estados de §11) y el plan v2 (A.4, A
 
 ## Consecuencias
 
-- **A:** `registrarInasistencia` lanza `SocioNoEncontradoException` ante un 404, sin reintentar y afuera de `SociosHttp` (punto 5). Cuando actualice `docs/contratos/socios.md` por la decisión 0013, punto 5, suma este caso.
+- **A:** en el cliente real, `registrarInasistencia` lanza `SocioNoEncontradoException` ante un 404, sin reintentar y afuera de `SociosHttp`, y reutiliza la excepción que ya está en `cliente/socios` (punto 5). Actualiza `docs/contratos/socios.md` en su propio MR.
 - **D:** actualiza `docs/contratos/interfaces-observaciones.md` junto con `verificarCancelable`. La tarea 5 es la que asigna `CLIMA_DESFAVORABLE`: hasta entonces, esa excepción de R15 se prueba solo con reservas armadas en los tests.
 - **Un socio puede deducir qué ids de reserva existen,** porque recibe 404 o 403 según el caso (punto 9). No expone datos de la reserva.
 - **`docs/plan-v2.md` no se edita,** como en la decisión 0013: estas adiciones completan A.5 y A.6 sin cambiar ningún nombre ni firma.

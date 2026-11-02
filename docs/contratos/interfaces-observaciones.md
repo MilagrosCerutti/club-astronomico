@@ -260,7 +260,7 @@ Pasa en CONFIRMADA y CONDICIONAL. En los demás estados lanza `ConflictoExceptio
 
 ## Adiciones (decisión 0014)
 
-No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0014-consulta-y-cancelacion-reservas.md` (estado: propuesta, se acepta con el MR !21; A aceptó el punto 5).
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0014-consulta-y-cancelacion-reservas.md` (estado: aceptada; el punto 5 lo aceptó A).
 
 ### Reserva (punto 1)
 
@@ -272,7 +272,7 @@ Pasa con los motivos que `cancelar` acepta en cada estado (tabla de "Adiciones (
 
 ### `SociosClient.registrarInasistencia` (punto 5)
 
-- Ante un 404, el `SociosClient` real lanza `SocioNoEncontradoException`, sin reintentar y afuera de `SociosHttp`, igual que `consultarElegibilidad` (decisión 0013, punto 5). La excepción ya existe en `cliente/socios`, creada en el MR !21 (D, con el OK de A), y A la reutiliza en el cliente real. `FakeSociosClient` ya la lanza en los dos métodos.
+- Ante un 404, el `SociosClient` real lanza `SocioNoEncontradoException`, sin reintentar y afuera de `SociosHttp`, igual que `consultarElegibilidad` (decisión 0013, punto 5). La excepción ya existe en `cliente/socios`, creada en el MR !22 (D, con el OK de A), y A la reutiliza en el cliente real. `FakeSociosClient` ya la lanza en los dos métodos.
 - `ReservaService` no lo traduce: la respuesta es 404 `SOCIO_NO_ENCONTRADO` y la reserva queda como estaba. La traducción a 422 `R1_SOCIO_NO_HABILITADO` vale solo para `consultarElegibilidad`.
 - Si ms-socios no responde, sigue siendo `ServicioNoDisponibleException` (503).
 

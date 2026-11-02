@@ -2,6 +2,7 @@ package ar.edu.utn.frc.club.observaciones.reserva;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 
@@ -18,4 +19,7 @@ public interface ReservaConsultas {
 
     /** CONFIRMADA o CONDICIONAL con fin < finAnteriorA. */
     List<Reserva> pendientesDeCierre(Instant finAnteriorA);
+
+    /** Adición a A.6 para el cierre de sesión, que responde el 404 si está vacío (decisión 0015, punto 1). */
+    Optional<Reserva> buscarPorId(Long id);
 }

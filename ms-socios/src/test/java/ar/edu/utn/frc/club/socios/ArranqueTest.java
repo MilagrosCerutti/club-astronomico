@@ -53,6 +53,12 @@ class ArranqueTest {
                 .doesNotContain("socio", "habilitacion", "suspension");
     }
 
+    /** src/test/resources/application.properties apaga data.sql: los tests no dependen de los socios de prueba. */
+    @Test
+    void elDataSqlNoSeCargaEnLosTests() {
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM socio", Long.class)).isZero();
+    }
+
     /** Anexo A.7: los cupos de R2 se leen del application.yml. */
     @Test
     void losCuposSeLeenDelApplicationYml() {

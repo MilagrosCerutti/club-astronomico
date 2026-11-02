@@ -97,4 +97,5 @@ No hace falta una decisión nueva: lo que el contrato no fija lo resuelven la 00
 
 Las secciones 5 a 17 se completan al terminar la tarea.
 
-<!-- Pendiente para la sección 17: Consultar a B: si la reasignación (C.4) se ejecutara alguna vez dentro del pedido de un SOCIO, TokenInterceptor reenviaría su token y ms-socios respondería 403 por sub ajeno. Verificar que la reasignación solo corra desde el aviso de ms-equipamiento (token de servicio) o desde la reevaluación. -->
+<!-- Pendiente para la sección 17: Consultar a B: si la reasignación (C.4) se ejecutara alguna vez dentro del pedido de un SOCIO, TokenInterceptor reenviaría su token y ms-socios respondería 403 por sub ajeno. Verificar que la reasignación solo corra desde el aviso de ms-equipamiento (token de servicio) o desde la reevaluación.
+Pendiente para la sección 17: ON CONFLICT DO NOTHING conserva las filas modificadas, pero no las borradas. Si se borra la suspensión 1 (con el DELETE /api/socios/{id}/suspensiones/{sid} del MR de endpoints públicos), un reinicio la vuelve a crear con fechas nuevas. Corregir también la fila "Sin duplicar al reiniciar" de la sección 4.4 en el paso 7. -->

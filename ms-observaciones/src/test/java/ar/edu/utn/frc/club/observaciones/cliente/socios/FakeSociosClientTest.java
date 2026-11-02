@@ -1,6 +1,7 @@
 package ar.edu.utn.frc.club.observaciones.cliente.socios;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import java.time.Clock;
@@ -8,6 +9,8 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
 
@@ -73,6 +76,30 @@ class FakeSociosClientTest {
         assertThatExceptionOfType(RecursoNoEncontradoException.class)
                 .isThrownBy(() -> cliente.consultarElegibilidad("no-existe", null))
                 .extracting(RecursoNoEncontradoException::getCodigo).isEqualTo("SOCIO_NO_ENCONTRADO");
+    }
+
+    /** Decisión 0014, punto 5: la excepción que va a lanzar el cliente real, con el mismo detail que ms-socios. */
+    @Test
+    void laElegibilidadDeUnSubQueNoEsSocioLanzaSocioNoEncontrado() {
+        assertThatExceptionOfType(SocioNoEncontradoException.class)
+                .isThrownBy(() -> cliente.consultarElegibilidad("no-existe", null))
+                .withMessage("No existe el socio no-existe");
+    }
+
+    /** Decisión 0014, punto 5: igual que la elegibilidad. El instructor tampoco es socio (plan 2.8). */
+    @ParameterizedTest
+    @ValueSource(strings = { "no-existe", "66666666-6666-6666-6666-666666666666" })
+    void registrarLaInasistenciaDeUnSubQueNoEsSocioLanzaSocioNoEncontrado(String sub) {
+        assertThatExceptionOfType(SocioNoEncontradoException.class)
+                .isThrownBy(() -> cliente.registrarInasistencia(sub, 42L, AHORA, MotivoInasistencia.CANCELACION_TARDIA))
+                .withMessage("No existe el socio " + sub)
+                .extracting(SocioNoEncontradoException::getCodigo).isEqualTo("SOCIO_NO_ENCONTRADO");
+    }
+
+    @Test
+    void registrarLaInasistenciaDeUnSocioNoLanzaNada() {
+        assertThatCode(() -> cliente.registrarInasistencia("22222222-2222-2222-2222-222222222222", 42L, AHORA,
+                MotivoInasistencia.CANCELACION_TARDIA)).doesNotThrowAnyException();
     }
 
     /** Plan 2.8: el instructor no es socio. */

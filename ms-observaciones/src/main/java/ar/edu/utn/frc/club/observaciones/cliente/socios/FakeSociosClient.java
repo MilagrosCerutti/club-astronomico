@@ -10,8 +10,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
-import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
-
 /**
  * FALSA (plan 2.5; decisión 0005, punto 6): los seis socios de la sección 2.8 del plan.
  * Se borra cuando A escriba la real con @Profile("!fake").
@@ -51,10 +49,7 @@ public class FakeSociosClient implements SociosClient {
 
     @Override
     public Elegibilidad consultarElegibilidad(String socioId, TipoHabilitacion habilitacion) {
-        Socio socio = socioId == null ? null : SOCIOS.get(socioId);
-        if (socio == null) {
-            throw new RecursoNoEncontradoException("SOCIO_NO_ENCONTRADO", "No existe el socio " + socioId);
-        }
+        Socio socio = buscar(socioId);
         Instant suspendidoHasta = socio.suspendido() ? reloj.instant().plus(SUSPENSION) : null;
         // A.3: sin habilitación pedida, habilitado. A.2: AVANZADA incluye a BASICA.
         boolean habilitado = habilitacion == null
@@ -66,6 +61,16 @@ public class FakeSociosClient implements SociosClient {
 
     @Override
     public void registrarInasistencia(String socioId, Long reservaId, Instant fecha, MotivoInasistencia motivo) {
+        buscar(socioId);
         log.info("[fake] Inasistencia del socio {} por la reserva {} ({}, {})", socioId, reservaId, fecha, motivo);
+    }
+
+    /** Como el 404 de los dos endpoints de ms-socios (Anexo A.3). */
+    private static Socio buscar(String socioId) {
+        Socio socio = socioId == null ? null : SOCIOS.get(socioId);
+        if (socio == null) {
+            throw new SocioNoEncontradoException(socioId);
+        }
+        return socio;
     }
 }

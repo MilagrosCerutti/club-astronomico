@@ -1,5 +1,5 @@
 # 03 · Proceso A: crear y modificar reservas
-Autora: Valentina Bolaño (D) · MR: pendiente · Estado: en desarrollo (secciones 1 a 4; el resto se completa en el último paso) · Decisiones: `docs/decisiones/0013-proceso-a-reservas.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
+Autora: Valentina Bolaño (D) · MR: pendiente · Estado: implementado y probado contra fakes (sin integrar: faltan las implementaciones reales de A y que el equipo acepte la decisión 0013) · Decisiones: `docs/decisiones/0013-proceso-a-reservas.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
 
 ## 1. Objetivo funcional
 
@@ -150,3 +150,312 @@ Lo que agregué o decidí sin que el dominio ni el plan lo digan con esas palabr
 | `verificarModificable()` y su lugar en el orden | Decisión 0013, punto 3 | Comparar el estado en el servicio | 4 |
 | `R15_FUERA_DE_PLAZO` también en las últimas 2 h | Decisión 0013, punto 6 | Distinguir si ya empezó | 4 |
 | Sin `sitioId` en el `PUT`, sitio por defecto | Decisión 0013, punto 8 | Conservar el anterior | 4 |
+
+Lo que se decidió al implementar (no estaba en el borrador de esta sección):
+
+| Qué | Por qué se hizo | Alternativa | Paso |
+|---|---|---|---|
+| `ValidadorTurno` calcula el múltiplo después del máximo | Un `fin` del año 9000 desbordaría `toNanos()` y daría 500 | Calcular el múltiplo primero | 1 |
+| `SemanaCupo` devuelve una `FranjaHoraria` | Ya es el intervalo semiabierto de commons | Un `record` nuevo | 2 |
+| El veredicto se resuelve con un `switch` como expresión, dentro de `verificar` | Es la forma que no compila si aparece un valor nuevo, y `NO_FACTIBLE` sale antes de tocar la reserva | Un `switch` como sentencia en otro método | 3 |
+| `ValidadorTurno` y `AvisoServiceImpl` reales en los tests con Mockito | No dependen de nada externo, y así se ve el aviso en el DTO | Mockearlos | 3 |
+| Un recorrido de punta a punta en `PerfilFakeTest` | Prueba que los proxies de `@Lazy` encuentran a los fakes y que el aviso llega a la base | Solo Mockito | 3 |
+| Sin `save` al modificar | La entidad está administrada, igual que en `CatalogoService.modificarObjeto` | Llamarlo igual | 4 |
+| `excluirReservaId` es el id del parámetro | Es el mismo valor y `Reserva` no tiene setter de id, así se verifica con Mockito sin reflexión | `reserva.getId()` | 4 |
+| Los mismos mensajes de aviso al crear y al modificar | Informan cómo quedó la reserva | Mensajes propios | 4 |
+| `ReservaServiceTransaccionTest` con `@SpringBootTest` | Necesita transacciones de verdad; `@DataJpaTest` abre una por test | `@DataJpaTest` sin transacción | 4 |
+| Sin `@Parameter(hidden = true)` en el JWT | springdoc ya no lo muestra como parámetro; lo verifica `ArranqueTest` | Agregarlo por las dudas | 5 |
+
+## 5. Estructura de archivos
+
+Rutas de código bajo `ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/` (`…/`); los tests, en el mismo paquete bajo `src/test/java/`.
+
+| Archivo | Nuevo o modificado | Responsabilidad |
+|---|---|---|
+| `…/reserva/ReservaController.java` | Nuevo | `POST /api/reservas` y `PUT /api/reservas/{id}`: rol, validación y `sub` del token |
+| `…/reserva/ReservaService.java` | Nuevo | Orquesta el proceso A: `crear`, `modificar` y los controles en orden |
+| `…/reserva/ValidadorTurno.java` | Nuevo | R13, y el plazo de R15 sobre el inicio actual |
+| `…/reserva/ReservasProperties.java` | Nuevo | Parámetros de `reservas.yml` que usa el proceso A |
+| `…/reserva/SemanaCupo.java` | Nuevo | La semana de R2 que contiene un instante |
+| `…/reserva/dto/ReservaPedido.java` | Nuevo | Cuerpo del `POST` y del `PUT`, con sus validaciones |
+| `…/reserva/dto/ReservaDTO.java` | Nuevo | Respuesta de A.5 |
+| `…/reserva/ReservaRepository.java` | Modificado | Agrega `contarDeSocioEnSemana` |
+| `…/reserva/Reserva.java` | Modificado | Agrega `verificarModificable()` |
+| test `reserva/ReservaControllerTest.java` | Nuevo | Rutas, roles, validación y formato de los errores |
+| test `reserva/ReservaServiceCrearTest.java` | Nuevo | Un test por resultado del orden C.2 |
+| test `reserva/ReservaServiceModificarTest.java` | Nuevo | C.1, y que si falla queda igual |
+| test `reserva/ReservaServiceTransaccionTest.java` | Nuevo | `@Transactional` real contra PostgreSQL |
+| test `reserva/ValidadorTurnoTest.java` | Nuevo | Límites de R13 y de R15 |
+| test `reserva/SemanaCupoTest.java` | Nuevo | Bordes de la semana |
+| test `reserva/ReservaCupoRepositoryTest.java` | Nuevo | El conteo de R2 contra PostgreSQL |
+| test `reserva/dto/ReservaPedidoTest.java` | Nuevo | Validaciones del pedido |
+| test `reserva/ReservaEstadosTest.java` | Modificado | `verificarModificable` en los cinco estados |
+| test `ArranqueTest.java` | Modificado | Parámetros desde el yml, el servicio arranca sin `fake`, Swagger |
+| test `PerfilFakeTest.java` | Modificado | Crear de punta a punta contra los fakes |
+| `docs/integrantes/d/03-proceso-a-crear-modificar.md` | Nuevo | Este documento |
+| `docs/decisiones/0013-proceso-a-reservas.md` | Nuevo | Lo que el plan no define (propuesta) |
+| `docs/contratos/interfaces-observaciones.md` | Modificado | "Adiciones (decisión 0013)" y la respuesta a la pregunta para A |
+
+`reservas.yml` no cambia: ya tenía todas las claves desde la tarea 1.
+
+## 6. Explicación del código
+
+- **`ReservaController`.** Existe para traducir HTTP a una llamada al servicio. Toma el socio de `jwt.getSubject()`, nunca del cuerpo, y controla solo el rol con `@PreAuthorize("hasRole('SOCIO')")`. No captura excepciones: las traduce el manejador de commons. Lo llama Spring, por el Gateway.
+- **`ReservaService.crear`.** Arma la franja y el sitio, llama a `verificar`, construye la `Reserva` con la categoría que informó ms-socios y `creadaEn` del `Clock`, aplica el resultado, guarda y avisa. Lo llama el controller.
+- **`ReservaService.modificar`.** Busca la reserva y controla, en orden, que exista, que sea del socio, que el estado lo permita y el plazo de R15. Después llama a `verificar` con el id de la reserva para excluirla, y recién entonces llama a `reserva.modificar` y aplica el resultado. Lo llama el controller.
+- **`verificar`** (privado). Es el corazón del proceso: los controles en el orden de la sección 4.1. No toca ninguna reserva: por eso sirve para crear y para modificar, y por eso un rechazo deja todo como estaba. Devuelve `Verificacion`, un `record` privado con la elegibilidad, la evaluación y si corresponde confirmar.
+- **`controlarSolapamiento`, `controlarEquipo`, `esApto`, `consultarElegibilidad`, `controlarSocio`** (privados). Un método por control de la sección 4.1, para que `verificar` se lea como la lista de C.2. `consultarElegibilidad` existe aparte para que el `catch` del 404 de ms-socios cubra solo esa llamada.
+- **`ValidadorTurno`.** `validar` hace R13 sobre el turno pedido. `validarPlazoParaModificar` controla R15 sobre el inicio actual. Sale aparte del servicio para probar los límites con un reloj fijo, sin mocks. Lo llama `ReservaService`.
+- **`SemanaCupo.semanaQueContiene`.** Busca el lunes en la fecha argentina y devuelve `[lunes 00:00, lunes siguiente 00:00)`. Existe porque es el borde más delicado de R2: calcularlo en UTC daría otra semana el domingo a la noche. Lo llama `ReservaService`.
+- **`ReservaRepository.contarDeSocioEnSemana`.** Cuenta en la base las reservas del socio, en los estados que recibe, con `inicio` dentro de la semana, sin contar `excluirReservaId`. Lo llama `ReservaService`.
+- **`Reserva.verificarModificable`.** Le pregunta al State lo mismo que `modificar`, sin cambiar ningún dato. Existe para que el 409 salga antes de las llamadas remotas (decisión 0013, punto 3). Lo llama `ReservaService`.
+- **`ReservaPedido`.** Declara qué es obligatorio y exige minuto exacto. No tiene `socioId`, así que uno en el cuerpo se ignora. **`ReservaDTO.desde`.** Mapea la entidad a A.5, dentro de la transacción.
+- **`ReservasProperties`.** Los parámetros del Anexo A.7. Lo registra `@ConfigurationPropertiesScan`.
+
+## 7. Flujo de ejecución
+
+Crear una reserva, con todos los controles en orden. Cualquier rechazo corta el flujo ahí, sin guardar nada.
+
+```mermaid
+sequenceDiagram
+    participant U as Socio
+    participant G as Gateway
+    participant C as ReservaController
+    participant S as ReservaService
+    participant B as ReservaConsultas y NocheConsultas
+    participant K as CatalogoService
+    participant E as EquipamientoClient
+    participant O as SociosClient
+    participant F as EvaluadorFactibilidad
+    participant R as ReservaRepository
+    participant A as AvisoService
+    U->>G: POST /api/reservas con JWT
+    G->>C: valida el JWT y enruta
+    C->>C: JWT, @Valid y hasRole('SOCIO')
+    C->>S: crear(sub, pedido)
+    S->>S: R13 (ValidadorTurno)
+    S->>B: R17: ¿otra reserva o una noche en la franja?
+    S->>K: buscarObjeto y buscarSitio
+    S->>E: obtenerEquipo: R5
+    S->>O: consultarElegibilidad: R1 y R3
+    S->>R: contarDeSocioEnSemana: R2
+    S->>F: evaluar: cielo y clima
+    S->>S: confirmar o dejarCondicional (State)
+    S->>R: save
+    S->>A: avisarSocio
+    S-->>C: ReservaDTO; al volver, commit
+    C-->>U: 201 con Location y ReservaDTO
+```
+
+Modificar una reserva cuando el turno nuevo no es factible. `reserva.modificar` nunca se llama, y la reserva queda como estaba:
+
+```mermaid
+sequenceDiagram
+    participant C as ReservaController
+    participant S as ReservaService
+    participant R as ReservaRepository
+    participant T as Reserva (State)
+    participant F as EvaluadorFactibilidad
+    participant M as Manejador global (commons)
+    C->>S: modificar(id, sub, pedido)
+    S->>R: findById: 404 si no existe
+    S->>S: 403 si el socio no es el dueño
+    S->>T: verificarModificable: 409 si el estado no lo permite
+    S->>S: R15 sobre el inicio actual
+    S->>S: controles del proceso A, excluyendo esta reserva
+    S->>F: evaluar
+    F-->>S: NO_FACTIBLE
+    S-->>M: ReglaNegocioException; @Transactional hace rollback
+    M-->>C: 422 con regla y codigo
+```
+
+## 8. Interacciones
+
+| Con qué | Qué se pide | Token | Si falla |
+|---|---|---|---|
+| ms-equipamiento (`EquipamientoClient.obtenerEquipo`) | Estado, tipo, aptitud, habilitación y umbral de viento | El JWT del socio: es un `GET` (decisión 0006, punto 2) | 404 `EQUIPO_NO_ENCONTRADO`; caído, 503 sin guardar nada |
+| ms-socios (`SociosClient.consultarElegibilidad`) | R1, R3, categoría y cupo, con la `habilitacionRequerida` del equipo | El JWT del socio: es un `GET` | 404, 422 `R1_SOCIO_NO_HABILITADO`; caído, 503 sin guardar nada |
+| Horizons y Open-Meteo, por `EvaluadorFactibilidad` | Cielo y clima | No aplica | Lo resuelve C: la reserva queda CONDICIONAL (ver sección 17 sobre el circuito abierto) |
+| `NocheConsultas` (A) | ¿El equipo está en una noche programada en la franja? | No aplica: es local | Falla de base, 500 |
+| `CatalogoService` (C) | Categoría del objeto y que el sitio exista | No aplica: es local | 404 `OBJETO_NO_ENCONTRADO`, `SITIO_NO_ENCONTRADO` |
+| `AvisoService` (D) | Registrar el aviso en la reserva y en el log | No aplica | Rollback de toda la operación |
+| PostgreSQL | Esquema `observaciones` | Usuario del servicio | 500 `ERROR_INTERNO` |
+| Keycloak | Nada directo: `SeguridadConfig` valida el JWT | — | 401 |
+
+**Hoy, con los fakes:** `SociosClient` y `NocheConsultas` no tienen implementación real, y sin el perfil `fake` un pedido que llegue a esas llamadas da 500 (sección 17).
+
+## 9. Persistencia
+
+Sin tablas ni columnas nuevas: usa `reserva` y `reserva_advertencia` de la tarea 2.
+
+**Consulta nueva**, en `ReservaRepository`, JPQL:
+
+| Método | Condición | Devuelve |
+|---|---|---|
+| `contarDeSocioEnSemana` | `socioId`, `estado in :estados`, `r.inicio >= :desde and r.inicio < :hasta`, `(:excluirReservaId is null or r.id <> :excluirReservaId)` | `long` |
+
+**Cuándo se guarda cada cosa:**
+
+- **Al crear:** `save` inserta enseguida la fila, porque el id es `IDENTITY`, y así el log lleva el id. El aviso se registra después en la entidad, y se escribe al confirmar la transacción.
+- **Al modificar:** no hay `save`. `findById` dentro de la transacción devuelve una entidad administrada, y sus cambios se escriben al confirmar.
+- **Si algo falla:** el rollback deshace los dos casos. Lo prueba `ReservaServiceTransaccionTest`.
+
+## 10. Validaciones y reglas
+
+| Regla | Dónde | Cómo |
+|---|---|---|
+| Campos obligatorios y minuto exacto | `ReservaPedido` | `@NotNull` y `@AssertTrue`; 400 `VALIDACION` |
+| `inicio` anterior a `fin` | `FranjaHoraria` (commons) | `FranjaHorariaInvalidaException`; 400 `VALIDACION` |
+| R13, al crear y al modificar | `ValidadorTurno.validar` | Anticipación y después duración, con límites inclusivos |
+| R13 y C.1: inicio actual a 2 h o más | `ValidadorTurno.validarPlazoParaModificar` | `R15_FUERA_DE_PLAZO` (decisión 0013, punto 6) |
+| R15: solo sus propias reservas | `ReservaService.modificar` | Compara `getSocioId()` con el `sub`; 403 |
+| Solo CONFIRMADA o CONDICIONAL | `Reserva.verificarModificable` | Delega en el State; 409 |
+| R17 | `ReservaService.controlarSolapamiento` | `ReservaConsultas` y `NocheConsultas`; 409 |
+| R17 al modificar: no cuenta la propia | `ReservaService.verificar` | Pasa el `reservaId` como `excluirReservaId` |
+| R5 | `ReservaService.controlarEquipo` y `esApto` | Operativo, no ACCESORIO y apto |
+| R1 y R3 | `ReservaService.controlarSocio` | Con la elegibilidad de ms-socios |
+| R2 | `ReservaService.controlarSocio`, `SemanaCupo`, `contarDeSocioEnSemana` | `activas >= cupo` rechaza |
+| R8 a R12 | `EvaluadorFactibilidad` (C) | Esta tarea solo aplica el veredicto, en `verificar` |
+| "El estado solo por State" | `ReservaService` | Solo llama a `confirmar`, `dejarCondicional` y `modificar` |
+
+## 11. Manejo de errores
+
+| Caso | Excepción | HTTP | `codigo` |
+|---|---|---|---|
+| Cuerpo inválido, minuto no exacto, JSON mal formado, id no numérico, franja al revés | De Spring o `FranjaHorariaInvalidaException` | 400 | `VALIDACION` |
+| Sin token | De Spring Security | 401 | Sin ProblemDetail todavía (sección 17) |
+| Otro rol, o reserva ajena | `AccessDeniedException` o `ProhibidoException` | 403 | `PROHIBIDO` |
+| No existe | `RecursoNoEncontradoException` | 404 | `RESERVA_NO_ENCONTRADA`, `OBJETO_NO_ENCONTRADO`, `SITIO_NO_ENCONTRADO`, `EQUIPO_NO_ENCONTRADO` |
+| Se superpone, o estado inválido | `ConflictoException` | 409 | `SOLAPAMIENTO`, `TRANSICION_INVALIDA` |
+| Regla de negocio | `ReglaNegocioException` | 422 | `R1_SOCIO_NO_HABILITADO`, `R2_CUPO_AGOTADO`, `R3_SIN_HABILITACION`, `R5_EQUIPO_NO_OPERATIVO`, `R5_EQUIPO_NO_APTO`, `R13_ANTICIPACION`, `R13_DURACION`, `R15_FUERA_DE_PLAZO` y los del evaluador (`R8` a `R11`) |
+| ms-socios o ms-equipamiento caídos | `ServicioNoDisponibleException` | 503 | `SERVICIO_NO_DISPONIBLE` |
+
+Un 422:
+
+```json
+{
+  "type": "https://club-astronomico.local/errores/regla-negocio",
+  "title": "Regla de negocio violada",
+  "status": 422,
+  "detail": "El turno tiene que empezar con entre 2 horas y 30 días de anticipación",
+  "instance": "/api/reservas",
+  "codigo": "R13_ANTICIPACION",
+  "regla": "R13"
+}
+```
+
+Un 400 de validación:
+
+```json
+{
+  "type": "https://club-astronomico.local/errores/validacion",
+  "title": "Datos de entrada inválidos",
+  "status": 400,
+  "detail": "Hay datos inválidos en el pedido",
+  "instance": "/api/reservas",
+  "codigo": "VALIDACION",
+  "errores": [ { "campo": "equipoId", "mensaje": "El equipo es obligatorio" } ]
+}
+```
+
+No hay manejador propio: todas son las excepciones de commons (decisión 0002). Todas son unchecked, así que `@Transactional` hace rollback.
+
+## 12. Seguridad
+
+- **Rol:** `@PreAuthorize("hasRole('SOCIO')")` en los dos endpoints (dominio §9). INSTRUCTOR, COMISION y VISITANTE reciben 403 con ProblemDetail, porque esa excepción ocurre dentro del controller y la atiende el manejador de commons.
+- **Propiedad (R15):** el rol no alcanza. `ReservaService.modificar` compara el dueño con el `sub`, y una reserva ajena da 403.
+- **Identidad:** el socio sale siempre del `sub` del token. Un `socioId` en el cuerpo se ignora, así que no se puede reservar a nombre de otro.
+- **Orden:** Spring valida el cuerpo al armar los argumentos, antes del método donde actúa `@PreAuthorize`. Un VISITANTE con un cuerpo inválido recibe 400. Es el mismo orden que documenta `docs/contratos/socios.md`.
+- **Llamadas a otros servicios:** las dos son `GET`, así que `TokenInterceptor` reenvía el JWT del socio (decisión 0006, punto 2). ms-socios acepta a un SOCIO si el `sub` es el suyo, y acá siempre lo es.
+
+## 13. Pruebas
+
+Comando (necesita Docker Desktop corriendo, por Testcontainers):
+
+```powershell
+cd ms-observaciones
+.\mvnw.cmd test                                          # todo: 434 tests
+.\mvnw.cmd test "-Dtest=ReservaServiceCrearTest"         # solo crear, sin base
+```
+
+Resultado al cerrar la tarea: **434 tests, 0 fallos** (eran 284 antes de la tarea). Los 150 nuevos:
+
+| Test | Cantidad | Tipo | Qué prueba |
+|---|---|---|---|
+| `ValidadorTurnoTest` | 19 | Unitario, `Clock` fijo | 1 h 59 min rechaza y 2 h pasa; 30 días pasa y 30 días + 1 min no; inicio en el pasado; 29, 30, 45 y 90 min, 6 h y más de 6 h; 30 min + 1 s; un `fin` del año 9000 sin desbordar; el orden; R15 a 1 h 59 min, 0 y ya empezado, y a 2 h exactas |
+| `SemanaCupoTest` | 5 | Unitario | Lunes 00:00 argentino, un segundo antes, el lunes siguiente, cruce de año |
+| `ReservaCupoRepositoryTest` | 9 | `@DataJpaTest` + Testcontainers | Las tres activas cuentan y las otras no; otro socio; equipos distintos; bordes de la semana; el turno que cruza de domingo a lunes; `excluirReservaId` y `null` |
+| `ReservaServiceCrearTest` | 37 | Mockito | CONFIRMADA, CONDICIONAL por cada veredicto, `NO_FACTIBLE`, R13, 409 por reserva y por noche, 404 de objeto, sitio y equipo, R5 con su matriz, R1, R3, R2, 503 con cada servicio caído. Cada rechazo verifica que no se guardó y que no se llamó a lo que sigue |
+| `ReservaPedidoTest` | 5 | Validador real | Obligatorios, `sitioId` opcional, segundos y nanosegundos |
+| `ReservaServiceModificarTest` | 34 | Mockito | Éxito en cada transición; lo que no cambia; 404, 403 y 409; R15 y R13; el orden; excluye la propia en R17 y R2; y que queda igual con cada rechazo |
+| `ReservaServiceTransaccionTest` | 5 | `@SpringBootTest` + perfil `fake` + Testcontainers | Los cambios llegan a la base sin `save`; `NO_FACTIBLE` deja la fila igual; el rollback al modificar y al crear; no choca consigo misma ni gasta su cupo, con las consultas reales |
+| `ReservaControllerTest` | 27 | `@WebMvcTest` + `jwt()` | 201 y 200 con todos los campos de A.5; el socio es el del token; otro rol 403; sin token 401; 400 con ProblemDetail; 400 antes que 403; 422, 409, 404 y 503 con el formato de A.4 |
+| `ReservaEstadosTest` | 5 más | Unitario | `verificarModificable` en los cinco estados |
+| `ArranqueTest` | 3 más | Aplicación completa | Parámetros desde el yml; el servicio arranca sin `fake`; Swagger muestra los dos endpoints |
+| `PerfilFakeTest` | 1 más | Aplicación completa con perfil `fake` | Crear de punta a punta contra los fakes y PostgreSQL, y que el aviso quedó en la base |
+
+Ningún test hace llamadas HTTP de verdad ni depende del clima o de la hora: con el perfil `fake` las clases que salen a la red no se crean, y los demás usan mocks y `Clock` fijo.
+
+**Comprobé que los tests detectan errores** (y después dejé el código como estaba):
+
+| Lo que rompí a propósito | Resultado |
+|---|---|
+| `@Transactional(noRollbackFor = IllegalStateException.class)` en `crear` y `modificar` | Fallan los 2 tests de rollback |
+| Sacar `@Transactional` de `crear` y `modificar` | Fallan los 5 de `ReservaServiceTransaccionTest` |
+| Sacar `@PreAuthorize` del controller | Fallan los 6 casos de "otro rol" |
+| Sacar `@Valid` del controller | Fallan 4: los que esperan el 400 de validación |
+
+**Lo que NO se probó:**
+
+- **La integración real con ms-socios, ms-equipamiento, `NocheConsultas` y el evaluador.** Es del Hito 1. Se probó contra mocks y fakes, con los contratos de `docs/contratos/`. El 404 real de ms-socios, por ejemplo, solo está simulado.
+- **El recorrido por el Gateway con tokens reales de Keycloak,** y los cinco resultados de la colección E2E (plan 8.2, etapa 5).
+- **Que sin el perfil `fake` un pedido dé 500 y no guarde nada.** Se deduce de cómo funciona `@Lazy` y del orden del código; `ArranqueTest` solo prueba que el servicio arranca.
+- **Dos pedidos simultáneos** sobre la misma reserva o el mismo equipo (sección 17).
+- **El 401 con ProblemDetail:** hoy el test verifica solo el estado (sección 17).
+
+## 14. Configuración
+
+- **Dependencias:** ninguna nueva. El `pom.xml` no cambió y sigue en club-commons 1.1.0.
+- **Parámetros que lee esta tarea** (`reservas.yml`, Anexo A.7), con `ReservasProperties`: `reservas.anticipacion.min-horas` y `.max-dias`; `reservas.turno.min-minutos`, `.max-horas` y `.multiplo-minutos`; `reservas.sitio-por-defecto`. El archivo no cambió.
+- **Zona horaria de R2:** constante `America/Argentina/Cordoba` en `SemanaCupo` (plan 2.1). A.7 no define una clave.
+- **Variables y puertos:** sin cambios.
+- **Tests:** Docker Desktop corriendo (Testcontainers con `postgres:17`).
+
+## 15. Integración con el resto
+
+**Contratos que usa,** sin cambiarlos: `EvaluadorFactibilidad`, `SociosClient`, `EquipamientoClient`, `NocheConsultas`, `AvisoService` y los métodos de `Reserva` (A.6).
+
+**Contratos que ofrece:** `POST /api/reservas` y `PUT /api/reservas/{id}` (A.5), con el pedido y el `ReservaDTO` tal como están ahí.
+
+**Lo que agrega, como propuesta** (decisión 0013; "Adiciones (decisión 0013)" en `docs/contratos/interfaces-observaciones.md`): `Reserva.verificarModificable()` y la flecha de `ReservaService` a `CatalogoService`.
+
+**Avisos:**
+
+- **Para A:** el `SociosClient` real deja pasar el 404 como `RecursoNoEncontradoException` con `SOCIO_NO_ENCONTRADO`, porque lo traduce `ReservaService` (punto 5). Al integrar `SociosClient` y `NocheConsultas`, le pide a D cambiar las líneas de `ArranqueTest.sinPerfilFakeNoHayNingunFake` que exigen que no existan.
+- **Para C:** acepta o no la flecha del punto 2. Cambiar las firmas de `buscarObjeto` y `buscarSitio` pasa a afectar a D. Además, el circuito abierto (sección 17).
+- **Para B:** nada cambia. `SociosClient` sigue con el 404 sin traducir.
+
+**Para D, en el Hito 1:** quitar los `@Lazy` y su `TODO`.
+
+**Qué NO le corresponde a esta tarea:** consultar y cancelar (tarea 4), la reevaluación (tarea 5), las implementaciones reales de A, B y C, y `SeguridadConfig` (otro MR).
+
+## 16. Relación con el enunciado
+
+- **Colaboración real entre servicios:** el proceso A cruza ms-observaciones, ms-socios y ms-equipamiento, y le pide cada dato a su dueño.
+- **Qué pasa si algo falla:** ms-socios o ms-equipamiento caídos dan 503 sin guardar nada; las APIs externas caídas dejan la reserva CONDICIONAL (dominio §8).
+- **Autorización por roles y por propiedad:** `@PreAuthorize` y el `sub` del token, con 403 para una reserva ajena.
+- **APIs REST con validación y errores coherentes:** 400, 401, 403, 404, 409, 422 y 503, con el ProblemDetail de commons salvo el 401 (sección 17).
+- **Documentación OpenAPI:** Swagger muestra los dos endpoints, y lo verifica `ArranqueTest`.
+- **Patrones:** usa el State de la tarea 2 y el evaluador con Strategy de C, sin decidir estados ni reglas por su cuenta.
+
+## 17. Limitaciones y pendientes
+
+- **`@Lazy` temporal.** `ReservaService` recibe `SociosClient` y `NocheConsultas` con `@Lazy`, porque hoy solo tienen fake, y el compose y `ArranqueTest` corren sin ese perfil. Hasta el Hito 1, sin el perfil `fake`, un pedido que llegue a esas llamadas da 500. **Se quita en el Hito 1:** el código tiene un `TODO`, y al quitarlo vuelve el fallo al arrancar si falta un bean (decisión 0013, punto 1).
+- **La decisión 0013 es una propuesta.** Se ratifica en equipo: C tiene que aceptar el punto 2, y A los puntos 1 y 5. Si C no acepta la flecha al catálogo, hay que cambiar `ReservaService`.
+- **El 401 sale sin ProblemDetail.** `SeguridadConfig` sigue con el conversor temporal: falta aplicar el fragmento de commons 1.1.0 (decisión 0011). Va en otro MR, que además suma `$.codigo` a los tests de 401.
+- **Carrera en R17 y R2.** Dos pedidos simultáneos pueden pasar los dos controles, porque no hay bloqueo ni restricción en la base, y las llamadas remotas agrandan esa ventana. `Reserva` tampoco tiene `@Version`: si la reevaluación y el socio la cambian a la vez, gana el último. El plan no lo pide; resolverlo necesita una decisión del equipo.
+- **Conexión retenida.** C.1 pide todo en una transacción, así que se retiene una conexión a la base durante las llamadas remotas, y cada cliente puede tardar hasta unos 33,5 s en el peor caso (decisión 0006). Con varios pedidos así, se puede agotar el pool de conexiones.
+- **Circuito abierto en el evaluador (para C).** `EvaluadorFactibilidadImpl` captura `RestClientException` y `ErrorRespuestaExterna`, y `CallNotPermittedException` no es ninguna de las dos. Con Horizons u Open-Meteo caídos un rato, la reserva daría 500 en lugar de CONDICIONAL (dominio §8). Lo vi leyendo el código, sin ejecutarlo.
+- **`Location` apunta a una ruta que todavía no existe.** `GET /api/reservas/{id}` es de la tarea 4.
+- **Colección E2E del proceso A.** Es mía y queda para el Hito 1 (plan 3 y 8.2, etapa 5).
+- **Textos de hasta 255 caracteres.** El `motivo` del evaluador se guarda en `evaluacion_motivo`. Un motivo más largo fallaría al guardar: hoy no pasa, porque un rechazo no se guarda.

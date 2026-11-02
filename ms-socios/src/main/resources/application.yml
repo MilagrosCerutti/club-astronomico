@@ -22,8 +22,8 @@ spring:
     open-in-view: false
   sql:
     init:
-      # Ejecutar data.sql también contra PostgreSQL (no es una base embebida).
-      # Todavía no hay data.sql: Spring lo busca como opcional (los socios de 2.8 llegan en la etapa 4)
+      # Ejecutar data.sql (los socios de prueba de 2.8) también contra PostgreSQL (no es una base embebida).
+      # En los tests no corre: lo desactiva src/test/resources/application.properties
       mode: always
 
   # Plan 2.2: iss con la URL pública; las claves, por la red interna. Con jwk-set-uri
@@ -40,3 +40,10 @@ management:
     web:
       exposure:
         include: health
+
+# Anexo A.7: cupo semanal de R2 por categoría (CupoProperties). ms-socios lo informa; las reservas las cuenta ms-observaciones
+socios:
+  cupo:
+    inicial: 1
+    pleno: 2
+    investigador: 4

@@ -4,7 +4,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import ar.edu.utn.frc.club.commons.error.ProhibidoException;
@@ -36,9 +35,7 @@ public class CierreSesionService {
     private final Clock reloj;
 
     public CierreSesionService(ReservaConsultas consultas, ReservaComandos comandos, EquipamientoClient equipamiento,
-                               // TODO A: quitar @Lazy al integrar SociosClient real (decisión 0015, punto 4). Hoy solo
-                               // tiene fake, y sin ese perfil una dependencia normal no dejaría arrancar el servicio.
-                               @Lazy SociosClient socios, CierreProperties parametros, Clock reloj) {
+                               SociosClient socios, CierreProperties parametros, Clock reloj) {
         this.consultas = consultas;
         this.comandos = comandos;
         this.equipamiento = equipamiento;

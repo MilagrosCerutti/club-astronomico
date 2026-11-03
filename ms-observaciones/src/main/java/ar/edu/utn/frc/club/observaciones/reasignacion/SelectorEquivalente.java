@@ -2,7 +2,6 @@ package ar.edu.utn.frc.club.observaciones.reasignacion;
 
 import java.util.Optional;
 
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
@@ -31,10 +30,7 @@ class SelectorEquivalente {
     private final ReservaConsultas reservas;
     private final CatalogoService catalogo;
 
-    SelectorEquivalente(EquipamientoClient equipamiento,
-                        // TODO A: quitar @Lazy al integrar SociosClient real (decisión 0018, punto 3). Hoy solo
-                        // tiene fake, y sin ese perfil una dependencia normal no dejaría arrancar el servicio.
-                        @Lazy SociosClient socios, NocheConsultas noches,
+    SelectorEquivalente(EquipamientoClient equipamiento, SociosClient socios, NocheConsultas noches,
                         ReservaConsultas reservas, CatalogoService catalogo) {
         this.equipamiento = equipamiento;
         this.socios = socios;

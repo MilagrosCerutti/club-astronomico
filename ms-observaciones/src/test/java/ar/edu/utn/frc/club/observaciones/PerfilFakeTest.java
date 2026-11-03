@@ -166,7 +166,7 @@ class PerfilFakeTest {
      * Proceso A de punta a punta contra los fakes, el catálogo cargado y PostgreSQL. Sin red ni clima real: con este
      * perfil, EquipamientoClient y EvaluadorFactibilidad son los falsos (los tests de arriba) y las clases que hacen
      * HTTP ni se crean. Lee de la base después de la transacción: el aviso se registra después de guardar y tiene que
-     * llegar igual (decisión 0013, punto 9). También prueba que los proxies de @Lazy encuentran a los fakes.
+     * llegar igual (decisión 0013, punto 9).
      */
     @Test
     void conLosFakesUnSocioCreaUnaReservaYElAvisoQuedaGuardado() {

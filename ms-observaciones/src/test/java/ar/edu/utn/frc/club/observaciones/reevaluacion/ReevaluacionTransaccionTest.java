@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -420,6 +421,8 @@ class ReevaluacionTransaccionTest {
     @Test
     void unReacomodoSinReasignarSeCancelaAlLlegarElInicioDelTurno() {
         Reserva reserva = enReacomodoDesde(EstadoReserva.CONFIRMADA, Duration.ofHours(1));
+        // Sin equivalente: la real de B reasignaría al Dobson A, que el fake de equipamiento informa OPERATIVO
+        doNothing().when(reasignacion).reintentar(any());
 
         servicio.ejecutar();
 

@@ -35,7 +35,7 @@ import ar.edu.utn.frc.club.observaciones.noche.FakeNocheConsultas;
 import ar.edu.utn.frc.club.observaciones.noche.FakeNochePublicaService;
 import ar.edu.utn.frc.club.observaciones.noche.NocheConsultas;
 import ar.edu.utn.frc.club.observaciones.noche.NochePublicaService;
-import ar.edu.utn.frc.club.observaciones.reasignacion.FakeReasignacionService;
+import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionServiceImpl;
 import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionService;
 import ar.edu.utn.frc.club.observaciones.reserva.EstadoReserva;
 import ar.edu.utn.frc.club.observaciones.reserva.Reserva;
@@ -120,7 +120,7 @@ class PerfilFakeTest {
     @Test
     void laReasignacionEsLaFalsa() {
         assertThat(contexto.getBeansOfType(ReasignacionService.class).values())
-                .singleElement().isInstanceOf(FakeReasignacionService.class);
+                .singleElement().isInstanceOf(ReasignacionServiceImpl.class);
     }
 
     /** Decisión 0015, punto 3: sin fake; con el perfil fake, la reevaluación recibe el real. */

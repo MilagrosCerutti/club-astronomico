@@ -37,8 +37,9 @@ public class ReevaluacionService {
 
     public ReevaluacionService(ReservaConsultas consultas, EquipamientoClient equipamiento,
                                ReevaluadorReserva reevaluador, Clock reloj, CierreService cierre,
-                               // TODO: quitar cada @Lazy cuando B y A integren las reales (decisión 0017, punto 11)
-                               @Lazy ReasignacionService reasignacion, @Lazy NochePublicaService noches) {
+                               ReasignacionService reasignacion,
+                               // TODO: quitar @Lazy cuando A integre la real (decisión 0017, punto 11)
+                               @Lazy NochePublicaService noches) {
         this.consultas = consultas;
         this.equipamiento = equipamiento;
         this.reevaluador = reevaluador;

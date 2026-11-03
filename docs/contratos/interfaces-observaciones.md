@@ -328,7 +328,7 @@ Las usa la reevaluación horaria (D). A y B no tienen que cambiar nada.
 - **`EvaluadorFactibilidad` (C):** `evaluarCielo` solo si la reserva es CONDICIONAL con `CIELO_SIN_VERIFICAR`, y `evaluarClima` en las CONFIRMADA y CONDICIONAL cuyo equipo está operativo. No usa `evaluar` (punto 5).
 - **`Reserva` (D):** `registrarEvaluacion` y `confirmar` reciben las advertencias ya combinadas. Si Open-Meteo no responde, la última evaluación se conserva. No hay métodos nuevos (puntos 6 y 7).
 - **`CierreService` (B):** `cerrarAutomaticamente(ahora)` sin ninguna transacción abierta, como pide la decisión 0015, punto 11.
-- **`ReasignacionService` y `NochePublicaService`:** ya no llevan `@Lazy`. B integró la real de `ReasignacionService`, con y sin el perfil `fake` (decisión 0018, punto 2), y A la de `NochePublicaService`, con `@Profile("!fake")` (decisión 0018 de A, punto 6).
+- **`ReasignacionService` y `NochePublicaService`:** ya no llevan `@Lazy`. B integró la real de `ReasignacionService`, con y sin el perfil `fake` (decisión 0018, punto 2), y A la de `NochePublicaService`, con `@Profile("!fake")` (decisión 0019, punto 6).
 
 ### Pendiente con A
 
@@ -354,9 +354,9 @@ No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/dec
 
 ---
 
-## Adiciones (decisión 0018)
+## Adiciones (decisión 0019)
 
-No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0018-noche-consultas-y-quitar-equipo-acotado.md` (estado: propuesta).
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0019-noche-consultas-y-quitar-equipo-acotado.md` (estado: propuesta).
 
 ### NocheConsultas (punto 1)
 

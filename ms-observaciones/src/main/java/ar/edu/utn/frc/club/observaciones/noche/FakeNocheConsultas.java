@@ -7,7 +7,7 @@ import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 
 /**
  * FALSA (plan 2.5): como si no hubiera ninguna noche pública. Se mantiene junto a la real
- * (NocheConsultasImpl, @Profile("!fake")), porque B programa contra ella (decisión 0018, punto 2).
+ * (NocheConsultasImpl, @Profile("!fake")), porque B programa contra ella (decisión 0019, punto 2).
  */
 @Component
 @Profile("fake")

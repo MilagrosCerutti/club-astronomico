@@ -1,5 +1,5 @@
 # 06 · NocheConsultas real y NochePublicaService acotado
-Autora: Trinidad Sivoff (A) · MR: !32 · Estado: implementado y probado (829 tests de ms-observaciones en verde) · Decisiones que usa: 0005, 0006, 0013, 0017 y 0018 · Menciona: 0008 y 0015
+Autora: Trinidad Sivoff (A) · MR: !32 · Estado: implementado y probado (829 tests de ms-observaciones en verde) · Decisiones que usa: 0005, 0006, 0013, 0017 y 0019 · Menciona: 0008 y 0015
 
 ## 1. Objetivo funcional
 
@@ -37,16 +37,16 @@ La tarea de noches completa (crear noches, inscripciones, lista de espera, R18 a
 
 ## 4. Decisiones de diseño
 
-Lo que el plan no define está en la decisión 0018.
+Lo que el plan no define está en la decisión 0019.
 
 ### 4.1 Entidad
 
 | Tema | Alternativas | Elegida y por qué |
 |---|---|---|
-| Alcance de `NochePublica` | La entidad completa del dominio §4 | **Mínima**: `inicio`, `fin`, `estado` y los equipos. Es lo único que necesitan las consultas. La tarea de noches agrega las columnas que faltan con `ddl-auto: update`. Hoy la tabla está vacía, porque no hay forma de crear noches; si para entonces tuviera filas, agregar una columna `nullable = false` puede fallar (0018, punto 7) |
+| Alcance de `NochePublica` | La entidad completa del dominio §4 | **Mínima**: `inicio`, `fin`, `estado` y los equipos. Es lo único que necesitan las consultas. La tarea de noches agrega las columnas que faltan con `ddl-auto: update`. Hoy la tabla está vacía, porque no hay forma de crear noches; si para entonces tuviera filas, agregar una columna `nullable = false` puede fallar (0019, punto 7) |
 | Franja | Un `@Embeddable` con la franja | `inicio` y `fin` como columnas y `getFranja()` que arma la `FranjaHoraria`, igual que `Reserva`: la de commons no es JPA (plan 2.1). El constructor recibe una `FranjaHoraria` ya armada, así un `inicio >= fin` falla antes de crear la noche |
 | Equipos de la noche | Una entidad `EquipoAsignado` con id y repositorio | **`@ElementCollection` de un `record` `@Embeddable`** en la tabla `noche_equipo` (ver abajo) |
-| Equipo repetido | Restricción única `(noche_id, equipo_id)` | **El constructor lo rechaza** con `IllegalArgumentException`. Es la única forma de asignar equipos, así que cubre todos los caminos; el error sale donde se crea la noche y se prueba sin base. La restricción daría el error recién al guardar (0018, alternativas) |
+| Equipo repetido | Restricción única `(noche_id, equipo_id)` | **El constructor lo rechaza** con `IllegalArgumentException`. Es la única forma de asignar equipos, así que cubre todos los caminos; el error sale donde se crea la noche y se prueba sin base. La restricción daría el error recién al guardar (0019, alternativas) |
 | Al menos un equipo | Validarlo en el constructor | **No se valida.** El dominio no lo dice en forma explícita, y A.4 no lo nombra entre los casos de `R18_NOCHE_INVALIDA`. Queda como pregunta abierta (sección 17) |
 | Noches en CHARLA o FINALIZADA para los tests | Inventar ya los métodos de transición | Un constructor de paquete que recibe el estado. Las transiciones tienen reglas (por ejemplo, pasar a CHARLA antes del inicio) que son de la tarea de noches |
 | Carga de los equipos | `EAGER`, como las advertencias de `Reserva` | `LAZY` (el valor por defecto): las consultas filtran por equipo en la base y no necesitan cargarlos. Con `EAGER` habría una consulta extra por noche |
@@ -57,7 +57,7 @@ Lo que el plan no define está en la decisión 0018.
 
 | Tema | Alternativas | Elegida y por qué |
 |---|---|---|
-| Estados que cuentan | Los mismos para equipo e instructor | Equipo: PROGRAMADA (R17, R19). Instructor: PROGRAMADA y CHARLA (R18). FINALIZADA, ninguno (0018, punto 1). Están en dos constantes con su regla: `COMPROMETEN_EQUIPO` y `COMPROMETEN_INSTRUCTOR` |
+| Estados que cuentan | Los mismos para equipo e instructor | Equipo: PROGRAMADA (R17, R19). Instructor: PROGRAMADA y CHARLA (R18). FINALIZADA, ninguno (0019, punto 1). Están en dos constantes con su regla: `COMPROMETEN_EQUIPO` y `COMPROMETEN_INSTRUCTOR` |
 | Superposición | En JPQL, como `ReservaRepository.existeSuperpuesta` | **`FranjaHoraria.seSuperpone` de commons.** El repositorio trae las noches del equipo o del instructor en esos estados, y `NocheConsultasImpl` pregunta si alguna se superpone. La regla de qué es superponerse queda en un solo lugar. Trae algunas filas de más, pero son pocas noches por equipo |
 | Filas repetidas por el `join` | Sin `distinct` | `select distinct n … join n.equipos e`: si una noche tuviera dos filas que coinciden (por ejemplo, el mismo instructor en dos equipos, que la entidad no impide), aparece una sola vez |
 
@@ -65,16 +65,16 @@ Lo que el plan no define está en la decisión 0018.
 
 | Tema | Alternativas | Elegida y por qué |
 |---|---|---|
-| `quitarEquipo` sin R20 | No hacer nada | Acordado con B: no hace nada si el equipo no está en ninguna noche PROGRAMADA sin terminar, y si está, lanza `UnsupportedOperationException`. Ignorarlo dejaría una noche con un equipo roto sin rastro (0018, punto 3) |
-| Qué es "futura" | `inicio > ahora`, como las reservas (0008, punto 3) | **`fin > ahora`**: la reevaluación es horaria, así que una noche ya empezada puede seguir PROGRAMADA y usar el equipo. Ante la duda, lanza (0018, punto 4) |
-| R19 y el proceso D, paso 6 | No hacer nada y escribir en el log, como los fakes | Lanzan `UnsupportedOperationException` con la regla que falta en el mensaje. No esconden que falta la regla, y la reevaluación los atrapa igual (0018, punto 5) |
+| `quitarEquipo` sin R20 | No hacer nada | Acordado con B: no hace nada si el equipo no está en ninguna noche PROGRAMADA sin terminar, y si está, lanza `UnsupportedOperationException`. Ignorarlo dejaría una noche con un equipo roto sin rastro (0019, punto 3) |
+| Qué es "futura" | `inicio > ahora`, como las reservas (0008, punto 3) | **`fin > ahora`**: la reevaluación es horaria, así que una noche ya empezada puede seguir PROGRAMADA y usar el equipo. Ante la duda, lanza (0019, punto 4) |
+| R19 y el proceso D, paso 6 | No hacer nada y escribir en el log, como los fakes | Lanzan `UnsupportedOperationException` con la regla que falta en el mensaje. No esconden que falta la regla, y la reevaluación los atrapa igual (0019, punto 5) |
 | Excepción | Una de commons | `UnsupportedOperationException` del JDK: es la que Java usa para "esta operación no está implementada" |
 
 ### 4.4 Perfiles y `@Lazy`
 
 | Tema | Alternativas | Elegida y por qué |
 |---|---|---|
-| `@Profile` y fakes | Sin `@Profile` y sin fake, como `ReservaConsultas` (0008) | **`@Profile("!fake")`, y los fakes se quedan**, como `EquipamientoClient` (0006, punto 7). B programa contra ellos, y `PerfilFakeTest` (de D) no cambia (0018, punto 2) |
+| `@Profile` y fakes | Sin `@Profile` y sin fake, como `ReservaConsultas` (0008) | **`@Profile("!fake")`, y los fakes se quedan**, como `EquipamientoClient` (0006, punto 7). B programa contra ellos, y `PerfilFakeTest` (de D) no cambia (0019, punto 2) |
 | `@Lazy` en las consumidoras | Dejarlos | Se quitan los dos de esta tarea (0013, punto 1, y 0017, punto 11). `@Lazy` esconde que falta un bean hasta la primera llamada; sin él, si falta, el servicio no arranca y el error se ve enseguida (sección 13, mutación M5) |
 
 ### 4.5 Pruebas
@@ -97,7 +97,7 @@ Lo que el plan no define está en la decisión 0018.
 | `…/noche/NochePublicaRepository.java` | Nuevo | `buscarConEquipo`, `buscarConInstructor` y `existeSinTerminarConEquipo` |
 | `…/noche/NocheConsultasImpl.java` | Nuevo | `NocheConsultas` real |
 | `…/noche/NochePublicaServiceImpl.java` | Nuevo | `NochePublicaService` acotado |
-| `…/noche/FakeNocheConsultas.java`, `…/noche/FakeNochePublicaService.java` | Modificados | Solo el Javadoc: ya no dice que se borran (0018, punto 2) |
+| `…/noche/FakeNocheConsultas.java`, `…/noche/FakeNochePublicaService.java` | Modificados | Solo el Javadoc: ya no dice que se borran (0019, punto 2) |
 | `…/reserva/ReservaService.java` (D) | Modificado | Sin `@Lazy` en `NocheConsultas`; el TODO nombra solo a `SociosClient` |
 | `…/reevaluacion/ReevaluacionService.java` (D) | Modificado | Sin `@Lazy` en `NochePublicaService`; el TODO nombra solo a B |
 | `src/test/.../ArranqueTest.java` (D) | Modificado | Dos líneas: un `NocheConsultasImpl` y un `NochePublicaServiceImpl` sin el perfil `fake`; dos comentarios |
@@ -105,8 +105,8 @@ Lo que el plan no define está en la decisión 0018.
 | `src/test/.../noche/NocheConsultasImplTest.java` | Nuevo | Estados y bordes de la superposición |
 | `src/test/.../noche/NochePublicaServiceImplTest.java` | Nuevo | Los dos caminos de `quitarEquipo` y el borde de "futura" |
 | `src/test/.../noche/NochesEnLaReevaluacionTest.java` | Nuevo | La reevaluación sigue aunque las noches lancen |
-| `docs/decisiones/0018-noche-consultas-y-quitar-equipo-acotado.md` | Nuevo | La decisión de esta tarea |
-| `docs/contratos/interfaces-observaciones.md` | Modificado | "Adiciones (decisión 0018)" y una nota en las de la 0017 |
+| `docs/decisiones/0019-noche-consultas-y-quitar-equipo-acotado.md` | Nuevo | La decisión de esta tarea |
+| `docs/contratos/interfaces-observaciones.md` | Modificado | "Adiciones (decisión 0019)" y una nota en las de la 0017 |
 | `docs/integrantes/a/06-noche-consultas.md` | Nuevo | Este documento |
 
 Los tres archivos de D (`ReservaService`, `ReevaluacionService` y `ArranqueTest`) se tocan por la excepción acordada en las decisiones 0013 (punto 1) y 0017 (punto 11), acotada a los `@Lazy`, sus TODO y las líneas de `ArranqueTest`. D es revisora obligatoria del MR. `interfaces-observaciones.md` también es de D.
@@ -253,7 +253,7 @@ Sin parámetros, dependencias ni variables nuevas. `noches.yml` sigue vacío: lo
 
 ## 15. Integración con el resto
 
-- **Ofrece:** `NocheConsultas` y `NochePublicaService` (A.6), con el comportamiento de "Adiciones (decisión 0018)" en `docs/contratos/interfaces-observaciones.md`.
+- **Ofrece:** `NocheConsultas` y `NochePublicaService` (A.6), con el comportamiento de "Adiciones (decisión 0019)" en `docs/contratos/interfaces-observaciones.md`.
 - **Usa:** `FranjaHoraria` (commons) y el bean `Clock`.
 - **Perfil `fake`:** sigue igual. D y B reciben `FakeNocheConsultas` (siempre `false`) y `FakeNochePublicaService` (solo log).
 - **No le corresponde:** cómo trata B la excepción de `quitarEquipo` en la reasignación, ni el texto de los WARN de la reevaluación (D).

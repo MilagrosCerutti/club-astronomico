@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * FALSA (plan 2.5): no cambia ninguna noche, solo deja constancia en el log. Se mantiene junto a la real
- * (NochePublicaServiceImpl, @Profile("!fake")), porque B programa contra ella (decisión 0018, punto 2).
+ * (NochePublicaServiceImpl, @Profile("!fake")), porque B programa contra ella (decisión 0019, punto 2).
  */
 @Component
 @Profile("fake")

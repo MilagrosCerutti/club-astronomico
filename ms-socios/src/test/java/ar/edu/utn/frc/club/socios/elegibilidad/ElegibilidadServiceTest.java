@@ -33,6 +33,7 @@ import ar.edu.utn.frc.club.socios.socio.Socio;
 import ar.edu.utn.frc.club.socios.socio.SocioRepository;
 import ar.edu.utn.frc.club.socios.suspension.Suspension;
 import ar.edu.utn.frc.club.socios.suspension.SuspensionRepository;
+import ar.edu.utn.frc.club.socios.suspension.VigenciaSuspensiones;
 
 /**
  * Valores de la elegibilidad con un Clock fijo. Cada test de ejemplo nombra el del contrato de socios
@@ -67,8 +68,8 @@ class ElegibilidadServiceTest {
 
     @BeforeEach
     void crearServicio() {
-        servicio = new ElegibilidadService(socios, habilitaciones, suspensiones, new CupoProperties(1, 2, 4),
-                Clock.fixed(AHORA, ZoneOffset.UTC));
+        servicio = new ElegibilidadService(socios, habilitaciones, new VigenciaSuspensiones(suspensiones),
+                new CupoProperties(1, 2, 4), Clock.fixed(AHORA, ZoneOffset.UTC));
     }
 
     private Socio existe(String sub, CategoriaSocio categoria, EstadoSocio estado, boolean cuotaAlDia) {

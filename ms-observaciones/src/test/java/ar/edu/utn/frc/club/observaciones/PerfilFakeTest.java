@@ -35,8 +35,8 @@ import ar.edu.utn.frc.club.observaciones.noche.FakeNocheConsultas;
 import ar.edu.utn.frc.club.observaciones.noche.FakeNochePublicaService;
 import ar.edu.utn.frc.club.observaciones.noche.NocheConsultas;
 import ar.edu.utn.frc.club.observaciones.noche.NochePublicaService;
-import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionServiceImpl;
 import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionService;
+import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionServiceImpl;
 import ar.edu.utn.frc.club.observaciones.reserva.EstadoReserva;
 import ar.edu.utn.frc.club.observaciones.reserva.Reserva;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandos;
@@ -49,9 +49,10 @@ import ar.edu.utn.frc.club.observaciones.reserva.dto.ReservaDTO;
 import ar.edu.utn.frc.club.observaciones.reserva.dto.ReservaPedido;
 
 /**
- * Plan 2.5: con el perfil fake, cada interfaz de la Fase 1 tiene exactamente un bean, y es el falso, salvo
- * las que no tienen fake porque solo dependen de la base o del Clock (AvisoService, ReservaConsultas,
- * ReservaComandos y CierreService: decisiones 0005, 0008 y 0015). ArranqueTest prueba lo contrario: sin el perfil, ningún fake.
+ * Plan 2.5: con el perfil fake, cada interfaz de la Fase 1 tiene exactamente un bean, y es el falso, salvo las que
+ * no tienen fake: AvisoService, ReservaConsultas y ReservaComandos, que solo dependen de la base o del Clock
+ * (decisiones 0005 y 0008), y CierreService y ReasignacionService, que existen con y sin el perfil (decisiones 0015 y
+ * 0018). ArranqueTest prueba lo contrario: sin el perfil, ningún fake.
  */
 @SpringBootTest(properties = "reevaluacion.cron=-")
 @ActiveProfiles("fake")
@@ -117,8 +118,9 @@ class PerfilFakeTest {
                 .singleElement().isInstanceOf(FakeEquipamientoClient.class);
     }
 
+    /** Decisión 0018, punto 2: sin fake; con el perfil fake, la reevaluación recibe la real. */
     @Test
-    void laReasignacionEsLaFalsa() {
+    void laReasignacionEsLaRealTambienConElPerfilFake() {
         assertThat(contexto.getBeansOfType(ReasignacionService.class).values())
                 .singleElement().isInstanceOf(ReasignacionServiceImpl.class);
     }

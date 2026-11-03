@@ -328,7 +328,7 @@ Las usa la reevaluación horaria (D). A y B no tienen que cambiar nada.
 - **`EvaluadorFactibilidad` (C):** `evaluarCielo` solo si la reserva es CONDICIONAL con `CIELO_SIN_VERIFICAR`, y `evaluarClima` en las CONFIRMADA y CONDICIONAL cuyo equipo está operativo. No usa `evaluar` (punto 5).
 - **`Reserva` (D):** `registrarEvaluacion` y `confirmar` reciben las advertencias ya combinadas. Si Open-Meteo no responde, la última evaluación se conserva. No hay métodos nuevos (puntos 6 y 7).
 - **`CierreService` (B):** `cerrarAutomaticamente(ahora)` sin ninguna transacción abierta, como pide la decisión 0015, punto 11.
-- **`ReasignacionService` y `NochePublicaService`:** los recibe con `@Lazy` porque hoy solo tienen fake. Sin el perfil `fake`, esos pasos se registran en el log y la pasada sigue. Cada dueña lo quita en el MR en que integra la real, con D como revisora (punto 11).
+- **`NochePublicaService`:** lo recibe con `@Lazy` porque hoy solo tiene fake. Sin el perfil `fake`, esos pasos se registran en el log y la pasada sigue. A lo quita en el MR en que integra la real, con D como revisora (punto 11). `ReasignacionService` ya no lo lleva: B integró la real, con y sin el perfil `fake` (decisión 0018, punto 2).
 
 ### Pendiente con A
 

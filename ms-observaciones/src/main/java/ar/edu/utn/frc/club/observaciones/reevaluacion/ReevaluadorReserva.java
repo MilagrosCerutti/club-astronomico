@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -56,9 +55,7 @@ public class ReevaluadorReserva {
 
     public ReevaluadorReserva(ReservaConsultas consultas, EvaluadorFactibilidad evaluador, AvisoService avisos,
                               ReevaluacionProperties parametros, FactibilidadProperties factibilidad,
-                              // TODO: quitar @Lazy cuando B integre la real (decisión 0017, punto 11). Hoy solo tiene
-                              // fake, y sin ese perfil una dependencia normal no dejaría arrancar el servicio.
-                              @Lazy ReasignacionService reasignacion) {
+                              ReasignacionService reasignacion) {
         this.consultas = consultas;
         this.evaluador = evaluador;
         this.avisos = avisos;

@@ -342,7 +342,7 @@ R20 como red de seguridad necesita un método nuevo en `NochePublicaService`, qu
 
 ## Adiciones (decisión 0018)
 
-No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0018-reasignacion.md` (estado: propuesta; D y A revisan).
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0018-reasignacion.md` (estado: aceptada, MR !28).
 
 ### ReasignacionService (puntos 2, 9 y 11)
 

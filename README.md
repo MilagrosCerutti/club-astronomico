@@ -2,7 +2,7 @@
 
 Backend de un club astronómico (Backend de Aplicaciones, UTN FRC). Coordina los turnos de observación y, antes de confirmar una reserva, verifica tres cosas: que el socio pueda reservar, que el equipo sirva y que el cielo lo permita. Para eso consulta datos propios y dos APIs externas: JPL Horizons (posición de los astros) y Open-Meteo (pronóstico). Una tarea horaria reevalúa las reservas, reasigna las de un equipo que sale de servicio y cierra las sesiones que nadie cerró.
 
-Las reglas del negocio están en [`docs/dominio-v4.md`](docs/dominio-v4.md) y las decisiones técnicas en [`docs/plan-v2.md`](docs/plan-v2.md).
+Las reglas del negocio están en [`docs/dominio-v4.md`](docs/dominio-v4.md) y las decisiones técnicas en [`docs/plan-v2.md`](docs/plan-v2.md). El índice de toda la documentación está al final, en [Documentación](#documentación).
 
 ## Estado al 03/11/2026
 
@@ -310,3 +310,123 @@ Push-Location ms-observaciones; .\mvnw.cmd test; Pop-Location   # PowerShell
 | `socio.suspendido` ya no está suspendido | Su suspensión dura 30 días desde la primera carga del volumen | `docker compose down -v` |
 | Dos `WARN` por hora en el log de ms-observaciones con `UnsupportedOperationException` | Las noches públicas (R19 y el cierre de noches) todavía no existen | Es esperado (decisión 0019) |
 | `git diff` o `git log` no vuelve a la terminal | Abrió el paginador | Apretar `q`. Para no usarlo: `git --no-pager diff` |
+
+## Documentación
+
+### Fuentes de verdad
+
+Si dos documentos dicen cosas distintas, manda el de más arriba, salvo una decisión posterior, que modifica a los dos primeros en lo que dice:
+
+1. [`docs/dominio-v4.md`](docs/dominio-v4.md) (también en [PDF](docs/dominio-v4.pdf)): reglas R1–R20, procesos A–D, fallas, permisos y estados de la reserva.
+2. [`docs/plan-v2.md`](docs/plan-v2.md): decisiones técnicas, reparto de tareas, nombres y contratos (Anexo A) y reglas de implementación (Anexo C).
+3. [`docs/decisiones/`](docs/decisiones/): lo que el equipo resolvió después del plan (tabla de abajo).
+
+Además:
+
+- [`CLAUDE.md`](CLAUDE.md): cómo trabajan los asistentes de IA. No agrega reglas propias.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): ramas, commits, Merge Requests, dueñas de archivos y secretos.
+- [Plantilla de Merge Request](.gitlab/merge_request_templates/Default.md).
+
+### Arquitectura
+
+- [C1 · contexto](docs/C1_contexto.png) y [C2 · contenedores](docs/C2_contenedores.png). Los mantiene C alineados con lo desplegado.
+- `docs/arquitectura.md` (C1 y C2 comentados, zona de confianza y estrategia de persistencia): **pendiente (C)**.
+
+### Decisiones
+
+Una decisión por archivo, con contexto, decisión, alternativas y consecuencias. El estado de cada una (propuesta o aceptada, y en qué MR) está en su encabezado.
+
+| N.º | Tema | Propone |
+|---|---|---|
+| [0001](docs/decisiones/0001-variables-de-entorno.md) | Variables de entorno | B |
+| [0002](docs/decisiones/0002-errores-de-commons.md) | Errores de club-commons y versión de Spring Boot | B |
+| [0003](docs/decisiones/0003-equipamiento.md) | ms-equipamiento: lo que el plan no define | B |
+| [0004](docs/decisiones/0004-commons-1.0.1-webmvctest.md) | club-commons 1.0.1: el manejador de errores en los `@WebMvcTest` | B |
+| [0005](docs/decisiones/0005-esqueleto-ms-observaciones.md) | Esqueleto de ms-observaciones | D |
+| [0006](docs/decisiones/0006-clientes-http-observaciones.md) | Clientes HTTP de ms-observaciones | B |
+| [0006](docs/decisiones/0006-contrato-catalogo.md) | Cuerpos y unidades del catálogo | C |
+| [0007](docs/decisiones/0007-realm-semilla-y-datos-keycloak.md) | Realm de Keycloak: semilla con ids fijos | A |
+| [0008](docs/decisiones/0008-reserva-state.md) | Reserva con State | D |
+| [0009](docs/decisiones/0009-proveedor-efemerides.md) | Firma del proveedor de efemérides | C |
+| [0010](docs/decisiones/0010-strategy-factibilidad.md) | Interfaz interna de Strategy para factibilidad | C |
+| [0011](docs/decisiones/0011-commons-seguridad.md) | club-commons 1.1.0: paquete `seguridad/` | A |
+| [0012](docs/decisiones/0012-aplicacion-de-r4.md) | Cómo se aplica R4 en ms-socios | A |
+| [0013](docs/decisiones/0013-proceso-a-reservas.md) | Proceso A: crear y modificar reservas | D |
+| [0014](docs/decisiones/0014-consulta-y-cancelacion-reservas.md) | Consulta y cancelación de reservas | D |
+| [0015](docs/decisiones/0015-cierre-sesion.md) | Cierre de sesión y cierre automático | B |
+| [0016](docs/decisiones/0016-ventana-y-limite-de-r4.md) | R4: límite superior de la ventana | A |
+| [0017](docs/decisiones/0017-reevaluacion-horaria.md) | Reevaluación horaria | D |
+| [0018](docs/decisiones/0018-reasignacion.md) | Reasignación de reservas (R16) | B |
+| [0019](docs/decisiones/0019-noche-consultas-y-quitar-equipo-acotado.md) | `NocheConsultas` real y `NochePublicaService` acotado | A |
+| [0020](docs/decisiones/0020-reserva-version.md) | Bloqueo optimista en la reserva | D |
+
+Hay dos archivos con el número 0006, uno de B y otro de C. La 0007 lo aclara y sigue con la numeración siguiente.
+
+### Contratos
+
+Copias del Anexo A del plan, con lo que agregaron las decisiones. Tienen que coincidir con él.
+
+| Contrato | Proveedora | Qué define |
+|---|---|---|
+| [`socios.md`](docs/contratos/socios.md) | A | Endpoints internos de ms-socios: elegibilidad e inasistencias |
+| [`equipamiento.md`](docs/contratos/equipamiento.md) | B | Endpoints internos de ms-equipamiento |
+| [`eventos.md`](docs/contratos/eventos.md) | B | Aviso de equipos no operativos a ms-observaciones |
+| [`interfaces-observaciones.md`](docs/contratos/interfaces-observaciones.md) | Cada interfaz, la suya (el archivo es de D) | Interfaces Java de ms-observaciones (A.6) y sus adiciones; también los cuerpos del catálogo (C) |
+
+### Recorridos de los procesos
+
+Recorridos de punta a punta en `docs/procesos/`. Cada uno lo escribe alguien que no programó ese proceso y lo revisa su autora principal (plan 7.4).
+
+| Proceso | Escribe | Revisa | Estado |
+|---|---|---|---|
+| A · Crear una reserva (`proceso-a.md`) | C | D | Pendiente |
+| B · Reevaluación horaria (`proceso-b.md`) | A | D | Pendiente |
+| C · Cierre y reasignación (`proceso-c.md`) | D | B | Pendiente |
+| D · Noches públicas (`proceso-d.md`) | B | A | Pendiente |
+
+### Pruebas de punta a punta
+
+Colecciones por proceso en `docs/pruebas/`, contra el stack levantado y por el Gateway (plan 8.1 y 8.2).
+
+| Colección | Hito | Líder | Estado |
+|---|---|---|---|
+| Proceso A | Hito 1 | D | Pendiente |
+| Proceso C | Hito 2 | B | Pendiente |
+| Proceso B | Hito 3a | D | Pendiente |
+| Proceso D | Hito 3b | A | Pendiente |
+
+### Documentación de cada integrante
+
+Un documento por tarea, con la plantilla de 17 secciones del plan (7.2). Cada una escribe en su carpeta, y el README solo enlaza.
+
+**A · Trinidad Sivoff** (identidad, socios y noches públicas)
+- [01 · Realm de Keycloak](docs/integrantes/a/01-keycloak-realm.md)
+- [02 · Seguridad de club-commons](docs/integrantes/a/02-commons-seguridad.md)
+- [03 · Esqueleto de ms-socios](docs/integrantes/a/03-ms-socios-esqueleto.md)
+- [04 · Elegibilidad de los socios](docs/integrantes/a/04-socios-elegibilidad.md)
+- [05 · Inasistencias y suspensión automática (R4)](docs/integrantes/a/05-socios-inasistencias.md)
+- [06 · `NocheConsultas` real y `NochePublicaService` acotado](docs/integrantes/a/06-noche-consultas.md)
+
+**B · Milagros Cerutti** (equipamiento, base común y proceso C)
+- [01 · Estructura inicial del repositorio](docs/integrantes/b/01-estructura-inicial.md)
+- [02 · Docker Compose, PostgreSQL y build-all](docs/integrantes/b/02-compose-postgres.md)
+- [03 · club-commons 1.0.0: errores y `FranjaHoraria`](docs/integrantes/b/03-commons-errores.md)
+- [04 · ms-equipamiento](docs/integrantes/b/04-equipamiento.md)
+- [05 · Clientes HTTP y `EquipamientoClient`](docs/integrantes/b/05-obs-clientes-http.md)
+- [06 · Cierre de sesión y cierre automático](docs/integrantes/b/06-cierre-sesion.md)
+- [07 · Reasignación de reservas (R16)](docs/integrantes/b/07-reasignacion.md)
+
+**C · María Trinidad Iglesias** (factibilidad astronómica, APIs externas y Gateway)
+- [01 · Gateway y rutas](docs/integrantes/c/01-gateway.md)
+- [02 · Catálogo y sitio de observación](docs/integrantes/c/02-catalogo.md)
+- [03 · Adaptador de JPL Horizons](docs/integrantes/c/03-horizons.md)
+- [04 · Demo local con WireMock](docs/integrantes/c/04-wiremock-demo.md)
+- [05 · Evaluación de factibilidad](docs/integrantes/c/05-factibilidad.md)
+
+**D · Valentina Bolaño** (reservas, ciclo de vida y reevaluación)
+- [01 · Esqueleto de ms-observaciones y avisos](docs/integrantes/d/01-esqueleto-ms-observaciones.md)
+- [02 · Reserva con patrón State](docs/integrantes/d/02-reserva-state.md)
+- [03 · Proceso A: crear y modificar reservas](docs/integrantes/d/03-proceso-a-crear-modificar.md)
+- [04 · R15: consultar y cancelar reservas](docs/integrantes/d/04-reserva-cancelacion-r15.md)
+- [05 · Reevaluación horaria (proceso B)](docs/integrantes/d/05-reevaluacion-horaria.md)
+- [06 · Bloqueo optimista en la reserva](docs/integrantes/d/06-reserva-version.md)

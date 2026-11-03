@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,11 +17,14 @@ import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.Equipo;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EstadoEquipo;
 import ar.edu.utn.frc.club.observaciones.noche.NochePublicaService;
 import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionService;
+import ar.edu.utn.frc.club.observaciones.reserva.EstadoReserva;
+import ar.edu.utn.frc.club.observaciones.reserva.Reserva;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
 
 /**
  * Orquesta una pasada del proceso B (decisión 0017, punto 2). Sin @Transactional: cada reserva tiene la suya, en
- * ReevaluadorReserva, y un error en una no corta las demás. Solo depende de flechas del grafo del plan 1.
+ * ReevaluadorReserva, o la de B si se reintenta su reasignación, y un error en una no corta las demás. Solo depende
+ * de flechas del grafo del plan 1.
  */
 @Service
 public class ReevaluacionService {
@@ -87,10 +91,24 @@ public class ReevaluacionService {
         Map<Long, Equipo> operativos = revisarEquipos(ahora);
         for (Long reservaId : consultas.futurasActivas(ahora)) {
             try {
-                reevaluador.reevaluar(reservaId, operativos, ahora);
+                reevaluarUna(reservaId, operativos, ahora);
             } catch (RuntimeException e) {
                 log.warn("La reserva {} queda como estaba en esta reevaluación", reservaId, e);
             }
+        }
+    }
+
+    /**
+     * Proceso B, paso 1: una reserva que sigue en REACOMODO_PENDIENTE se reintenta acá, fuera de toda transacción de D,
+     * porque B abre la suya y relee la reserva para ver si cambió (decisión 0018, punto 6). Los pasos 2 a 4 no se le
+     * aplican. Las demás siguen en ReevaluadorReserva, que la vuelve a leer en su transacción (decisión 0017, punto 1).
+     */
+    private void reevaluarUna(Long reservaId, Map<Long, Equipo> operativos, Instant ahora) {
+        Optional<Reserva> leida = consultas.buscarPorId(reservaId);
+        if (leida.isPresent() && leida.get().getEstado() == EstadoReserva.REACOMODO_PENDIENTE) {
+            reasignacion.reintentar(leida.get());
+        } else {
+            reevaluador.reevaluar(reservaId, operativos, ahora);
         }
     }
 

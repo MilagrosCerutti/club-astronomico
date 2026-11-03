@@ -38,7 +38,6 @@ import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
 import ar.edu.utn.frc.club.observaciones.factibilidad.FactibilidadProperties;
 import ar.edu.utn.frc.club.observaciones.factibilidad.ResultadoEvaluacion;
 import ar.edu.utn.frc.club.observaciones.factibilidad.Veredicto;
-import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionService;
 import ar.edu.utn.frc.club.observaciones.reserva.EstadoReserva;
 import ar.edu.utn.frc.club.observaciones.reserva.MotivoCancelacion;
 import ar.edu.utn.frc.club.observaciones.reserva.Reserva;
@@ -46,7 +45,7 @@ import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservasDePrueba;
 
 /**
- * Proceso B, pasos 1 a 4, para una reserva, con Clock fijo y sin clima real: el evaluador es un mock que devuelve lo
+ * Proceso B, pasos 2 a 5, para una reserva, con Clock fijo y sin clima real: el evaluador es un mock que devuelve lo
  * mismo que EvaluadorFactibilidadImpl en cada caso. Acá no se prueba la transacción real, que necesita PostgreSQL.
  */
 @ExtendWith(MockitoExtension.class)
@@ -66,8 +65,6 @@ class ReevaluadorReservaTest {
     private ReservaConsultas consultas;
     @Mock
     private EvaluadorFactibilidad evaluador;
-    @Mock
-    private ReasignacionService reasignacion;
 
     private ReevaluadorReserva reevaluador;
 
@@ -77,7 +74,7 @@ class ReevaluadorReservaTest {
                 new FactibilidadProperties.Luna(50, 0), new FactibilidadProperties.Clima(40, 85), 30,
                 new FactibilidadProperties.Cache(60), 16);
         reevaluador = new ReevaluadorReserva(consultas, evaluador, new AvisoServiceImpl(Clock.fixed(AHORA, ZoneOffset.UTC)),
-                new ReevaluacionProperties(24), factibilidad, reasignacion);
+                new ReevaluacionProperties(24), factibilidad);
     }
 
     /** Un turno de una hora, con esa anticipación respecto de AHORA. Una CONDICIONAL arranca con CIELO_SIN_VERIFICAR. */
@@ -144,14 +141,17 @@ class ReevaluadorReservaTest {
 
     // --- Proceso B, paso 1 -----------------------------------------------------------------------
 
-    /** Red de seguridad, y los pasos 2 a 4 no se aplican a una reserva que sigue en REACOMODO_PENDIENTE. */
+    /**
+     * Pasó a REACOMODO_PENDIENTE después de que ReevaluacionService la leyera: los pasos 2 a 4 no se le aplican, y el
+     * reintento queda para la pasada siguiente, fuera de esta transacción (ReevaluacionServiceTest).
+     */
     @Test
-    void unaReservaEnReacomodoSeReintentaYNoSeEvalua() {
+    void unaReservaQuePasoAReacomodoNoSeEvalua() {
         Reserva reserva = existe(EstadoReserva.REACOMODO_PENDIENTE, LEJOS);
 
         reevaluar();
 
-        verify(reasignacion).reintentar(reserva);
+        assertThat(reserva.getEstado()).isEqualTo(EstadoReserva.REACOMODO_PENDIENTE);
         verifyNoInteractions(evaluador);
     }
 
@@ -169,7 +169,7 @@ class ReevaluadorReservaTest {
         assertThat(reserva.getUltimaEvaluacion()).isEqualTo(evaluacion);
         assertThat(reserva.getAdvertencias()).isEqualTo(advertencias);
         assertThat(reserva.getUltimoAviso()).isNull();
-        verifyNoInteractions(evaluador, reasignacion);
+        verifyNoInteractions(evaluador);
     }
 
     /** El socio pudo cancelarla o B cerrarla después de que la pasada listó los ids. */
@@ -181,7 +181,7 @@ class ReevaluadorReservaTest {
         reevaluar();
 
         assertThat(reserva.getEstado()).isEqualTo(estado);
-        verifyNoInteractions(evaluador, reasignacion);
+        verifyNoInteractions(evaluador);
     }
 
     @Test
@@ -190,7 +190,7 @@ class ReevaluadorReservaTest {
 
         reevaluar();
 
-        verifyNoInteractions(evaluador, reasignacion);
+        verifyNoInteractions(evaluador);
     }
 
     // --- Proceso B, paso 5, y R16: reacomodo con el turno empezado ---------------------------------
@@ -205,7 +205,7 @@ class ReevaluadorReservaTest {
         assertThat(reserva.getEstado()).isEqualTo(EstadoReserva.CANCELADA);
         assertThat(reserva.getMotivoCancelacion()).isEqualTo(MotivoCancelacion.EQUIPO_NO_DISPONIBLE);
         assertThat(reserva.getUltimoAviso().mensaje()).isEqualTo(ReevaluadorReserva.AVISO_EQUIPO_NO_DISPONIBLE);
-        verifyNoInteractions(evaluador, reasignacion);
+        verifyNoInteractions(evaluador);
     }
 
     /** Desde que se listó la pudo reasignar un aviso de ms-equipamiento, o cancelar el socio. */
@@ -228,7 +228,7 @@ class ReevaluadorReservaTest {
 
         reevaluador.cancelarReacomodoVencido(ID);
 
-        verifyNoInteractions(evaluador, reasignacion);
+        verifyNoInteractions(evaluador);
     }
 
     // --- Proceso B, paso 2: cielo pendiente ------------------------------------------------------
@@ -412,7 +412,7 @@ class ReevaluadorReservaTest {
         reevaluador = new ReevaluadorReserva(consultas, evaluador, new AvisoServiceImpl(Clock.fixed(AHORA, ZoneOffset.UTC)),
                 new ReevaluacionProperties(12), new FactibilidadProperties(25, new FactibilidadProperties.Sol(-18, -6),
                         new FactibilidadProperties.Luna(50, 0), new FactibilidadProperties.Clima(40, 85), 30,
-                        new FactibilidadProperties.Cache(60), 16), reasignacion);
+                        new FactibilidadProperties.Cache(60), 16));
         Reserva reserva = existe(EstadoReserva.CONFIRMADA, Duration.ofHours(13));
         elClimaDa(climaNoCumple());
 

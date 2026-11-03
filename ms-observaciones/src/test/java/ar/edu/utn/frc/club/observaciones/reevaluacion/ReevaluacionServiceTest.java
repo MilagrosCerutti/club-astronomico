@@ -15,10 +15,13 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InOrder;
@@ -37,10 +40,12 @@ import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.TipoEquipo;
 import ar.edu.utn.frc.club.observaciones.cliente.socios.TipoHabilitacion;
 import ar.edu.utn.frc.club.observaciones.noche.NochePublicaService;
 import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionService;
+import ar.edu.utn.frc.club.observaciones.reserva.EstadoReserva;
+import ar.edu.utn.frc.club.observaciones.reserva.Reserva;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservasDePrueba;
 
-/** La orquestación de una pasada: el orden, una consulta por equipo, y que un error no corte el resto. */
+/** La orquestación de una pasada: el orden, una consulta por equipo, el reintento y que un error no corte el resto. */
 @ExtendWith({ MockitoExtension.class, OutputCaptureExtension.class })
 class ReevaluacionServiceTest {
 
@@ -135,6 +140,62 @@ class ReevaluacionServiceTest {
         verify(reevaluador, never()).reevaluar(any(), any(), any());
         verify(reevaluador, never()).cancelarReacomodoVencido(any());
         cierreYNochesSeEjecutaron();
+    }
+
+    // --- Reintento de los reacomodos (proceso B, paso 1) -----------------------------------------
+
+    /**
+     * Red de seguridad: se reintenta acá, fuera de la transacción de ReevaluadorReserva, porque B abre la suya y relee
+     * la reserva (decisión 0018, punto 6). Los pasos 2 a 4 no se le aplican.
+     */
+    @Test
+    void unaReservaEnReacomodoSeReintentaSinPasarPorElReevaluador() {
+        hay(List.of(), List.of(10L));
+        Reserva enReacomodo = ReservasDePrueba.enEstado(EstadoReserva.REACOMODO_PENDIENTE);
+        when(consultas.buscarPorId(10L)).thenReturn(Optional.of(enReacomodo));
+
+        servicio.ejecutar();
+
+        verify(reasignacion).reintentar(enReacomodo);
+        verify(reevaluador, never()).reevaluar(any(), any(), any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = EstadoReserva.class, names = { "CONFIRMADA", "CONDICIONAL" })
+    void unaReservaQueNoEstaEnReacomodoVaAlReevaluadorYNoSeReintenta(EstadoReserva estado) {
+        hay(List.of(), List.of(10L));
+        when(consultas.buscarPorId(10L)).thenReturn(Optional.of(ReservasDePrueba.enEstado(estado)));
+
+        servicio.ejecutar();
+
+        verify(reevaluador).reevaluar(eq(10L), any(), eq(AHORA));
+        verify(reasignacion, never()).reintentar(any());
+    }
+
+    /** Si no se encuentra, el reevaluador decide: también lee la reserva en su transacción y no hace nada. */
+    @Test
+    void unaReservaQueYaNoExisteVaAlReevaluador() {
+        hay(List.of(), List.of(10L));
+        when(consultas.buscarPorId(10L)).thenReturn(Optional.empty());
+
+        servicio.ejecutar();
+
+        verify(reevaluador).reevaluar(eq(10L), any(), eq(AHORA));
+        verify(reasignacion, never()).reintentar(any());
+    }
+
+    /** ms-socios caído, por ejemplo: el reintento falla y se sigue con las demás. */
+    @Test
+    void unaFallaDelReintentoNoCortaLasDemas(CapturedOutput salida) {
+        hay(List.of(), List.of(10L, 11L));
+        when(consultas.buscarPorId(10L)).thenReturn(Optional.of(ReservasDePrueba.enEstado(EstadoReserva.REACOMODO_PENDIENTE)));
+        doThrow(falla()).when(reasignacion).reintentar(any());
+
+        servicio.ejecutar();
+
+        verify(reevaluador).reevaluar(eq(11L), any(), eq(AHORA));
+        cierreYNochesSeEjecutaron();
+        assertThat(salida).contains("La reserva 10 queda como estaba");
     }
 
     // --- Equipos (proceso B, paso 1) --------------------------------------------------------------

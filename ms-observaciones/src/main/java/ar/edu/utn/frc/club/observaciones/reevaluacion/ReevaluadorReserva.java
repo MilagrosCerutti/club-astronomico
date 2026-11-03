@@ -19,7 +19,6 @@ import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
 import ar.edu.utn.frc.club.observaciones.factibilidad.FactibilidadProperties;
 import ar.edu.utn.frc.club.observaciones.factibilidad.ResultadoEvaluacion;
 import ar.edu.utn.frc.club.observaciones.factibilidad.Veredicto;
-import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionService;
 import ar.edu.utn.frc.club.observaciones.reserva.EstadoReserva;
 import ar.edu.utn.frc.club.observaciones.reserva.MotivoCancelacion;
 import ar.edu.utn.frc.club.observaciones.reserva.Reserva;
@@ -27,8 +26,8 @@ import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
 import ar.edu.utn.frc.club.observaciones.reserva.UltimaEvaluacion;
 
 /**
- * Proceso B, pasos 1 a 4, para una sola reserva y en su propia transacción: si algo falla, el rollback la deja como
- * estaba. Está aparte de ReevaluacionService porque @Transactional funciona con un proxy, y una llamada dentro de la
+ * Proceso B, pasos 2 a 4, para una sola reserva y en su propia transacción: si algo falla, el rollback la deja como
+ * estaba. El reintento del paso 1 lo hace ReevaluacionService, fuera de esta transacción. Está aparte de ReevaluacionService porque @Transactional funciona con un proxy, y una llamada dentro de la
  * misma clase no pasa por él (decisión 0017, punto 1). Sin save: la entidad está administrada, como en ReservaService.
  */
 @Component
@@ -51,17 +50,14 @@ public class ReevaluadorReserva {
     private final AvisoService avisos;
     private final ReevaluacionProperties parametros;
     private final FactibilidadProperties factibilidad;
-    private final ReasignacionService reasignacion;
 
     public ReevaluadorReserva(ReservaConsultas consultas, EvaluadorFactibilidad evaluador, AvisoService avisos,
-                              ReevaluacionProperties parametros, FactibilidadProperties factibilidad,
-                              ReasignacionService reasignacion) {
+                              ReevaluacionProperties parametros, FactibilidadProperties factibilidad) {
         this.consultas = consultas;
         this.evaluador = evaluador;
         this.avisos = avisos;
         this.parametros = parametros;
         this.factibilidad = factibilidad;
-        this.reasignacion = reasignacion;
     }
 
     /**
@@ -75,15 +71,15 @@ public class ReevaluadorReserva {
             return;
         }
         switch (reserva.getEstado()) {
-            // Proceso B, paso 1: los pasos 2 a 4 no se aplican a una reserva que sigue en REACOMODO_PENDIENTE
-            case REACOMODO_PENDIENTE -> reasignacion.reintentar(reserva);
             case CONFIRMADA, CONDICIONAL -> {
                 Equipo equipo = operativos.get(reserva.getEquipoId());
                 if (equipo != null) {
                     evaluar(reserva, equipo, ahora);
                 }
             }
-            case CANCELADA, FINALIZADA -> {
+            // Cambió desde que ReevaluacionService la leyó. Una en REACOMODO_PENDIENTE se reintenta en la pasada
+            // siguiente, fuera de esta transacción; los pasos 2 a 4 no se le aplican (proceso B, paso 1)
+            case REACOMODO_PENDIENTE, CANCELADA, FINALIZADA -> {
             }
         }
     }

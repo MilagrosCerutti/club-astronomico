@@ -31,7 +31,7 @@ public class OpenMeteoHttp {
                         .queryParam("hourly", "cloud_cover,wind_speed_10m,relative_humidity_2m")
                         .queryParam("wind_speed_unit", "kmh")
                         .queryParam("timezone", "GMT")
-                        .queryParam("forecast_days", parametros.clima().pronosticoAlcanceDias())
+                        .queryParam("forecast_days", parametros.pronosticoAlcanceDias())
                         .build())
                 .retrieve()
                 .body(String.class);

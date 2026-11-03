@@ -158,7 +158,7 @@ class ArranqueTest {
         assertThat(contexto.getBeansOfType(NochePublicaService.class)).isEmpty();
         assertThat(contexto.getBeansOfType(EquipamientoClient.class).values()).singleElement().isInstanceOf(ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClientImpl.class);
         assertThat(contexto.getBeansOfType(ReasignacionService.class)).isEmpty();
-        assertThat(contexto.getBeansOfType(CierreService.class)).isEmpty();
+        assertThat(contexto.getBeansOfType(CierreService.class).values()).singleElement().isInstanceOf(ar.edu.utn.frc.club.observaciones.cierre.CierreServiceImpl.class);
     }
 
     /** Decisión 0008, punto 2: sin fake y sin @Profile, un solo bean real (PerfilFakeTest prueba que con fake también). */

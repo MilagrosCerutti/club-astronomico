@@ -1,5 +1,5 @@
 # 04 · R15: consultar y cancelar reservas
-Autora: Valentina Bolaño (D) · MR: pendiente · Estado: implementado y probado contra fakes (sin integrar: faltan el `SociosClient` real y el endpoint de inasistencias de A) · Decisiones: `docs/decisiones/0014-consulta-y-cancelacion-reservas.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
+Autora: Valentina Bolaño (D) · MR: !21 · Estado: implementado y probado contra fakes (sin integrar: faltan el `SociosClient` real y el endpoint de inasistencias de A) · Decisiones: `docs/decisiones/0014-consulta-y-cancelacion-reservas.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
 
 ## 1. Objetivo funcional
 
@@ -29,7 +29,7 @@ El plan 2.6 y 3 me asignan el paquete `reserva/` y la fila "`reserva` (proceso A
 `ReservaService` usa `SociosClient`, una flecha que ya existe en el grafo del plan 1, y los métodos de `Reserva`. El State decide si se puede cancelar en cada estado; el servicio decide el plazo y la penalidad, que necesitan el `Clock` (decisión 0008, punto 6, y documento 02, sección 10).
 
 **Qué no le corresponde a esta tarea:**
-- El `SociosClient` real y el endpoint de inasistencias de ms-socios: son de A. Esta tarea programa contra la interfaz.
+- El `SociosClient` real y el endpoint de inasistencias de ms-socios: son de A. Esta tarea programa contra la interfaz. Lo único que toca en `cliente/socios`, el paquete de A y con su OK, es `SocioNoEncontradoException`, el `@throws` de `SociosClient` y `FakeSociosClient` (decisión 0014, punto 5).
 - El cierre de sesión y la reasignación: son de B.
 - Asignar la advertencia CLIMA_DESFAVORABLE: es de la tarea 5. Acá solo se lee.
 - Cancelar por CLIMA, NO_VIABLE o EQUIPO_NO_DISPONIBLE: lo hacen la tarea 5 y B.
@@ -37,7 +37,7 @@ El plan 2.6 y 3 me asignan el paquete `reserva/` y la fila "`reserva` (proceso A
 
 ## 4. Decisiones de diseño
 
-Las que no están en el dominio ni en el plan están en la decisión 0014, con estado "propuesta". El punto 5 afecta a A.
+Las que no están en el dominio ni en el plan están en la decisión 0014, con estado "propuesta". El punto 5 lo aceptó A.
 
 ### 4.1 Orden de los controles
 
@@ -146,6 +146,11 @@ Lo que se decidió al implementar (no estaba en el borrador de esta sección):
 | `SociosClient` como `@MockitoSpyBean` en `ReservaServiceTransaccionTest` | Sigue siendo el fake, salvo cuando un test lo hace fallar. Los demás tests del archivo necesitan la elegibilidad del fake | `@MockitoBean`, que obliga a simular también la elegibilidad | 3 |
 | `ReservaServiceConsultarTest` también cambia la línea del constructor de `ReservasProperties` | Se creó en el Paso 2 y usa el mismo constructor | — | 3 |
 | Un cuerpo en el `POST` de cancelación se ignora, sin dar error | El método no declara `@RequestBody`. El motivo sigue siendo `SOCIO`, y lo prueba `cancelarIgnoraUnCuerpoConOtroMotivo` | Rechazarlo con 400 | 4 |
+| `SocioNoEncontradoException` la crea D en este MR, con el OK de A | El pedido de A sobre el fake y el `@throws` dependen de ella, y la decisión 0013 decía que la escribía A. A la reutiliza en el cliente real. Decisión 0014, punto 5 | Esperar el cliente real de A, sin poder cumplir su pedido | 6 |
+| El mensaje es `"No existe el socio " + sub` | Es el mismo de `ElegibilidadService` de ms-socios, para que el `detail` del 404 sea igual en los dos servicios | Un texto propio | 6 |
+| `consultarElegibilidad` del fake también lanza la excepción nueva | A pidió que `registrarInasistencia` se comporte igual, y el fake lanzaba la clase madre. El `codigo` no cambia, y al reservar sigue dando 422 R1 | Cambiar solo `registrarInasistencia` | 6 |
+| `ReservaCancelacionConFakeTest` guarda la reserva directamente | Por `crear`, un `sub` que el fake no conoce daría R1 y la reserva no existiría | Otro sub, que no probaría el 404 | 6 |
+| Ese test usa `MockMvc` | El 404 se ve con su ProblemDetail, pasando por los filtros de seguridad, el controller, el servicio y PostgreSQL | Llamar al servicio directamente, que no prueba el 404 | 6 |
 
 ## 5. Estructura de archivos
 
@@ -168,6 +173,11 @@ Rutas de código bajo `ms-observaciones/src/main/java/ar/edu/utn/frc/club/observ
 | test `reserva/ReservaServiceTransaccionTest.java` | Modificado | Cancelar y el 503 con `@Transactional` real |
 | test `ArranqueTest.java` | Modificado | El parámetro nuevo y los endpoints en Swagger |
 | test `reserva/ReservaServiceCrearTest.java`, `ReservaServiceModificarTest.java` | Modificados | Solo la línea del constructor de `ReservasProperties` |
+| `…/cliente/socios/SocioNoEncontradoException.java` | Nuevo (paquete de A, con su OK) | El 404 de ms-socios: hereda de `RecursoNoEncontradoException` |
+| `…/cliente/socios/SociosClient.java` | Modificado (paquete de A, con su OK) | `@throws` en los dos métodos, sin cambiar firmas |
+| `…/cliente/socios/FakeSociosClient.java` | Modificado (paquete de A, con su OK) | Lanza la excepción en los dos métodos si el `sub` no existe |
+| test `cliente/socios/FakeSociosClientTest.java` | Modificado | La excepción, su `codigo` y su mensaje |
+| test `reserva/ReservaCancelacionConFakeTest.java` | Nuevo | Cancelación tardía de un `sub` inexistente: 404 y la reserva queda igual |
 | `docs/integrantes/d/04-reserva-cancelacion-r15.md` | Nuevo | Este documento |
 | `docs/decisiones/0014-consulta-y-cancelacion-reservas.md` | Nuevo | Lo que el plan no define (propuesta) |
 | `docs/contratos/interfaces-observaciones.md` | Modificado | "Adiciones (decisión 0014)" |
@@ -188,6 +198,8 @@ Rutas de código bajo `ms-observaciones/src/main/java/ar/edu/utn/frc/club/observ
 - **`ValidadorTurno.validarPlazoParaCancelar` y `esCancelacionTardia`.** Las dos comparaciones de tiempo, con el `Clock`. Están acá para probar sus límites con un reloj fijo, sin mocks. Los llama `ReservaService`.
 - **`ReservaRepository.findAllByOrderByIdAsc` y `findBySocioIdOrderByIdAsc`.** Las consultas del listado. Spring Data las arma a partir del nombre del método.
 - **`ReservasProperties.cancelacionTardiaHoras`.** El parámetro de A.7, que lee `@ConfigurationProperties`.
+- **`SocioNoEncontradoException`.** Dice que ms-socios no conoce ese `sub`. Hereda de `RecursoNoEncontradoException`, así que el manejador de commons responde 404 `SOCIO_NO_ENCONTRADO`, y el `catch` de `ReservaService` al reservar la traduce a R1. Hoy la lanza `FakeSociosClient`; A la va a lanzar desde `SociosClientImpl`.
+- **`FakeSociosClient.buscar`** (privado). Busca el socio de prueba y lanza esa excepción si no existe. Lo usan `consultarElegibilidad` y `registrarInasistencia`, como el 404 de los dos endpoints de ms-socios (A.3).
 
 ## 7. Flujo de ejecución
 
@@ -296,7 +308,7 @@ Sin tablas ni columnas nuevas: usa `reserva` y `reserva_advertencia` de la tarea
 | Sin token | De Spring Security | 401 | Sin ProblemDetail todavía (sección 17) |
 | Otro rol, o reserva ajena | `AccessDeniedException` o `ProhibidoException` | 403 | `PROHIBIDO` |
 | La reserva no existe | `RecursoNoEncontradoException` | 404 | `RESERVA_NO_ENCONTRADA` |
-| ms-socios no conoce al socio | `RecursoNoEncontradoException`, sin traducir | 404 | `SOCIO_NO_ENCONTRADO` |
+| ms-socios no conoce al socio | `SocioNoEncontradoException`, sin traducir | 404 | `SOCIO_NO_ENCONTRADO` |
 | Estado inválido | `ConflictoException`, desde el State | 409 | `TRANSICION_INVALIDA` |
 | El turno ya empezó | `ReglaNegocioException` | 422 | `R15_FUERA_DE_PLAZO` |
 | ms-socios no responde | `ServicioNoDisponibleException` | 503 | `SERVICIO_NO_DISPONIBLE` |
@@ -345,11 +357,11 @@ Comando (necesita Docker Desktop corriendo, por Testcontainers; sobre `clean`, v
 
 ```powershell
 cd ms-observaciones
-.\mvnw.cmd clean test                                       # todo: 557 tests
+.\mvnw.cmd clean test                                       # todo: 562 tests
 .\mvnw.cmd clean test "-Dtest=ReservaServiceCancelarTest"   # solo cancelar, sin base
 ```
 
-Resultado al cerrar la tarea: **557 tests, 0 fallos** (eran 434 antes de la tarea). Los 123 nuevos:
+Resultado al cerrar la tarea: **562 tests, 0 fallos** (eran 434 antes de la tarea). Los 128 nuevos:
 
 | Test | Cantidad | Tipo | Qué prueba |
 |---|---|---|---|
@@ -360,11 +372,13 @@ Resultado al cerrar la tarea: **557 tests, 0 fallos** (eran 434 antes de la tare
 | `ReservaEstadosTest` | 20 más | Unitario | `verificarCancelable` contra la matriz de 5 estados × 4 motivos, sin cambiar ningún dato |
 | `ValidadorTurnoTest` | 12 más | Unitario, `Clock` fijo | Los límites del plazo y de la cancelación tardía |
 | `ReservaServiceTransaccionTest` | 3 más | `@SpringBootTest` + perfil `fake` + Testcontainers | La cancelación llega a la base sin `save`; el 503 deja la fila igual; reintentar después del 503 cancela y manda los mismos datos |
+| `FakeSociosClientTest` | 4 más | Unitario | El fake lanza `SocioNoEncontradoException` en los dos métodos si el `sub` no existe, con su `codigo` y su mensaje; con un socio que existe, `registrarInasistencia` no lanza nada |
+| `ReservaCancelacionConFakeTest` | 1 | `@SpringBootTest` + `MockMvc` + perfil `fake` + Testcontainers | Cancelación tardía de un `sub` que el fake no conoce: 404 `SOCIO_NO_ENCONTRADO`, y la fila sigue CONFIRMADA y sin motivo |
 | `ArranqueTest` | 2 más | Aplicación completa | Swagger muestra los tres endpoints, sin el JWT ni `Authentication` como parámetros, y la cancelación sin cuerpo. También suma `cancelacionTardiaHoras` a un test que ya existía |
 
 El total es la línea `Tests run` de Maven. El atributo `tests` del XML de surefire da 4 menos en `ReservaEstadosTest` (132 en lugar de sus 136 casos), y no hay que usarlo para contar.
 
-**Comprobé que los tests detectan errores.** Rompí cada cosa por separado, corrí los tests de esa parte y restauré desde una copia, verificando por hash que el archivo quedara idéntico. Las 14 fueron detectadas:
+**Comprobé que los tests detectan errores.** Rompí cada cosa por separado, corrí los tests de esa parte y restauré desde una copia, verificando por hash que el archivo quedara idéntico. Las 16 fueron detectadas:
 
 | # | Lo que rompí | Tests que fallaron |
 |---|---|---|
@@ -382,10 +396,12 @@ El total es la línea `Tests run` de Maven. El atributo `tests` del XML de suref
 | 12 | Sacar `@PreAuthorize` de `cancelar` | 4: `conOtroRolCancelarEs403` |
 | 13 | Cambiar el rol de `cancelar` a SOCIO o INSTRUCTOR | 1: `conOtroRolCancelarEs403`, con INSTRUCTOR |
 | 14 | Socio fijo en lugar del `sub` del token | 12: los que simulan `cancelar(42, sub)` |
+| 15 | El fake no lanza la excepción en `registrarInasistencia` | 3: `registrarLaInasistenciaDeUnSubQueNoEsSocioLanzaSocioNoEncontrado` (2 casos) y `unaCancelacionTardiaDeUnSubInexistenteEs404YLaReservaQuedaIgual` |
+| 16 | Otro texto en el mensaje de `SocioNoEncontradoException` | 4: los 3 anteriores y `laElegibilidadDeUnSubQueNoEsSocioLanzaSocioNoEncontrado` |
 
 En la 9, el test contra PostgreSQL no lo detecta, porque ahí el rollback igual deshace el cambio: el orden "primero lo remoto" lo cuidan los tests con Mockito.
 
-Ningún test hace llamadas HTTP de verdad ni depende de la hora: usan mocks, fakes y `Clock` fijo.
+Ningún test hace llamadas HTTP de verdad ni depende de la hora: usan mocks, fakes y `Clock` fijo. `MockMvc` simula el pedido, sin un servidor ni red real.
 
 **Lo que NO se probó:**
 
@@ -394,7 +410,7 @@ Ningún test hace llamadas HTTP de verdad ni depende de la hora: usan mocks, fak
 - **Si ms-socios responde y después falla el guardado local.** Está razonado (sección 17), sin un test que lo provoque.
 - **Las excepciones de R15 con datos reales.** Nadie asigna todavía CLIMA_DESFAVORABLE (tarea 5), ni existe la reasignación real (B). Se prueban con reservas armadas en los tests.
 - **El 401 con ProblemDetail.** Los tests verifican solo el estado (sección 17).
-- **El camino completo de HTTP a PostgreSQL.** `ReservaControllerTest` simula el servicio, y `ReservaServiceTransaccionTest` llama al servicio sin pasar por HTTP.
+- **El camino completo de HTTP a PostgreSQL, salvo un caso.** `ReservaControllerTest` simula el servicio, y `ReservaServiceTransaccionTest` llama al servicio sin pasar por HTTP. Solo `ReservaCancelacionConFakeTest` recorre todo, y cubre un único caso, la cancelación tardía de un `sub` inexistente, con `MockMvc` y sin un servidor real. El caso que sale bien sigue sin recorrido completo.
 - **El recorrido por el Gateway con tokens reales de Keycloak,** y la colección E2E. Los tests de roles usan `jwt().authorities(...)`, que no pasa por el conversor: ese camino lo cubre `ConversorConectadoTest`.
 - **Dos pedidos simultáneos** sobre la misma reserva (sección 17).
 
@@ -413,11 +429,11 @@ Ningún test hace llamadas HTTP de verdad ni depende de la hora: usan mocks, fak
 
 **Contratos que ofrece:** `GET /api/reservas`, `GET /api/reservas/{id}` y `POST /api/reservas/{id}/cancelacion` (A.5). La decisión 0014 completa lo que A.5 no define: la respuesta de la cancelación y el orden del listado.
 
-**Lo que agrega** ("Adiciones (decisión 0014)" en `docs/contratos/interfaces-observaciones.md`): `Reserva.verificarCancelable(motivo)`.
+**Lo que agrega** ("Adiciones (decisión 0014)" en `docs/contratos/interfaces-observaciones.md`): `Reserva.verificarCancelable(motivo)` y `SocioNoEncontradoException`.
 
 **Avisos:**
 
-- **Para A (decisión 0014, punto 5; lo avisa la autora):** ante un 404, `SociosClientImpl.registrarInasistencia` también lanza `SocioNoEncontradoException`, sin reintentar y afuera de `SociosHttp`. Si dejara pasar la `HttpClientErrorException`, la respuesta sería 500. Cuando actualice `docs/contratos/socios.md`, suma este caso.
+- **Con A (decisión 0014, punto 5; aceptado):** ante un 404, `SociosClientImpl.registrarInasistencia` también lanza `SocioNoEncontradoException`, sin reintentar y afuera de `SociosHttp`. Si dejara pasar la `HttpClientErrorException`, la respuesta sería 500. La excepción ya está en este MR, y A la reutiliza en el cliente real. `docs/contratos/socios.md` lo actualiza A en su propio MR.
 - **Para D (tarea 5):** la reevaluación es la que asigna CLIMA_DESFAVORABLE. Tiene que quedar en `advertencias`, porque es lo que `cuentaComoInasistencia` lee.
 
 **Lo que resuelve de la tarea 3:** el `Location` de `POST /api/reservas` ya apunta a una ruta que existe, `GET /api/reservas/{id}`. El documento 03 lo tenía como limitación.
@@ -438,7 +454,9 @@ Ningún test hace llamadas HTTP de verdad ni depende de la hora: usan mocks, fak
 - **ms-socios registra la inasistencia y falla el guardado local.** No hay transacción distribuida: la falta queda registrada en ms-socios y la reserva, sin cancelar. Al reintentar no se duplica la falta, porque el endpoint es idempotente por `reservaId`. Hasta que el socio reintente, tiene una falta por una reserva que sigue activa.
 - **Sin el perfil `fake`, una cancelación tardía da 500 en lugar de 503.** `SociosClient` solo tiene fake, y el `@Lazy` de `ReservaService` no encuentra ningún bean hasta que A integre el real (decisión 0013, punto 1). Una cancelación sin penalidad funciona, porque no llama a ms-socios.
 - **El endpoint de inasistencias de ms-socios todavía no existe.** Está definido en `docs/contratos/socios.md`, y es de A.
-- **Falta avisarle a A** el punto 5 de la decisión 0014. La decisión sigue en estado "propuesta".
+- **Decisión 0014 en estado "propuesta".** A aceptó el punto 5, y la decisión se acepta al fusionarse este MR.
+- **Hoy solo el fake lanza `SocioNoEncontradoException`.** El cliente real todavía no existe: falta que `SociosClientImpl` la lance afuera de `SociosHttp`.
+- **El `detail` del 404 se compara contra un texto escrito en los tests, no contra ms-socios.** Hoy los dos dicen `"No existe el socio " + sub`, pero si A cambia su mensaje, estos tests no lo detectan.
 - **Las excepciones de R15 no se pueden dar con datos reales todavía.** CLIMA_DESFAVORABLE la asigna la tarea 5, y REACOMODO_PENDIENTE depende de la reasignación de B.
 - **El 401 sale sin ProblemDetail.** `SeguridadConfig` sigue con el conversor temporal: falta aplicar el fragmento de commons 1.1.0 (decisión 0011). Va en otro MR, que además suma `$.codigo` a los tests de 401.
 - **Conexión retenida.** La transacción sigue abierta durante la llamada a ms-socios, como en `modificar`, y cada llamada puede tardar hasta unos 33,5 s en el peor caso (decisión 0006). Con varios pedidos así, se puede agotar el pool de conexiones.

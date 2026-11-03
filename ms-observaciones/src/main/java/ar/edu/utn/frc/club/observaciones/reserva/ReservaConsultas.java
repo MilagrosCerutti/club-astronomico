@@ -20,9 +20,10 @@ public interface ReservaConsultas {
     /** CONFIRMADA o CONDICIONAL con fin < finAnteriorA. */
     List<Reserva> pendientesDeCierre(Instant finAnteriorA);
 
-    // Adiciones de la decisión 0017, punto 3: las usa la reevaluación horaria. Las firmas de A.6 no cambian.
+    /** Adición a A.6 para el cierre de sesión, que responde el 404 si está vacío (decisión 0015, punto 1). */
+    Optional<Reserva> buscarPorId(Long id);
 
-    Optional<Reserva> buscarPorId(Long reservaId);
+    // Adiciones de la decisión 0017, punto 3: las usa la reevaluación horaria. Las firmas de A.6 no cambian.
 
     /** Ids de las activas con inicio > ahora, ordenados por inicio y id. */
     List<Long> futurasActivas(Instant ahora);

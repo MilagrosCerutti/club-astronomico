@@ -206,7 +206,7 @@ public class ReevaluadorReserva {
 
     /** C.6 decide el alcance por las filas de Open-Meteo, pero si no responde no hay filas: se usa el parámetro de A.7. */
     private boolean estaFueraDelAlcance(Reserva reserva, Instant ahora) {
-        Instant alcance = ahora.plus(Duration.ofDays(factibilidad.clima().pronosticoAlcanceDias()));
+        Instant alcance = ahora.plus(Duration.ofDays(factibilidad.pronosticoAlcanceDias()));
         return reserva.getFranja().fin().isAfter(alcance);
     }
 

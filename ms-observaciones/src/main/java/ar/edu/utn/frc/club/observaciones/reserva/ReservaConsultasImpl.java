@@ -56,9 +56,9 @@ public class ReservaConsultasImpl implements ReservaConsultas {
     }
 
     @Override
-    public Optional<Reserva> buscarPorId(Long reservaId) {
-        Objects.requireNonNull(reservaId, "reservaId");
-        return repositorio.findById(reservaId);
+    public Optional<Reserva> buscarPorId(Long id) {
+        Objects.requireNonNull(id, "id");
+        return repositorio.findById(id);
     }
 
     /** Recibe ahora, en lugar de leer el Clock, para que toda la pasada use el mismo instante (decisión 0017, punto 2). */

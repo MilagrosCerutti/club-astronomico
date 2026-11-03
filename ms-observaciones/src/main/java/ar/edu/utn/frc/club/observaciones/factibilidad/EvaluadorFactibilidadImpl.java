@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
@@ -105,7 +106,7 @@ public class EvaluadorFactibilidadImpl implements EvaluadorFactibilidad {
                     return resultado(Veredicto.NO_FACTIBLE, evaluacion.regla(), evaluacion.codigo(),
                             evaluacion.motivo(), List.of(), true, false);
                 }
-            } catch (RestClientException | ErrorRespuestaExterna error) {
+            } catch (RestClientException | ErrorRespuestaExterna | CallNotPermittedException error) {
                 return resultado(Veredicto.CIELO_SIN_VERIFICAR, null, null, null,
                         List.of(Advertencia.CIELO_SIN_VERIFICAR), false, false);
             }
@@ -141,7 +142,7 @@ public class EvaluadorFactibilidadImpl implements EvaluadorFactibilidad {
                 return resultado(Veredicto.FACTIBLE, null, null, null, advertencias, false, true);
             }
             throw new IllegalStateException("No hay una Strategy registrada para R11");
-        } catch (RestClientException | ErrorPronosticoExterno error) {
+        } catch (RestClientException | ErrorPronosticoExterno | CallNotPermittedException error) {
             return resultado(Veredicto.CLIMA_SIN_VERIFICAR, null, null, null,
                     List.of(Advertencia.CLIMA_SIN_VERIFICAR), false, false);
         }
@@ -167,6 +168,7 @@ public class EvaluadorFactibilidadImpl implements EvaluadorFactibilidad {
         if (objeto.getAscensionRectaGrados() == null || objeto.getDeclinacionGrados() == null) {
             throw new IllegalStateException("El objeto de catálogo no tiene ascensión recta y declinación");
         }
+        // Para fuente CATALOGO solo se calcula elevación; azimut e iluminación quedan en 0 como relleno.
         return franja.muestras(Duration.ofMinutes(parametros.muestreoMinutos())).stream()
                 .map(instante -> new Posicion(instante, calculadora.elevacionGrados(
                         objeto.getAscensionRectaGrados(), objeto.getDeclinacionGrados(), sitio, instante), 0, 0))

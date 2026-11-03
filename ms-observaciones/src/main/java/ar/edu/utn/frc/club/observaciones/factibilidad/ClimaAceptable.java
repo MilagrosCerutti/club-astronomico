@@ -26,17 +26,17 @@ public class ClimaAceptable implements ReglaFactibilidad {
                 .max(java.util.Comparator.comparingDouble(MuestraClima::vientoKmh)).orElseThrow();
         MuestraClima humeda = contexto.muestrasClima().stream()
                 .max(java.util.Comparator.comparingDouble(MuestraClima::humedadPorcentaje)).orElseThrow();
-        if (nubosa.nubosidadPorcentaje() > parametros.clima().maxNubosidadPorcentaje()) {
+        if (nubosa.nubosidadPorcentaje() > parametros.clima().maxNubosidad()) {
             return new EvaluacionRegla(ResultadoRegla.RECHAZO, "R11", "R11_CLIMA_DESFAVORABLE",
                     "La nubosidad máxima fue " + nubosa.nubosidadPorcentaje() + "% (límite "
-                            + parametros.clima().maxNubosidadPorcentaje() + "%) a " + nubosa.instante());
+                            + parametros.clima().maxNubosidad() + "%) a " + nubosa.instante());
         }
         if (ventosa.vientoKmh() > contexto.umbralVientoKmh()) {
             return new EvaluacionRegla(ResultadoRegla.RECHAZO, "R11", "R11_CLIMA_DESFAVORABLE",
                     "El viento máximo fue " + ventosa.vientoKmh() + " km/h (límite "
                             + contexto.umbralVientoKmh() + " km/h) a " + ventosa.instante());
         }
-        if (humeda.humedadPorcentaje() >= parametros.clima().humedadAdvertenciaPorcentaje()) {
+        if (humeda.humedadPorcentaje() >= parametros.clima().humedadAdvertencia()) {
             return new EvaluacionRegla(ResultadoRegla.ADVERTENCIA, "R11", null,
                     "La humedad máxima fue " + humeda.humedadPorcentaje() + "% a " + humeda.instante());
         }

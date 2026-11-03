@@ -3,7 +3,7 @@ package ar.edu.utn.frc.club.observaciones.externo.cache;
 import java.time.Duration;
 import java.util.List;
 import com.github.benmanes.caffeine.cache.Caffeine;
-import org.springframework.beans.factory.annotation.Value;
+import ar.edu.utn.frc.club.observaciones.factibilidad.FactibilidadProperties;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.caffeine.CaffeineCache;
@@ -16,12 +16,12 @@ import org.springframework.context.annotation.Configuration;
 @EnableCaching
 public class CacheConfig {
     @Bean
-    CacheManager cacheManager(@Value("${factibilidad.cache.pronostico-minutos}") long minutosPronostico) {
+    CacheManager cacheManager(FactibilidadProperties parametros) {
         SimpleCacheManager gestor = new SimpleCacheManager();
         gestor.setCaches(List.of(
                 new CaffeineCache("efemerides", Caffeine.newBuilder().recordStats().build()),
                 new CaffeineCache("pronostico", Caffeine.newBuilder()
-                        .expireAfterWrite(Duration.ofMinutes(minutosPronostico)).recordStats().build())));
+                        .expireAfterWrite(Duration.ofMinutes(parametros.cache().pronosticoMinutos())).recordStats().build())));
         return gestor;
     }
 }

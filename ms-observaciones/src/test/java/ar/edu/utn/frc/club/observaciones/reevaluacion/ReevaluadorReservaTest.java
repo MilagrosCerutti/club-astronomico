@@ -74,8 +74,8 @@ class ReevaluadorReservaTest {
     @BeforeEach
     void crearReevaluador() {
         FactibilidadProperties factibilidad = new FactibilidadProperties(25, new FactibilidadProperties.Sol(-18, -6),
-                new FactibilidadProperties.Luna(50, 0), new FactibilidadProperties.Clima(40, 85, 16), 30,
-                new FactibilidadProperties.Cache(60));
+                new FactibilidadProperties.Luna(50, 0), new FactibilidadProperties.Clima(40, 85), 30,
+                new FactibilidadProperties.Cache(60), 16);
         reevaluador = new ReevaluadorReserva(consultas, evaluador, new AvisoServiceImpl(Clock.fixed(AHORA, ZoneOffset.UTC)),
                 new ReevaluacionProperties(24), factibilidad, reasignacion);
     }
@@ -411,8 +411,8 @@ class ReevaluadorReservaTest {
     void laVentanaDeCancelacionSaleDelParametro() {
         reevaluador = new ReevaluadorReserva(consultas, evaluador, new AvisoServiceImpl(Clock.fixed(AHORA, ZoneOffset.UTC)),
                 new ReevaluacionProperties(12), new FactibilidadProperties(25, new FactibilidadProperties.Sol(-18, -6),
-                        new FactibilidadProperties.Luna(50, 0), new FactibilidadProperties.Clima(40, 85, 16), 30,
-                        new FactibilidadProperties.Cache(60)), reasignacion);
+                        new FactibilidadProperties.Luna(50, 0), new FactibilidadProperties.Clima(40, 85), 30,
+                        new FactibilidadProperties.Cache(60), 16), reasignacion);
         Reserva reserva = existe(EstadoReserva.CONFIRMADA, Duration.ofHours(13));
         elClimaDa(climaNoCumple());
 

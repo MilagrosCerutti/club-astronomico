@@ -167,7 +167,7 @@ Aviso getUltimoAviso();
 | `FakeSociosClient` | Los seis socios de la sección 2.8 del plan, con los cupos 1, 2 y 4 de A.7; `socio.suspendido`, suspendido hasta ahora + 30 días. `habilitado` es `true` si no se pide habilitación o si el socio la tiene (AVANZADA incluye a BASICA). Cualquier otro `sub` lanza `SocioNoEncontradoException` (`SOCIO_NO_ENCONTRADO`) en los dos métodos. `registrarInasistencia` escribe en el log solo si el socio existe |
 | `FakeEquipamientoClient` | Los cinco equipos de 2.8, OPERATIVOS y con `horasUso` 0. `buscarOperativos` filtra como A.3 (PLANETARIA o CIELO_PROFUNDO también devuelven los AMBAS; ordenados por `id`; un parámetro `null` no filtra). Un equipo desconocido lanza `RecursoNoEncontradoException` (`EQUIPO_NO_ENCONTRADO`). `registrarHoras` y `reportarDanio` solo escriben en el log |
 | `FakeNocheConsultas` | `false` |
-| `FakeNochePublicaService`, `FakeReasignacionService`, `FakeCierreService` | Solo escriben en el log, con el prefijo `[fake]` |
+| `FakeNochePublicaService`, `FakeReasignacionService` | Solo escriben en el log, con el prefijo `[fake]` |
 
 **Pregunta para A, ya respondida** (punto 6): A.4 dice que un 404 de ms-socios para un SOCIO termina en 422 `R1_SOCIO_NO_HABILITADO`, pero no dice si lo traduce `SociosClient` o quien lo llama. El fake no lo traduce. La decisión 0013, punto 5, responde que lo traduce quien llama: ver "Adiciones (decisión 0013)".
 
@@ -278,14 +278,37 @@ Pasa con los motivos que `cancelar` acepta en cada estado (tabla de "Adiciones (
 
 ---
 
+## Adiciones (decisión 0015)
+
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0015-cierre-sesion.md` (estado: propuesta; D revisa).
+
+### ReservaConsultas (punto 1)
+
+```java
+Optional<Reserva> buscarPorId(Long id);   // vacío si no existe; quien llama responde el 404 RESERVA_NO_ENCONTRADA
+```
+
+### CierreService (puntos 3 y 11)
+
+- `FakeCierreService` se borró. `CierreServiceImpl` no lleva `@Profile`: existe con y sin el perfil `fake`, porque depende solo de `ReservaConsultas`, `ReservaComandos`, un parámetro y el `TransactionTemplate` de Spring. Con el perfil `fake`, D recibe la implementación real.
+- `cerrarAutomaticamente(ahora)` usa el `ahora` que recibe, y cierra las de `pendientesDeCierre(ahora - reservas.cierre-automatico-horas)`. Hay una transacción por reserva, que la relee con `buscarPorId`: si ya no se puede cerrar, queda como está, y si falla, registra un WARN y sigue con las demás. **La reevaluación no tiene que llamarlo dentro de una transacción propia.**
+
+### `SociosClient` en el cierre (puntos 4 y 7)
+
+- `CierreSesionService` lo recibe con `@Lazy` porque hoy solo tiene fake. Sin el perfil `fake`, un cierre con `asistio: false` responde 500 hasta que A integre el real. **A quita este `@Lazy` y su `TODO` en ese mismo MR,** además del de `ReservaService` (decisión 0013, punto 1).
+- `SocioNoEncontradoException` en `registrarInasistencia` no se traduce: la respuesta es 404 `SOCIO_NO_ENCONTRADO` y la reserva queda como estaba, igual que al cancelar (decisión 0014, punto 5).
+
+---
+
 ## Adiciones (decisión 0017)
 
 No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0017-reevaluacion-horaria.md` (estado: propuesta).
 
 ### `ReservaConsultas` (punto 3)
 
+Además de `buscarPorId`, de la decisión 0015:
+
 ```java
-Optional<Reserva> buscarPorId(Long reservaId);
 List<Long> futurasActivas(Instant ahora);
 List<Long> reacomodosEmpezados(Instant ahora);
 List<Long> equiposConReservasFuturas(Instant ahora);
@@ -293,7 +316,6 @@ List<Long> equiposConReservasFuturas(Instant ahora);
 
 | Método | Qué devuelve |
 |---|---|
-| `buscarPorId(reservaId)` | La reserva, o vacío si no existe |
 | `futurasActivas(ahora)` | Los ids de las CONFIRMADA, CONDICIONAL o REACOMODO_PENDIENTE con `inicio > ahora`, ordenados por `inicio` y después por `id` |
 | `reacomodosEmpezados(ahora)` | Los ids de las REACOMODO_PENDIENTE con `inicio <= ahora`, ordenados por `inicio` y después por `id`. Es el borde opuesto de `futurasActivas`: una reserva cae en una sola de las dos |
 | `equiposConReservasFuturas(ahora)` | Los ids de los equipos, sin repetir y ordenados, de las CONFIRMADA o CONDICIONAL con `inicio > ahora` |

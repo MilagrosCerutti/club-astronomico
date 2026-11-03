@@ -1,4 +1,18 @@
 {
-  "request": { "method": "GET", "urlPath": "/horizons/despejado" },
-  "response": { "status": 200, "headers": { "Content-Type": "application/json" }, "bodyFileName": "horizons/despejado.json" }
+  "request": {
+    "method": "GET",
+    "urlPath": "/horizons/despejado",
+    "queryParameters": {
+      "COMMAND": {
+        "equalTo": "'499'"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "bodyFileName": "horizons/despejado.json"
+  }
 }

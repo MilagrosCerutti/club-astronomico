@@ -30,8 +30,8 @@ class OpenMeteoHttpTest {
 
     private static FactibilidadProperties parametros() {
         return new FactibilidadProperties(25, new FactibilidadProperties.Sol(-18, -6),
-                new FactibilidadProperties.Luna(50, 0), new FactibilidadProperties.Clima(40, 85, 16),
-                30, new FactibilidadProperties.Cache(60));
+                new FactibilidadProperties.Luna(50, 0), new FactibilidadProperties.Clima(40, 85),
+                30, new FactibilidadProperties.Cache(60), 16);
     }
 
     private static void verificarPedido(URI uri) {

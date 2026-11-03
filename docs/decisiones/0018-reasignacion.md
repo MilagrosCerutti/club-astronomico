@@ -1,6 +1,6 @@
 # 0018 · Reasignación de reservas (R16): lo que el plan no define
 
-Propone: Milagros Cerutti (B) · Fecha: 02/11/2026 · Estado: propuesta (se acepta con el MR; los puntos 2 y 11 los revisa D, y los puntos 3 y 9 afectan a A)
+Propone: Milagros Cerutti (B) · Fecha: 02/11/2026 · Estado: aceptada (MR !28)
 
 ## Contexto
 
@@ -22,7 +22,7 @@ El dominio v4 (proceso C, pasos 5 y 6; R16; R20; §8) y el plan v2 (A.3, A.6 y C
 
 2. **`ReasignacionServiceImpl` sin `@Profile`, y se borra `FakeReasignacionService`.** Es el criterio de la decisión 0015, punto 3: con `@Profile("!fake")` y sin fake, con ese perfil no habría ningún bean, y D no podría probar la reevaluación. Cambian la línea de `ArranqueTest.sinPerfilFakeNoHayNingunFake` y las dos de `PerfilFakeTest` que nombran al fake, con D como revisora.
 
-3. **`@Lazy` temporal en `SociosClient`, `NocheConsultas` y `NochePublicaService`,** como las decisiones 0013, punto 1, y 0015, punto 4. Hoy solo tienen fake, y sin ese perfil una dependencia normal no dejaría arrancar el servicio. **A los quita** en el MR en que integra cada implementación real, con B como revisora de este cambio. `SociosClient` y `NocheConsultas` están en `SelectorEquivalente`, y `NochePublicaService` en `ReasignacionServiceImpl`.
+3. **`@Lazy` temporal en `SociosClient`,** como las decisiones 0013, punto 1, y 0015, punto 4. Hoy solo tiene fake, y sin ese perfil una dependencia normal no dejaría arrancar el servicio. **A lo quita** en el MR en que integra la implementación real, con B como revisora de este cambio. Está en `SelectorEquivalente`. Este MR también puso `@Lazy` en `NocheConsultas` (en `SelectorEquivalente`) y en `NochePublicaService` (en `ReasignacionServiceImpl`); A los quitó en el MR !32, al integrar las dos reales (decisión 0019, punto 6).
 
 4. **Si falla una consulta, por cualquier motivo, la reserva queda en REACOMODO_PENDIENTE:** nunca se reasigna sin verificar ni se cancela por falta de datos (dominio §8).
    - **Vale para todas las consultas de la elección:** `SociosClient`, `NocheConsultas`, `EquipamientoClient`, `ReservaConsultas` y el catálogo. También si falta el bean (`NoSuchBeanDefinitionException`, punto 3), y también con `SocioNoEncontradoException`: el 404 no se traduce, porque un socio que no se encuentra no prueba que no haya equivalente.
@@ -42,7 +42,7 @@ El dominio v4 (proceso C, pasos 5 y 6; R16; R20; §8) y el plan v2 (A.3, A.6 y C
 8. **Aviso al socio solo al reasignar o al cancelar** (proceso C, paso 6), dentro de la transacción final y antes de guardar, porque `AvisoService` no guarda (decisión 0005). Mientras está pendiente no se avisa: el proceso C no lo pide, y el reintento cada minuto de ms-equipamiento mandaría uno por vuelta.
 
 9. **`procesarEquipoNoOperativo(equipoId)`: primero las reservas, y después `quitarEquipo`.** Cada reserva se procesa en su propia transacción. Si `quitarEquipo` falla, las ya procesadas quedan guardadas y la excepción sale, y el endpoint responde 5xx para que ms-equipamiento reintente. Si una reserva falla por algo que no es una consulta (por ejemplo, al guardar), se sigue con las demás y con `quitarEquipo`, y al final también sale una excepción: A.3 pide 5xx si el procesamiento falla.
-   - **La versión de `quitarEquipo` que integra A es acotada:** busca noches PROGRAMADAS futuras con ese equipo; si no hay, no hace nada, y si encuentra alguna, lanza una excepción de "R20 no implementada".
+   - **La versión de `quitarEquipo` que integra A es acotada:** busca noches PROGRAMADAS con ese equipo que todavía no terminaron (`fin > ahora`, decisión 0019, punto 4); si no hay, no hace nada, y si encuentra alguna, lanza una excepción de "R20 no implementada".
 
 10. **Endpoint `POST /internal/eventos/equipos-no-operativos`** (A.3): rol SERVICIO, cuerpo con los cinco campos de A.3, todos obligatorios, y 202 sin cuerpo después de procesar. No se guarda `eventoId`. **Una reserva que queda en REACOMODO_PENDIENTE no es un fallo: responde 202.** El dominio §8 dice que ese caso lo reintenta la reevaluación horaria. El 5xx queda para `quitarEquipo` y los errores del punto 9. Como en el cierre, `@Valid` se evalúa antes que el rol (decisión 0015, punto 5).
 
@@ -68,9 +68,9 @@ El dominio v4 (proceso C, pasos 5 y 6; R16; R20; §8) y el plan v2 (A.3, A.6 y C
 ## Consecuencias
 
 - **La reevaluación horaria de D (decisión 0017) retoma las reservas en REACOMODO_PENDIENTE.** El evento se responde con 202 y queda entregado. En cada pasada, la reevaluación llama a `reintentar` con las pendientes futuras, y cancela por R16 las que llegaron al turno sin reasignar.
-- **A:** quita los tres `@Lazy` y sus `TODO` cuando integra cada implementación (punto 3), y borra `EventoSinBeansDeATest` en el MR del último de los tres: prueba lo que pasa hoy, y va a dejar de pasar a propósito.
-- **Sin el perfil `fake`, todo evento da 5xx hasta que A integre `quitarEquipo`,** porque no hay bean. ms-equipamiento reintenta cada minuto, sin límite. Las reservas quedan en REACOMODO_PENDIENTE, porque tampoco hay `SociosClient`.
-- **Con la versión acotada de A, un equipo en una noche programada da 5xx hasta que exista R20.** Las reservas se procesan igual; solo ese evento sigue pendiente.
+- **A:** quita el `@Lazy` de `SociosClient` y su `TODO` cuando integra la implementación real (punto 3), y borra `EventoSinBeansDeATest` en ese MR: prueba lo que pasa hoy, y va a dejar de pasar a propósito. Los de `NocheConsultas` y `NochePublicaService` ya los quitó en el MR !32, y en ese MR el test pasó a esperar 202 (decisión 0019, punto 6).
+- **Sin el perfil `fake`, las reservas quedan en REACOMODO_PENDIENTE solo porque falta `SociosClient`.** Desde el MR !32 de A, `quitarEquipo` existe: si el equipo no está en ninguna noche, no hace nada y el evento responde 202. Antes de ese MR no había bean, y todo evento daba 5xx.
+- **Con la versión acotada de A, un equipo en una noche PROGRAMADA que todavía no terminó da 5xx hasta que exista R20.** Las reservas se procesan igual; solo ese evento sigue pendiente.
 - **D:** `reintentar` no lanza excepciones por una consulta que falla, pero `procesarEquipoNoOperativo` sí lanza si falla `quitarEquipo`: la reevaluación tiene que atraparla para seguir con lo demás. Ninguno de los dos se llama dentro de una transacción propia: `TransactionTemplate` se sumaría a ella, un fallo la deshacería entera y la relectura devolvería lo que JPA ya tiene en memoria. **Resuelto en el MR !31 de D** (decisión 0017, punto 4): la reevaluación lee la reserva sin transacción y, si sigue en REACOMODO_PENDIENTE, llama a `reintentar` afuera de la suya, así que B la relee en su propia transacción. Antes la llamaba dentro de la transacción de cada reserva. Como la reevaluación corre en un solo hilo, eso no agotaba las conexiones: el problema era que la conexión quedaba tomada durante las consultas remotas y que la relectura no protegía (documento 07, sección 17).
 - **ms-equipamiento espera la respuesta 3 s como máximo** (decisión 0003). Con ms-socios caído, procesar tarda más: va a cortar y a reintentar aunque el procesamiento siga, y puede haber dos corridas a la vez sobre el mismo equipo. Es seguro por la relectura del punto 6, salvo la ventana que deja no tener `@Version` en `Reserva` (decisión 0015, recomendación a D).
 - **El orden por `id` lo garantiza A.3.** El selector no vuelve a ordenar: B es dueña de los dos lados.

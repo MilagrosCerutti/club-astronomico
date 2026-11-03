@@ -1,5 +1,5 @@
 # 07 · ms-observaciones: reasignación de reservas (R16)
-Autora: Milagros Cerutti (B) · MR: pendiente (revisoras: D por `ArranqueTest`, `PerfilFakeTest`, `ReevaluacionTransaccionTest`, el `@Lazy` quitado de la reevaluación y el contrato; A por los `@Lazy` y `quitarEquipo`) · Estado: implementado y probado dentro del servicio, y llamado por la reevaluación de D (sin integrar: faltan `SociosClient`, `NocheConsultas` y `NochePublicaService` reales de A) · Decisiones: `docs/decisiones/0018-reasignacion.md`; usa `0003-equipamiento.md`, `0005-esqueleto-ms-observaciones.md`, `0006-clientes-http-observaciones.md`, `0008-reserva-state.md`, `0013-proceso-a-reservas.md`, `0014-consulta-y-cancelacion-reservas.md` y `0015-cierre-sesion.md`
+Autora: Milagros Cerutti (B) · MR: !28 (revisoras: D por `ArranqueTest`, `PerfilFakeTest`, `ReevaluacionTransaccionTest`, el `@Lazy` quitado de la reevaluación y el contrato; A por los `@Lazy` y `quitarEquipo`) · Estado: implementado y probado dentro del servicio, y llamado por la reevaluación de D (sin integrar: falta `SociosClient` real de A; `NocheConsultas` y `NochePublicaService` reales llegaron con el MR !32) · Decisiones: `docs/decisiones/0018-reasignacion.md`; usa `0003-equipamiento.md`, `0005-esqueleto-ms-observaciones.md`, `0006-clientes-http-observaciones.md`, `0008-reserva-state.md`, `0013-proceso-a-reservas.md`, `0014-consulta-y-cancelacion-reservas.md` y `0015-cierre-sesion.md`
 
 ## 1. Objetivo funcional
 
@@ -43,7 +43,8 @@ El detalle y las alternativas están en la **decisión 0018**. Acá va lo necesa
 
 | Qué necesitaba | Resultado | Consecuencia |
 |---|---|---|
-| `SociosClient`, `NocheConsultas`, `NochePublicaService` | **Solo fakes**, sin ramas remotas con la real | `@Lazy` temporal (punto 3) |
+| `SociosClient` | **Solo fake**, sin rama remota con la real | `@Lazy` temporal (punto 3) |
+| `NocheConsultas`, `NochePublicaService` | Solo fakes al hacer esta tarea. Reales desde el MR !32 de A (decisión 0019) | `@Lazy` temporal, que A quitó en ese MR |
 | Catálogo, `ReservaConsultas`, `Reserva` (State), `AvisoService` | Reales | Se usan tal cual |
 | `EquipamientoClient` | Real (documento 05) | Se usa tal cual |
 | Número de la decisión | La 0016 estaba tomada por una rama de A, y la 0017 la usó la reevaluación horaria de D, que llegó antes a develop | Esta es la 0018 |
@@ -80,7 +81,7 @@ Rutas bajo `ms-observaciones/src/.../observaciones/`.
 | `reasignacion/FakeReasignacionService.java` | **Borrado** | Lo reemplaza `ReasignacionServiceImpl` |
 | Test `ArranqueTest.java` | Modificado (de D) | Una línea: hay un `ReasignacionService`, y es el real |
 | Test `PerfilFakeTest.java` | Modificado (de D) | Dos líneas: el import y la clase esperada |
-| `reevaluacion/ReevaluacionService.java`, `reevaluacion/ReevaluadorReserva.java` | Modificados (de D) | Sin `@Lazy` en `ReasignacionService`: ya tiene la real (decisión 0017 de D, punto 11). El de `NochePublicaService` queda, es de A |
+| `reevaluacion/ReevaluacionService.java`, `reevaluacion/ReevaluadorReserva.java` | Modificados (de D) | Sin `@Lazy` en `ReasignacionService`: ya tiene la real (decisión 0017 de D, punto 11). El de `NochePublicaService` quedó, y A lo quitó en el MR !32 |
 | Test `ReevaluacionTransaccionTest.java` | Modificado (de D) | Un test le pide a `reintentar` que no haga nada: la real reasignaría al equipo que el fake informa operativo |
 | Test `ArranqueTest.java`, comentario de la reevaluación | Modificado (de D) | Dice que el `@Lazy` que queda es el de `NochePublicaService` |
 | Tests `@SpringBootTest` de `cierre/` y `reasignacion/` | Modificados | `reevaluacion.cron=-`: la tarea horaria no toca sus reservas (decisión 0017 de D, punto 12) |
@@ -142,8 +143,8 @@ No pasa por el Gateway: no enruta `/internal/**` (plan 2.2). Si `elegir` respond
 | ms-equipamiento `GET /internal/equipos/{id}` | Estado y tipo del equipo original | Evento: el JWT de servicio del pedido. Reevaluación: el de `club-servicio` | REACOMODO_PENDIENTE |
 | ms-equipamiento `GET /internal/equipos?tipo=&aptitud=&estado=OPERATIVO` | Candidatos (C.4) | Igual | REACOMODO_PENDIENTE |
 | ms-socios `GET /internal/socios/{sub}/elegibilidad` | ¿Habilitado para ese candidato? | Igual. **Por eso no se llama dentro del pedido de un socio:** ms-socios respondería 403 para otro `sub` | REACOMODO_PENDIENTE. **Hoy, sin perfil `fake`, siempre:** no hay bean |
-| `NocheConsultas` (A) | ¿El candidato está en una noche? (R17) | — | REACOMODO_PENDIENTE. Igual: hoy no hay bean sin `fake` |
-| `NochePublicaService.quitarEquipo` (A) | R20 | — | 5xx, y ms-equipamiento reintenta. **Hoy, sin perfil `fake`, siempre** |
+| `NocheConsultas` (A) | ¿El candidato está en una noche? (R17) | — | REACOMODO_PENDIENTE. Desde el MR !32 de A tiene la real, que consulta la base |
+| `NochePublicaService.quitarEquipo` (A) | R20 | — | 5xx, y ms-equipamiento reintenta. Con la versión acotada del MR !32, solo si el equipo está en una noche PROGRAMADA que todavía no terminó (decisión 0019). Hoy no puede pasar: no hay forma de crear noches |
 | PostgreSQL | Lee y guarda por las interfaces de D | — | Se deshace esa reserva, siguen las demás, y al final 5xx |
 
 ## 9. Persistencia
@@ -177,7 +178,7 @@ Una transacción por reserva, con `TransactionTemplate`. Dentro de ella la entid
 | Falta un campo, enum inválido, JSON mal formado | De Spring | 400 | `VALIDACION` |
 | Rol que no es SERVICIO | `AccessDeniedException` | 403 | `PROHIBIDO` |
 | Falla una consulta de la elección | La atrapa `decidir` | **202** | La reserva queda en REACOMODO_PENDIENTE |
-| Falla `quitarEquipo` (incluida la "R20 no implementada" de A, o la falta del bean) | La de A o `NoSuchBeanDefinitionException` | 500 | `ERROR_INTERNO` |
+| Falla `quitarEquipo` (incluida la "R20 no implementada" de A) | La de A (`UnsupportedOperationException`, decisión 0019, punto 3) | 500 | `ERROR_INTERNO` |
 | Falla el guardado de una reserva | `IllegalStateException`, al final | 500 | `ERROR_INTERNO` |
 
 Ejemplo del 400:
@@ -217,7 +218,7 @@ Comando: `cd ms-observaciones && ./mvnw test` (con Docker corriendo, por Testcon
 | `ReasignacionPersistenciaTest` | 10 | PostgreSQL | El pase a reacomodo y la cancelación van juntos; el aviso queda guardado; R17 con una reserva real; repetir el evento; si una falla, la otra queda guardada; una cancelación mientras se consulta no se pisa |
 | `EventoEquipoFlujoTest` | 7 | HTTP y PostgreSQL | El endpoint de punta a punta dentro del servicio, con Swagger |
 | `AptitudDeCategoriaTest` | 4 | Unitario | El mapeo |
-| `EventoSinBeansDeATest` | 1 | Sin perfil `fake` | Temporal: 500 y la reserva en REACOMODO_PENDIENTE |
+| `EventoSinBeansDeATest` | 1 | Sin perfil `fake` | Temporal: 202 y la reserva en REACOMODO_PENDIENTE. Esperaba 500 hasta que A lo cambió en el MR !32 |
 | `ArranqueTest`, `PerfilFakeTest` | Cambian 3 líneas | Contexto completo | Con y sin el perfil `fake`, el único `ReasignacionService` es el real |
 
 Los casos que los fakes no permiten se prueban con mocks: `FakeNocheConsultas` siempre dice que el equipo está libre, y `FakeEquipamientoClient` nunca tiene un equipo roto.
@@ -235,7 +236,7 @@ Los casos que los fakes no permiten se prueban con mocks: `FakeNocheConsultas` s
 **Lo que NO se probó:**
 - **Nada con `docker compose`:** ni ms-equipamiento real llamando a este endpoint, ni el token real de `club-servicio`, ni el JSON de punta a punta entre los dos servicios. Los dos lados usan el JSON del contrato, y hasta acá no se hablaron de verdad.
 - **Etapa 7 del plan 8.2 completa:** "daño en un cierre → reserva futura reasignada y avisada" necesita los clientes reales de A. Con el perfil `fake`, `FakeEquipamientoClient` nunca tiene un equipo roto.
-- **`SociosClient`, `NocheConsultas` y `NochePublicaService` reales:** no existen. Tampoco la versión acotada de `quitarEquipo` de A: se simula con una excepción.
+- **`SociosClient` real:** no existe. `NocheConsultas` y `NochePublicaService` reales llegaron después, con el MR !32 de A: las prueba A, y `EventoSinBeansDeATest` pasa con ellas. En mis tests, la versión acotada de `quitarEquipo` se simula con una excepción.
 - **La llamada desde la reevaluación, con mis tests:** `reintentar` se prueba llamándolo directamente. La llamada desde la reevaluación la prueba `ReevaluacionTransaccionTest` de D, con un spy sobre la real.
 - **Dos corridas concurrentes de verdad.** La relectura se prueba metiendo el cambio en medio de la consulta, en un solo hilo. El caso entre la relectura y el commit sale de razonar el código.
 
@@ -260,7 +261,7 @@ Los casos que los fakes no permiten se prueban con mocks: `FakeNocheConsultas` s
 
 | Quién | Qué |
 |---|---|
-| A | Al integrar cada una: quitar su `@Lazy` y su `TODO` (`SelectorEquivalente`, `ReasignacionServiceImpl`). Borrar `EventoSinBeansDeATest` en el MR de la última. Lanzar la excepción de "R20 no implementada" si `quitarEquipo` encuentra una noche |
+| A | Al integrar `SociosClient`: quitar su `@Lazy` y su `TODO` en `SelectorEquivalente`, y borrar `EventoSinBeansDeATest` en ese MR. Los `@Lazy` de `NocheConsultas` y `NochePublicaService`, y la excepción de "R20 no implementada" en `quitarEquipo`, ya están en el MR !32 (decisión 0019) |
 | D | Revisar las líneas de sus archivos y el contrato. La reevaluación ya llama a `reintentar` para las pendientes, atrapa la excepción de `procesarEquipoNoOperativo` y cancela por R16 las que llegan al turno. Llama a `reintentar` fuera de toda transacción desde el MR !31 (sección 17) |
 | C | Nada: `buscarObjeto` ya existía |
 
@@ -279,9 +280,9 @@ Los casos que los fakes no permiten se prueban con mocks: `FakeNocheConsultas` s
 - **Resuelto en el MR !31 de D: `reintentar` se llama fuera de toda transacción.** La reevaluación lee la reserva sin transacción y, si sigue en REACOMODO_PENDIENTE, llama a `reintentar` ahí mismo; B la relee por su id en su propia transacción (decisiones 0017, punto 4, y 0018, punto 6). El contrato quedó con un solo texto, y `ReevaluacionTransaccionTest` verifica que no hay transacción abierta. Antes, D la llamaba dentro de la transacción de cada reserva, y eso tenía dos problemas:
   - **La conexión a la base quedaba tomada durante las consultas remotas.** No era que se agotaran las conexiones: la reevaluación corre en un solo hilo y usa una sola a la vez. Pero `decidir` consultaba a ms-equipamiento, al catálogo y a ms-socios con la transacción de D abierta, y la conexión a PostgreSQL quedaba retenida mientras esperaba, hasta 33,5 s por llamada (documento 05). El punto 6 pone las consultas afuera de la transacción justamente para evitarlo.
   - **La relectura no protegía.** El `TransactionTemplate` de `aplicar` se sumaba a la transacción de D, y `buscarPorId` devolvía la misma instancia que JPA ya tenía en memoria. `sigueIgual` comparaba la reserva consigo misma, así que no detectaba un cambio guardado mientras se consultaba (por ejemplo, que el socio la canceló), y el guardado final lo pisaba.
-- **Sin el perfil `fake`, todo evento da 5xx hasta que A integre `quitarEquipo`.** No hay bean. ms-equipamiento reintenta cada minuto, sin límite. Las reservas quedan en REACOMODO_PENDIENTE, porque tampoco hay `SociosClient` ni `NocheConsultas`. **Hoy, en el compose, la reasignación no reasigna nada.**
-- **`@Lazy` temporal en tres componentes.** A los quita al integrar cada uno, y borra el test temporal. Al quitarlos, si falta un bean, `ArranqueTest` falla.
-- **Con la versión acotada de `quitarEquipo`, un equipo en una noche programada da 5xx hasta que exista R20.** Las reservas se procesan igual; solo ese evento sigue pendiente.
+- **Sin el perfil `fake`, las reservas quedan en REACOMODO_PENDIENTE solo porque falta `SociosClient`.** Desde el MR !32 de A, `NocheConsultas` y `quitarEquipo` tienen la real: si el equipo no está en ninguna noche, el evento responde 202. Antes de ese MR no había bean, y todo evento daba 5xx. **Hoy, en el compose, la reasignación no reasigna nada** hasta que A integre `SociosClient`.
+- **`@Lazy` temporal en `SociosClient`.** A lo quita al integrar la real, y borra el test temporal. Al quitarlo, si falta el bean, `ArranqueTest` falla. Los de `NocheConsultas` y `NochePublicaService` los quitó en el MR !32.
+- **Con la versión acotada de `quitarEquipo`, un equipo en una noche PROGRAMADA que todavía no terminó (`fin > ahora`, decisión 0019, punto 4) da 5xx hasta que exista R20.** Las reservas se procesan igual; solo ese evento sigue pendiente. Hoy no puede pasar: todavía no hay forma de crear noches.
 - **Sin `@Version` en `Reserva`.** La relectura achica la ventana, pero no la elimina: si la reserva cambia entre la relectura y el commit, gana el último guardado. Ya se le recomendó a D (decisión 0015).
 - **ms-equipamiento espera la respuesta 3 s como máximo.** Con ms-socios caído, procesar tarda más: corta y reintenta aunque el procesamiento siga, y puede haber dos corridas a la vez sobre el mismo equipo. Es seguro por la relectura, salvo la ventana de arriba.
 - **Mientras se consulta, la reserva figura con su estado anterior.** Pasa a REACOMODO_PENDIENTE al final. Un socio que la mire en esos segundos no ve que está en reacomodo. Si la cancela o la modifica, la relectura lo detecta.

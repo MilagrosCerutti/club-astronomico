@@ -162,7 +162,7 @@ class ArranqueTest {
                 .isInstanceOf(ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidadImpl.class);
         assertThat(contexto.getBeansOfType(SociosClient.class)).isEmpty();
         assertThat(contexto.getBeansOfType(NocheConsultas.class).values()).singleElement().isInstanceOf(ar.edu.utn.frc.club.observaciones.noche.NocheConsultasImpl.class);
-        assertThat(contexto.getBeansOfType(NochePublicaService.class)).isEmpty();
+        assertThat(contexto.getBeansOfType(NochePublicaService.class).values()).singleElement().isInstanceOf(ar.edu.utn.frc.club.observaciones.noche.NochePublicaServiceImpl.class);
         assertThat(contexto.getBeansOfType(EquipamientoClient.class).values()).singleElement().isInstanceOf(ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClientImpl.class);
         assertThat(contexto.getBeansOfType(ReasignacionService.class)).isEmpty();
         assertThat(contexto.getBeansOfType(CierreService.class).values()).singleElement().isInstanceOf(ar.edu.utn.frc.club.observaciones.cierre.CierreServiceImpl.class);
@@ -198,7 +198,10 @@ class ArranqueTest {
         assertThat(contexto.getBeansOfType(ReevaluadorReserva.class)).hasSize(1);
     }
 
-    /** Sin el perfil fake, las noches no tienen bean todavía: esos pasos se registran y la pasada no se corta. */
+    /**
+     * Sin el perfil fake, ReasignacionService no tiene bean y NochePublicaServiceImpl todavía lanza
+     * UnsupportedOperationException en R19 y en el proceso D, paso 6: esos pasos se registran y la pasada no se corta.
+     */
     @Test
     void sinPerfilFakeUnaPasadaNoLanzaNada() {
         assertThatCode(() -> contexto.getBean(ReevaluacionService.class).ejecutar()).doesNotThrowAnyException();

@@ -1,5 +1,6 @@
 package ar.edu.utn.frc.club.observaciones.noche;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 
@@ -29,4 +30,16 @@ public interface NochePublicaRepository extends JpaRepository<NochePublica, Long
             """)
     List<NochePublica> buscarConInstructor(@Param("instructorSub") String instructorSub,
                                            @Param("estados") Collection<EstadoNoche> estados);
+
+    /**
+     * Hay una noche en ese estado que usa el equipo y todavía no terminó (fin > ahora): incluye las que ya
+     * empezaron. Acá no se comparan dos franjas, solo se pregunta si la noche terminó, así que no hace falta
+     * seSuperpone. El distinct cuenta noches y no filas del join.
+     */
+    @Query("""
+            select count(distinct n) > 0 from NochePublica n join n.equipos e
+            where e.equipoId = :equipoId and n.estado = :estado and n.fin > :ahora
+            """)
+    boolean existeSinTerminarConEquipo(@Param("equipoId") Long equipoId, @Param("estado") EstadoNoche estado,
+                                       @Param("ahora") Instant ahora);
 }

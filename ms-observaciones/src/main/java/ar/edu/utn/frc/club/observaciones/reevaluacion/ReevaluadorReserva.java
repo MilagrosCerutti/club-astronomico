@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.Equipo;
@@ -22,13 +22,16 @@ import ar.edu.utn.frc.club.observaciones.factibilidad.Veredicto;
 import ar.edu.utn.frc.club.observaciones.reserva.EstadoReserva;
 import ar.edu.utn.frc.club.observaciones.reserva.MotivoCancelacion;
 import ar.edu.utn.frc.club.observaciones.reserva.Reserva;
+import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandos;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
 import ar.edu.utn.frc.club.observaciones.reserva.UltimaEvaluacion;
 
 /**
- * Proceso B, pasos 2 a 4, para una sola reserva y en su propia transacción: si algo falla, el rollback la deja como
- * estaba. El reintento del paso 1 lo hace ReevaluacionService, fuera de esta transacción. Está aparte de ReevaluacionService porque @Transactional funciona con un proxy, y una llamada dentro de la
- * misma clase no pasa por él (decisión 0017, punto 1). Sin save: la entidad está administrada, como en ReservaService.
+ * Proceso B, pasos 2 a 5, para una sola reserva. La lee sin transacción, la evalúa sin ninguna abierta (Horizons y
+ * Open-Meteo pueden tardar) y la cambia en memoria. Al final la guarda y avisa en una transacción corta (decisión 0020,
+ * punto 5): si otro pedido la cambió mientras tanto, @Version rechaza el guardado antes del aviso, y la reserva queda
+ * como la dejó ese pedido. El reintento del paso 1 lo hace ReevaluacionService. Sigue aparte de ReevaluacionService
+ * para que la lógica de cada reserva se pruebe sola (decisión 0017, punto 1, modificado por la 0020).
  */
 @Component
 public class ReevaluadorReserva {
@@ -46,25 +49,29 @@ public class ReevaluadorReserva {
             Advertencia.CLIMA_DESFAVORABLE, Advertencia.CLIMA_SIN_VERIFICAR, Advertencia.ESTADO_NO_CONFIRMADO);
 
     private final ReservaConsultas consultas;
+    private final ReservaComandos comandos;
     private final EvaluadorFactibilidad evaluador;
     private final AvisoService avisos;
     private final ReevaluacionProperties parametros;
     private final FactibilidadProperties factibilidad;
+    private final TransactionTemplate transaccion;
 
-    public ReevaluadorReserva(ReservaConsultas consultas, EvaluadorFactibilidad evaluador, AvisoService avisos,
-                              ReevaluacionProperties parametros, FactibilidadProperties factibilidad) {
+    public ReevaluadorReserva(ReservaConsultas consultas, ReservaComandos comandos, EvaluadorFactibilidad evaluador,
+                              AvisoService avisos, ReevaluacionProperties parametros,
+                              FactibilidadProperties factibilidad, TransactionTemplate transaccion) {
         this.consultas = consultas;
+        this.comandos = comandos;
         this.evaluador = evaluador;
         this.avisos = avisos;
         this.parametros = parametros;
         this.factibilidad = factibilidad;
+        this.transaccion = transaccion;
     }
 
     /**
      * operativos: los equipos que ms-equipamiento informó OPERATIVOS en esta pasada. Si el de la reserva no está, no se
      * toca: no se conoce su umbral de viento (decisión 0017, punto 4). El estado puede haber cambiado desde que se listó.
      */
-    @Transactional
     public void reevaluar(Long reservaId, Map<Long, Equipo> operativos, Instant ahora) {
         Reserva reserva = consultas.buscarPorId(reservaId).orElse(null);
         if (reserva == null) {
@@ -74,7 +81,7 @@ public class ReevaluadorReserva {
             case CONFIRMADA, CONDICIONAL -> {
                 Equipo equipo = operativos.get(reserva.getEquipoId());
                 if (equipo != null) {
-                    evaluar(reserva, equipo, ahora);
+                    guardarYAvisar(reserva, evaluar(reserva, equipo, ahora));
                 }
             }
             // Cambió desde que ReevaluacionService la leyó. Una en REACOMODO_PENDIENTE se reintenta en la pasada
@@ -86,20 +93,34 @@ public class ReevaluadorReserva {
 
     /**
      * Proceso B, paso 5, y R16: el turno empezó y no se pudo reasignar. Si desde que se listó se reasignó, o la canceló
-     * el socio, no se toca. Sin penalidad: no se llama a ms-socios.
+     * el socio, no se toca. Sin penalidad: no se llama a ms-socios. No hay llamadas remotas, pero se guarda igual que
+     * reevaluar, así el aviso también va después del control de versión.
      */
-    @Transactional
     public void cancelarReacomodoVencido(Long reservaId) {
         consultas.buscarPorId(reservaId)
                 .filter(reserva -> reserva.getEstado() == EstadoReserva.REACOMODO_PENDIENTE)
                 .ifPresent(reserva -> {
                     reserva.cancelar(MotivoCancelacion.EQUIPO_NO_DISPONIBLE);
-                    avisos.avisarSocio(reserva, AVISO_EQUIPO_NO_DISPONIBLE);
+                    guardarYAvisar(reserva, AVISO_EQUIPO_NO_DISPONIBLE);
                 });
     }
 
-    /** Pasos 2 a 4. Nunca llama a dejarCondicional: vale solo al modificar (decisión 0008, punto 6). */
-    private void evaluar(Reserva reserva, Equipo equipo, Instant ahora) {
+    /**
+     * La única escritura (decisión 0020, punto 5). El save compara la versión y, recién si pasó, se avisa sobre la
+     * entidad que devuelve, en la misma transacción; si el aviso falla, el rollback deshace el save. Con
+     * TransactionTemplate, como ReservaService, porque un método @Transactional de esta clase no pasaría por el proxy.
+     */
+    private void guardarYAvisar(Reserva reserva, String aviso) {
+        transaccion.executeWithoutResult(estado -> {
+            Reserva guardada = comandos.guardar(reserva);
+            if (aviso != null) {
+                avisos.avisarSocio(guardada, aviso);
+            }
+        });
+    }
+
+    /** Pasos 2 a 4, en memoria. Devuelve el aviso para el socio, o null. Nunca llama a dejarCondicional (0008, punto 6). */
+    private String evaluar(Reserva reserva, Equipo equipo, Instant ahora) {
         ContextoEvaluacion contexto = new ContextoEvaluacion(reserva.getObjetoId(), reserva.getSitioId(),
                 reserva.getFranja(), equipo.umbralVientoKmh());
         Set<Advertencia> antes = reserva.getAdvertencias();
@@ -109,8 +130,7 @@ public class ReevaluadorReserva {
             ResultadoEvaluacion cielo = evaluador.evaluarCielo(contexto);
             if (cielo.veredicto() == Veredicto.NO_FACTIBLE) {
                 cancelar(reserva, cielo, MotivoCancelacion.NO_VIABLE);
-                avisos.avisarSocio(reserva, AVISO_NO_VIABLE);
-                return;
+                return AVISO_NO_VIABLE;
             }
             cieloSinVerificar = cielo.veredicto() == Veredicto.CIELO_SIN_VERIFICAR;
         }
@@ -126,10 +146,9 @@ public class ReevaluadorReserva {
         };
 
         if (avisoDeEstado != null) {
-            avisos.avisarSocio(reserva, avisoDeEstado);
-        } else if (!antes.equals(reserva.getAdvertencias())) {
-            avisos.avisarSocio(reserva, mensajeDeAdvertencias(reserva.getAdvertencias()));
+            return avisoDeEstado;
         }
+        return antes.equals(reserva.getAdvertencias()) ? null : mensajeDeAdvertencias(reserva.getAdvertencias());
     }
 
     /** Devuelve el aviso si cambió el estado; null si solo pueden haber cambiado las advertencias. */

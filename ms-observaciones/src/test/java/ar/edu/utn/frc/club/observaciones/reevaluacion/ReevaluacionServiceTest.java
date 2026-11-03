@@ -29,6 +29,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import ar.edu.utn.frc.club.commons.error.ServicioNoDisponibleException;
 import ar.edu.utn.frc.club.observaciones.cierre.CierreService;
@@ -145,7 +146,7 @@ class ReevaluacionServiceTest {
     // --- Reintento de los reacomodos (proceso B, paso 1) -----------------------------------------
 
     /**
-     * Red de seguridad: se reintenta acá, fuera de la transacción de ReevaluadorReserva, porque B abre la suya y relee
+     * Red de seguridad: se reintenta acá, fuera de toda transacción de D, porque B abre la suya y relee
      * la reserva (decisión 0018, punto 6). Los pasos 2 a 4 no se le aplican.
      */
     @Test
@@ -172,7 +173,7 @@ class ReevaluacionServiceTest {
         verify(reasignacion, never()).reintentar(any());
     }
 
-    /** Si no se encuentra, el reevaluador decide: también lee la reserva en su transacción y no hace nada. */
+    /** Si no se encuentra, el reevaluador decide: también lee la reserva y no hace nada. */
     @Test
     void unaReservaQueYaNoExisteVaAlReevaluador() {
         hay(List.of(), List.of(10L));
@@ -285,6 +286,38 @@ class ReevaluacionServiceTest {
         verify(reevaluador).reevaluar(eq(12L), any(), eq(AHORA));
         cierreYNochesSeEjecutaron();
         assertThat(salida).contains("La reserva 11 queda como estaba").contains("Falla de prueba");
+    }
+
+    private static String lineaCon(CapturedOutput salida, String texto) {
+        return salida.getOut().lines().filter(linea -> linea.contains(texto)).findFirst().orElseThrow();
+    }
+
+    /** Decisión 0020, punto 5: un conflicto de versión no es un error. Nivel info, con el id y sin stack trace; la pasada sigue. */
+    @Test
+    void unConflictoDeVersionSeRegistraComoInfoSinStackTraceYLaPasadaSigue(CapturedOutput salida) {
+        hay(List.of(), List.of(10L, 11L, 12L));
+        doThrow(new ObjectOptimisticLockingFailureException(Reserva.class, 11L))
+                .when(reevaluador).reevaluar(eq(11L), any(), any());
+
+        servicio.ejecutar();
+
+        verify(reevaluador).reevaluar(eq(12L), any(), eq(AHORA));
+        cierreYNochesSeEjecutaron();
+        assertThat(lineaCon(salida, "La reserva 11 cambió mientras se reevaluaba")).contains("INFO");
+        assertThat(salida.getOut()).doesNotContain("ObjectOptimisticLockingFailureException");
+    }
+
+    @Test
+    void unConflictoAlCancelarUnReacomodoVencidoTambienEsInfoYSigue(CapturedOutput salida) {
+        when(consultas.reacomodosEmpezados(AHORA)).thenReturn(List.of(20L, 21L));
+        doThrow(new ObjectOptimisticLockingFailureException(Reserva.class, 20L))
+                .when(reevaluador).cancelarReacomodoVencido(20L);
+
+        servicio.ejecutar();
+
+        verify(reevaluador).cancelarReacomodoVencido(21L);
+        assertThat(lineaCon(salida, "La reserva 20 cambió mientras se reevaluaba")).contains("INFO");
+        assertThat(salida.getOut()).doesNotContain("ObjectOptimisticLockingFailureException");
     }
 
     @Test

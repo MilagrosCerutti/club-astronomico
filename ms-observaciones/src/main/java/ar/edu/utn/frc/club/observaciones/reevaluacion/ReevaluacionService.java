@@ -8,6 +8,7 @@ import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
 import ar.edu.utn.frc.club.observaciones.cierre.CierreService;
@@ -21,8 +22,8 @@ import ar.edu.utn.frc.club.observaciones.reserva.Reserva;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
 
 /**
- * Orquesta una pasada del proceso B (decisión 0017, punto 2). Sin @Transactional: cada reserva tiene la suya, en
- * ReevaluadorReserva, o la de B si se reintenta su reasignación, y un error en una no corta las demás. Solo depende
+ * Orquesta una pasada del proceso B (decisión 0017, punto 2). Sin @Transactional: cada reserva tiene su transacción
+ * corta, en ReevaluadorReserva, o la de B si se reintenta su reasignación, y un error en una no corta las demás. Solo depende
  * de flechas del grafo del plan 1.
  */
 @Service
@@ -77,6 +78,8 @@ public class ReevaluacionService {
         for (Long reservaId : consultas.reacomodosEmpezados(ahora)) {
             try {
                 reevaluador.cancelarReacomodoVencido(reservaId);
+            } catch (OptimisticLockingFailureException e) {
+                cambioMientrasSeProcesaba(reservaId);
             } catch (RuntimeException e) {
                 log.warn("La reserva {} queda como estaba en esta reevaluación", reservaId, e);
             }
@@ -89,10 +92,22 @@ public class ReevaluacionService {
         for (Long reservaId : consultas.futurasActivas(ahora)) {
             try {
                 reevaluarUna(reservaId, operativos, ahora);
+            } catch (OptimisticLockingFailureException e) {
+                cambioMientrasSeProcesaba(reservaId);
             } catch (RuntimeException e) {
                 log.warn("La reserva {} queda como estaba en esta reevaluación", reservaId, e);
             }
         }
+    }
+
+    /**
+     * Otro pedido guardó la reserva mientras se procesaba, y @Version rechazó este guardado (decisión 0020, punto 5).
+     * No es un error: queda como la dejó ese pedido, y la pasada siguiente la vuelve a leer. Por eso va con nivel info,
+     * con el id y sin stack trace.
+     */
+    private static void cambioMientrasSeProcesaba(Long reservaId) {
+        log.info("La reserva {} cambió mientras se reevaluaba: queda como la dejó el otro cambio y se revisa en la pasada siguiente",
+                reservaId);
     }
 
     /**

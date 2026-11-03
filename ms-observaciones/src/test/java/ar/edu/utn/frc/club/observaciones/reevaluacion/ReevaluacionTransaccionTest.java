@@ -18,6 +18,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
@@ -61,8 +62,9 @@ import ar.edu.utn.frc.club.observaciones.reserva.ReservasDePrueba;
 import ar.edu.utn.frc.club.observaciones.reserva.UltimaEvaluacion;
 
 /**
- * Lo que Mockito no puede probar: una transacción por reserva de verdad, contra PostgreSQL, y varias pasadas seguidas
- * con un reloj que avanza. El test no abre ninguna transacción, y lo que verifica lo vuelve a leer de la base. Sin red
+ * Lo que Mockito no puede probar: una transacción corta por reserva, de verdad, contra PostgreSQL; que el evaluador
+ * corre sin ninguna abierta (decisión 0020); y varias pasadas seguidas con un reloj que avanza. El test no abre ninguna
+ * transacción, y lo que verifica lo vuelve a leer de la base. Sin red
  * ni clima real: el evaluador es un mock. El cierre automático es el real de B, y lo demás son los fakes, salvo cuando
  * un test los hace responder otra cosa.
  */
@@ -241,9 +243,9 @@ class ReevaluacionTransaccionTest {
                 TipoHabilitacion.BASICA, 20.0, 0.0, 40.0);
     }
 
-    // --- Transacción por reserva (decisión 0017, punto 1) -----------------------------------------
+    // --- Una transacción corta por reserva (decisiones 0017, punto 1, y 0020, punto 5) -------------
 
-    /** Sin save: la entidad está administrada, y todo llega a la base al confirmar. */
+    /** Un guardado por reserva, después de evaluar, y todo llega a la base. */
     @Test
     void losCambiosDeUnaPasadaLleganALaBase() {
         Reserva reserva = guardada(EstadoReserva.CONDICIONAL, DOBSON_A, Duration.ofDays(5));
@@ -261,7 +263,7 @@ class ReevaluacionTransaccionTest {
         assertThat(guardada.getUltimoAviso().fecha()).isEqualTo(AHORA);
     }
 
-    /** El aviso falla después de cancelar: la reserva ya cambió en memoria, y solo el rollback lo deshace. */
+    /** El aviso falla después del guardado, dentro de la transacción corta: el rollback lo deshace. */
     @Test
     void siFallaUnaReservaSoloEsaHaceRollbackYLasDemasSeGuardan() {
         Reserva falla = guardada(EstadoReserva.CONFIRMADA, DOBSON_A, Duration.ofHours(20));
@@ -568,6 +570,58 @@ class ReevaluacionTransaccionTest {
         assertThat(enLaBase(conError).getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
         assertThat(enLaBase(conError).getAdvertencias()).isEmpty();
         assertThat(enLaBase(sigue).getAdvertencias()).containsExactly(Advertencia.RIESGO_ROCIO);
+    }
+
+    /** Decisión 0020, punto 5: Horizons y Open-Meteo se consultan sin ninguna transacción abierta. */
+    @Test
+    void elEvaluadorCorreSinTransaccion() {
+        guardada(EstadoReserva.CONDICIONAL, DOBSON_A, Duration.ofHours(20));
+        List<String> conTransaccion = new ArrayList<>();
+        when(evaluador.evaluarCielo(any())).thenAnswer(llamada -> {
+            if (TransactionSynchronizationManager.isActualTransactionActive()) {
+                conTransaccion.add("cielo");
+            }
+            return cieloVerificado();
+        });
+        when(evaluador.evaluarClima(any())).thenAnswer(llamada -> {
+            if (TransactionSynchronizationManager.isActualTransactionActive()) {
+                conTransaccion.add("clima");
+            }
+            return climaFactible();
+        });
+
+        servicio.ejecutar();
+
+        verify(evaluador).evaluarCielo(any());
+        verify(evaluador).evaluarClima(any());
+        assertThat(conTransaccion).isEmpty();
+    }
+
+    /**
+     * El caso de la decisión 0017, sin hilos: el evaluador, dentro de su propia llamada, hace que el socio cancele la
+     * misma reserva por ReservaService, como un pedido que llega en ese momento. La cancelación se confirma, el guardado
+     * de la reevaluación falla por versión, y la reserva no vuelve a quedar activa ni recibe el aviso de confirmación.
+     * La pasada sigue con la otra.
+     */
+    @Test
+    void siElSocioCancelaMientrasSeEvaluaElClimaQuedaCanceladaSinAvisoYLaPasadaSigue() {
+        Reserva reserva = condicionalConElCieloVerificado(DOBSON_A, Duration.ofDays(5));
+        Reserva otra = guardada(EstadoReserva.CONFIRMADA, DOBSON_B, Duration.ofDays(6));
+        elClimaDeEsteTurnoDa(otra, climaFactible(Advertencia.RIESGO_ROCIO));
+        doAnswer(llamada -> {
+            reservas.cancelar(reserva.getId(), reserva.getSocioId());
+            return climaFactible();
+        }).when(evaluador).evaluarClima(argThat(contexto -> contexto != null && reserva.getFranja().equals(contexto.franja())));
+
+        servicio.ejecutar();
+
+        Reserva cancelada = enLaBase(reserva);
+        assertThat(cancelada.getEstado()).isEqualTo(EstadoReserva.CANCELADA);
+        assertThat(cancelada.getMotivoCancelacion()).isEqualTo(MotivoCancelacion.SOCIO);
+        assertThat(cancelada.getUltimoAviso()).isNull();
+        verify(avisos, never()).avisarSocio(argThat(otraReserva -> otraReserva != null
+                && reserva.getId().equals(otraReserva.getId())), any());
+        assertThat(enLaBase(otra).getAdvertencias()).containsExactly(Advertencia.RIESGO_ROCIO);
     }
 
     // --- Pasada completa --------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 # 04 · R15: consultar y cancelar reservas
-Autora: Valentina Bolaño (D) · MR: !21 · Estado: implementado y probado contra fakes (sin integrar: faltan el `SociosClient` real y el endpoint de inasistencias de A) · Decisiones: `docs/decisiones/0014-consulta-y-cancelacion-reservas.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
+Autora: Valentina Bolaño (D) · MR: !21 y !22 (punto 5 de la decisión 0014) · Estado: implementado y probado contra fakes (sin integrar: falta el `SociosClient` real de A; el endpoint de inasistencias de ms-socios ya existe, MR !25) · Decisiones: `docs/decisiones/0014-consulta-y-cancelacion-reservas.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
 
 ## 1. Objetivo funcional
 
@@ -37,7 +37,7 @@ El plan 2.6 y 3 me asignan el paquete `reserva/` y la fila "`reserva` (proceso A
 
 ## 4. Decisiones de diseño
 
-Las que no están en el dominio ni en el plan están en la decisión 0014, con estado "propuesta". El punto 5 lo aceptó A.
+Las que no están en el dominio ni en el plan están en la decisión 0014, con estado "aceptada". El punto 5 lo aceptó A.
 
 ### 4.1 Orden de los controles
 
@@ -146,7 +146,7 @@ Lo que se decidió al implementar (no estaba en el borrador de esta sección):
 | `SociosClient` como `@MockitoSpyBean` en `ReservaServiceTransaccionTest` | Sigue siendo el fake, salvo cuando un test lo hace fallar. Los demás tests del archivo necesitan la elegibilidad del fake | `@MockitoBean`, que obliga a simular también la elegibilidad | 3 |
 | `ReservaServiceConsultarTest` también cambia la línea del constructor de `ReservasProperties` | Se creó en el Paso 2 y usa el mismo constructor | — | 3 |
 | Un cuerpo en el `POST` de cancelación se ignora, sin dar error | El método no declara `@RequestBody`. El motivo sigue siendo `SOCIO`, y lo prueba `cancelarIgnoraUnCuerpoConOtroMotivo` | Rechazarlo con 400 | 4 |
-| `SocioNoEncontradoException` la crea D en este MR, con el OK de A | El pedido de A sobre el fake y el `@throws` dependen de ella, y la decisión 0013 decía que la escribía A. A la reutiliza en el cliente real. Decisión 0014, punto 5 | Esperar el cliente real de A, sin poder cumplir su pedido | 6 |
+| `SocioNoEncontradoException` la crea D en el MR !22, con el OK de A | El pedido de A sobre el fake y el `@throws` dependen de ella, y la decisión 0013 decía que la escribía A. A la reutiliza en el cliente real. Decisión 0014, punto 5 | Esperar el cliente real de A, sin poder cumplir su pedido | 6 |
 | El mensaje es `"No existe el socio " + sub` | Es el mismo de `ElegibilidadService` de ms-socios, para que el `detail` del 404 sea igual en los dos servicios | Un texto propio | 6 |
 | `consultarElegibilidad` del fake también lanza la excepción nueva | A pidió que `registrarInasistencia` se comporte igual, y el fake lanzaba la clase madre. El `codigo` no cambia, y al reservar sigue dando 422 R1 | Cambiar solo `registrarInasistencia` | 6 |
 | `ReservaCancelacionConFakeTest` guarda la reserva directamente | Por `crear`, un `sub` que el fake no conoce daría R1 y la reserva no existiría | Otro sub, que no probaría el 404 | 6 |
@@ -179,7 +179,7 @@ Rutas de código bajo `ms-observaciones/src/main/java/ar/edu/utn/frc/club/observ
 | test `cliente/socios/FakeSociosClientTest.java` | Modificado | La excepción, su `codigo` y su mensaje |
 | test `reserva/ReservaCancelacionConFakeTest.java` | Nuevo | Cancelación tardía de un `sub` inexistente: 404 y la reserva queda igual |
 | `docs/integrantes/d/04-reserva-cancelacion-r15.md` | Nuevo | Este documento |
-| `docs/decisiones/0014-consulta-y-cancelacion-reservas.md` | Nuevo | Lo que el plan no define (propuesta) |
+| `docs/decisiones/0014-consulta-y-cancelacion-reservas.md` | Nuevo | Lo que el plan no define (aceptada) |
 | `docs/contratos/interfaces-observaciones.md` | Modificado | "Adiciones (decisión 0014)" |
 
 `reservas.yml` no cambia: ya tenía `cancelacion-tardia-horas` desde la tarea 1.
@@ -264,7 +264,7 @@ Con INSTRUCTOR o COMISION, `veTodas` es `true`, no se compara el dueño y la res
 
 La consulta no llama a ningún otro servicio. Cancelar sin penalidad tampoco.
 
-**Hoy:** `SociosClient` solo tiene fake, y ms-socios todavía no tiene el endpoint de inasistencias (sección 17).
+**Hoy:** ms-socios ya tiene el endpoint de inasistencias (MR !25), pero `SociosClient` solo tiene fake, así que la cancelación tardía todavía no lo llama (sección 17).
 
 ## 9. Persistencia
 
@@ -405,7 +405,7 @@ Ningún test hace llamadas HTTP de verdad ni depende de la hora: usan mocks, fak
 
 **Lo que NO se probó:**
 
-- **ms-socios real.** No existen el `SociosClient` real ni el endpoint de inasistencias. El 503 y el 404 de ms-socios están simulados, y el token de servicio de esa llamada no se ejecutó.
+- **ms-socios real.** El endpoint de inasistencias ya existe (MR !25), pero no el `SociosClient` real que lo llama. El 503 y el 404 de ms-socios están simulados, y el token de servicio de esa llamada no se ejecutó.
 - **Que un reintento no duplique la falta.** Lo garantiza el contrato de ms-socios, que es idempotente por `reservaId`. Acá solo se prueba que el reintento manda los mismos datos.
 - **Si ms-socios responde y después falla el guardado local.** Está razonado (sección 17), sin un test que lo provoque.
 - **Las excepciones de R15 con datos reales.** Nadie asigna todavía CLIMA_DESFAVORABLE (tarea 5), ni existe la reasignación real (B). Se prueban con reservas armadas en los tests.
@@ -433,7 +433,7 @@ Ningún test hace llamadas HTTP de verdad ni depende de la hora: usan mocks, fak
 
 **Avisos:**
 
-- **Con A (decisión 0014, punto 5; aceptado):** ante un 404, `SociosClientImpl.registrarInasistencia` también lanza `SocioNoEncontradoException`, sin reintentar y afuera de `SociosHttp`. Si dejara pasar la `HttpClientErrorException`, la respuesta sería 500. La excepción ya está en este MR, y A la reutiliza en el cliente real. `docs/contratos/socios.md` lo actualiza A en su propio MR.
+- **Con A (decisión 0014, punto 5; aceptado):** ante un 404, `SociosClientImpl.registrarInasistencia` también lanza `SocioNoEncontradoException`, sin reintentar y afuera de `SociosHttp`. Si dejara pasar la `HttpClientErrorException`, la respuesta sería 500. La excepción ya está en `cliente/socios` desde el MR !22, y A la reutiliza en el cliente real. `docs/contratos/socios.md` lo actualiza A en su propio MR.
 - **Para D (tarea 5):** la reevaluación es la que asigna CLIMA_DESFAVORABLE. Tiene que quedar en `advertencias`, porque es lo que `cuentaComoInasistencia` lee.
 
 **Lo que resuelve de la tarea 3:** el `Location` de `POST /api/reservas` ya apunta a una ruta que existe, `GET /api/reservas/{id}`. El documento 03 lo tenía como limitación.
@@ -453,8 +453,7 @@ Ningún test hace llamadas HTTP de verdad ni depende de la hora: usan mocks, fak
 
 - **ms-socios registra la inasistencia y falla el guardado local.** No hay transacción distribuida: la falta queda registrada en ms-socios y la reserva, sin cancelar. Al reintentar no se duplica la falta, porque el endpoint es idempotente por `reservaId`. Hasta que el socio reintente, tiene una falta por una reserva que sigue activa.
 - **Sin el perfil `fake`, una cancelación tardía da 500 en lugar de 503.** `SociosClient` solo tiene fake, y el `@Lazy` de `ReservaService` no encuentra ningún bean hasta que A integre el real (decisión 0013, punto 1). Una cancelación sin penalidad funciona, porque no llama a ms-socios.
-- **El endpoint de inasistencias de ms-socios todavía no existe.** Está definido en `docs/contratos/socios.md`, y es de A.
-- **Decisión 0014 en estado "propuesta".** A aceptó el punto 5, y la decisión se acepta al fusionarse este MR.
+- **Falta el `SociosClient` real de A.** El endpoint de inasistencias de ms-socios ya existe (MR !25) y coincide con lo que manda la cancelación tardía (`docs/contratos/socios.md`), pero hasta que A integre el cliente real, la llamada va al fake.
 - **Hoy solo el fake lanza `SocioNoEncontradoException`.** El cliente real todavía no existe: falta que `SociosClientImpl` la lance afuera de `SociosHttp`.
 - **El `detail` del 404 se compara contra un texto escrito en los tests, no contra ms-socios.** Hoy los dos dicen `"No existe el socio " + sub`, pero si A cambia su mensaje, estos tests no lo detectan.
 - **Las excepciones de R15 no se pueden dar con datos reales todavía.** CLIMA_DESFAVORABLE la asigna la tarea 5, y REACOMODO_PENDIENTE depende de la reasignación de B.

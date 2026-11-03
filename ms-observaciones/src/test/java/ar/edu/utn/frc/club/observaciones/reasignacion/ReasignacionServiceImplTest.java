@@ -61,7 +61,7 @@ import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandos;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
 
 /**
- * Qué hace con cada reserva según lo que responde SelectorEquivalente (decisión 0017), con Clock fijo. La elección está
+ * Qué hace con cada reserva según lo que responde SelectorEquivalente (decisión 0018), con Clock fijo. La elección está
  * en SelectorEquivalenteTest; las transacciones reales, en ReasignacionPersistenciaTest.
  */
 @ExtendWith(MockitoExtension.class)

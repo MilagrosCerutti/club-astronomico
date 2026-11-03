@@ -1,5 +1,5 @@
 # 07 · ms-observaciones: reasignación de reservas (R16)
-Autora: Milagros Cerutti (B) · MR: pendiente (revisoras: D por `ArranqueTest`, `PerfilFakeTest` y el contrato; A por los `@Lazy` y `quitarEquipo`) · Estado: implementado y probado dentro del servicio (sin integrar: faltan `SociosClient`, `NocheConsultas` y `NochePublicaService` reales de A, y la reevaluación de D) · Decisiones: `docs/decisiones/0017-reasignacion.md`; usa `0003-equipamiento.md`, `0005-esqueleto-ms-observaciones.md`, `0006-clientes-http-observaciones.md`, `0008-reserva-state.md`, `0013-proceso-a-reservas.md`, `0014-consulta-y-cancelacion-reservas.md` y `0015-cierre-sesion.md`
+Autora: Milagros Cerutti (B) · MR: pendiente (revisoras: D por `ArranqueTest`, `PerfilFakeTest` y el contrato; A por los `@Lazy` y `quitarEquipo`) · Estado: implementado y probado dentro del servicio (sin integrar: faltan `SociosClient`, `NocheConsultas` y `NochePublicaService` reales de A, y la reevaluación de D) · Decisiones: `docs/decisiones/0018-reasignacion.md`; usa `0003-equipamiento.md`, `0005-esqueleto-ms-observaciones.md`, `0006-clientes-http-observaciones.md`, `0008-reserva-state.md`, `0013-proceso-a-reservas.md`, `0014-consulta-y-cancelacion-reservas.md` y `0015-cierre-sesion.md`
 
 ## 1. Objetivo funcional
 
@@ -37,7 +37,7 @@ En el grafo del plan 1, `CI` tiene flechas a `RC`, `RCM`, `NC`, `N`, `CAT`, `SO`
 
 ## 4. Decisiones de diseño
 
-El detalle y las alternativas están en la **decisión 0017**. Acá va lo necesario para leer el código.
+El detalle y las alternativas están en la **decisión 0018**. Acá va lo necesario para leer el código.
 
 ### 4.1 Verificaciones previas
 
@@ -46,7 +46,7 @@ El detalle y las alternativas están en la **decisión 0017**. Acá va lo necesa
 | `SociosClient`, `NocheConsultas`, `NochePublicaService` | **Solo fakes**, sin ramas remotas con la real | `@Lazy` temporal (punto 3) |
 | Catálogo, `ReservaConsultas`, `Reserva` (State), `AvisoService` | Reales | Se usan tal cual |
 | `EquipamientoClient` | Real (documento 05) | Se usa tal cual |
-| Número de la decisión | La 0016 estaba tomada por una rama de A | Esta es la 0017 |
+| Número de la decisión | La 0016 estaba tomada por una rama de A, y la 0017 la usó la reevaluación horaria de D, que llegó antes a develop | Esta es la 0018 |
 
 ### 4.2 Las decisiones principales
 
@@ -81,8 +81,8 @@ Rutas bajo `ms-observaciones/src/.../observaciones/`.
 | Test `ArranqueTest.java` | Modificado (de D) | Una línea: hay un `ReasignacionService`, y es el real |
 | Test `PerfilFakeTest.java` | Modificado (de D) | Dos líneas: el import y la clase esperada |
 | Tests `reasignacion/` | Nuevos | Sección 13 |
-| `docs/decisiones/0017-reasignacion.md` | Nuevo | Decisiones de esta tarea |
-| `docs/contratos/interfaces-observaciones.md` | Modificado (de D) | "Adiciones (decisión 0017)", la fila del fake y el estado de la 0015 |
+| `docs/decisiones/0018-reasignacion.md` | Nuevo | Decisiones de esta tarea |
+| `docs/contratos/interfaces-observaciones.md` | Modificado (de D) | "Adiciones (decisión 0018)", la fila del fake y el estado de la 0015 |
 | `docs/decisiones/0002`, `0003`, `0004`, `0006-clientes`, `0015` | Modificados | Pasan a `aceptada (MR !N)`; la 0015 también actualiza lo del endpoint de inasistencias |
 | `docs/integrantes/b/06-cierre-sesion.md` | Modificado | Sección 17: el endpoint de inasistencias ya existe |
 
@@ -271,7 +271,7 @@ Los casos que los fakes no permiten se prueban con mocks: `FakeNocheConsultas` s
 
 ## 17. Limitaciones y pendientes
 
-- **Hasta que D escriba la reevaluación, nadie retoma las reservas en REACOMODO_PENDIENTE.** El evento responde 202 y queda entregado, así que ms-equipamiento no lo vuelve a mandar. Una reserva que quedó pendiente sigue así. **Tampoco se cancela al llegar el turno** (R16), porque esa tarea también es de D (decisión 0017, consecuencias).
+- **Hasta que D escriba la reevaluación, nadie retoma las reservas en REACOMODO_PENDIENTE.** El evento responde 202 y queda entregado, así que ms-equipamiento no lo vuelve a mandar. Una reserva que quedó pendiente sigue así. **Tampoco se cancela al llegar el turno** (R16), porque esa tarea también es de D (decisión 0018, consecuencias).
 - **Sin el perfil `fake`, todo evento da 5xx hasta que A integre `quitarEquipo`.** No hay bean. ms-equipamiento reintenta cada minuto, sin límite. Las reservas quedan en REACOMODO_PENDIENTE, porque tampoco hay `SociosClient` ni `NocheConsultas`. **Hoy, en el compose, la reasignación no reasigna nada.**
 - **`@Lazy` temporal en tres componentes.** A los quita al integrar cada uno, y borra el test temporal. Al quitarlos, si falta un bean, `ArranqueTest` falla.
 - **Con la versión acotada de `quitarEquipo`, un equipo en una noche programada da 5xx hasta que exista R20.** Las reservas se procesan igual; solo ese evento sigue pendiente.

@@ -207,7 +207,7 @@ class ReasignacionPersistenciaTest {
         verify(equipamiento, times(1)).buscarOperativos(any(), any());
     }
 
-    /** Lo ya procesado queda guardado, y el evento se puede repetir (decisión 0017, punto 9). */
+    /** Lo ya procesado queda guardado, y el evento se puede repetir (decisión 0018, punto 9). */
     @Test
     void siFallaQuitarEquipoLasReservasYaProcesadasQuedanGuardadas() {
         Long id = guardada(EstadoReserva.CONFIRMADA);

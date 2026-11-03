@@ -130,7 +130,7 @@ class EventoEquipoControllerTest {
         verifyNoInteractions(servicio);
     }
 
-    // --- 5xx: ms-equipamiento reintenta (decisión 0017, punto 9) ---------------------------------------
+    // --- 5xx: ms-equipamiento reintenta (decisión 0018, punto 9) ---------------------------------------
 
     /** La versión acotada de quitarEquipo que integra A, si el equipo está en una noche programada. */
     @Test

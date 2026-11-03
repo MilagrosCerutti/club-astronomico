@@ -9,7 +9,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import ar.edu.utn.frc.club.observaciones.catalogo.CategoriaObservacion;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.Aptitud;
 
-/** El mapeo del Anexo A.2 (decisión 0017, punto 1). */
+/** El mapeo del Anexo A.2 (decisión 0018, punto 1). */
 class AptitudDeCategoriaTest {
 
     @Test

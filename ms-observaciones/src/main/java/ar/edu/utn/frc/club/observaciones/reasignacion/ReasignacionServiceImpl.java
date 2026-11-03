@@ -22,7 +22,7 @@ import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
 
 /**
  * Proceso C, paso 6, y R16. Primero consulta, sin transacción, y después aplica el resultado en una transacción por
- * reserva: si una falla, las demás quedan como quedaron (dominio §8, consistencia del proceso C; decisión 0017, punto 6).
+ * reserva: si una falla, las demás quedan como quedaron (dominio §8, consistencia del proceso C; decisión 0018, punto 6).
  * Sin @Profile y sin fake: los beans que le faltan sin ese perfil van con @Lazy (punto 3). Corre solo desde el aviso de
  * eventos y desde la reevaluación, nunca dentro del pedido de una persona (punto 12).
  */
@@ -45,7 +45,7 @@ public class ReasignacionServiceImpl implements ReasignacionService {
 
     ReasignacionServiceImpl(ReservaConsultas consultas, ReservaComandos comandos, SelectorEquivalente selector,
                             EquipamientoClient equipamiento, AvisoService avisos,
-                            // TODO A: quitar @Lazy al integrar la implementación real (decisión 0017, punto 3). Hoy solo
+                            // TODO A: quitar @Lazy al integrar la implementación real (decisión 0018, punto 3). Hoy solo
                             // tiene fake, y sin ese perfil una dependencia normal no dejaría arrancar el servicio.
                             @Lazy NochePublicaService noches, TransactionTemplate transaccion, Clock reloj) {
         this.consultas = consultas;

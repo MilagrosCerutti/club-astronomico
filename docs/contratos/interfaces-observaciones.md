@@ -260,7 +260,7 @@ Pasa en CONFIRMADA y CONDICIONAL. En los demás estados lanza `ConflictoExceptio
 
 ## Adiciones (decisión 0014)
 
-No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0014-consulta-y-cancelacion-reservas.md` (estado: propuesta, se acepta con el MR !21; A aceptó el punto 5).
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0014-consulta-y-cancelacion-reservas.md` (estado: aceptada; el punto 5 lo aceptó A).
 
 ### Reserva (punto 1)
 
@@ -272,7 +272,7 @@ Pasa con los motivos que `cancelar` acepta en cada estado (tabla de "Adiciones (
 
 ### `SociosClient.registrarInasistencia` (punto 5)
 
-- Ante un 404, el `SociosClient` real lanza `SocioNoEncontradoException`, sin reintentar y afuera de `SociosHttp`, igual que `consultarElegibilidad` (decisión 0013, punto 5). La excepción ya existe en `cliente/socios`, creada en el MR !21 (D, con el OK de A), y A la reutiliza en el cliente real. `FakeSociosClient` ya la lanza en los dos métodos.
+- Ante un 404, el `SociosClient` real lanza `SocioNoEncontradoException`, sin reintentar y afuera de `SociosHttp`, igual que `consultarElegibilidad` (decisión 0013, punto 5). La excepción ya existe en `cliente/socios`, creada en el MR !22 (D, con el OK de A), y A la reutiliza en el cliente real. `FakeSociosClient` ya la lanza en los dos métodos.
 - `ReservaService` no lo traduce: la respuesta es 404 `SOCIO_NO_ENCONTRADO` y la reserva queda como estaba. La traducción a 422 `R1_SOCIO_NO_HABILITADO` vale solo para `consultarElegibilidad`.
 - Si ms-socios no responde, sigue siendo `ServicioNoDisponibleException` (503).
 
@@ -302,7 +302,43 @@ Optional<Reserva> buscarPorId(Long id);   // vacío si no existe; quien llama re
 
 ## Adiciones (decisión 0017)
 
-No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0017-reasignacion.md` (estado: propuesta; D y A revisan).
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0017-reevaluacion-horaria.md` (estado: propuesta).
+
+### `ReservaConsultas` (punto 3)
+
+Además de `buscarPorId`, de la decisión 0015:
+
+```java
+List<Long> futurasActivas(Instant ahora);
+List<Long> reacomodosEmpezados(Instant ahora);
+List<Long> equiposConReservasFuturas(Instant ahora);
+```
+
+| Método | Qué devuelve |
+|---|---|
+| `futurasActivas(ahora)` | Los ids de las CONFIRMADA, CONDICIONAL o REACOMODO_PENDIENTE con `inicio > ahora`, ordenados por `inicio` y después por `id` |
+| `reacomodosEmpezados(ahora)` | Los ids de las REACOMODO_PENDIENTE con `inicio <= ahora`, ordenados por `inicio` y después por `id`. Es el borde opuesto de `futurasActivas`: una reserva cae en una sola de las dos |
+| `equiposConReservasFuturas(ahora)` | Los ids de los equipos, sin repetir y ordenados, de las CONFIRMADA o CONDICIONAL con `inicio > ahora` |
+
+Las usa la reevaluación horaria (D). A y B no tienen que cambiar nada.
+
+### Cómo llama la reevaluación a las interfaces de A.6
+
+- **`ReasignacionService` (B):** `procesarEquipoNoOperativo(equipoId)` sin ninguna transacción abierta, y `reintentar(reserva)` dentro de la transacción de esa reserva, con la entidad administrada (puntos 1 y 4).
+- **`EvaluadorFactibilidad` (C):** `evaluarCielo` solo si la reserva es CONDICIONAL con `CIELO_SIN_VERIFICAR`, y `evaluarClima` en las CONFIRMADA y CONDICIONAL cuyo equipo está operativo. No usa `evaluar` (punto 5).
+- **`Reserva` (D):** `registrarEvaluacion` y `confirmar` reciben las advertencias ya combinadas. Si Open-Meteo no responde, la última evaluación se conserva. No hay métodos nuevos (puntos 6 y 7).
+- **`CierreService` (B):** `cerrarAutomaticamente(ahora)` sin ninguna transacción abierta, como pide la decisión 0015, punto 11.
+- **`ReasignacionService` y `NochePublicaService`:** los recibe con `@Lazy` porque hoy solo tienen fake. Sin el perfil `fake`, esos pasos se registran en el log y la pasada sigue. Cada dueña lo quita en el MR en que integra la real, con D como revisora (punto 11).
+
+### Pendiente con A
+
+R20 como red de seguridad necesita un método nuevo en `NochePublicaService`, que todavía no existe ni forma parte de este contrato (sección "Pendientes" de la decisión 0017).
+
+---
+
+## Adiciones (decisión 0018)
+
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0018-reasignacion.md` (estado: propuesta; D y A revisan).
 
 ### ReasignacionService (puntos 2, 9 y 11)
 

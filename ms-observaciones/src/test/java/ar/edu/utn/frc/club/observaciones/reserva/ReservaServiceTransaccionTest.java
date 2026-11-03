@@ -49,7 +49,7 @@ import ar.edu.utn.frc.club.observaciones.reserva.dto.ReservaPedido;
  * Sin red ni clima real: con el perfil fake, las clases que hacen HTTP ni se crean. El evaluador es un mock para
  * elegir el veredicto, y AvisoService es el real salvo cuando un test lo hace fallar.
  */
-@SpringBootTest
+@SpringBootTest(properties = "reevaluacion.cron=-")
 @ActiveProfiles("fake")
 @Import({ PostgresDePrueba.class, ReservaServiceTransaccionTest.RelojFijo.class })
 class ReservaServiceTransaccionTest {

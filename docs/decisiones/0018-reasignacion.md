@@ -1,4 +1,4 @@
-# 0017 · Reasignación de reservas (R16): lo que el plan no define
+# 0018 · Reasignación de reservas (R16): lo que el plan no define
 
 Propone: Milagros Cerutti (B) · Fecha: 02/11/2026 · Estado: propuesta (se acepta con el MR; los puntos 2 y 11 los revisa D, y los puntos 3 y 9 afectan a A)
 

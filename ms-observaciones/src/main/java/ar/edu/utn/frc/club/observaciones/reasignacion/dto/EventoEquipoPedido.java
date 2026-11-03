@@ -9,7 +9,7 @@ import jakarta.validation.constraints.NotNull;
 
 /**
  * Cuerpo de POST /internal/eventos/equipos-no-operativos (Anexo A.3). La reasignación usa solo equipoId: eventoId no se
- * guarda, y el estado del equipo se vuelve a preguntar (decisión 0017, puntos 7 y 10). Los demás se validan porque son
+ * guarda, y el estado del equipo se vuelve a preguntar (decisión 0018, puntos 7 y 10). Los demás se validan porque son
  * el contrato: un cuerpo sin ellos es un error de quien lo manda.
  */
 public record EventoEquipoPedido(

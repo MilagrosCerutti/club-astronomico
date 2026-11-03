@@ -20,7 +20,7 @@ import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
 /**
  * Elige el equipo equivalente (Anexo C.4). Solo consulta: no cambia ninguna reserva y no abre transacciones. No atrapa
  * nada: si una consulta falla, no se sabe qué candidato ganaría, y quien la llama deja la reserva en REACOMODO_PENDIENTE
- * (decisión 0017, punto 4). Un Optional vacío significa otra cosa: todos los candidatos se verificaron y ninguno sirve.
+ * (decisión 0018, punto 4). Un Optional vacío significa otra cosa: todos los candidatos se verificaron y ninguno sirve.
  */
 @Component
 class SelectorEquivalente {
@@ -32,7 +32,7 @@ class SelectorEquivalente {
     private final CatalogoService catalogo;
 
     SelectorEquivalente(EquipamientoClient equipamiento,
-                        // TODO A: quitar cada @Lazy al integrar la implementación real (decisión 0017, punto 3). Hoy
+                        // TODO A: quitar cada @Lazy al integrar la implementación real (decisión 0018, punto 3). Hoy
                         // solo tienen fake, y sin ese perfil una dependencia normal no dejaría arrancar el servicio.
                         @Lazy SociosClient socios, @Lazy NocheConsultas noches,
                         ReservaConsultas reservas, CatalogoService catalogo) {

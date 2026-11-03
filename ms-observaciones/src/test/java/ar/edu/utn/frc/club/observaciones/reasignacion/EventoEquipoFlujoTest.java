@@ -140,7 +140,7 @@ class EventoEquipoFlujoTest {
         assertThat(leida(id).getMotivoCancelacion()).isEqualTo(MotivoCancelacion.EQUIPO_NO_DISPONIBLE);
     }
 
-    /** Decisión 0017, punto 10: pendiente no es un fallo, lo retoma la reevaluación. */
+    /** Decisión 0018, punto 10: pendiente no es un fallo, lo retoma la reevaluación. */
     @Test
     void siMsSociosNoRespondeResponde202YLaReservaQuedaPendiente() throws Exception {
         Long id = guardada();

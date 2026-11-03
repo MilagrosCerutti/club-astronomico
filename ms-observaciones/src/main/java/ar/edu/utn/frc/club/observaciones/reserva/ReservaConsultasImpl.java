@@ -60,4 +60,25 @@ public class ReservaConsultasImpl implements ReservaConsultas {
         Objects.requireNonNull(id, "id");
         return repositorio.findById(id);
     }
+
+    /** Recibe ahora, en lugar de leer el Clock, para que toda la pasada use el mismo instante (decisión 0017, punto 2). */
+    @Override
+    public List<Long> futurasActivas(Instant ahora) {
+        Objects.requireNonNull(ahora, "ahora");
+        return repositorio.buscarIdsFuturas(ACTIVAS, ahora);
+    }
+
+    /** inicio <= ahora es lo contrario de "futura" (decisión 0008, punto 3): cada reserva cae en una sola consulta. */
+    @Override
+    public List<Long> reacomodosEmpezados(Instant ahora) {
+        Objects.requireNonNull(ahora, "ahora");
+        return repositorio.buscarIdsEmpezadas(EstadoReserva.REACOMODO_PENDIENTE, ahora);
+    }
+
+    /** Sin REACOMODO_PENDIENTE: esas ya están esperando equipo, y las reintenta la reasignación de a una. */
+    @Override
+    public List<Long> equiposConReservasFuturas(Instant ahora) {
+        Objects.requireNonNull(ahora, "ahora");
+        return repositorio.buscarEquiposConFuturas(SIN_CERRAR, ahora);
+    }
 }

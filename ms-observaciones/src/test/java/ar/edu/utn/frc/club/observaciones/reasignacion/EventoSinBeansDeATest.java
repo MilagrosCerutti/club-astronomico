@@ -40,7 +40,7 @@ import ar.edu.utn.frc.club.observaciones.reserva.ReservaRepository;
 
 /**
  * TEMPORAL: sin el perfil fake, como en el compose, mientras SociosClient, NocheConsultas y NochePublicaService no
- * tienen implementación real (decisión 0017, punto 3). Prueba lo que hoy pasa, no lo que tiene que pasar. A lo borra
+ * tienen implementación real (decisión 0018, punto 3). Prueba lo que hoy pasa, no lo que tiene que pasar. A lo borra
  * en el MR en que integra el último de los tres. EquipamientoClient es un mock para no depender de otro servicio.
  */
 @SpringBootTest

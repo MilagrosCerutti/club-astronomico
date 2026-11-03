@@ -302,7 +302,7 @@ Optional<Reserva> buscarPorId(Long id);   // vacío si no existe; quien llama re
 
 ## Adiciones (decisión 0017)
 
-No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0017-reevaluacion-horaria.md` (estado: propuesta).
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0017-reevaluacion-horaria.md` (estado: aceptada, MR !27; corrección en el MR !31).
 
 ### `ReservaConsultas` (punto 3)
 
@@ -324,7 +324,7 @@ Las usa la reevaluación horaria (D). A y B no tienen que cambiar nada.
 
 ### Cómo llama la reevaluación a las interfaces de A.6
 
-- **`ReasignacionService` (B):** `procesarEquipoNoOperativo(equipoId)` sin ninguna transacción abierta, y `reintentar(reserva)` dentro de la transacción de esa reserva, con la entidad administrada (puntos 1 y 4).
+- **`ReasignacionService` (B):** `procesarEquipoNoOperativo(equipoId)` y `reintentar(reserva)`, los dos sin ninguna transacción abierta. `reintentar` recibe la reserva leída fuera de una transacción, y B la vuelve a leer en la suya (decisión 0018, punto 6). La firma de A.6 no cambia (puntos 1 y 4).
 - **`EvaluadorFactibilidad` (C):** `evaluarCielo` solo si la reserva es CONDICIONAL con `CIELO_SIN_VERIFICAR`, y `evaluarClima` en las CONFIRMADA y CONDICIONAL cuyo equipo está operativo. No usa `evaluar` (punto 5).
 - **`Reserva` (D):** `registrarEvaluacion` y `confirmar` reciben las advertencias ya combinadas. Si Open-Meteo no responde, la última evaluación se conserva. No hay métodos nuevos (puntos 6 y 7).
 - **`CierreService` (B):** `cerrarAutomaticamente(ahora)` sin ninguna transacción abierta, como pide la decisión 0015, punto 11.

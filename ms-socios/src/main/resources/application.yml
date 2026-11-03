@@ -47,3 +47,10 @@ socios:
     inicial: 1
     pleno: 2
     investigador: 4
+  # Anexo A.7: R4 (InasistenciasProperties y SuspensionProperties). En días: se leen como Duration de N × 24 h
+  # (decisión 0012, puntos 1 y 3)
+  inasistencias:
+    ventana-dias: 90
+    limite: 3
+  suspension:
+    dias: 30

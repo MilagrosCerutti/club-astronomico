@@ -1,5 +1,6 @@
 package ar.edu.utn.frc.club.socios.suspension;
 
+import java.time.Duration;
 import java.time.Instant;
 
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
@@ -46,6 +47,16 @@ public class Suspension {
         this.socio = socio;
         this.desde = franja.inicio();
         this.hasta = franja.fin();
+    }
+
+    /**
+     * Decisión 0012, punto 3: la suspensión automática de R4 va desde min(fecha, ahora) hasta fecha + duracion,
+     * donde fecha es la de la inasistencia que la provoca. Con una cancelación tardía (fecha futura) empieza ahora,
+     * así está vigente desde que se crea. Usa el constructor, así FranjaHoraria sigue validando.
+     */
+    public static Suspension porInasistencias(Socio socio, Instant fecha, Instant ahora, Duration duracion) {
+        Instant desde = fecha.isBefore(ahora) ? fecha : ahora;
+        return new Suspension(socio, desde, fecha.plus(duracion));
     }
 
     public FranjaHoraria getFranja() {

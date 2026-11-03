@@ -2,6 +2,8 @@
 
 Propone: Trinidad Sivoff (A) · Fecha: 01/11/2026 · Estado: propuesta (se acepta con el MR del contrato de socios; B y D revisan)
 
+Puntos 1 y 2 modificados y punto 4 completado por la 0016.
+
 ## Contexto
 
 R4 dice: "Tres inasistencias sin aviso en 90 días suspenden al socio durante 30 días. La fecha de la inasistencia es el inicio del turno. Las reservas futuras que ya tenía el socio suspendido se mantienen". El plan fija los parámetros (A.7: `socios.inasistencias.ventana-dias` 90, `socios.inasistencias.limite` 3, `socios.suspension.dias` 30) y el ejemplo de A.3 (inasistencia del `2026-11-15T02:00:00Z` → `suspendidoHasta` `2026-12-15T02:00:00Z`). No definen:

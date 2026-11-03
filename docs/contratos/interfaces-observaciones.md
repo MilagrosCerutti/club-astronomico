@@ -352,6 +352,8 @@ No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/dec
 - `SelectorEquivalente` recibe los dos primeros, y `ReasignacionServiceImpl` el tercero, con `@Lazy`, porque hoy solo tienen fake. **A quita cada `@Lazy` y su `TODO` en el MR en que integra esa implementación.**
 - Sin el perfil `fake`, las reservas de un equipo roto quedan en REACOMODO_PENDIENTE, y el evento responde 5xx hasta que exista `quitarEquipo`.
 
+**Modificado por la decisión 0019, punto 6:** `NocheConsultas` y `NochePublicaService` ya tienen implementación real, y `SelectorEquivalente` y `ReasignacionServiceImpl` los reciben sin `@Lazy`. Solo `SociosClient` sigue con `@Lazy`. Sin el perfil `fake`, las reservas de un equipo roto siguen quedando en REACOMODO_PENDIENTE mientras falte `SociosClient`, pero el evento responde 202: `quitarEquipo` existe y no encuentra noches.
+
 ---
 
 ## Adiciones (decisión 0019)

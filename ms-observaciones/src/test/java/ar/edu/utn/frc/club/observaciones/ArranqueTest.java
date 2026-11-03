@@ -189,7 +189,7 @@ class ArranqueTest {
 
     /**
      * Decisión 0017, punto 11: sin el perfil fake, ReasignacionService y NochePublicaService tienen sus reales
-     * (decisión 0018 de B, punto 2, y la de A) y se inyectan sin @Lazy.
+     * (decisión 0018 de B, punto 2, y la 0019 de A) y se inyectan sin @Lazy.
      */
     @Test
     void laReevaluacionExisteSinPerfilFake() {

@@ -68,7 +68,7 @@ El dominio v4 (proceso C, pasos 5 y 6; R16; R20; §8) y el plan v2 (A.3, A.6 y C
 ## Consecuencias
 
 - **Hasta que D escriba la reevaluación, nadie retoma las reservas en REACOMODO_PENDIENTE.** El evento se responde con 202 y queda entregado. Una reserva que quedó pendiente sigue así, y **tampoco se cancela al llegar el turno** (R16), porque esa tarea también es de la reevaluación.
-- **A:** quita los tres `@Lazy` y sus `TODO` cuando integra cada implementación (punto 3).
+- **A:** quita los tres `@Lazy` y sus `TODO` cuando integra cada implementación (punto 3), y borra `EventoSinBeansDeATest` en el MR del último de los tres: prueba lo que pasa hoy, y va a dejar de pasar a propósito.
 - **Sin el perfil `fake`, todo evento da 5xx hasta que A integre `quitarEquipo`,** porque no hay bean. ms-equipamiento reintenta cada minuto, sin límite. Las reservas quedan en REACOMODO_PENDIENTE, porque tampoco hay `SociosClient`.
 - **Con la versión acotada de A, un equipo en una noche programada da 5xx hasta que exista R20.** Las reservas se procesan igual; solo ese evento sigue pendiente.
 - **D:** `reintentar` no lanza excepciones por una consulta que falla, pero `procesarEquipoNoOperativo` sí lanza si falla `quitarEquipo`: la reevaluación tiene que atraparla para seguir con lo demás. Ninguno de los dos se llama dentro de una transacción propia: `TransactionTemplate` se sumaría a ella, un fallo la deshacería entera y la relectura devolvería lo que JPA ya tiene en memoria.

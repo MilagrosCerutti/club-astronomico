@@ -1,6 +1,6 @@
 # 0015 · Cierre de sesión y cierre automático: lo que el plan no define
 
-Propone: Milagros Cerutti (B) · Fecha: 02/11/2026 · Estado: propuesta (se acepta con el MR; los puntos 1, 3 y 5 los revisa D, y el punto 4 afecta a A)
+Propone: Milagros Cerutti (B) · Fecha: 02/11/2026 · Estado: aceptada (MR !24)
 
 ## Contexto
 

@@ -1,6 +1,6 @@
 # 0002 · Errores de club-commons y versión de Spring Boot
 
-Propone: B · Fecha: 25/10/2026 · Estado: propuesta (se acepta con el MR de club-commons 1.0.0)
+Propone: B · Fecha: 25/10/2026 · Estado: aceptada (MR !3)
 
 ## Contexto
 

@@ -43,7 +43,7 @@ import ar.edu.utn.frc.club.observaciones.reserva.ReservaRepository;
  * tienen implementación real (decisión 0018, punto 3). Prueba lo que hoy pasa, no lo que tiene que pasar. A lo borra
  * en el MR en que integra el último de los tres. EquipamientoClient es un mock para no depender de otro servicio.
  */
-@SpringBootTest
+@SpringBootTest(properties = "reevaluacion.cron=-")
 @AutoConfigureMockMvc
 @Import({ PostgresDePrueba.class, EventoSinBeansDeATest.RelojFijo.class })
 class EventoSinBeansDeATest {

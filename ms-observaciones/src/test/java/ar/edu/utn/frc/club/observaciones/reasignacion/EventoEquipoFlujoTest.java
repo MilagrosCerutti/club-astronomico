@@ -57,7 +57,7 @@ import ar.edu.utn.frc.club.observaciones.reserva.ReservaRepository;
  * El endpoint de punta a punta dentro del servicio: HTTP, seguridad, servicio, selector y PostgreSQL. El JWT lo arma
  * spring-security-test. Lo que no se prueba acá: ms-equipamiento real y el token de club-servicio (colección E2E).
  */
-@SpringBootTest
+@SpringBootTest(properties = "reevaluacion.cron=-")
 @AutoConfigureMockMvc
 @ActiveProfiles("fake")
 @Import({ PostgresDePrueba.class, EventoEquipoFlujoTest.RelojFijo.class })

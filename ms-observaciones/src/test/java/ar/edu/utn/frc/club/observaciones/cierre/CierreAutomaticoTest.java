@@ -31,7 +31,7 @@ import ar.edu.utn.frc.club.observaciones.reserva.ReservaRepository;
  * igual que la tarea de D: cada reserva se lee, se cierra y se guarda en la suya, y lo que se verifica se vuelve a
  * leer de la base. El "ahora" lo pasa el test, así que no depende de la hora.
  */
-@SpringBootTest
+@SpringBootTest(properties = "reevaluacion.cron=-")
 @ActiveProfiles("fake")
 @Import(PostgresDePrueba.class)
 class CierreAutomaticoTest {

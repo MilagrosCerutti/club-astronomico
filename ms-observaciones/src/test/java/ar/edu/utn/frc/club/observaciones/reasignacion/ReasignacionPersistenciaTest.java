@@ -59,7 +59,7 @@ import ar.edu.utn.frc.club.observaciones.reserva.ReservaRepository;
  * que verifica lo vuelve a leer de la base. Son reales el servicio, el selector, el catálogo (M42 es el objeto 6),
  * AvisoService y las consultas. Los clientes y las noches son mocks: los fakes nunca tienen un equipo roto ni una noche.
  */
-@SpringBootTest
+@SpringBootTest(properties = "reevaluacion.cron=-")
 @ActiveProfiles("fake")
 @Import({ PostgresDePrueba.class, ReasignacionPersistenciaTest.RelojFijo.class })
 class ReasignacionPersistenciaTest {

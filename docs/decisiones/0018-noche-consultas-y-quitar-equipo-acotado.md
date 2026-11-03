@@ -1,6 +1,6 @@
 # 0018 · NocheConsultas real y NochePublicaService acotado: lo que el plan no define
 
-Propone: Trinidad Sivoff (A) · Fecha: 03/11/2026 · Estado: propuesta (se acepta con el MR; D revisa los puntos 2, 5 y 6, que tocan sus archivos, y B el punto 3, que acordó) · Modifica: 0005, punto 6 (solo para NocheConsultas y NochePublicaService)
+Propone: Trinidad Sivoff (A) · Fecha: 03/11/2026 · Estado: propuesta (se acepta con el MR !32; D revisa los puntos 2, 5 y 6, que tocan sus archivos, y B el punto 3, que acordó) · Modifica: 0005, punto 6 (solo para NocheConsultas y NochePublicaService)
 
 ## Contexto
 

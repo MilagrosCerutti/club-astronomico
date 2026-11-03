@@ -1,5 +1,5 @@
 # 06 · NocheConsultas real y NochePublicaService acotado
-Autora: Trinidad Sivoff (A) · MR: (pendiente) · Estado: implementado y probado (829 tests de ms-observaciones en verde) · Decisiones que usa: 0005, 0006, 0013, 0017 y 0018 · Menciona: 0008 y 0015
+Autora: Trinidad Sivoff (A) · MR: !32 · Estado: implementado y probado (829 tests de ms-observaciones en verde) · Decisiones que usa: 0005, 0006, 0013, 0017 y 0018 · Menciona: 0008 y 0015
 
 ## 1. Objetivo funcional
 

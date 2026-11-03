@@ -385,6 +385,28 @@ La reevaluación atrapa las dos últimas en su `paso` y sigue: sin el perfil `fa
 
 ---
 
+## Adiciones (decisión 0020)
+
+No cambian ninguna firma de A.6. Están registradas en `docs/decisiones/0020-reserva-version.md` (estado: propuesta; B acordó los puntos 2 y 6).
+
+### `Reserva` (punto 1)
+
+- Tiene `@Version`: si se guarda una copia leída antes de que otro pedido la cambiara, el guardado falla con `OptimisticLockingFailureException` en lugar de pisar ese cambio. La versión no tiene setter y no va al `ReservaDTO`.
+
+### `ReservaComandos` (puntos 5 y 6)
+
+- `guardar(reserva)` puede lanzar `OptimisticLockingFailureException`. La usan B, en el cierre y la reasignación, y D, en la reevaluación.
+
+### Respuesta de la API ante el conflicto (punto 2)
+
+- 409 `MODIFICACION_CONCURRENTE`, con el mismo ProblemDetail que en ms-equipamiento, para cualquier endpoint de ms-observaciones, incluido el cierre de sesión de B. Reintentar es seguro: el reintento relee la reserva.
+
+### Cómo llama la reevaluación al evaluador (punto 5)
+
+- `evaluarCielo` y `evaluarClima` se llaman sin ninguna transacción abierta. Cambia lo que decía "Cómo llama la reevaluación a las interfaces de A.6", que daba por hecho la transacción de la reserva.
+
+---
+
 ## Sitio de observación (C)
 
 El sitio 1 del club usa las coordenadas de la prueba técnica (`TPVS/src/main/java/ar/edu/tpi/poc/PruebaObservacion.java`): latitud **-34.6037°**, longitud **-58.3816°** y altitud **0 m**. Son los valores del fixture de Marte de 26,18° de elevación (plan 2.8).

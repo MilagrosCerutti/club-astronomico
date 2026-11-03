@@ -1,6 +1,8 @@
 # 04 · R15: consultar y cancelar reservas
 Autora: Valentina Bolaño (D) · MR: !21 y !22 (punto 5 de la decisión 0014) · Estado: implementado y probado contra fakes (sin integrar: falta el `SociosClient` real de A; el endpoint de inasistencias de ms-socios ya existe, MR !25) · Decisiones: `docs/decisiones/0014-consulta-y-cancelacion-reservas.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
 
+> **Actualizado por la decisión 0020 (documento 06):** `cancelar` ya no tiene `@Transactional`: la llamada a ms-socios corre sin transacción, y la cancelación se guarda al final con un solo `save`. Lo que sigue describe la versión original de esta tarea.
+
 ## 1. Objetivo funcional
 
 Una vez que un socio tiene un turno, necesita poder verlo y, si no va a ir, liberarlo para que otro lo use. Esta tarea agrega esas dos cosas:
@@ -458,8 +460,8 @@ Ningún test hace llamadas HTTP de verdad ni depende de la hora: usan mocks, fak
 - **El `detail` del 404 se compara contra un texto escrito en los tests, no contra ms-socios.** Hoy los dos dicen `"No existe el socio " + sub`, pero si A cambia su mensaje, estos tests no lo detectan.
 - **Las excepciones de R15 no se pueden dar con datos reales todavía.** CLIMA_DESFAVORABLE la asigna la tarea 5, y REACOMODO_PENDIENTE depende de la reasignación de B.
 - **El 401 sale sin ProblemDetail.** `SeguridadConfig` sigue con el conversor temporal: falta aplicar el fragmento de commons 1.1.0 (decisión 0011). Va en otro MR, que además suma `$.codigo` a los tests de 401.
-- **Conexión retenida.** La transacción sigue abierta durante la llamada a ms-socios, como en `modificar`, y cada llamada puede tardar hasta unos 33,5 s en el peor caso (decisión 0006). Con varios pedidos así, se puede agotar el pool de conexiones.
-- **Sin `@Version`.** Si el socio y la reevaluación cambian la misma reserva a la vez, gana el último. El plan no lo pide; resolverlo necesita una decisión del equipo.
+- **Conexión retenida: resuelto en el documento 06 (decisión 0020).** Las llamadas remotas corren sin transacción, y la reserva se guarda al final en una transacción corta.
+- **`@Version`: resuelto en el documento 06 (decisión 0020).** Si el socio y la reevaluación cambian la misma reserva a la vez, el segundo guardado falla.
 - **Listado sin paginar.** Además, por las advertencias `EAGER`, hace una consulta extra por cada reserva. Con el volumen de un club no es un problema (decisión 0014, punto 3).
 - **Ids deducibles.** Un socio puede saber qué ids de reserva existen, por la diferencia entre 404 y 403 (decisión 0014, punto 9).
 - **`ultimoAviso` después de cancelar.** Una reserva cancelada conserva el anterior, por ejemplo "Tu reserva quedó confirmada". El estado que vale es el del campo `estado` (decisión 0014, punto 6).

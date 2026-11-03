@@ -1180,7 +1180,7 @@ Todos los errores son ProblemDetail (`type`, `title`, `status`, `detail`, `insta
 | 401 | Sin token o token inválido | `NO_AUTENTICADO` |
 | 403 | Rol insuficiente, o reserva o inscripción ajena | `PROHIBIDO` |
 | 404 | Recurso inexistente | `SOCIO_NO_ENCONTRADO`, `EQUIPO_NO_ENCONTRADO`, `RESERVA_NO_ENCONTRADA`, `OBJETO_NO_ENCONTRADO`, `SITIO_NO_ENCONTRADO`, `NOCHE_NO_ENCONTRADA`, `INSCRIPCION_NO_ENCONTRADA` |
-| 409 | Superposición de un equipo o de un instructor (R17, R18), transición de estado inválida, inscripción repetida; dos pedidos que cambian el mismo equipo a la vez en ms-equipamiento, que se pueden reintentar (decisión 0003, punto 7) | `SOLAPAMIENTO`, `TRANSICION_INVALIDA`, `INSCRIPCION_DUPLICADA`, `MODIFICACION_CONCURRENTE` |
+| 409 | Superposición de un equipo o de un instructor (R17, R18), transición de estado inválida, inscripción repetida; dos pedidos que cambian el mismo equipo a la vez en ms-equipamiento (decisión 0003, punto 7) o la misma reserva en ms-observaciones (decisión 0020, punto 2), que se pueden reintentar | `SOLAPAMIENTO`, `TRANSICION_INVALIDA`, `INSCRIPCION_DUPLICADA`, `MODIFICACION_CONCURRENTE` |
 | 422 | Regla de negocio | `R1_SOCIO_NO_HABILITADO`, `R2_CUPO_AGOTADO`, `R3_SIN_HABILITACION`, `R5_EQUIPO_NO_OPERATIVO`, `R5_EQUIPO_NO_APTO`, `R8_ALTURA_MINIMA`, `R9_SOL_ALTO`, `R10_LUNA_DESFAVORABLE`, `R11_CLIMA_DESFAVORABLE`, `R13_ANTICIPACION`, `R13_DURACION`, `R15_FUERA_DE_PLAZO` (cancelar o modificar una reserva empezada, cerrar fuera de la ventana), `R18_NOCHE_INVALIDA` (menos de 48 h, equipo no operativo, instructor con dos equipos), `R18_NOCHE_INICIADA` (inscribirse o cancelar después del inicio) |
 | 503 | ms-socios o ms-equipamiento no responden | `SERVICIO_NO_DISPONIBLE` |
 

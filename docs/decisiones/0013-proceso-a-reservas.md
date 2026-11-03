@@ -47,6 +47,7 @@ El dominio v4 (proceso A, R13, R15 y R17) y el plan v2 (A.4, A.5, A.6, C.1 y C.2
 8. **Sin `sitioId` en un `PUT`, se usa el sitio por defecto** y no se conserva el anterior. A.5 usa el mismo pedido para `POST` y `PUT`, con la misma regla.
 
 9. **Primero se guarda y después se avisa. Esto ajusta la decisión 0005** (sección "Consecuencias", punto de D), que decía que D guarda después de avisar. Con una reserva nueva, `save` le asigna el id; `avisarSocio` escribe ese id en el log (plan 8.4) y registra el aviso en la entidad, que ya está administrada por JPA, así que se guarda al confirmar la transacción. Si algo falla, el rollback deshace los dos: se mantiene lo que la 0005 buscaba.
+   - **Precisado por la decisión 0020, punto 4:** la transacción en la que se guarda y se avisa ahora es corta, con `TransactionTemplate`, y empieza después de las llamadas remotas. `modificar` también avisa ahí, después del `save`.
 
 ## Alternativas
 

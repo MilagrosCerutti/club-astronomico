@@ -3,7 +3,10 @@ package ar.edu.utn.frc.club.observaciones.reserva;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -21,8 +24,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import ar.edu.utn.frc.club.commons.error.ClubException;
 import ar.edu.utn.frc.club.commons.error.ConflictoException;
@@ -32,6 +39,7 @@ import ar.edu.utn.frc.club.commons.error.ReglaNegocioException;
 import ar.edu.utn.frc.club.commons.error.ServicioNoDisponibleException;
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.observaciones.aviso.Aviso;
+import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoServiceImpl;
 import ar.edu.utn.frc.club.observaciones.catalogo.CatalogoService;
 import ar.edu.utn.frc.club.observaciones.catalogo.CategoriaObservacion;
@@ -92,9 +100,13 @@ class ReservaServiceModificarTest {
     private SociosClient socios;
     @Mock
     private NocheConsultas noches;
+    @Mock
+    private PlatformTransactionManager transacciones;
 
     private ReservaService servicio;
     private Reserva reserva;
+    /** El AvisoServiceImpl real, espiado para ver en qué orden avisa. */
+    private AvisoService avisos;
 
     /** Una reserva CONFIRMADA con datos en todo lo que no tiene que cambiar, y un pedido que pasa todos los controles. */
     @BeforeEach
@@ -102,8 +114,9 @@ class ReservaServiceModificarTest {
         Clock reloj = Clock.fixed(AHORA, ZoneOffset.UTC);
         ReservasProperties parametros = new ReservasProperties(new ReservasProperties.Anticipacion(2, 30),
                 new ReservasProperties.Turno(30, 6, 30), 1L, 3);
+        avisos = spy(new AvisoServiceImpl(reloj));
         servicio = new ReservaService(repositorio, consultas, new ValidadorTurno(reloj, parametros), parametros,
-                catalogo, equipamiento, evaluador, new AvisoServiceImpl(reloj), reloj, socios, noches);
+                catalogo, equipamiento, evaluador, avisos, reloj, socios, noches, new TransactionTemplate(transacciones));
 
         reserva = ReservasDePrueba.nueva();
         reserva.confirmar(ReservasDePrueba.factible(Advertencia.RIESGO_ROCIO));
@@ -115,6 +128,7 @@ class ReservaServiceModificarTest {
         lenient().when(equipamiento.obtenerEquipo(4L)).thenReturn(DOBSON_B);
         lenient().when(socios.consultarElegibilidad(SOCIO, TipoHabilitacion.BASICA)).thenReturn(ELEGIBLE);
         lenient().when(evaluador.evaluar(any())).thenReturn(ReservasDePrueba.factible());
+        lenient().when(repositorio.save(any(Reserva.class))).thenAnswer(pedido -> pedido.getArgument(0));
     }
 
     private void existe(Reserva reserva) {
@@ -153,9 +167,41 @@ class ReservaServiceModificarTest {
         assertThat(reserva.getAdvertencias()).containsExactly(Advertencia.RIESGO_ROCIO);
         assertThat(reserva.getUltimaEvaluacion().veredicto()).isEqualTo(Veredicto.FACTIBLE);
         assertThat(reserva.getUltimoAviso().mensaje()).isEqualTo("Aviso anterior");
+        verify(repositorio, never()).save(any());
     }
 
     // --- Éxito ----------------------------------------------------------------------------------
+
+    /**
+     * Decisión 0020, puntos 3 y 4: primero todas las llamadas remotas; después, en una sola transacción, el save y recién
+     * ahí el aviso, sobre la entidad que devuelve el save.
+     */
+    @Test
+    void guardaYDespuesAvisaEnUnaSolaTransaccionDespuesDeLasLlamadasRemotas() {
+        servicio.modificar(ID, SOCIO, PEDIDO);
+
+        InOrder orden = inOrder(equipamiento, socios, evaluador, transacciones, repositorio, avisos);
+        orden.verify(equipamiento).obtenerEquipo(4L);
+        orden.verify(socios).consultarElegibilidad(SOCIO, TipoHabilitacion.BASICA);
+        orden.verify(evaluador).evaluar(any());
+        orden.verify(transacciones).getTransaction(any());
+        orden.verify(repositorio).save(reserva);
+        orden.verify(avisos).avisarSocio(reserva, "Tu reserva quedó confirmada");
+        orden.verify(transacciones).commit(any());
+    }
+
+    /** Si @Version rechaza el save, no se avisa de una modificación que no se guardó, y la transacción se deshace. */
+    @Test
+    void siElSaveChocaPorVersionNoAvisaYHaceRollback() {
+        when(repositorio.save(any(Reserva.class))).thenThrow(new ObjectOptimisticLockingFailureException(Reserva.class, ID));
+
+        assertThatThrownBy(() -> servicio.modificar(ID, SOCIO, PEDIDO))
+                .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+
+        verify(avisos, never()).avisarSocio(any(), any());
+        verify(transacciones).rollback(any());
+        verify(transacciones, never()).commit(any());
+    }
 
     @Test
     void cambiaLosDatosYSigueConfirmada() {

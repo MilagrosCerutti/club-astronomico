@@ -5,6 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -21,8 +25,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import ar.edu.utn.frc.club.commons.error.ClubException;
 import ar.edu.utn.frc.club.commons.error.ConflictoException;
@@ -79,7 +86,9 @@ class ReservaServiceCancelarTest {
         ReservasProperties parametros = new ReservasProperties(new ReservasProperties.Anticipacion(2, 30),
                 new ReservasProperties.Turno(30, 6, 30), 1L, 3);
         servicio = new ReservaService(repositorio, consultas, new ValidadorTurno(reloj, parametros), parametros,
-                catalogo, equipamiento, evaluador, new AvisoServiceImpl(reloj), reloj, socios, noches);
+                catalogo, equipamiento, evaluador, new AvisoServiceImpl(reloj), reloj, socios, noches,
+                new TransactionTemplate(mock(PlatformTransactionManager.class)));
+        lenient().when(repositorio.save(any(Reserva.class))).thenAnswer(pedido -> pedido.getArgument(0));
     }
 
     /** Una reserva de una hora que empieza con esa anticipación respecto de AHORA, y que el repositorio encuentra. */
@@ -188,6 +197,7 @@ class ReservaServiceCancelarTest {
         assertThat(reserva.getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
         assertThat(reserva.getMotivoCancelacion()).isNull();
         verifyNoInteractions(socios);
+        verify(repositorio, never()).save(any());
     }
 
     /** Con el turno empezado, a una REACOMODO_PENDIENTE la cancela la reevaluación (R16), no el socio. */
@@ -298,6 +308,7 @@ class ReservaServiceCancelarTest {
 
         assertThat(reserva.getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
         assertThat(reserva.getMotivoCancelacion()).isNull();
+        verify(repositorio, never()).save(any());
     }
 
     /** Decisión 0014, punto 5: no se traduce a R1, y la reserva queda como estaba. */
@@ -312,6 +323,20 @@ class ReservaServiceCancelarTest {
                         e -> assertThat(e.getCodigo()).isEqualTo("SOCIO_NO_ENCONTRADO"));
 
         assertThat(reserva.getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
+        verify(repositorio, never()).save(any());
+    }
+
+    /** Anexo C.3 y decisión 0020, punto 3: primero ms-socios y después, si respondió, un solo save con la reserva cancelada. */
+    @Test
+    void guardaLaCancelacionDespuesDeRegistrarLaInasistencia() {
+        Reserva reserva = existe(TARDIA, EstadoReserva.CONFIRMADA);
+
+        servicio.cancelar(ID, SOCIO);
+
+        InOrder orden = inOrder(socios, repositorio);
+        orden.verify(socios).registrarInasistencia(SOCIO, ID, reserva.getFranja().inicio(), MotivoInasistencia.CANCELACION_TARDIA);
+        orden.verify(repositorio).save(reserva);
+        assertThat(reserva.getEstado()).isEqualTo(EstadoReserva.CANCELADA);
     }
 
     // --- Resultado -------------------------------------------------------------------------------

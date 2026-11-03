@@ -2,6 +2,7 @@ package ar.edu.utn.frc.club.observaciones.reserva;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -20,6 +21,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import ar.edu.utn.frc.club.commons.error.ProhibidoException;
 import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
@@ -68,7 +71,8 @@ class ReservaServiceConsultarTest {
         ReservasProperties parametros = new ReservasProperties(new ReservasProperties.Anticipacion(2, 30),
                 new ReservasProperties.Turno(30, 6, 30), 1L, 3);
         servicio = new ReservaService(repositorio, consultas, new ValidadorTurno(reloj, parametros), parametros,
-                catalogo, equipamiento, evaluador, new AvisoServiceImpl(reloj), reloj, socios, noches);
+                catalogo, equipamiento, evaluador, new AvisoServiceImpl(reloj), reloj, socios, noches,
+                new TransactionTemplate(mock(PlatformTransactionManager.class)));
     }
 
     private static Reserva ajena() {

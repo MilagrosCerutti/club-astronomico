@@ -274,13 +274,13 @@ En los dos casos, `fecha` es el inicio del turno (R4, C.3). El cierre automátic
 
 Un socio `INACTIVO` recibe inasistencias igual que uno activo (201 o 200).
 
-**Cómo se aplica R4:** la ventana de 90 días, las inasistencias desordenadas, el inicio y el fin de la suspensión, las inasistencias que ya generaron una suspensión, la vigencia y los motivos que cuentan están en la **decisión 0012**. Este contrato no los repite: los ejemplos de abajo los muestran.
+**Cómo se aplica R4:** la ventana de 90 días, las inasistencias desordenadas, el inicio y el fin de la suspensión, las inasistencias que ya generaron una suspensión, la vigencia y los motivos que cuentan están en la **decisión 0012**, con los puntos 1 y 2 modificados y el punto 4 completado por la **decisión 0016**. Este contrato no los repite: los ejemplos de abajo los muestran.
 
 **Respuesta (A.3):** 201 si la inasistencia es nueva, 200 si esa `reservaId` ya estaba registrada.
 
 | Campo | Cómo se calcula |
 |---|---|
-| `inasistenciasEnVentana` | En un 201: las inasistencias no consumidas dentro de la ventana, incluida la nueva (decisión 0012, puntos 1, 2 y 4). Al llegar a 3 se crea la suspensión y se muestra 3. En un 200: el número guardado con la inasistencia cuando se registró (ver idempotencia) |
+| `inasistenciasEnVentana` | En un 201: las inasistencias no consumidas dentro de la ventana, incluida la nueva (decisión 0012, puntos 1, 2 y 4, con los cambios de la 0016). Al llegar a 3 o más se crea la suspensión y se muestra el número contado: 3, o más si la ventana tenía más (`inasistencia-mas-del-limite`). En un 200: el número guardado con la inasistencia cuando se registró (ver idempotencia) |
 | `suspendido` | `true` si el socio tiene alguna suspensión vigente en el momento de responder (decisión 0012, punto 5) |
 | `suspendidoHasta` | La fecha de fin más lejana entre las suspensiones vigentes, o `null` (decisión 0012, punto 5) |
 
@@ -362,6 +362,18 @@ En todos, el pedido es para `socio.pleno` (`/internal/socios/22222222-2222-2222-
 
 ```json
 { "inasistenciasEnVentana": 2, "suspendido": false, "suspendidoHasta": null }
+```
+
+**`inasistencia-mas-del-limite`**: para `socio.investigador` (`/internal/socios/33333333-3333-3333-3333-333333333333/inasistencias`), que tiene cupo 4 y reservó tres turnos seguidos. Previas: reserva 50 (`2026-08-17T02:00:00Z`, exactamente 90 días antes de la nueva); reserva 51 (`2026-11-15T03:00:00Z`, `CANCELACION_TARDIA`, registrada a las `2026-11-15T00:30:00Z`, cuando contó 1, porque su ventana empieza en `2026-08-17T03:00:00Z` y no llega a la 50); y reserva 52 (`2026-11-15T04:00:00Z`, `CANCELACION_TARDIA`, registrada a las `2026-11-15T01:30:00Z`, cuando contó 2). A las `2026-11-15T05:00:00Z` el instructor cierra sin asistencia la reserva 53, con `"fecha": "2026-11-15T02:00:00Z"`. Su ventana empieza en `2026-08-17T02:00:00Z` e incluye a las tres previas: cuenta 4. Se crea la suspensión de `2026-11-15T02:00:00Z` a `2026-12-15T02:00:00Z`, las cuatro quedan consumidas y la respuesta muestra el número real (decisión 0016, punto 2). 201:
+
+```json
+{ "inasistenciasEnVentana": 4, "suspendido": true, "suspendidoHasta": "2026-12-15T02:00:00Z" }
+```
+
+**`inasistencia-registro-tardio`**: previas: reserva 60 (`2026-11-09T02:00:00Z`) y reserva 61 (`2026-11-10T02:00:00Z`), que contaron 1 y 2. Con el reloj en `2026-11-12T12:00:00Z` llega, con un registro muy tardío, la reserva 62 con `"fecha": "2026-08-01T02:00:00Z"`, 100 días antes que la 60. Su ventana va de `2026-05-03T02:00:00Z` a `2026-10-30T02:00:00Z` (90 días antes y 90 días después, decisión 0016, punto 1): no incluye a las reservas 60 y 61, que siguen sin consumir. ms-observaciones no genera este caso, porque el cierre es como máximo 24 h después del fin del turno, pero el contrato no limita `fecha`. 201:
+
+```json
+{ "inasistenciasEnVentana": 1, "suspendido": false, "suspendidoHasta": null }
 ```
 
 ### Ejemplos de error
@@ -452,6 +464,6 @@ El 401 es `error-sin-token`, con `instance` `/internal/socios/{sub}/inasistencia
 ## Cómo se verifica (plan 8.2, etapa 3)
 
 - **Test de proveedor, en ms-socios:** `@WebMvcTest` de los dos endpoints, con el servicio simulado. Verifica la forma de cada JSON de ejemplo, los códigos HTTP y el orden de los controles (401 → 400 → 403 → 404), incluidos los 403 por `sub` ajeno. En los errores compara solo las partes que son contrato (`status`, `type`, `title`, `codigo`, `instance` y los `campo` de `errores`).
-- **Tests del servicio, en ms-socios, con `Clock` fijo:** verifican los valores de los ejemplos de inasistencias (R4): `inasistencia-tercera`, `inasistencia-cuarta`, `inasistencia-tercera-desordenada`, `inasistencia-ventana-dia-90`, `inasistencia-ventana-dia-91`, `inasistencia-tercera-cancelacion-tardia` y las repetidas. Si la consulta de la ventana está en el repositorio, ese test es `@DataJpaTest` con Testcontainers (plan 2.1).
+- **Tests del servicio, en ms-socios, con `Clock` fijo:** verifican los valores de los ejemplos de inasistencias (R4): `inasistencia-tercera`, `inasistencia-cuarta`, `inasistencia-tercera-desordenada`, `inasistencia-ventana-dia-90`, `inasistencia-ventana-dia-91`, `inasistencia-tercera-cancelacion-tardia`, `inasistencia-mas-del-limite`, `inasistencia-registro-tardio` y las repetidas. Si la consulta de la ventana está en el repositorio, ese test es `@DataJpaTest` con Testcontainers (plan 2.1).
 - **Test de cliente, en ms-observaciones:** `MockRestServiceServer` devuelve los mismos JSON, y el test comprueba que `SociosClient` los entiende (por ejemplo, que `elegibilidad-suspendido` llega como `Elegibilidad` con `suspendidoHasta`) y cómo traduce los errores.
 - Cada test dice el nombre del ejemplo que usa. Un cambio de contrato (un campo, un valor, un código) tiene que romper alguno.

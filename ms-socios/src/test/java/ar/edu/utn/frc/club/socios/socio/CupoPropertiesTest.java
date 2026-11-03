@@ -9,6 +9,8 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.validation.FieldError;
 
+import ar.edu.utn.frc.club.socios.CausasDeArranque;
+
 /** Anexo A.7: socios.cupo.inicial / .pleno / .investigador = 1 / 2 / 4. */
 class CupoPropertiesTest {
 
@@ -44,21 +46,12 @@ class CupoPropertiesTest {
         contexto.withPropertyValues("socios.cupo.inicial=1", "socios.cupo.investigador=4")
                 .run(c -> {
                     assertThat(c).hasFailed();
-                    BindValidationException causa = buscarCausa(c.getStartupFailure(), BindValidationException.class);
+                    BindValidationException causa =
+                            CausasDeArranque.buscar(c.getStartupFailure(), BindValidationException.class);
                     assertThat(causa.getValidationErrors().getName()).hasToString("socios.cupo");
                     assertThat(causa.getValidationErrors().getAllErrors())
                             .extracting(error -> ((FieldError) error).getField())
                             .containsExactly("pleno");
                 });
-    }
-
-    /** Recorre la cadena de causas (getCause) hasta encontrar una del tipo pedido. */
-    private static <T extends Throwable> T buscarCausa(Throwable falla, Class<T> tipo) {
-        for (Throwable actual = falla; actual != null; actual = actual.getCause()) {
-            if (tipo.isInstance(actual)) {
-                return tipo.cast(actual);
-            }
-        }
-        throw new AssertionError("La falla no tiene un " + tipo.getSimpleName() + " entre sus causas", falla);
     }
 }

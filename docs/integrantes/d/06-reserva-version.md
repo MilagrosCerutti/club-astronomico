@@ -1,5 +1,5 @@
 # 06 · Bloqueo optimista en la reserva y llamadas remotas fuera de la transacción
-Autora: Valentina Bolaño (D) · MR: !NN (se completa al abrirlo) · Estado: implementado y probado (950 tests de ms-observaciones en verde) · Decisiones: `docs/decisiones/0020-reserva-version.md` (modifica la 0014, punto 12, y la 0017, punto 1; precisa la 0013, punto 9) · Menciona: 0003, 0015 y 0018 · Contrato: `docs/contratos/interfaces-observaciones.md`
+Autora: Valentina Bolaño (D) · MR: !35 · Estado: implementado y probado (950 tests de ms-observaciones en verde) · Decisiones: `docs/decisiones/0020-reserva-version.md` (modifica la 0014, punto 12, y la 0017, punto 1; precisa la 0013, punto 9) · Menciona: 0003, 0015 y 0018 · Contrato: `docs/contratos/interfaces-observaciones.md`
 
 ## 1. Objetivo funcional
 
@@ -148,8 +148,8 @@ Los conflictos se prueban sin hilos ni esperas: el evaluador o el cliente falso,
 
 **Lo que no se probó con tests:**
 - **El `ALTER` sobre un volumen que ya tiene reservas.** El test inserta una fila sin la columna en una tabla creada con ella, así que prueba el valor por defecto, pero no el `ALTER` que hace Hibernate. Se prueba a mano. PostgreSQL no publica su puerto, así que la consulta se hace adentro del contenedor, por el socket local, donde no se pide contraseña. El usuario es el de `OBSERVACIONES_DB_USER` en `.env` (`observaciones_user` en `.env.example`), y la base es `club` (`POSTGRES_DB` del compose).
-  1. En `develop`: `docker compose up --build -d` y crear una reserva con socio.pleno.
-  2. En esta rama: `./scripts/build-all.sh` y `docker compose up --build -d ms-observaciones`, sin `down -v`.
+  1. En `develop`: `./scripts/build-all.sh`, después `docker compose up --build -d`, y crear una reserva con socio.pleno (contraseña `club123`).
+  2. `git switch fix/d-reserva-version`, después `./scripts/build-all.sh` y `docker compose up --build -d ms-observaciones`, sin `down -v`.
   3. En el log no tiene que aparecer un error del `ALTER`. Ninguno de los dos comandos tiene que mostrar nada:
      ```bash
      docker compose logs ms-observaciones | grep -i "Error executing DDL"
@@ -192,4 +192,4 @@ No hay parámetros ni dependencias nuevas. `TransactionTemplate` lo crea Spring 
 - **La ventana entre el `save` y el commit.** Si otro pedido confirma justo ahí, el aviso no queda guardado, pero su línea de log ya se escribió. La alternativa sería escribir el log en un `afterCommit`; no se hizo porque cambia `AvisoService`, que usan A y B (0020).
 - **Dos `crear` simultáneos (R2 y R17):** `@Version` no protege filas nuevas. Sigue como en el documento 03.
 - **Cancelación tardía con conflicto:** la inasistencia puede quedar registrada si la reevaluación canceló por clima en ese momento (0020).
-- **El estado de la 0020:** pasa a "aceptada (MR !NN)" después del merge, en un commit de documentación, como las anteriores.
+- **El estado de la 0020:** pasa a "aceptada (MR !35)" después del merge, en un commit de documentación, como las anteriores.

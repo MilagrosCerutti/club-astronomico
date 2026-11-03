@@ -136,7 +136,7 @@ class PerfilFakeTest {
                 .singleElement().isInstanceOf(AvisoServiceImpl.class);
     }
 
-    /** Decisión 0015, punto 12: con este valor Spring apaga el @Scheduled, y la tarea no toca las reservas de los tests. */
+    /** Decisión 0017, punto 12: con este valor Spring apaga el @Scheduled, y la tarea no toca las reservas de los tests. */
     @Test
     void conElCronEnGuionNoHayNingunaTareaProgramada() {
         assertThat(contexto.getBean(ScheduledAnnotationBeanPostProcessor.class).getScheduledTasks()).isEmpty();

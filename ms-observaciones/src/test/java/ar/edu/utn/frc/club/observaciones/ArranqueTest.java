@@ -187,7 +187,7 @@ class ArranqueTest {
     }
 
     /**
-     * Decisión 0015, punto 11: sin el perfil fake, ReasignacionService no existe (arriba), y la reevaluación arranca
+     * Decisión 0017, punto 11: sin el perfil fake, ReasignacionService no existe (arriba), y la reevaluación arranca
      * igual gracias a @Lazy. Este test sigue valiendo cuando B integre la real y se quite.
      */
     @Test

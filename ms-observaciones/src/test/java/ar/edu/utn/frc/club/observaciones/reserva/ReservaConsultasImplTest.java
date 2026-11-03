@@ -203,7 +203,7 @@ class ReservaConsultasImplTest {
                 .containsExactly(terminaAntes1.getId(), terminaAntes2.getId(), terminaDespues.getId());
     }
 
-    // --- Adiciones de la decisión 0015, punto 3 (reevaluación horaria) ----------------------------
+    // --- Adiciones de la decisión 0017, punto 3 (reevaluación horaria) ----------------------------
 
     private static FranjaHoraria deUnaHoraDesde(Instant inicio) {
         return new FranjaHoraria(inicio, inicio.plus(Duration.ofHours(1)));

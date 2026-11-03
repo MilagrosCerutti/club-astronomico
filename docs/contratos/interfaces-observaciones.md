@@ -278,9 +278,9 @@ Pasa con los motivos que `cancelar` acepta en cada estado (tabla de "Adiciones (
 
 ---
 
-## Adiciones (decisión 0015)
+## Adiciones (decisión 0017)
 
-No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0015-reevaluacion-horaria.md` (estado: propuesta).
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0017-reevaluacion-horaria.md` (estado: propuesta).
 
 ### `ReservaConsultas` (punto 3)
 
@@ -309,7 +309,7 @@ Las usa la reevaluación horaria (D). A y B no tienen que cambiar nada.
 
 ### Pendiente con A
 
-R20 como red de seguridad necesita un método nuevo en `NochePublicaService`, que todavía no existe ni forma parte de este contrato (sección "Pendientes" de la decisión 0015).
+R20 como red de seguridad necesita un método nuevo en `NochePublicaService`, que todavía no existe ni forma parte de este contrato (sección "Pendientes" de la decisión 0017).
 
 ---
 

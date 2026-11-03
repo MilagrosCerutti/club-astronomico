@@ -1,4 +1,4 @@
-# 0015 · Reevaluación horaria: lo que el plan no define
+# 0017 · Reevaluación horaria: lo que el plan no define
 
 Propone: Valentina Bolaño (D) · Fecha: 02/11/2026 · Estado: propuesta (se acepta con el MR; el punto 3 lo revisan A y B, el punto 11 afecta a A y B, y los pendientes, a A y C)
 

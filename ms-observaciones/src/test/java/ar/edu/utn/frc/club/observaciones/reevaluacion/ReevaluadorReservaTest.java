@@ -612,7 +612,7 @@ class ReevaluadorReservaTest {
         assertThat(reserva.getUltimaEvaluacion().veredicto()).isEqualTo(Veredicto.CIELO_SIN_VERIFICAR);
     }
 
-    /** No hubo evaluación del clima: no se recalcula nada (decisión 0015, punto 8). */
+    /** No hubo evaluación del clima: no se recalcula nada (decisión 0017, punto 8). */
     @Test
     void fueraDelAlcanceUnaConfirmadaNoCambia() {
         Reserva reserva = conAdvertencias(EstadoReserva.CONFIRMADA, LEJOS, Advertencia.RIESGO_ROCIO);

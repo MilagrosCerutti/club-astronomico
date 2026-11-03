@@ -30,7 +30,7 @@ import ar.edu.utn.frc.club.observaciones.reserva.UltimaEvaluacion;
 /**
  * Proceso B, pasos 1 a 4, para una sola reserva y en su propia transacción: si algo falla, el rollback la deja como
  * estaba. Está aparte de ReevaluacionService porque @Transactional funciona con un proxy, y una llamada dentro de la
- * misma clase no pasa por él (decisión 0015, punto 1). Sin save: la entidad está administrada, como en ReservaService.
+ * misma clase no pasa por él (decisión 0017, punto 1). Sin save: la entidad está administrada, como en ReservaService.
  */
 @Component
 public class ReevaluadorReserva {
@@ -56,7 +56,7 @@ public class ReevaluadorReserva {
 
     public ReevaluadorReserva(ReservaConsultas consultas, EvaluadorFactibilidad evaluador, AvisoService avisos,
                               ReevaluacionProperties parametros, FactibilidadProperties factibilidad,
-                              // TODO: quitar @Lazy cuando B integre la real (decisión 0015, punto 11). Hoy solo tiene
+                              // TODO: quitar @Lazy cuando B integre la real (decisión 0017, punto 11). Hoy solo tiene
                               // fake, y sin ese perfil una dependencia normal no dejaría arrancar el servicio.
                               @Lazy ReasignacionService reasignacion) {
         this.consultas = consultas;
@@ -69,7 +69,7 @@ public class ReevaluadorReserva {
 
     /**
      * operativos: los equipos que ms-equipamiento informó OPERATIVOS en esta pasada. Si el de la reserva no está, no se
-     * toca: no se conoce su umbral de viento (decisión 0015, punto 4). El estado puede haber cambiado desde que se listó.
+     * toca: no se conoce su umbral de viento (decisión 0017, punto 4). El estado puede haber cambiado desde que se listó.
      */
     @Transactional
     public void reevaluar(Long reservaId, Map<Long, Equipo> operativos, Instant ahora) {
@@ -172,7 +172,7 @@ public class ReevaluadorReserva {
 
     /**
      * C.5: sin nada que confirmar todavía, no lleva advertencias de clima. Una CONFIRMADA no cambia: no hubo evaluación
-     * del clima que permita recalcular sus advertencias (decisión 0015, punto 8).
+     * del clima que permita recalcular sus advertencias (decisión 0017, punto 8).
      */
     private String climaFueraDeAlcance(Reserva reserva, ResultadoEvaluacion clima, boolean cieloSinVerificar) {
         if (reserva.getEstado() == EstadoReserva.CONDICIONAL) {
@@ -184,7 +184,7 @@ public class ReevaluadorReserva {
 
     /**
      * Dominio §8: se mantiene la última evaluación y se agrega ESTADO_NO_CONFIRMADO; nunca se cancela. Si el cielo se
-     * acaba de verificar, la última ya no vale y se guarda este resultado (decisión 0015, punto 7).
+     * acaba de verificar, la última ya no vale y se guarda este resultado (decisión 0017, punto 7).
      */
     private String openMeteoNoResponde(Reserva reserva, ResultadoEvaluacion clima, boolean cieloSinVerificar, Instant ahora) {
         Set<Advertencia> antes = reserva.getAdvertencias();

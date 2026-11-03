@@ -20,7 +20,7 @@ public interface ReservaConsultas {
     /** CONFIRMADA o CONDICIONAL con fin < finAnteriorA. */
     List<Reserva> pendientesDeCierre(Instant finAnteriorA);
 
-    // Adiciones de la decisión 0015, punto 3: las usa la reevaluación horaria. Las firmas de A.6 no cambian.
+    // Adiciones de la decisión 0017, punto 3: las usa la reevaluación horaria. Las firmas de A.6 no cambian.
 
     Optional<Reserva> buscarPorId(Long reservaId);
 

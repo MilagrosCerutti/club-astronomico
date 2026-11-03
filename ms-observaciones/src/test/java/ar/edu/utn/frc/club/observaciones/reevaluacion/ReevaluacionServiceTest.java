@@ -93,7 +93,7 @@ class ReevaluacionServiceTest {
         verify(noches).finalizarNochesTerminadas();
     }
 
-    // --- Orden de la pasada (decisión 0015, punto 2) ----------------------------------------------
+    // --- Orden de la pasada (decisión 0017, punto 2) ----------------------------------------------
 
     @Test
     void cadaPasoCorreEnOrdenYConElMismoAhora() {
@@ -261,7 +261,7 @@ class ReevaluacionServiceTest {
         assertThat(salida).contains("No se pudo reevaluar las reservas futuras");
     }
 
-    /** Es lo que pasa hoy sin el perfil fake: el proxy de @Lazy no encuentra el bean (decisión 0015, punto 11). */
+    /** Es lo que pasa hoy sin el perfil fake: el proxy de @Lazy no encuentra el bean (decisión 0017, punto 11). */
     @Test
     void unaFallaDelCierreNoImpideLasNoches(CapturedOutput salida) {
         doThrow(falla()).when(cierre).cerrarAutomaticamente(AHORA);

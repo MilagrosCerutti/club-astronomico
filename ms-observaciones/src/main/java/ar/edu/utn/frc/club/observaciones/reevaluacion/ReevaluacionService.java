@@ -19,7 +19,7 @@ import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionService;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
 
 /**
- * Orquesta una pasada del proceso B (decisión 0015, punto 2). Sin @Transactional: cada reserva tiene la suya, en
+ * Orquesta una pasada del proceso B (decisión 0017, punto 2). Sin @Transactional: cada reserva tiene la suya, en
  * ReevaluadorReserva, y un error en una no corta las demás. Solo depende de flechas del grafo del plan 1.
  */
 @Service
@@ -37,7 +37,7 @@ public class ReevaluacionService {
 
     public ReevaluacionService(ReservaConsultas consultas, EquipamientoClient equipamiento,
                                ReevaluadorReserva reevaluador, Clock reloj,
-                               // TODO: quitar cada @Lazy cuando B y A integren las reales (decisión 0015, punto 11)
+                               // TODO: quitar cada @Lazy cuando B y A integren las reales (decisión 0017, punto 11)
                                @Lazy ReasignacionService reasignacion, @Lazy CierreService cierre,
                                @Lazy NochePublicaService noches) {
         this.consultas = consultas;
@@ -51,7 +51,7 @@ public class ReevaluacionService {
 
     /**
      * Una pasada, con un solo ahora. Cada paso está protegido por separado: que falle uno, por ejemplo porque no se
-     * puede leer la base o falta un bean, no impide los demás. R20 como red de seguridad está pendiente con A (0015).
+     * puede leer la base o falta un bean, no impide los demás. R20 como red de seguridad está pendiente con A (0017).
      */
     public void ejecutar() {
         Instant ahora = reloj.instant();

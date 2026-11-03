@@ -228,7 +228,7 @@ class ReevaluacionTransaccionTest {
                 TipoHabilitacion.BASICA, 20.0, 0.0, 40.0);
     }
 
-    // --- Transacción por reserva (decisión 0015, punto 1) -----------------------------------------
+    // --- Transacción por reserva (decisión 0017, punto 1) -----------------------------------------
 
     /** Sin save: la entidad está administrada, y todo llega a la base al confirmar. */
     @Test
@@ -535,7 +535,7 @@ class ReevaluacionTransaccionTest {
     }
 
     /**
-     * Lo que pasa hoy con el circuito abierto (pendiente con C, decisión 0015): el evaluador lanza en vez de responder
+     * Lo que pasa hoy con el circuito abierto (pendiente con C, decisión 0017): el evaluador lanza en vez de responder
      * CLIMA_SIN_VERIFICAR. La reserva queda como estaba, sin advertencia, y la pasada no se corta.
      */
     @Test

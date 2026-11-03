@@ -328,7 +328,7 @@ Las usa la reevaluación horaria (D). A y B no tienen que cambiar nada.
 - **`EvaluadorFactibilidad` (C):** `evaluarCielo` solo si la reserva es CONDICIONAL con `CIELO_SIN_VERIFICAR`, y `evaluarClima` en las CONFIRMADA y CONDICIONAL cuyo equipo está operativo. No usa `evaluar` (punto 5).
 - **`Reserva` (D):** `registrarEvaluacion` y `confirmar` reciben las advertencias ya combinadas. Si Open-Meteo no responde, la última evaluación se conserva. No hay métodos nuevos (puntos 6 y 7).
 - **`CierreService` (B):** `cerrarAutomaticamente(ahora)` sin ninguna transacción abierta, como pide la decisión 0015, punto 11.
-- **`NochePublicaService`:** lo recibe con `@Lazy` porque hoy solo tiene fake. Sin el perfil `fake`, esos pasos se registran en el log y la pasada sigue. A lo quita en el MR en que integra la real, con D como revisora (punto 11). `ReasignacionService` ya no lo lleva: B integró la real, con y sin el perfil `fake` (decisión 0018, punto 2).
+- **`ReasignacionService` y `NochePublicaService`:** ya no llevan `@Lazy`. B integró la real de `ReasignacionService`, con y sin el perfil `fake` (decisión 0018, punto 2), y A la de `NochePublicaService`, con `@Profile("!fake")` (decisión 0019, punto 6).
 
 ### Pendiente con A
 
@@ -351,6 +351,37 @@ No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/dec
 
 - `SelectorEquivalente` recibe los dos primeros, y `ReasignacionServiceImpl` el tercero, con `@Lazy`, porque hoy solo tienen fake. **A quita cada `@Lazy` y su `TODO` en el MR en que integra esa implementación.**
 - Sin el perfil `fake`, las reservas de un equipo roto quedan en REACOMODO_PENDIENTE, y el evento responde 5xx hasta que exista `quitarEquipo`.
+
+**Modificado por la decisión 0019, punto 6:** `NocheConsultas` y `NochePublicaService` ya tienen implementación real, y `SelectorEquivalente` y `ReasignacionServiceImpl` los reciben sin `@Lazy`. Solo `SociosClient` sigue con `@Lazy`. Sin el perfil `fake`, las reservas de un equipo roto siguen quedando en REACOMODO_PENDIENTE mientras falte `SociosClient`, pero el evento responde 202: `quitarEquipo` existe y no encuentra noches.
+
+---
+
+## Adiciones (decisión 0019)
+
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0019-noche-consultas-y-quitar-equipo-acotado.md` (estado: aceptada, MR !32).
+
+### NocheConsultas (punto 1)
+
+| Método | Qué devuelve |
+|---|---|
+| `equipoComprometido(equipoId, franja)` | `true` si hay una noche **PROGRAMADA** que usa el equipo y cuya franja se superpone con `franja` según `FranjaHoraria.seSuperpone` (semiabierta: los contiguos no chocan). CHARLA y FINALIZADA no cuentan |
+| `instructorComprometido(instructorSub, franja)` | Lo mismo para el instructor de alguno de los equipos, contando **PROGRAMADA y CHARLA** (R18). FINALIZADA no cuenta |
+
+No excluyen ninguna noche: a diferencia de `equipoTieneReservaActiva`, no tienen un parámetro para no contarse a sí mismas. Una noche no se modifica (R18), así que no hace falta; al crear una, se controla antes de guardarla.
+
+### Perfiles y fakes (punto 2)
+
+`NocheConsultasImpl` y `NochePublicaServiceImpl` llevan `@Profile("!fake")`. `FakeNocheConsultas` y `FakeNochePublicaService` **no se borran**: siguen con `@Profile("fake")`, como `FakeEquipamientoClient` (decisión 0006, punto 7). Modifica, para estas dos interfaces, el "su dueña borra el fake en el mismo MR" de "Adiciones (decisión 0005)".
+
+### NochePublicaService, acotado (puntos 3 a 5)
+
+| Método | Qué hace hasta la tarea de noches |
+|---|---|
+| `quitarEquipo(equipoId)` | Nada si el equipo no está en ninguna noche PROGRAMADA con `fin > ahora` (del `Clock`). Si está en alguna, lanza `UnsupportedOperationException` ("R20 todavía no está implementada: …"). Hoy no se puede disparar: no hay forma de crear noches |
+| `evaluarNochesProximas()` | Lanza siempre `UnsupportedOperationException` ("R19 todavía no está implementada: …") |
+| `finalizarNochesTerminadas()` | Lanza siempre `UnsupportedOperationException` ("El proceso D, paso 6, todavía no está implementado: …") |
+
+La reevaluación atrapa las dos últimas en su `paso` y sigue: sin el perfil `fake`, dos WARN por hora en el log.
 
 ---
 

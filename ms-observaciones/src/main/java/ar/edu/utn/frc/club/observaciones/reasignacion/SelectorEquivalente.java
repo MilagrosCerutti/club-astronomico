@@ -32,9 +32,9 @@ class SelectorEquivalente {
     private final CatalogoService catalogo;
 
     SelectorEquivalente(EquipamientoClient equipamiento,
-                        // TODO A: quitar cada @Lazy al integrar la implementación real (decisión 0018, punto 3). Hoy
-                        // solo tienen fake, y sin ese perfil una dependencia normal no dejaría arrancar el servicio.
-                        @Lazy SociosClient socios, @Lazy NocheConsultas noches,
+                        // TODO A: quitar @Lazy al integrar SociosClient real (decisión 0018, punto 3). Hoy solo
+                        // tiene fake, y sin ese perfil una dependencia normal no dejaría arrancar el servicio.
+                        @Lazy SociosClient socios, NocheConsultas noches,
                         ReservaConsultas reservas, CatalogoService catalogo) {
         this.equipamiento = equipamiento;
         this.socios = socios;

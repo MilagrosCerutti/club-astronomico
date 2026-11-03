@@ -8,7 +8,6 @@ import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import ar.edu.utn.frc.club.observaciones.cierre.CierreService;
@@ -41,9 +40,7 @@ public class ReevaluacionService {
 
     public ReevaluacionService(ReservaConsultas consultas, EquipamientoClient equipamiento,
                                ReevaluadorReserva reevaluador, Clock reloj, CierreService cierre,
-                               ReasignacionService reasignacion,
-                               // TODO: quitar @Lazy cuando A integre la real (decisión 0017, punto 11)
-                               @Lazy NochePublicaService noches) {
+                               ReasignacionService reasignacion, NochePublicaService noches) {
         this.consultas = consultas;
         this.equipamiento = equipamiento;
         this.reevaluador = reevaluador;

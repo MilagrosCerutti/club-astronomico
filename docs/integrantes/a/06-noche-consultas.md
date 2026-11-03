@@ -43,7 +43,7 @@ Lo que el plan no define está en la decisión 0018.
 
 | Tema | Alternativas | Elegida y por qué |
 |---|---|---|
-| Alcance de `NochePublica` | La entidad completa del dominio §4 | **Mínima**: `inicio`, `fin`, `estado` y los equipos. Es lo único que necesitan las consultas. Con `ddl-auto: update`, la tarea de noches agrega columnas sin perder datos (0018, punto 7) |
+| Alcance de `NochePublica` | La entidad completa del dominio §4 | **Mínima**: `inicio`, `fin`, `estado` y los equipos. Es lo único que necesitan las consultas. La tarea de noches agrega las columnas que faltan con `ddl-auto: update`. Hoy la tabla está vacía, porque no hay forma de crear noches; si para entonces tuviera filas, agregar una columna `nullable = false` puede fallar (0018, punto 7) |
 | Franja | Un `@Embeddable` con la franja | `inicio` y `fin` como columnas y `getFranja()` que arma la `FranjaHoraria`, igual que `Reserva`: la de commons no es JPA (plan 2.1). El constructor recibe una `FranjaHoraria` ya armada, así un `inicio >= fin` falla antes de crear la noche |
 | Equipos de la noche | Una entidad `EquipoAsignado` con id y repositorio | **`@ElementCollection` de un `record` `@Embeddable`** en la tabla `noche_equipo` (ver abajo) |
 | Equipo repetido | Restricción única `(noche_id, equipo_id)` | **El constructor lo rechaza** con `IllegalArgumentException`. Es la única forma de asignar equipos, así que cubre todos los caminos; el error sale donde se crea la noche y se prueba sin base. La restricción daría el error recién al guardar (0018, alternativas) |

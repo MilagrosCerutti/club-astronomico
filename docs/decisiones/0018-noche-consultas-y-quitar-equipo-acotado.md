@@ -1,6 +1,6 @@
 # 0018 · NocheConsultas real y NochePublicaService acotado: lo que el plan no define
 
-Propone: Trinidad Sivoff (A) · Fecha: 03/11/2026 · Estado: propuesta (se acepta con el MR; D revisa los puntos 2, 5 y 6, que tocan sus archivos, y B el punto 3, que acordó)
+Propone: Trinidad Sivoff (A) · Fecha: 03/11/2026 · Estado: propuesta (se acepta con el MR; D revisa los puntos 2, 5 y 6, que tocan sus archivos, y B el punto 3, que acordó) · Modifica: 0005, punto 6 (solo para NocheConsultas y NochePublicaService)
 
 ## Contexto
 
@@ -20,7 +20,7 @@ La decisión 0013 (punto 1) acordó que A adelanta `NocheConsultas` real para an
    - La superposición es la de `FranjaHoraria.seSuperpone` (commons), semiabierta: una noche y un turno contiguos no chocan. El repositorio trae las noches del equipo o del instructor en esos estados, y `NocheConsultasImpl` decide con `seSuperpone`. Así la regla está en un solo lugar.
    - No cambia ninguna firma de A.6.
 
-2. **`@Profile("!fake")` en las dos reales, y los fakes se quedan.** Se sigue la decisión 0006, punto 7, y no la 0008, punto 2: `NocheConsultasImpl` y `NochePublicaServiceImpl` llevan `@Profile("!fake")`, y `FakeNocheConsultas` y `FakeNochePublicaService` se mantienen con `@Profile("fake")`. B programa la reasignación contra ellos. Nunca hay dos beans para la misma interfaz. `PerfilFakeTest` no cambia. Modifica, para estas dos interfaces, lo que dice la decisión 0005 (punto 6): que la dueña borra el fake en el mismo MR.
+2. **`@Profile("!fake")` en las dos reales, y los fakes se quedan.** Se sigue la decisión 0006, punto 7, y no la 0008, punto 2: `NocheConsultasImpl` y `NochePublicaServiceImpl` llevan `@Profile("!fake")`, y `FakeNocheConsultas` y `FakeNochePublicaService` se mantienen con `@Profile("fake")`. B programa la reasignación contra ellos. Nunca hay dos beans para la misma interfaz. `PerfilFakeTest` no cambia. Modifica, para estas dos interfaces, lo que dice la decisión 0005 (punto 6): que la dueña borra el fake en el mismo MR. Es la misma excepción que hizo la 0006 para `FakeEquipamientoClient`.
 
 3. **`quitarEquipo` acotado, acordado con B.** Mientras R20 no esté implementada:
    - si el equipo no está en ninguna noche PROGRAMADA que todavía no terminó, no hace nada;
@@ -34,7 +34,7 @@ La decisión 0013 (punto 1) acordó que A adelanta `NocheConsultas` real para an
 
 6. **Se quitan dos `@Lazy`, con D como revisora.** El de `NocheConsultas` en `ReservaService` (decisión 0013, punto 1) y el de `NochePublicaService` en `ReevaluacionService` (decisión 0017, punto 11). Los de `SociosClient` (A) y `ReasignacionService` (B) quedan, con su `TODO`. En `ArranqueTest.sinPerfilFakeNoHayNingunFake` cambian dos líneas: sin el perfil `fake` hay exactamente un `NocheConsultasImpl` y un `NochePublicaServiceImpl`.
 
-7. **Entidad mínima.** `NochePublica` tiene solo `inicio`, `fin`, `estado` y los equipos (`EquipoAsignado`: `equipoId` e `instructorSub`, como `@ElementCollection` en la tabla `noche_equipo`). Nace PROGRAMADA. El constructor rechaza un equipo repetido, porque es la única forma de asignar equipos. Falta lo demás del dominio §4 (`instructorNombre`, cupo, indicador de clima evaluado, inscripciones), que llega con la tarea de noches; con `ddl-auto: update` se agregan columnas sin perder datos.
+7. **Entidad mínima.** `NochePublica` tiene solo `inicio`, `fin`, `estado` y los equipos (`EquipoAsignado`: `equipoId` e `instructorSub`, como `@ElementCollection` en la tabla `noche_equipo`). Nace PROGRAMADA. El constructor rechaza un equipo repetido, porque es la única forma de asignar equipos. Falta lo demás del dominio §4 (`instructorNombre`, cupo, indicador de clima evaluado, inscripciones), que llega con la tarea de noches y agrega esas columnas con `ddl-auto: update`. Hoy la tabla está vacía, porque no hay forma de crear noches. Si para entonces tuviera filas, agregar una columna `nullable = false` puede fallar, porque las filas existentes no tienen valor para ella.
 
 ## Alternativas
 

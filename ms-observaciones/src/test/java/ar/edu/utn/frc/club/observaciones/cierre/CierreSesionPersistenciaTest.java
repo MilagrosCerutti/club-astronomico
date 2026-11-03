@@ -43,7 +43,7 @@ import ar.edu.utn.frc.club.observaciones.reserva.dto.ReservaDTO;
  * punto 6). El test no abre ninguna transacción, y lo que verifica lo vuelve a leer de la base. Con el perfil fake:
  * SocioNoEncontradoException la lanza FakeSociosClient, de verdad, para un sub que no es de la sección 2.8 del plan.
  */
-@SpringBootTest
+@SpringBootTest(properties = "reevaluacion.cron=-")
 @ActiveProfiles("fake")
 @Import({ PostgresDePrueba.class, CierreSesionPersistenciaTest.RelojFijo.class })
 class CierreSesionPersistenciaTest {

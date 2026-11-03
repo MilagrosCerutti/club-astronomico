@@ -1,6 +1,6 @@
 # 0004 · club-commons 1.0.1: el manejador de errores también en los `@WebMvcTest`
 
-Propone: B · Fecha: 25/10/2026 · Estado: propuesta (se acepta con el MR de club-commons 1.0.1)
+Propone: B · Fecha: 25/10/2026 · Estado: aceptada (MR !6)
 
 ## Contexto
 

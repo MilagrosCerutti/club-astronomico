@@ -39,7 +39,7 @@ import ar.edu.utn.frc.club.observaciones.reserva.ReservaRepository;
  * punto 4). Prueba lo que hoy pasa, no lo que tiene que pasar. A borra el test del 500 en el MR en que integra el real
  * y quita el @Lazy de CierreSesionService. EquipamientoClient es un mock para no depender de otro servicio.
  */
-@SpringBootTest
+@SpringBootTest(properties = "reevaluacion.cron=-")
 @AutoConfigureMockMvc
 @Import({ PostgresDePrueba.class, CierreSinSociosClientTest.RelojFijo.class })
 class CierreSinSociosClientTest {

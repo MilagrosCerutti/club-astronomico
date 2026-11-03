@@ -1,5 +1,5 @@
 # 05 · Reevaluación horaria (proceso B)
-Autora: Valentina Bolaño (D) · MR: !27 · Estado: implementado y probado contra fakes y con el cierre automático real de B (sin integrar: faltan la reasignación real de B, las noches reales de A y el `SociosClient` real) · Decisiones: `docs/decisiones/0017-reevaluacion-horaria.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
+Autora: Valentina Bolaño (D) · MR: !27 y !31 (reintentar fuera de la transacción) · Estado: implementado y probado contra fakes y con el cierre automático y la reasignación reales de B (sin integrar: faltan las noches reales de A y el `SociosClient` real) · Decisiones: `docs/decisiones/0017-reevaluacion-horaria.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
 
 ## 1. Objetivo funcional
 
@@ -38,7 +38,7 @@ Orquesta y decide lo que le corresponde, sin hacer el trabajo de las demás: cie
 
 ## 4. Decisiones de diseño
 
-Las que no están en el dominio ni en el plan están en la decisión 0017, con estado "propuesta".
+Las que no están en el dominio ni en el plan están en la decisión 0017, aceptada con el MR !27 y corregida en el MR !31.
 
 ### 4.1 Estructura y transacciones
 
@@ -46,7 +46,7 @@ Las que no están en el dominio ni en el plan están en la decisión 0017, con e
 |---|---|---|
 | Cuántas clases | Todo en una clase con `TransactionTemplate` | **Tres:** `ReevaluacionTarea` tiene el `@Scheduled`, `ReevaluacionService` orquesta y `ReevaluadorReserva` tiene el `@Transactional`. El proxy de Spring no actúa en una llamada dentro de la misma clase. `TransactionTemplate` funcionaría, pero el resto del servicio usa `@Transactional`. Decisión 0017, punto 1 |
 | Transacción | Una sola para toda la pasada | **Una por reserva:** un error hace rollback solo de esa, y las demás siguen |
-| Orquestador | Con transacción | **Sin transacción:** B necesita manejar la suya en `procesarEquipoNoOperativo` y en `cerrarAutomaticamente` (decisión 0015, punto 11) |
+| Orquestador | Con transacción | **Sin transacción:** B necesita manejar la suya en `procesarEquipoNoOperativo`, `reintentar` y `cerrarAutomaticamente` (decisiones 0015, punto 11, y 0018, punto 6) |
 | "Ahora" | Leer el `Clock` en cada paso | **Un solo instante por pasada,** para que una reserva no cambie de ventana a mitad de camino. Decisión 0017, punto 2 |
 | Guardar | Llamar a `save` | **Sin `save`:** la entidad está administrada dentro de la transacción (decisión 0014, punto 12) |
 | Dónde está `@EnableScheduling` | En la clase principal | **En `ReevaluacionConfig`,** para que los `@WebMvcTest` y `@DataJpaTest` no la carguen. Decisión 0017, punto 12 |
@@ -65,6 +65,7 @@ Las que no están en el dominio ni en el plan están en la decisión 0017, con e
 |---|---|---|
 | Cuántas consultas | Una por reserva | **Una por equipo y por pasada,** sin repetir. Con ms-equipamiento caído, cada reserva esperaría sus reintentos |
 | Equipo no operativo | `pasarAReacomodo` y `reintentar` | **`procesarEquipoNoOperativo`,** fuera de toda transacción de reserva. Es el proceso C, paso 6, y también aplica R20. Decisión 0017, punto 4 |
+| Reserva que sigue en REACOMODO_PENDIENTE | Reintentarla dentro de la transacción de la reserva, como hasta el MR !31 | **`reintentar`, fuera de toda transacción de D:** B abre la suya y relee la reserva para ver si cambió mientras consultaba (decisión 0018, punto 6). Dentro de la de D, la relectura le devolvería el mismo objeto que JPA ya tiene en memoria. La firma de A.6 no cambia. Decisión 0017, punto 4 |
 | ms-equipamiento no responde | Evaluar sin viento, o guardar el umbral en la reserva | **La reserva no se toca.** El "último estado conocido" del dominio §8 no está guardado en ningún lado, y sin el equipo no se conoce su umbral de viento. Tampoco se asume que se rompió |
 
 ### 4.4 Cielo, clima y advertencias
@@ -106,7 +107,7 @@ Lo que agregué o decidí sin que el dominio ni el plan lo digan con esas palabr
 | Aviso al pasar a CONFIRMADA | Decisión 0017, punto 9 | Solo avisar al cancelar | 2 |
 | El alcance por parámetro si Open-Meteo no responde | Decisión 0017, punto 7 | El último veredicto | 2 |
 | `ReservasDePrueba` pública | La usan los tests de `reevaluacion/`, que es otro paquete | Repetir el armado de reservas | 2 |
-| `@Lazy` temporal en `ReasignacionService` y `NochePublicaService` | Decisión 0017, punto 11 | No arrancaría sin el perfil `fake` | 2 y 3 |
+| `@Lazy` temporal en `NochePublicaService` (y en `ReasignacionService` hasta el MR !28) | Decisión 0017, punto 11 | No arrancaría sin el perfil `fake` | 2 y 3 |
 | `reevaluacion.cron=-` en los tests que escriben reservas | Decisión 0017, punto 12 | Una propiedad nueva que no está en A.7 | 3 |
 
 Lo que se decidió al implementar (no estaba en el borrador de esta sección):
@@ -118,6 +119,7 @@ Lo que se decidió al implementar (no estaba en el borrador de esta sección):
 | `RelojQueAvanza` en `ReevaluacionTransaccionTest` | Permite varias pasadas sobre la misma reserva: de 25 h a 24 h exactas, o hasta el inicio del turno | Una reserva distinta por cada instante | 4 |
 | Quitar `@Lazy` de `CierreService` | B integró la real en el MR !24, con y sin el perfil `fake` (decisión 0015, punto 3) | Dejarlo: escondería un bean faltante | Limpieza |
 | Renumerar a 0017 | B tomó el 0015 y A, en su rama, el 0016 | Dos decisiones con el mismo número | Limpieza |
+| `reintentar` fuera de la transacción de la reserva | La decisión 0018 de B lo pide, y dentro de la de D la relectura de B no funciona. `ReevaluacionService` lee la reserva sin transacción y, si sigue en REACOMODO_PENDIENTE, la reintenta ahí mismo; `ReevaluadorReserva` dejó de depender de `ReasignacionService` | Cambiar `reintentar` para que reciba el id, que cambia A.6 | MR !31 |
 
 ## 5. Estructura de archivos
 
@@ -126,8 +128,8 @@ Rutas de código bajo `ms-observaciones/src/main/java/ar/edu/utn/frc/club/observ
 | Archivo | Nuevo o modificado | Responsabilidad |
 |---|---|---|
 | `…/reevaluacion/ReevaluacionTarea.java` | Nuevo | El `@Scheduled` con `${reevaluacion.cron}` |
-| `…/reevaluacion/ReevaluacionService.java` | Nuevo | Orquesta una pasada, sin transacción |
-| `…/reevaluacion/ReevaluadorReserva.java` | Nuevo | Pasos 1 a 5 para una reserva, en su transacción |
+| `…/reevaluacion/ReevaluacionService.java` | Nuevo | Orquesta una pasada y reintenta los reacomodos, sin transacción |
+| `…/reevaluacion/ReevaluadorReserva.java` | Nuevo | Pasos 2 a 5 para una reserva, en su transacción |
 | `…/reevaluacion/ReevaluacionProperties.java` | Nuevo | `reevaluacion.cancelacion-clima-horas` |
 | `…/reevaluacion/ReevaluacionConfig.java` | Nuevo | `@EnableScheduling` |
 | `…/reserva/ReservaConsultas.java`, `ReservaConsultasImpl.java` | Modificados | Tres consultas nuevas |
@@ -141,7 +143,7 @@ Rutas de código bajo `ms-observaciones/src/main/java/ar/edu/utn/frc/club/observ
 | test `reserva/ReservaServiceTransaccionTest.java`, `ReservaCancelacionConFakeTest.java` | Modificados | Solo `reevaluacion.cron=-` |
 | test `reserva/ReservasDePrueba.java` | Modificado | Pública, para usarla desde otro paquete |
 | `docs/integrantes/d/05-reevaluacion-horaria.md` | Nuevo | Este documento |
-| `docs/decisiones/0017-reevaluacion-horaria.md` | Nuevo | Lo que el plan no define (propuesta) |
+| `docs/decisiones/0017-reevaluacion-horaria.md` | Nuevo | Lo que el plan no define (aceptada) |
 | `docs/contratos/interfaces-observaciones.md` | Modificado | "Adiciones (decisión 0017)" |
 
 `reservas.yml` no cambia: `reevaluacion.cron` y `reevaluacion.cancelacion-clima-horas` estaban desde la tarea 1.
@@ -150,9 +152,10 @@ Rutas de código bajo `ms-observaciones/src/main/java/ar/edu/utn/frc/club/observ
 
 - **`ReevaluacionTarea.ejecutar`.** Existe para separar "cuándo corre" de "qué hace": así el servicio se prueba sin esperar al cron. La dispara Spring, con el valor de `reevaluacion.cron`.
 - **`ReevaluacionService.ejecutar`.** Toma un solo `ahora` y corre los pasos en orden, cada uno protegido por `paso(...)`. Lo llama la tarea.
-- **`cancelarReacomodosVencidos` y `reevaluarReservasFuturas`** (privados). Recorren los ids y llaman a `ReevaluadorReserva`. Tienen un `try` por reserva: es lo que hace que un error en una no corte las demás.
+- **`cancelarReacomodosVencidos` y `reevaluarReservasFuturas`** (privados). Recorren los ids. Tienen un `try` por reserva: es lo que hace que un error en una no corte las demás.
+- **`reevaluarUna`** (privado). Lee la reserva sin transacción. Si sigue en REACOMODO_PENDIENTE, llama a `reintentar` ahí mismo, para que B use su propia transacción; si no, se la pasa a `ReevaluadorReserva`.
 - **`revisarEquipos`** (privado). Consulta una vez cada equipo, dispara la reasignación de los que no están operativos y devuelve los que sí lo están. Va antes de listar las reservas, porque la reasignación cambia su estado.
-- **`ReevaluadorReserva.reevaluar`.** Lee la reserva dentro de la transacción y decide según su estado actual: REACOMODO_PENDIENTE se reintenta; CONFIRMADA o CONDICIONAL se evalúa si su equipo está entre los operativos; CANCELADA o FINALIZADA no se tocan, porque pudieron cambiar desde que se listaron. Lo llama `ReevaluacionService`.
+- **`ReevaluadorReserva.reevaluar`.** Vuelve a leer la reserva dentro de la transacción y decide según su estado actual: CONFIRMADA o CONDICIONAL se evalúa si su equipo está entre los operativos; REACOMODO_PENDIENTE, CANCELADA o FINALIZADA no se tocan, porque cambiaron desde la primera lectura. Lo llama `ReevaluacionService`.
 - **`cancelarReacomodoVencido`.** R16: cancela con `EQUIPO_NO_DISPONIBLE` y avisa, solo si sigue en REACOMODO_PENDIENTE.
 - **`evaluar`** (privado). El corazón de la tarea. Si el cielo está pendiente, lo evalúa; si no cumple, cancela con `NO_VIABLE`. Después evalúa el clima y delega el resultado en un `switch` como expresión sobre `Veredicto`. Al final avisa: el aviso de estado si lo hubo, o el de advertencias si cambió el conjunto.
 - **`climaCumple`, `climaNoCumple`, `climaFueraDeAlcance`, `openMeteoNoResponde`** (privados). Un método por veredicto, para que `evaluar` se lea como la lista del proceso B. Cada uno calcula el conjunto de advertencias y lo guarda con un método de `Reserva`.
@@ -187,8 +190,13 @@ sequenceDiagram
         end
     end
     S->>Q: futurasActivas(ahora)
-    loop cada reserva, en su transacción
-        S->>R: reevaluar(id, operativos, ahora)
+    loop cada reserva
+        S->>Q: buscarPorId(id), sin transacción
+        alt sigue en REACOMODO_PENDIENTE
+            S->>A: reintentar(reserva), sin transacción
+        else
+            S->>R: reevaluar(id, operativos, ahora), en su transacción
+        end
     end
     S->>C: cerrarAutomaticamente(ahora), sin transacción
     S->>N: evaluarNochesProximas()
@@ -224,13 +232,13 @@ En los casos que no cambian el estado, se avisa solo si cambió el conjunto de a
 |---|---|---|---|
 | ms-equipamiento (`obtenerEquipo`) | Estado y umbral de viento | El de servicio: es una tarea, sin persona (decisión 0006, punto 2) | Se registra en el log; no se reasigna y sus reservas no se tocan en esta pasada |
 | `EvaluadorFactibilidad` (C), con Horizons y Open-Meteo | Cielo y clima | No aplica | Horizons: sigue CIELO_SIN_VERIFICAR. Open-Meteo: ESTADO_NO_CONFIRMADO. Otro error: rollback de esa reserva |
-| `ReasignacionService` (B) | `procesarEquipoNoOperativo` y `reintentar` | El de servicio, en sus llamadas | Se registra en el log y se reintenta en la pasada siguiente |
+| `ReasignacionService` (B) | `procesarEquipoNoOperativo` y `reintentar`, los dos sin transacción | El de servicio, en sus llamadas | Se registra en el log y se reintenta en la pasada siguiente |
 | `CierreService` (B) | `cerrarAutomaticamente(ahora)` | No aplica | Se registra en el log, y siguen las noches |
 | `NochePublicaService` (A) | `evaluarNochesProximas` y `finalizarNochesTerminadas` | No aplica | Se registra en el log, y sigue el otro |
 | `AvisoService` (D) | Registrar el aviso en la reserva y en el log | No aplica | Rollback de esa reserva |
 | PostgreSQL | Esquema `observaciones` | Usuario del servicio | Se registra en el log; la tarea vuelve a correr en la hora siguiente |
 
-**Hoy:** `ReasignacionService` y `NochePublicaService` solo tienen fake (sección 17).
+**Hoy:** `NochePublicaService` solo tiene fake (sección 17). La reasignación real de B entró en el MR !28.
 
 ## 9. Persistencia
 
@@ -252,8 +260,8 @@ Un rechazo por clima ahora sí se guarda, en `evaluacion_motivo`, que admite 255
 
 | Regla | Dónde | Cómo |
 |---|---|---|
-| Proceso B, paso 1: red de seguridad | `ReevaluacionService.revisarEquipos` y `ReevaluadorReserva.reevaluar` | `procesarEquipoNoOperativo` o `reintentar` |
-| Paso 1: REACOMODO_PENDIENTE no se evalúa | `ReevaluadorReserva.reevaluar` | Un `case` propio |
+| Proceso B, paso 1: red de seguridad | `ReevaluacionService.revisarEquipos` y `reevaluarUna` | `procesarEquipoNoOperativo` o `reintentar`, sin transacción |
+| Paso 1: REACOMODO_PENDIENTE no se evalúa | `ReevaluacionService.reevaluarUna` y `ReevaluadorReserva.reevaluar` | No pasa por el reevaluador; y si llega porque cambió, un `case` que no hace nada |
 | Paso 2: cielo pendiente | `ReevaluadorReserva.evaluar` | Solo CONDICIONAL con CIELO_SIN_VERIFICAR |
 | Paso 3: confirmar solo con todo verificado | `climaCumple` | Si falta el cielo, no confirma |
 | R14 y C.9 | `climaNoCumple` | `inicio - ahora <= reevaluacion.cancelacion-clima-horas`, inclusivo |
@@ -287,12 +295,12 @@ Comando (necesita Docker Desktop corriendo, por Testcontainers):
 
 ```powershell
 cd ms-observaciones
-.\mvnw.cmd clean test                                                    # todo: 782 tests
+.\mvnw.cmd clean test                                                    # todo: 881 tests, después del MR !31
 .\mvnw.cmd clean test "-Dtest=ReevaluadorReservaTest,ReevaluacionServiceTest"   # las reglas, sin base
 .\mvnw.cmd clean test "-Dtest=ReevaluacionTransaccionTest"               # con PostgreSQL y varias pasadas
 ```
 
-Resultado al cerrar la tarea: **782 tests, 0 fallos**. `develop` tenía 683 al fusionarlo en esta rama. Los 99 nuevos:
+Resultado al cerrar la tarea (MR !27): **782 tests, 0 fallos**. `develop` tenía 683 al fusionarlo en esta rama. Los 99 nuevos (lo que cambió después está en "Corrección del MR !31", más abajo):
 
 | Test | Cantidad | Tipo | Qué prueba |
 |---|---|---|---|
@@ -311,7 +319,7 @@ Resultado al cerrar la tarea: **782 tests, 0 fallos**. `develop` tenía 683 al f
 |---|---|
 | 24 h exactas | El mismo clima malo advierte a 25 h y cancela a 24 h exactas; a 24 h y 1 s solo advierte |
 | Transacción por reserva | Si una falla, solo esa hace rollback, y las demás se guardan |
-| Transacciones de B | `procesarEquipoNoOperativo` y `cerrarAutomaticamente` corren sin transacción; `reintentar`, dentro de la de la reserva |
+| Transacciones de B | `procesarEquipoNoOperativo`, `reintentar` y `cerrarAutomaticamente` corren sin transacción (desde el MR !31; antes, `reintentar` corría dentro de la de la reserva) |
 | CONDICIONAL reasignada | Vuelve a CONDICIONAL, y el umbral del equipo nuevo se usa en la pasada siguiente |
 | Reacomodo al llegar el turno | Primero se reintenta, y justo en el inicio se cancela sin penalidad |
 | Avisos | En tres pasadas, la segunda no cambia nada y no avisa |
@@ -349,13 +357,31 @@ Resultado al cerrar la tarea: **782 tests, 0 fallos**. `develop` tenía 683 al f
 | 24 | Sacar `@Lazy` de `NochePublicaService` | 19 |
 | 25 | `@Transactional` en `ejecutar`, con lo que el cierre corre dentro de una transacción | 6 |
 
-En la 12, muchas fallas son `NullPointerException`, porque el mock del evaluador no tenía preparado `evaluarCielo`: prueba que el corte se nota, no que cada test verifique esa regla. La que sí la verifica es `unaConfirmadaNoVuelveAEvaluarElCielo`. En la 24 fallan todos porque el servicio no arranca, que es lo que `@Lazy` evita hoy.
+En la 12, muchas fallas son `NullPointerException`, porque el mock del evaluador no tenía preparado `evaluarCielo`: prueba que el corte se nota, no que cada test verifique esa regla. La que sí la verifica es `unaConfirmadaNoVuelveAEvaluarElCielo`. En la 24 fallan todos porque el servicio no arranca, que es lo que `@Lazy` evita hoy. Esta tabla es del código del MR !27: los cortes que cambiaron con el MR !31 están abajo.
+
+**Corrección del MR !31: `reintentar` fuera de la transacción.** Resultado: **881 tests, 0 fallos**. Son 6 más que los 875 de `develop` con el MR !28 de B:
+
+| Test | Cambio | Qué prueba |
+|---|---|---|
+| `ReevaluacionServiceTest` | 5 más (20) | Una reserva en reacomodo se reintenta sin pasar por el reevaluador; una CONFIRMADA o CONDICIONAL va al reevaluador y no se reintenta; una que ya no existe va al reevaluador; si el reintento falla, la pasada sigue |
+| `ReevaluacionTransaccionTest` | 1 más (21) | El test que exigía que `reintentar` corriera dentro de la transacción se dividió en `procesarEquipoNoOperativoCorreSinTransaccion` y `reintentarCorreSinTransaccion`. Los dos de reasignación hacen lo mismo que B: releen la reserva por id, la reasignan y la guardan |
+| `ReevaluadorReservaTest` | Igual (50) | El test de reintento pasó a ser `unaReservaQuePasoAReacomodoNoSeEvalua` |
+| `PerfilFakeTest` | Igual (13) | `laReasignacionEsLaFalsa` pasó a `laReasignacionEsLaRealTambienConElPerfilFake` |
+
+Cortes, con el mismo método de arriba. Los cuatro se detectaron, y cada archivo quedó con el mismo hash:
+
+| Lo que rompí | Casos que fallaron |
+|---|---|
+| `@Transactional` en `ejecutar`, con lo que `reintentar` queda dentro de una transacción | 6, entre ellos `reintentarCorreSinTransaccion` |
+| No llamar a `reintentar` (reemplaza el corte 5) | 6 |
+| Mandar las reservas en reacomodo al reevaluador | 6 |
+| Sacar `@Transactional` de `reevaluar` (reemplaza el corte 2) | 11 |
 
 Ningún test hace llamadas HTTP de verdad ni depende de la hora o del clima: usan mocks, fakes y relojes controlados.
 
 **Lo que NO se probó:**
 
-- **La reasignación y las noches reales.** No existen todavía: se simulan o usan el fake. Solo el cierre automático es el real de B.
+- **Las noches reales.** No existen todavía: se usa el fake. El cierre automático y la reasignación son los reales de B, pero en los tests de la reevaluación la reasignación casi siempre se simula, para no depender de qué equipo elegiría.
 - **Horizons y Open-Meteo reales.** En estos tests el evaluador es un mock. Lo que responde el evaluador real ante cada falla lo prueba C.
 - **El disparo real del cron.** Se verifica que la tarea quede registrada con su expresión, pero ningún test espera a que el reloj la dispare.
 - **El recorrido E2E con el perfil `demo`** (plan 8.2, etapa 8). Sin el perfil `fake` no se pueden crear reservas por la API, porque `SociosClient` y `NocheConsultas` solo tienen fake (decisión 0013, punto 1).
@@ -385,7 +411,7 @@ Ningún test hace llamadas HTTP de verdad ni depende de la hora o del clima: usa
 **Avisos:**
 
 - **Para A:** al integrar `NochePublicaService`, quita su `@Lazy` y su `TODO` de `ReevaluacionService`, con D como revisora. D le pide un método nuevo para R20 como red de seguridad (sección 17).
-- **Para B:** al integrar `ReasignacionService`, quita su `@Lazy` y su `TODO` de `ReevaluacionService` y `ReevaluadorReserva`, con D como revisora. `procesarEquipoNoOperativo` se llama sin transacción; `reintentar`, con la entidad administrada dentro de la transacción de esa reserva. Sus `@SpringBootTest` que escriben reservas tienen que llevar `reevaluacion.cron=-` (sección 17).
+- **Para B:** `procesarEquipoNoOperativo`, `reintentar` y `cerrarAutomaticamente` se llaman sin transacción, y `reintentar` recibe una reserva leída fuera de una transacción (MR !31). B ya quitó el `@Lazy` de `ReasignacionService` y puso `reevaluacion.cron=-` en sus tests (MR !28). Falta que actualice la consecuencia de su 0018 que dice "falta acordarlo con D".
 - **Para las cuatro:** un `@SpringBootTest` nuevo que escriba reservas lleva `reevaluacion.cron=-`.
 
 **Lo que resuelve de la tarea 4:** las excepciones de R15 ya se pueden dar con datos reales en el caso de CLIMA_DESFAVORABLE. El documento 04 lo tenía como limitación.
@@ -406,13 +432,12 @@ Ningún test hace llamadas HTTP de verdad ni depende de la hora o del clima: usa
 
 - **R20 como red de seguridad, pendiente con A.** `NochePublicaService` no tiene ningún método para revisar los equipos de las noches. Hasta que A agregue uno, solo quedan cubiertos los equipos que además tienen reservas futuras, si la reasignación real de B llama a `quitarEquipo` como pide el plan. El aviso de ms-equipamiento sigue siendo el camino principal.
 - **`@Version` en `Reserva`, pendiente del equipo.** La transacción sigue abierta durante las llamadas a las APIs. Si el socio cancela o modifica en ese momento, la reevaluación puede pisar su cambio al confirmar: gana el último, y una reserva cancelada podría volver a quedar activa. Lo hago en un MR aparte (rama `fix/d-reserva-version`), con su decisión y el acuerdo del equipo (decisión 0017, "Pendientes").
-- **`@Lazy` temporal.** Sin el perfil `fake`, la reasignación y las noches no tienen bean, así que esos pasos registran un error con stack trace en cada pasada: cada minuto en el perfil `demo`. La pasada sigue. Lo quitan B y A al integrar sus implementaciones (decisión 0017, punto 11).
-- **Tests de B con el cron activo.** `CierreAutomaticoTest`, `CierreFlujoTest`, `CierreSesionPersistenciaTest` y `CierreSinSociosClientTest` escriben reservas con `@SpringBootTest`, y no llevan `reevaluacion.cron=-`. Si uno corre justo a la hora en punto, la tarea podría cambiar sus reservas. Hace falta una línea en cada uno. Los archivos son de B, así que se acuerda con B (decisión 0017, "Consecuencias").
+- **`@Lazy` temporal.** Sin el perfil `fake`, las noches no tienen bean, así que esos pasos registran un error con stack trace en cada pasada: cada minuto en el perfil `demo`. La pasada sigue. Lo quita A al integrar su implementación (decisión 0017, punto 11). El de la reasignación ya no está (MR !28).
+- **Tests de B con el cron activo: resuelto.** B puso `reevaluacion.cron=-` en `CierreAutomaticoTest`, `CierreFlujoTest`, `CierreSesionPersistenciaTest` y `CierreSinSociosClientTest` (MR !28).
 - **Cierre automático: 24 h exactas.** Una reserva que terminó hace exactamente 24 h se cierra en la vuelta siguiente, como dice la decisión 0008, punto 4. El pedido original citaba C.9, que es inclusivo.
 - **`RIESGO_ROCIO` cuando R11 rechaza.** El evaluador no la informa en un rechazo, así que se quita aunque la humedad siga alta. Es coherente con cómo evalúa C, y no se corrige en esta tarea.
-- **Conexión retenida.** Cada reserva retiene una conexión a la base durante las llamadas a las APIs, como en `modificar` y `cancelar`. Acá es una sola a la vez, porque la tarea corre en un hilo.
+- **Conexión retenida durante Horizons y Open-Meteo.** Cada reserva retiene una conexión a la base mientras el evaluador consulta las APIs, como en `modificar` y `cancelar`. Acá es una sola a la vez, porque la tarea corre en un hilo, y la caché hace que casi siempre espere solo la primera reserva. Se resuelve junto con `@Version`, en `fix/d-reserva-version`: evaluar fuera de la transacción y aplicar el resultado en una corta que vuelva a leer la reserva (decisión 0017, "Pendientes"). El reintento de la reasignación ya no retiene ninguna (MR !31).
 - **Una pasada lenta atrasa la siguiente.** Si las APIs tardan, la pasada puede durar más que el intervalo, sobre todo en `demo`. Spring no las superpone: la siguiente espera, porque hay un solo hilo de tareas.
 - **Una reserva queda sin evaluar si su equipo no figura operativo.** Si ms-equipamiento está caído mucho tiempo, R14 no se aplica a esas reservas hasta que vuelva. Nunca se cancela por eso.
-- **Decisión 0017 en estado "propuesta".** Se acepta con el MR. El punto 3 lo revisan A y B, y el punto 11 los afecta a las dos.
 - **Colección E2E.** Los recorridos del Hito 3a quedan para cuando estén las implementaciones reales de A y B (plan 8.2, etapa 8).
 - **Plan 10.1, fila 16.** Sigue como "Pendiente": se actualiza en el hito.

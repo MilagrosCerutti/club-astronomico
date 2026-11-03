@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -190,6 +191,19 @@ class ReevaluacionTransaccionTest {
                 .evaluarClima(argThat(contexto -> contexto != null && franja.equals(contexto.franja())));
     }
 
+    /**
+     * Hace lo mismo que la reasignación real de B, sin elegir el equipo: relee la reserva por id, la reasigna y la
+     * guarda. reintentar la recibe fuera de toda transacción, así que cambiar el objeto recibido no llegaría a la base.
+     */
+    private void laReasignacionLaPasaA(Long equipoId) {
+        doAnswer(llamada -> {
+            Reserva releida = repositorio.findById(llamada.<Reserva>getArgument(0).getId()).orElseThrow();
+            releida.reasignar(equipoId);
+            repositorio.save(releida);
+            return null;
+        }).when(reasignacion).reintentar(any());
+    }
+
     private void elAvisoFallaPara(Reserva reserva) {
         doThrow(new IllegalStateException("Falla de prueba")).when(avisos)
                 .avisarSocio(argThat(otra -> otra != null && reserva.getId().equals(otra.getId())), any());
@@ -282,26 +296,38 @@ class ReevaluacionTransaccionTest {
 
     /** Dominio §8: cada reserva se reasigna en su transacción, así que B no puede recibir una abierta por D. */
     @Test
-    void procesarEquipoNoOperativoCorreSinTransaccionYReintentarDentroDeLaDeLaReserva() {
+    void procesarEquipoNoOperativoCorreSinTransaccion() {
         guardada(EstadoReserva.CONFIRMADA, DOBSON_A, Duration.ofDays(5));
-        enReacomodoDesde(EstadoReserva.CONFIRMADA, Duration.ofDays(6));
         doReturn(equipoFueraDeServicio(DOBSON_A)).when(equipamiento).obtenerEquipo(DOBSON_A);
-        boolean[] transaccionAbierta = new boolean[2];
+        boolean[] transaccionAbierta = new boolean[1];
         doAnswer(llamada -> {
             transaccionAbierta[0] = TransactionSynchronizationManager.isActualTransactionActive();
             return null;
         }).when(reasignacion).procesarEquipoNoOperativo(DOBSON_A);
+
+        servicio.ejecutar();
+
+        verify(reasignacion).procesarEquipoNoOperativo(DOBSON_A);
+        assertThat(transaccionAbierta[0]).isFalse();
+    }
+
+    /**
+     * Decisión 0018, punto 6: B relee la reserva en su propia transacción para ver si cambió mientras consultaba. Dentro
+     * de una transacción de D, la relectura le devolvería el mismo objeto que JPA ya tiene en memoria.
+     */
+    @Test
+    void reintentarCorreSinTransaccion() {
+        enReacomodoDesde(EstadoReserva.CONFIRMADA, Duration.ofDays(6));
+        boolean[] transaccionAbierta = new boolean[1];
         doAnswer(llamada -> {
-            transaccionAbierta[1] = TransactionSynchronizationManager.isActualTransactionActive();
+            transaccionAbierta[0] = TransactionSynchronizationManager.isActualTransactionActive();
             return null;
         }).when(reasignacion).reintentar(any());
 
         servicio.ejecutar();
 
-        verify(reasignacion).procesarEquipoNoOperativo(DOBSON_A);
         verify(reasignacion).reintentar(any());
-        assertThat(transaccionAbierta[0]).as("procesarEquipoNoOperativo").isFalse();
-        assertThat(transaccionAbierta[1]).as("reintentar").isTrue();
+        assertThat(transaccionAbierta[0]).isFalse();
     }
 
     // --- Ventana de 24 h (R14 y C.9) --------------------------------------------------------------
@@ -363,10 +389,7 @@ class ReevaluacionTransaccionTest {
     @Test
     void unaCondicionalReasignadaVuelveACondicionalYElVientoSeRevisaEnLaPasadaSiguiente() {
         Reserva reserva = enReacomodoDesde(EstadoReserva.CONDICIONAL, Duration.ofDays(5));
-        doAnswer(llamada -> {
-            llamada.<Reserva>getArgument(0).reasignar(TELESCOPIO_PRINCIPAL);
-            return null;
-        }).when(reasignacion).reintentar(any());
+        laReasignacionLaPasaA(TELESCOPIO_PRINCIPAL);
 
         servicio.ejecutar();
 
@@ -388,10 +411,7 @@ class ReevaluacionTransaccionTest {
     @Test
     void unaConfirmadaReasignadaVuelveAConfirmada() {
         Reserva reserva = enReacomodoDesde(EstadoReserva.CONFIRMADA, Duration.ofDays(5));
-        doAnswer(llamada -> {
-            llamada.<Reserva>getArgument(0).reasignar(DOBSON_B);
-            return null;
-        }).when(reasignacion).reintentar(any());
+        laReasignacionLaPasaA(DOBSON_B);
 
         servicio.ejecutar();
 
@@ -420,6 +440,8 @@ class ReevaluacionTransaccionTest {
     @Test
     void unReacomodoSinReasignarSeCancelaAlLlegarElInicioDelTurno() {
         Reserva reserva = enReacomodoDesde(EstadoReserva.CONFIRMADA, Duration.ofHours(1));
+        // Sin equivalente: la real de B reasignaría al Dobson A, que el fake de equipamiento informa OPERATIVO
+        doNothing().when(reasignacion).reintentar(any());
 
         servicio.ejecutar();
 

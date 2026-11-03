@@ -1,0 +1,28 @@
+info:
+  name: Ping con el token de socio.pleno
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas/ping"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("responde ms-observaciones", () => expect(res.getBody().servicio).to.equal("ms-observaciones"));
+        test("el token es de socio.pleno", () => expect(res.getBody().usuario).to.equal(bru.getEnvVar("socioPlenoSub")));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Comprueba que el token llega por el Gateway hasta ms-observaciones y que es de socio.pleno.
+  Si el último test falla, se inició sesión con otro usuario: cerrá la sesión de Keycloak y pedí el token de nuevo.

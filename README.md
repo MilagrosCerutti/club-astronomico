@@ -16,6 +16,7 @@ Esta sección se actualiza en cada hito. La mantiene D, dueña del README.
 | ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación | Implementados, con sus tests |
 | ms-observaciones: cliente real de ms-socios (`SociosClient`) | **Pendiente (A).** Sin él, un `POST /api/reservas` que pasa los primeros controles responde 500 (decisión 0013, punto 1). También fallan el cierre con `asistio: false` y la elección de un equipo equivalente |
 | Noches públicas (proceso D) | **Pendiente (A).** Solo existen las consultas que usan las reservas (decisión 0019) |
+| Colección E2E del proceso A (Hito 1) | Escrita. CONFIRMADA y 409 verificados el 03/11/2026 con el perfil `fake`; CONDICIONAL, 422 R8 y 503, pendientes del `SociosClient` real (A). Ver "Pruebas de punta a punta" |
 
 ## Arquitectura
 
@@ -147,7 +148,7 @@ El perfil `demo` solo cambia ms-observaciones. Los demás servicios usan su relo
   docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v
   ```
 - **Tiene su propia base.** El volumen es `club-astronomico-demo_postgres-data`, distinto del normal. Arranca con los datos de prueba (usuarios, socios, equipos y catálogo), porque se cargan en cada arranque, pero sin nada de lo que se haya creado en el stack normal.
-- **Son siete contenedores:** los seis de siempre, que tienen que decir `(healthy)`, y `wiremock`, que dice solo `Up` porque no tiene healthcheck (ms-observaciones lo espera con `service_started`).
+- **Son siete contenedores, y los siete tienen que decir `(healthy)`.** El compose no le define un healthcheck a `wiremock`, pero su imagen trae uno propio.
 - **No se pueden levantar los dos stacks a la vez.** Los dos publican 8080 y 8180. Antes de levantar uno, apagá el otro con `down`.
 
 ### Escenarios de WireMock
@@ -175,15 +176,19 @@ Para un turno en esa fecha, el reloj del servicio tiene que estar antes. Si `DEM
 # PowerShell
 $segundos = [long]([datetimeoffset]'2026-10-18T08:30:00Z' - [datetimeoffset]::UtcNow).TotalSeconds
 $env:DEMO_DESFASERELOJ = "PT${segundos}S"
+Set-Content -Path docs/pruebas/proceso-a/.env -Value "DESFASE_SEGUNDOS=$segundos" -Encoding ascii
 docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d
 ```
 ```bash
 # bash o Git Bash (en macOS: date -j -u -f '%Y-%m-%dT%H:%M:%SZ' 2026-10-18T08:30:00Z +%s)
-export DEMO_DESFASERELOJ="PT$(( $(date -u -d '2026-10-18T08:30:00Z' +%s) - $(date -u +%s) ))S"
+segundos=$(( $(date -u -d '2026-10-18T08:30:00Z' +%s) - $(date -u +%s) ))
+export DEMO_DESFASERELOJ="PT${segundos}S"
+echo "DESFASE_SEGUNDOS=$segundos" > docs/pruebas/proceso-a/.env
 docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d
 ```
 
-- El desfase es negativo (por ejemplo `PT-1400000S`), y Java lo acepta en ese formato.
+- El desfase es negativo (por ejemplo `PT-1426289S`), y Java lo acepta en ese formato.
+- El mismo número de segundos queda en `docs/pruebas/proceso-a/.env` para la colección E2E (ver "Pruebas de punta a punta"). Ese archivo no se sube: lo ignora el `.gitignore` de la colección.
 - Se calcula en el momento del `up`. Desde ahí, el reloj del servicio avanza al ritmo real.
 - Para volver a `PT25H`, cerrá la terminal o borrá la variable (`Remove-Item Env:DEMO_DESFASERELOJ` en PowerShell, `unset DEMO_DESFASERELOJ` en bash) y repetí el `up`.
 
@@ -294,6 +299,89 @@ Push-Location ms-observaciones; .\mvnw.cmd test; Pop-Location   # PowerShell
 - **club-commons y api-gateway** no lo necesitan.
 - Los tests no dependen de la hora ni del clima: usan un `Clock` fijo y respuestas guardadas.
 
+## Pruebas de punta a punta (proceso A)
+
+Colección de [Bruno](https://www.usebruno.com/) en [`docs/pruebas/proceso-a/`](docs/pruebas/proceso-a/) con los cinco resultados del Hito 1 (plan 8.2, etapa 5), por el Gateway y con un token real de Keycloak. Está en el formato de Bruno 4.3 (YAML, `opencollection.yml`). Se probó con Bruno 4.3.0.
+
+### Qué prueba
+
+| Carpeta | Pedido | Resultado esperado |
+|---|---|---|
+| `00-preparacion` | Ping, catálogo, equipos y un pedido sin token | El token es de `socio.pleno`, los ids del entorno existen y el Gateway responde 401 sin token |
+| `01-hito-1` | Marte con el Refractor (2) en el turno fijo | 201 **CONFIRMADA** |
+| | Marte con el Refractor a +20 días | 201 **CONDICIONAL** |
+| | M31 (5) con el Dobson A (3) a +3 días | 422 `R8_ALTURA_MINIMA` |
+| | El mismo turno y el mismo equipo que la CONFIRMADA | 409 `SOLAPAMIENTO` |
+| `02-manual` | Con ms-socios detenido | 503 `SERVICIO_NO_DISPONIBLE` |
+| `03-limpieza` | Cancela lo que se creó | 200 `CANCELADA`, o 404 si no había nada que cancelar |
+
+- Cada pedido controla el código HTTP y, en los errores, el `codigo` del ProblemDetail.
+- M31 sirve para R8 cualquier día: desde la latitud del club nunca sube más de unos 14°, y su elevación se calcula en el servicio, sin Horizons.
+- La limpieza deja que la colección se pueda volver a correr. Si un pedido no creó nada, la cancelación apunta a la reserva `0`, que no existe: el 404 `RESERVA_NO_ENCONTRADA` se toma como "nada que cancelar".
+
+### Por qué la CONFIRMADA tiene fecha fija
+
+Las respuestas guardadas de WireMock son del 20/10/2026, de 08:30 a 09:30 UTC (ver "Las respuestas guardadas tienen fecha fija", en "Perfil demo"). Es el único turno que el demo puede confirmar.
+
+- Con esos datos, el evaluador da FACTIBLE:
+  - Marte, entre 26,18° y 31,2° (R8);
+  - el Sol, entre −25° y −27° (R9);
+  - nubosidad 15 %, viento 10 km/h y humedad 60 % (R11).
+- **El Sol del fixture no es real:** ese día el Sol sale en Buenos Aires cerca de las 09:10 UTC, y con datos reales R9 rechazaría el turno. El demo prueba el recorrido con datos controlados.
+- El demo se levanta con el reloj de ms-observaciones en el 18/10/2026 a las 08:30 UTC, y el turno queda a 2 días.
+- Los demás turnos se calculan en el script de la colección, relativos al "ahora" del servidor: `hora real + DESFASE_SEGUNDOS`.
+- El primer pedido controla que el desfase de la colección coincida con el del servidor.
+
+**Pendiente (C):** con fixtures que sigan la fecha del pedido, la CONFIRMADA también podría ser relativa.
+
+### Cómo correrla
+
+1. En Bruno, *Open Collection* sobre `docs/pruebas/proceso-a/`. Elegir el entorno `demo`.
+2. Compilar (paso 3 de "Levantar el sistema") y levantar el demo con el desfase calculado (bloque de "Las respuestas guardadas tienen fecha fija"). Ese bloque también escribe `docs/pruebas/proceso-a/.env` con `DESFASE_SEGUNDOS`.
+3. Esperar a que los siete contenedores digan `(healthy)`.
+4. En la configuración de la colección (*Auth*, OAuth 2.0), pedir el token e iniciar sesión como `socio.pleno` / `club123`. Lo heredan todos los pedidos, salvo `04-sin-token`.
+   - Si Keycloak no responde, Bruno no manda esos pedidos: antes intenta pedir el token.
+5. Correr con el *Runner* las carpetas `00-preparacion`, `01-hito-1` y `03-limpieza`, en ese orden.
+6. **El 503, a mano:**
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.demo.yml stop ms-socios
+   ```
+   - Agregar `SOCIOS_DETENIDO=si` al `.env` de la colección y enviar el pedido de `02-manual`.
+   - Después, levantar ms-socios otra vez y borrar esa línea:
+     ```bash
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml start ms-socios
+     ```
+   - El pedido no sale si falta esa línea, así el *Runner* no lo manda por error con ms-socios andando.
+
+### Verificar sin el `SociosClient` real: perfil `fake`
+
+Mientras A no integre `SociosClient`, todo `POST /api/reservas` termina en 500 (ver "Estado"). Para probar lo que no depende de él, se puede sumar el perfil `fake` a ms-observaciones, con un archivo **fuera del repositorio**. Así nunca se carga solo ni se puede commitear por error.
+
+```yaml
+# ..\demo-fake.yml (en la carpeta que contiene el repositorio)
+services:
+  ms-observaciones:
+    environment:
+      SPRING_PROFILES_ACTIVE: demo,fake
+```
+```bash
+docker compose -f docker-compose.yml -f docker-compose.demo.yml -f ../demo-fake.yml up --build -d
+```
+
+Los demás comandos de esa sesión (`ps`, `logs`, `down -v`) usan los mismos tres `-f`.
+
+Con `fake` se activan `FakeSociosClient`, `FakeEquipamientoClient`, `FakeEvaluadorFactibilidad`, `FakeNocheConsultas` y `FakeNochePublicaService`. El evaluador falso responde siempre `FACTIBLE`. Por eso:
+
+| Resultado | Con el perfil `fake` | Corrida del 03/11/2026 |
+|---|---|---|
+| CONFIRMADA | Verifica el recorrido completo (token PKCE, Gateway, controller, base y DTO), pero **no** la evaluación de factibilidad | Pasó |
+| 409 `SOLAPAMIENTO` | Se verifica igual que sin `fake`: R17 consulta la base | Pasó |
+| CONDICIONAL | Falla a propósito: queda CONFIRMADA | Falló como se esperaba |
+| 422 R8 | Falla a propósito: queda CONFIRMADA, y `03-limpieza` la cancela | Falló como se esperaba |
+| 503 | No se puede verificar: el cliente falso nunca falla | No se corrió |
+
+Estado: **CONFIRMADA y 409 verificados con `FakeSociosClient`; los cinco, pendientes de verificar con el `SociosClient` real de A.**
+
 ## Problemas frecuentes
 
 | Síntoma | Causa | Qué hacer |
@@ -309,6 +397,9 @@ Push-Location ms-observaciones; .\mvnw.cmd test; Pop-Location   # PowerShell
 | `POST /api/reservas` responde 500 `ERROR_INTERNO` | Falta el `SociosClient` real. **Pendiente (A)** | Ver "Estado" |
 | `socio.suspendido` ya no está suspendido | Su suspensión dura 30 días desde la primera carga del volumen | `docker compose down -v` |
 | Dos `WARN` por hora en el log de ms-observaciones con `UnsupportedOperationException` | Las noches públicas (R19 y el cierre de noches) todavía no existen | Es esperado (decisión 0019) |
+| Bruno no manda ningún pedido: "No se pudo leer DESFASE_SEGUNDOS" | Falta `docs/pruebas/proceso-a/.env`, o se escribió a mano con otro nombre | Levantar el demo con el bloque que calcula `DEMO_DESFASERELOJ`: también escribe ese archivo |
+| Falla el test "el desfase de la colección coincide con DEMO_DESFASERELOJ" | El demo se volvió a levantar con otro desfase y el `.env` quedó viejo, o al revés | Repetir el bloque del desfase completo, con el `up` |
+| En Bruno, una URL con `?param=valor` escrita a mano desaparece al guardar | Bruno 4.3 guarda los parámetros en la tabla *Params*, no en la URL | Cargarlos en *Params*. La colección del proceso A no usa ninguno |
 | `git diff` o `git log` no vuelve a la terminal | Abrió el paginador | Apretar `q`. Para no usarlo: `git --no-pager diff` |
 
 ## Documentación
@@ -390,7 +481,7 @@ Colecciones por proceso en `docs/pruebas/`, contra el stack levantado y por el G
 
 | Colección | Hito | Líder | Estado |
 |---|---|---|---|
-| Proceso A | Hito 1 | D | Pendiente |
+| [Proceso A](docs/pruebas/proceso-a/) | Hito 1 | D | Escrita; ver [Pruebas de punta a punta](#pruebas-de-punta-a-punta-proceso-a) |
 | Proceso C | Hito 2 | B | Pendiente |
 | Proceso B | Hito 3a | D | Pendiente |
 | Proceso D | Hito 3b | A | Pendiente |

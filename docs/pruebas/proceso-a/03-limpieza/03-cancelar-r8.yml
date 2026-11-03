@@ -1,0 +1,48 @@
+info:
+  name: Cancelar la reserva que creó R8 (solo en modo fake)
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas/{{idCancelarR8}}/cancelacion"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Sin el perfil fake, R8 responde 422 y no crea nada: se cancela la reserva 0, que no existe (404).
+        bru.setVar("idCancelarR8", bru.getVar("idR8") || 0);
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          bru.setVar("idR8", "");
+        }
+    - type: tests
+      code: |-
+        if (Number(bru.getVar("idCancelarR8")) === 0) {
+          test("no había reserva de R8: 404 RESERVA_NO_ENCONTRADA", () => {
+            expect(res.getStatus()).to.equal(404);
+            expect(res.getBody().codigo).to.equal("RESERVA_NO_ENCONTRADA");
+          });
+        } else {
+          test("200 cancelada", () => expect(res.getStatus()).to.equal(200));
+          test("estado CANCELADA, motivo SOCIO", () => {
+            expect(res.getBody().estado).to.equal("CANCELADA");
+            expect(res.getBody().motivoCancelacion).to.equal("SOCIO");
+          });
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Con el perfil fake, R8 queda CONFIRMADA (el evaluador falso siempre confirma) y crea una reserva.
+  Este pedido la cancela, así la colección se puede volver a correr sin down -v.
+  Sin el perfil fake no hay id: cancela la reserva 0, que responde 404 RESERVA_NO_ENCONTRADA (los ids
+  empiezan en 1 y la ruta no valida el id).

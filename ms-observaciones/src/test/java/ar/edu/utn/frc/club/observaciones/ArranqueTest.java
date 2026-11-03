@@ -161,7 +161,7 @@ class ArranqueTest {
         assertThat(contexto.getBeansOfType(EvaluadorFactibilidad.class).values()).singleElement()
                 .isInstanceOf(ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidadImpl.class);
         assertThat(contexto.getBeansOfType(SociosClient.class)).isEmpty();
-        assertThat(contexto.getBeansOfType(NocheConsultas.class)).isEmpty();
+        assertThat(contexto.getBeansOfType(NocheConsultas.class).values()).singleElement().isInstanceOf(ar.edu.utn.frc.club.observaciones.noche.NocheConsultasImpl.class);
         assertThat(contexto.getBeansOfType(NochePublicaService.class)).isEmpty();
         assertThat(contexto.getBeansOfType(EquipamientoClient.class).values()).singleElement().isInstanceOf(ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClientImpl.class);
         assertThat(contexto.getBeansOfType(ReasignacionService.class)).isEmpty();
@@ -178,8 +178,9 @@ class ArranqueTest {
     }
 
     /**
-     * Decisión 0013, punto 1: sin el perfil fake, SociosClient y NocheConsultas no existen (arriba), y el servicio
-     * arranca igual gracias a @Lazy. Este test sigue valiendo cuando se quite en el Hito 1.
+     * Decisión 0013, punto 1: sin el perfil fake, SociosClient no existe (arriba), y el servicio arranca igual
+     * gracias a @Lazy. NocheConsultas ya tiene la real y se inyecta sin @Lazy. Este test sigue valiendo cuando se
+     * quite el de SociosClient en el Hito 1.
      */
     @Test
     void elServicioDeReservasExisteSinPerfilFake() {

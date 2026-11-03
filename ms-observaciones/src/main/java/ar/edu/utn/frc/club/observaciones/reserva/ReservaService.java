@@ -59,9 +59,9 @@ public class ReservaService {
                           ReservasProperties parametros, CatalogoService catalogo,
                           EquipamientoClient equipamiento, EvaluadorFactibilidad evaluador,
                           AvisoService avisos, Clock reloj,
-                          // TODO Hito 1: quitar @Lazy cuando A integre las reales (decisión 0013, punto 1). Hoy solo
-                          // tienen fake, y sin ese perfil una dependencia normal no dejaría arrancar el servicio.
-                          @Lazy SociosClient socios, @Lazy NocheConsultas noches) {
+                          // TODO Hito 1: quitar @Lazy cuando A integre la real (decisión 0013, punto 1). Hoy solo
+                          // tiene fake, y sin ese perfil una dependencia normal no dejaría arrancar el servicio.
+                          @Lazy SociosClient socios, NocheConsultas noches) {
         this.repositorio = repositorio;
         this.consultas = consultas;
         this.validador = validador;

@@ -1,7 +1,32 @@
 package ar.edu.utn.frc.club.observaciones.noche;
 
+import java.util.Collection;
+import java.util.List;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 /** Acceso a la tabla de noches públicas (dueña A). Lo usan NocheConsultasImpl y NochePublicaServiceImpl. */
 public interface NochePublicaRepository extends JpaRepository<NochePublica, Long> {
+
+    /**
+     * Las noches que usan el equipo, en esos estados. No filtra por franja: la superposición la decide
+     * FranjaHoraria.seSuperpone en NocheConsultasImpl. El distinct evita repetir una noche si el join encuentra
+     * más de una fila de la misma noche.
+     */
+    @Query("""
+            select distinct n from NochePublica n join n.equipos e
+            where e.equipoId = :equipoId and n.estado in :estados
+            """)
+    List<NochePublica> buscarConEquipo(@Param("equipoId") Long equipoId,
+                                       @Param("estados") Collection<EstadoNoche> estados);
+
+    /** Lo mismo que buscarConEquipo, para el instructor de alguno de los equipos. */
+    @Query("""
+            select distinct n from NochePublica n join n.equipos e
+            where e.instructorSub = :instructorSub and n.estado in :estados
+            """)
+    List<NochePublica> buscarConInstructor(@Param("instructorSub") String instructorSub,
+                                           @Param("estados") Collection<EstadoNoche> estados);
 }

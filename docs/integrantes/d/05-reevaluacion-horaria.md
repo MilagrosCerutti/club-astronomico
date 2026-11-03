@@ -1,5 +1,5 @@
 # 05 · Reevaluación horaria (proceso B)
-Autora: Valentina Bolaño (D) · MR: pendiente · Estado: implementado y probado contra fakes y con el cierre automático real de B (sin integrar: faltan la reasignación real de B, las noches reales de A y el `SociosClient` real) · Decisiones: `docs/decisiones/0017-reevaluacion-horaria.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
+Autora: Valentina Bolaño (D) · MR: !27 · Estado: implementado y probado contra fakes y con el cierre automático real de B (sin integrar: faltan la reasignación real de B, las noches reales de A y el `SociosClient` real) · Decisiones: `docs/decisiones/0017-reevaluacion-horaria.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
 
 ## 1. Objetivo funcional
 

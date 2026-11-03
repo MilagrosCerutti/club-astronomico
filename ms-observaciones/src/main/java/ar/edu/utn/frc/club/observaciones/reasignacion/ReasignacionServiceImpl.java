@@ -1,0 +1,162 @@
+package ar.edu.utn.frc.club.observaciones.reasignacion;
+
+import java.time.Clock;
+import java.util.Optional;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.Equipo;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EstadoEquipo;
+import ar.edu.utn.frc.club.observaciones.noche.NochePublicaService;
+import ar.edu.utn.frc.club.observaciones.reserva.EstadoReserva;
+import ar.edu.utn.frc.club.observaciones.reserva.MotivoCancelacion;
+import ar.edu.utn.frc.club.observaciones.reserva.Reserva;
+import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandos;
+import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
+
+/**
+ * Proceso C, paso 6, y R16. Primero consulta, sin transacción, y después aplica el resultado en una transacción por
+ * reserva: si una falla, las demás quedan como quedaron (dominio §8, consistencia del proceso C; decisión 0017, punto 6).
+ * Sin @Profile y sin fake: los beans que le faltan sin ese perfil van con @Lazy (punto 3). Corre solo desde el aviso de
+ * eventos y desde la reevaluación, nunca dentro del pedido de una persona (punto 12).
+ */
+@Service
+public class ReasignacionServiceImpl implements ReasignacionService {
+
+    private static final Logger log = LoggerFactory.getLogger(ReasignacionServiceImpl.class);
+
+    static final String AVISO_REASIGNADA = "Tu reserva se reasignó al equipo ";
+    static final String AVISO_CANCELADA = "Tu reserva se canceló sin penalidad: no hay un equipo equivalente disponible";
+
+    private final ReservaConsultas consultas;
+    private final ReservaComandos comandos;
+    private final SelectorEquivalente selector;
+    private final EquipamientoClient equipamiento;
+    private final AvisoService avisos;
+    private final NochePublicaService noches;
+    private final TransactionTemplate transaccion;
+    private final Clock reloj;
+
+    ReasignacionServiceImpl(ReservaConsultas consultas, ReservaComandos comandos, SelectorEquivalente selector,
+                            EquipamientoClient equipamiento, AvisoService avisos,
+                            // TODO A: quitar @Lazy al integrar la implementación real (decisión 0017, punto 3). Hoy solo
+                            // tiene fake, y sin ese perfil una dependencia normal no dejaría arrancar el servicio.
+                            @Lazy NochePublicaService noches, TransactionTemplate transaccion, Clock reloj) {
+        this.consultas = consultas;
+        this.comandos = comandos;
+        this.selector = selector;
+        this.equipamiento = equipamiento;
+        this.avisos = avisos;
+        this.noches = noches;
+        this.transaccion = transaccion;
+        this.reloj = reloj;
+    }
+
+    /**
+     * Repetirlo es seguro: las ya reasignadas no están más en este equipo, y las canceladas no son activas (dominio §8).
+     * Si algo falla, lo ya procesado queda guardado y la excepción sale, para que ms-equipamiento reintente (punto 9).
+     */
+    @Override
+    public void procesarEquipoNoOperativo(Long equipoId) {
+        boolean huboFallas = false;
+        for (Reserva reserva : consultas.futurasActivasDeEquipo(equipoId)) {
+            try {
+                procesar(reserva);
+            } catch (RuntimeException e) {
+                log.warn("No se pudo procesar la reserva {} del equipo {}", reserva.getId(), equipoId, e);
+                huboFallas = true;
+            }
+        }
+        noches.quitarEquipo(equipoId);
+        if (huboFallas) {
+            throw new IllegalStateException("No se pudieron procesar todas las reservas del equipo " + equipoId);
+        }
+    }
+
+    /** Si el turno ya empezó, no hace nada: esa cancelación es de la reevaluación (R16; punto 11). */
+    @Override
+    public void reintentar(Reserva reserva) {
+        if (esFutura(reserva)) {
+            procesar(reserva);
+        }
+    }
+
+    private void procesar(Reserva reserva) {
+        Decision decision = decidir(reserva);
+        if (decision.accion() != Accion.NO_TOCAR) {
+            transaccion.executeWithoutResult(estado -> aplicar(reserva, decision));
+        }
+    }
+
+    /** Cualquier falla, incluido que falte un bean, es "no se sabe": nunca se reasigna ni se cancela sin verificar (punto 4). */
+    private Decision decidir(Reserva reserva) {
+        try {
+            Equipo original = equipamiento.obtenerEquipo(reserva.getEquipoId());
+            // Un evento atrasado no manda un aviso falso; las pendientes sí se reintentan (punto 7)
+            if (original.estado() == EstadoEquipo.OPERATIVO && reserva.getEstado() != EstadoReserva.REACOMODO_PENDIENTE) {
+                return new Decision(Accion.NO_TOCAR, null);
+            }
+            Optional<Equipo> equivalente = selector.elegir(reserva, original.tipo());
+            return equivalente.map(equipo -> new Decision(Accion.REASIGNAR, equipo))
+                    .orElseGet(() -> new Decision(Accion.CANCELAR, null));
+        } catch (RuntimeException e) {
+            log.warn("La reserva {} queda en REACOMODO_PENDIENTE: no se pudo verificar un equivalente", reserva.getId(), e);
+            return new Decision(Accion.DEJAR_PENDIENTE, null);
+        }
+    }
+
+    /**
+     * Relee la reserva: pudo cambiar mientras se consultaba (punto 6). La entidad la sigue JPA, así que el aviso se
+     * guarda con ella (decisión 0005). Una que ya está en REACOMODO_PENDIENTE no se vuelve a pasar (decisión 0008, punto 9).
+     */
+    private void aplicar(Reserva leida, Decision decision) {
+        Optional<Reserva> releida = consultas.buscarPorId(leida.getId()).filter(actual -> sigueIgual(leida, actual));
+        if (releida.isEmpty()) {
+            log.info("La reserva {} cambió mientras se buscaba un equivalente: queda como está", leida.getId());
+            return;
+        }
+        Reserva reserva = releida.get();
+        if (reserva.getEstado() != EstadoReserva.REACOMODO_PENDIENTE) {
+            reserva.pasarAReacomodo();
+        }
+        switch (decision.accion()) {
+            case REASIGNAR -> {
+                reserva.reasignar(decision.equivalente().id());
+                avisos.avisarSocio(reserva, AVISO_REASIGNADA + decision.equivalente().nombre());
+            }
+            case CANCELAR -> {
+                reserva.cancelar(MotivoCancelacion.EQUIPO_NO_DISPONIBLE);
+                avisos.avisarSocio(reserva, AVISO_CANCELADA);
+            }
+            case DEJAR_PENDIENTE, NO_TOCAR -> {
+                // Sin aviso: el proceso C avisa solo al reasignar o al cancelar (punto 8)
+            }
+        }
+        comandos.guardar(reserva);
+    }
+
+    private boolean sigueIgual(Reserva leida, Reserva actual) {
+        return actual.getEstado() == leida.getEstado()
+                && actual.getEquipoId().equals(leida.getEquipoId())
+                && actual.getFranja().equals(leida.getFranja())
+                && esFutura(actual);
+    }
+
+    private boolean esFutura(Reserva reserva) {
+        return reserva.getFranja().inicio().isAfter(reloj.instant());
+    }
+
+    private enum Accion {
+        REASIGNAR, CANCELAR, DEJAR_PENDIENTE, NO_TOCAR
+    }
+
+    /** equivalente: solo con REASIGNAR. */
+    private record Decision(Accion accion, Equipo equivalente) {
+    }
+}

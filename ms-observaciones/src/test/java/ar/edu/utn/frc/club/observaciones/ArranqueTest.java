@@ -157,7 +157,7 @@ class ArranqueTest {
         assertThat(contexto.getBeansOfType(NocheConsultas.class)).isEmpty();
         assertThat(contexto.getBeansOfType(NochePublicaService.class)).isEmpty();
         assertThat(contexto.getBeansOfType(EquipamientoClient.class).values()).singleElement().isInstanceOf(ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClientImpl.class);
-        assertThat(contexto.getBeansOfType(ReasignacionService.class)).isEmpty();
+        assertThat(contexto.getBeansOfType(ReasignacionService.class).values()).singleElement().isInstanceOf(ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionServiceImpl.class);
         assertThat(contexto.getBeansOfType(CierreService.class).values()).singleElement().isInstanceOf(ar.edu.utn.frc.club.observaciones.cierre.CierreServiceImpl.class);
     }
 

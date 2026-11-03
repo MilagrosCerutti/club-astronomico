@@ -167,7 +167,7 @@ Aviso getUltimoAviso();
 | `FakeSociosClient` | Los seis socios de la sección 2.8 del plan, con los cupos 1, 2 y 4 de A.7; `socio.suspendido`, suspendido hasta ahora + 30 días. `habilitado` es `true` si no se pide habilitación o si el socio la tiene (AVANZADA incluye a BASICA). Cualquier otro `sub` lanza `SocioNoEncontradoException` (`SOCIO_NO_ENCONTRADO`) en los dos métodos. `registrarInasistencia` escribe en el log solo si el socio existe |
 | `FakeEquipamientoClient` | Los cinco equipos de 2.8, OPERATIVOS y con `horasUso` 0. `buscarOperativos` filtra como A.3 (PLANETARIA o CIELO_PROFUNDO también devuelven los AMBAS; ordenados por `id`; un parámetro `null` no filtra). Un equipo desconocido lanza `RecursoNoEncontradoException` (`EQUIPO_NO_ENCONTRADO`). `registrarHoras` y `reportarDanio` solo escriben en el log |
 | `FakeNocheConsultas` | `false` |
-| `FakeNochePublicaService`, `FakeReasignacionService` | Solo escriben en el log, con el prefijo `[fake]` |
+| `FakeNochePublicaService` | Solo escribe en el log, con el prefijo `[fake]` |
 
 **Pregunta para A, ya respondida** (punto 6): A.4 dice que un 404 de ms-socios para un SOCIO termina en 422 `R1_SOCIO_NO_HABILITADO`, pero no dice si lo traduce `SociosClient` o quien lo llama. El fake no lo traduce. La decisión 0013, punto 5, responde que lo traduce quien llama: ver "Adiciones (decisión 0013)".
 
@@ -280,7 +280,7 @@ Pasa con los motivos que `cancelar` acepta en cada estado (tabla de "Adiciones (
 
 ## Adiciones (decisión 0015)
 
-No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0015-cierre-sesion.md` (estado: propuesta; D revisa).
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0015-cierre-sesion.md` (estado: aceptada, MR !24).
 
 ### ReservaConsultas (punto 1)
 
@@ -297,6 +297,24 @@ Optional<Reserva> buscarPorId(Long id);   // vacío si no existe; quien llama re
 
 - `CierreSesionService` lo recibe con `@Lazy` porque hoy solo tiene fake. Sin el perfil `fake`, un cierre con `asistio: false` responde 500 hasta que A integre el real. **A quita este `@Lazy` y su `TODO` en ese mismo MR,** además del de `ReservaService` (decisión 0013, punto 1).
 - `SocioNoEncontradoException` en `registrarInasistencia` no se traduce: la respuesta es 404 `SOCIO_NO_ENCONTRADO` y la reserva queda como estaba, igual que al cancelar (decisión 0014, punto 5).
+
+---
+
+## Adiciones (decisión 0017)
+
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0017-reasignacion.md` (estado: propuesta; D y A revisan).
+
+### ReasignacionService (puntos 2, 9 y 11)
+
+- `FakeReasignacionService` se borró. `ReasignacionServiceImpl` no lleva `@Profile`: existe con y sin el perfil `fake`. Con el perfil `fake`, D recibe la implementación real.
+- `procesarEquipoNoOperativo(equipoId)` procesa cada reserva futura activa en su propia transacción, y después llama a `quitarEquipo`. **Lanza una excepción si falla `quitarEquipo` o si una reserva no se pudo guardar;** lo ya procesado queda guardado. Si falla solo una consulta, no lanza nada: esa reserva queda en REACOMODO_PENDIENTE.
+- `reintentar(reserva)` no hace nada si el turno ya empezó (`inicio <= ahora`): **la cancelación por R16 la hace la reevaluación.** No llama a `quitarEquipo`, y no lanza nada si falla una consulta.
+- **La reevaluación no tiene que llamarlos dentro de una transacción propia:** un fallo la marcaría para deshacerla entera, y la relectura devolvería lo que JPA ya tiene en memoria.
+
+### `SociosClient`, `NocheConsultas` y `NochePublicaService` en la reasignación (punto 3)
+
+- `SelectorEquivalente` recibe los dos primeros, y `ReasignacionServiceImpl` el tercero, con `@Lazy`, porque hoy solo tienen fake. **A quita cada `@Lazy` y su `TODO` en el MR en que integra esa implementación.**
+- Sin el perfil `fake`, las reservas de un equipo roto quedan en REACOMODO_PENDIENTE, y el evento responde 5xx hasta que exista `quitarEquipo`.
 
 ---
 

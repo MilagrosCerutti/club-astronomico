@@ -35,7 +35,7 @@ El dominio v4 (proceso C, pasos 5 y 6; R16; R20; §8) y el plan v2 (A.3, A.6 y C
 
 6. **Las consultas van afuera de la transacción, y los cambios, todos juntos.** Primero se consulta, sin transacción. Después, en una sola transacción por reserva: `pasarAReacomodo()` si hace falta, `reasignar` o `cancelar(EQUIPO_NO_DISPONIBLE)`, el aviso y `guardar`. Cumple la decisión 0008, punto 5, y no retiene una conexión a la base mientras se espera a otro servicio.
    - **Mientras se consulta, la reserva sigue figurando con su estado anterior.** Pasa a REACOMODO_PENDIENTE al final, aunque no haya resultado. Si el servicio se cae en el medio, no quedó nada a medias: el evento no recibió el 202 y vuelve a llegar.
-   - **Relectura en la transacción final.** Si cambió el estado, el equipo o la franja (el socio canceló o modificó, o la reasignó otra corrida), no se toca y se registra un INFO. Una reserva en REACOMODO_PENDIENTE no se vuelve a pasar a reacomodo (decisión 0008, punto 9).
+   - **Relectura en la transacción final.** Si cambió el estado, el equipo o la franja (el socio canceló o modificó, o la reasignó otra corrida), o si el turno ya empezó mientras se consultaba, no se toca y se registra un INFO. Una reserva en REACOMODO_PENDIENTE no se vuelve a pasar a reacomodo (decisión 0008, punto 9).
 
 7. **Si el equipo volvió a estar operativo cuando llega el evento,** una reserva CONFIRMADA o CONDICIONAL no se toca: así un evento atrasado no manda un aviso falso. Una que ya está en REACOMODO_PENDIENTE sí se reintenta. Si no se puede saber el estado del equipo, se trata como una falla de consulta (punto 4): el evento dijo que dejó de estar operativo.
 

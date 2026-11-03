@@ -256,6 +256,8 @@ Pasa en CONFIRMADA y CONDICIONAL. En los demás estados lanza `ConflictoExceptio
 - `ReservaService` los recibe con `@Lazy` porque hoy solo tienen fake. Sin el perfil `fake`, un pedido que llegue a esas llamadas responde 500. Acordado con A: integra `SociosClient` y `NocheConsultas` en MR separados, `NocheConsultas` antes del Hito 1, y quita cada `@Lazy` en el suyo, con D como revisora.
 - El 404 de ms-socios lo traduce `ReservaService` a 422 `R1_SOCIO_NO_HABILITADO`. Acordado con A: `SociosClientImpl` lanza `SocioNoEncontradoException`, sin reintentar, con `codigo` `SOCIO_NO_ENCONTRADO`. Hereda de `RecursoNoEncontradoException`, que es lo que atrapa `ReservaService`, y se lanza afuera de `SociosHttp`, el bean con `@Retry` y `@CircuitBreaker`. Si ms-socios no responde, sigue siendo `ServicioNoDisponibleException` (503).
 
+**Modificado por la decisión 0021:** `SociosClient` ya tiene implementación real (`SociosClientImpl`, `@Profile("!fake")`), y `ReservaService` la recibe sin `@Lazy`.
+
 ---
 
 ## Adiciones (decisión 0014)
@@ -297,6 +299,8 @@ Optional<Reserva> buscarPorId(Long id);   // vacío si no existe; quien llama re
 
 - `CierreSesionService` lo recibe con `@Lazy` porque hoy solo tiene fake. Sin el perfil `fake`, un cierre con `asistio: false` responde 500 hasta que A integre el real. **A quita este `@Lazy` y su `TODO` en ese mismo MR,** además del de `ReservaService` (decisión 0013, punto 1).
 - `SocioNoEncontradoException` en `registrarInasistencia` no se traduce: la respuesta es 404 `SOCIO_NO_ENCONTRADO` y la reserva queda como estaba, igual que al cancelar (decisión 0014, punto 5).
+
+**Modificado por la decisión 0021:** `CierreSesionService` recibe `SociosClient` sin `@Lazy`. Sin el perfil `fake`, un cierre con `asistio: false` llama a ms-socios: 503 si no responde, 404 si el socio no existe.
 
 ---
 
@@ -354,6 +358,8 @@ No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/dec
 
 **Modificado por la decisión 0019, punto 6:** `NocheConsultas` y `NochePublicaService` ya tienen implementación real, y `SelectorEquivalente` y `ReasignacionServiceImpl` los reciben sin `@Lazy`. Solo `SociosClient` sigue con `@Lazy`. Sin el perfil `fake`, las reservas de un equipo roto siguen quedando en REACOMODO_PENDIENTE mientras falte `SociosClient`, pero el evento responde 202: `quitarEquipo` existe y no encuentra noches.
 
+**Modificado por la decisión 0021:** `SelectorEquivalente` también recibe `SociosClient` sin `@Lazy`. En ms-observaciones ya no queda ningún `@Lazy`.
+
 ---
 
 ## Adiciones (decisión 0019)
@@ -404,6 +410,18 @@ No cambian ninguna firma de A.6. Están registradas en `docs/decisiones/0020-res
 ### Cómo llama la reevaluación al evaluador (punto 5)
 
 - `evaluarCielo` y `evaluarClima` se llaman sin ninguna transacción abierta. Cambia lo que decía "Cómo llama la reevaluación a las interfaces de A.6", que daba por hecho la transacción de la reserva.
+
+---
+
+## Adiciones (decisión 0021)
+
+No cambian ninguna firma de A.6. Están registradas en `docs/decisiones/0021-socios-client-fake.md` (estado: propuesta).
+
+### SociosClient (punto 1)
+
+`SociosClientImpl` lleva `@Profile("!fake")`. `FakeSociosClient` **no se borra**: sigue con `@Profile("fake")`, como `FakeEquipamientoClient` (decisión 0006, punto 7) y los dos fakes de noches (decisión 0019, punto 2). Modifica, para esta interfaz, el "su dueña borra el fake en el mismo MR" de "Adiciones (decisión 0005)".
+
+Ante un 404 de ms-socios lanza `SocioNoEncontradoException`, y cada llamadora decide qué hacer: la tabla está en `docs/contratos/socios.md`.
 
 ---
 

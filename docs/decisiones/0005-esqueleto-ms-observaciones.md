@@ -2,6 +2,8 @@
 
 Propone: D · Fecha: 25/10/2026 · Estado: aceptada (MR !8)
 
+Punto 6 y Consecuencias modificados por la 0006 (punto 7), la 0008 (punto 2), la 0019 y la 0021.
+
 ## Contexto
 
 El plan v2 define la estructura de ms-observaciones (2.6), su persistencia (2.7), la seguridad (2.2), las interfaces de la Fase 1 con sus fakes (2.5 y A.6), los parámetros (A.7) y el perfil `demo` (8.5). Para armar el esqueleto quedan sin definir algunos detalles:

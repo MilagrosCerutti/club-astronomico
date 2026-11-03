@@ -1,0 +1,117 @@
+package ar.edu.utn.frc.club.observaciones.reevaluacion;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.stereotype.Service;
+
+import ar.edu.utn.frc.club.observaciones.cierre.CierreService;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.Equipo;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EstadoEquipo;
+import ar.edu.utn.frc.club.observaciones.noche.NochePublicaService;
+import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionService;
+import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
+
+/**
+ * Orquesta una pasada del proceso B (decisión 0017, punto 2). Sin @Transactional: cada reserva tiene la suya, en
+ * ReevaluadorReserva, y un error en una no corta las demás. Solo depende de flechas del grafo del plan 1.
+ */
+@Service
+public class ReevaluacionService {
+
+    private static final Logger log = LoggerFactory.getLogger(ReevaluacionService.class);
+
+    private final ReservaConsultas consultas;
+    private final EquipamientoClient equipamiento;
+    private final ReevaluadorReserva reevaluador;
+    private final Clock reloj;
+    private final ReasignacionService reasignacion;
+    private final CierreService cierre;
+    private final NochePublicaService noches;
+
+    public ReevaluacionService(ReservaConsultas consultas, EquipamientoClient equipamiento,
+                               ReevaluadorReserva reevaluador, Clock reloj, CierreService cierre,
+                               // TODO: quitar cada @Lazy cuando B y A integren las reales (decisión 0017, punto 11)
+                               @Lazy ReasignacionService reasignacion, @Lazy NochePublicaService noches) {
+        this.consultas = consultas;
+        this.equipamiento = equipamiento;
+        this.reevaluador = reevaluador;
+        this.reloj = reloj;
+        this.reasignacion = reasignacion;
+        this.cierre = cierre;
+        this.noches = noches;
+    }
+
+    /**
+     * Una pasada, con un solo ahora. Cada paso está protegido por separado: que falle uno, por ejemplo porque no se
+     * puede leer la base o falta un bean, no impide los demás. Sin transacción: el cierre automático abre la suya por
+     * cada reserva (decisión 0015, punto 11). R20 como red de seguridad está pendiente con A (0017).
+     */
+    public void ejecutar() {
+        Instant ahora = reloj.instant();
+        paso("cancelar los reacomodos vencidos", () -> cancelarReacomodosVencidos(ahora));
+        paso("reevaluar las reservas futuras", () -> reevaluarReservasFuturas(ahora));
+        paso("cerrar automáticamente", () -> cierre.cerrarAutomaticamente(ahora));
+        paso("evaluar las noches próximas", noches::evaluarNochesProximas);
+        paso("finalizar las noches terminadas", noches::finalizarNochesTerminadas);
+    }
+
+    private static void paso(String nombre, Runnable accion) {
+        try {
+            accion.run();
+        } catch (RuntimeException e) {
+            log.warn("No se pudo {} en esta reevaluación", nombre, e);
+        }
+    }
+
+    /** Proceso B, paso 5. */
+    private void cancelarReacomodosVencidos(Instant ahora) {
+        for (Long reservaId : consultas.reacomodosEmpezados(ahora)) {
+            try {
+                reevaluador.cancelarReacomodoVencido(reservaId);
+            } catch (RuntimeException e) {
+                log.warn("La reserva {} queda como estaba en esta reevaluación", reservaId, e);
+            }
+        }
+    }
+
+    /** Proceso B, pasos 1 a 4. Primero los equipos: la reasignación cambia el estado de las reservas que se listan después. */
+    private void reevaluarReservasFuturas(Instant ahora) {
+        Map<Long, Equipo> operativos = revisarEquipos(ahora);
+        for (Long reservaId : consultas.futurasActivas(ahora)) {
+            try {
+                reevaluador.reevaluar(reservaId, operativos, ahora);
+            } catch (RuntimeException e) {
+                log.warn("La reserva {} queda como estaba en esta reevaluación", reservaId, e);
+            }
+        }
+    }
+
+    /**
+     * Una consulta por equipo y por pasada. procesarEquipoNoOperativo va fuera de toda transacción de reserva, porque
+     * el dominio §8 pide que cada reserva se reasigne en la suya. Si ms-equipamiento no responde, no se asume que el
+     * equipo se rompió: dominio §8, "se sigue con el último estado conocido".
+     */
+    private Map<Long, Equipo> revisarEquipos(Instant ahora) {
+        Map<Long, Equipo> operativos = new HashMap<>();
+        for (Long equipoId : consultas.equiposConReservasFuturas(ahora)) {
+            try {
+                Equipo equipo = equipamiento.obtenerEquipo(equipoId);
+                if (equipo.estado() == EstadoEquipo.OPERATIVO) {
+                    operativos.put(equipoId, equipo);
+                } else {
+                    reasignacion.procesarEquipoNoOperativo(equipoId);
+                }
+            } catch (RuntimeException e) {
+                log.warn("No se pudo revisar el equipo {}: sus reservas quedan como estaban en esta reevaluación", equipoId, e);
+            }
+        }
+        return operativos;
+    }
+}

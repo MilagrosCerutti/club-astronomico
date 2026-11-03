@@ -64,4 +64,26 @@ public interface ReservaRepository extends JpaRepository<Reserva, Long> {
             """)
     List<Reserva> buscarTerminadasAntesDe(@Param("estados") Collection<EstadoReserva> estados,
                                           @Param("finAnteriorA") Instant finAnteriorA);
+
+    @Query("""
+            select r.id from Reserva r
+            where r.estado in :estados and r.inicio > :ahora
+            order by r.inicio, r.id
+            """)
+    List<Long> buscarIdsFuturas(@Param("estados") Collection<EstadoReserva> estados, @Param("ahora") Instant ahora);
+
+    @Query("""
+            select r.id from Reserva r
+            where r.estado = :estado and r.inicio <= :ahora
+            order by r.inicio, r.id
+            """)
+    List<Long> buscarIdsEmpezadas(@Param("estado") EstadoReserva estado, @Param("ahora") Instant ahora);
+
+    @Query("""
+            select distinct r.equipoId from Reserva r
+            where r.estado in :estados and r.inicio > :ahora
+            order by r.equipoId
+            """)
+    List<Long> buscarEquiposConFuturas(@Param("estados") Collection<EstadoReserva> estados,
+                                       @Param("ahora") Instant ahora);
 }

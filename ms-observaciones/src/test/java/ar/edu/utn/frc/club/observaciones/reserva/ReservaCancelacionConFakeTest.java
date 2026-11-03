@@ -32,7 +32,7 @@ import ar.edu.utn.frc.club.observaciones.cliente.socios.CategoriaSocio;
  * Decisión 0014, punto 5, de punta a punta dentro del servicio: HTTP, seguridad, ReservaService, el FakeSociosClient
  * real y PostgreSQL. Sin red ni hora real: el perfil fake no crea los clientes HTTP y el reloj es fijo.
  */
-@SpringBootTest
+@SpringBootTest(properties = "reevaluacion.cron=-")
 @AutoConfigureMockMvc
 @ActiveProfiles("fake")
 @Import({ PostgresDePrueba.class, ReservaCancelacionConFakeTest.RelojFijo.class })

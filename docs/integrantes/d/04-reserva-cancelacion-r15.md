@@ -1,5 +1,5 @@
 # 04 · R15: consultar y cancelar reservas
-Autora: Valentina Bolaño (D) · MR: !21 y !22 (punto 5 de la decisión 0014) · Estado: implementado y probado contra fakes (sin integrar: faltan el `SociosClient` real y el endpoint de inasistencias de A) · Decisiones: `docs/decisiones/0014-consulta-y-cancelacion-reservas.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
+Autora: Valentina Bolaño (D) · MR: !21 y !22 (punto 5 de la decisión 0014) · Estado: implementado y probado contra fakes (sin integrar: falta el `SociosClient` real de A; el endpoint de inasistencias de ms-socios ya existe, MR !25) · Decisiones: `docs/decisiones/0014-consulta-y-cancelacion-reservas.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
 
 ## 1. Objetivo funcional
 
@@ -264,7 +264,7 @@ Con INSTRUCTOR o COMISION, `veTodas` es `true`, no se compara el dueño y la res
 
 La consulta no llama a ningún otro servicio. Cancelar sin penalidad tampoco.
 
-**Hoy:** `SociosClient` solo tiene fake, y ms-socios todavía no tiene el endpoint de inasistencias (sección 17).
+**Hoy:** ms-socios ya tiene el endpoint de inasistencias (MR !25), pero `SociosClient` solo tiene fake, así que la cancelación tardía todavía no lo llama (sección 17).
 
 ## 9. Persistencia
 
@@ -405,7 +405,7 @@ Ningún test hace llamadas HTTP de verdad ni depende de la hora: usan mocks, fak
 
 **Lo que NO se probó:**
 
-- **ms-socios real.** No existen el `SociosClient` real ni el endpoint de inasistencias. El 503 y el 404 de ms-socios están simulados, y el token de servicio de esa llamada no se ejecutó.
+- **ms-socios real.** El endpoint de inasistencias ya existe (MR !25), pero no el `SociosClient` real que lo llama. El 503 y el 404 de ms-socios están simulados, y el token de servicio de esa llamada no se ejecutó.
 - **Que un reintento no duplique la falta.** Lo garantiza el contrato de ms-socios, que es idempotente por `reservaId`. Acá solo se prueba que el reintento manda los mismos datos.
 - **Si ms-socios responde y después falla el guardado local.** Está razonado (sección 17), sin un test que lo provoque.
 - **Las excepciones de R15 con datos reales.** Nadie asigna todavía CLIMA_DESFAVORABLE (tarea 5), ni existe la reasignación real (B). Se prueban con reservas armadas en los tests.
@@ -453,7 +453,7 @@ Ningún test hace llamadas HTTP de verdad ni depende de la hora: usan mocks, fak
 
 - **ms-socios registra la inasistencia y falla el guardado local.** No hay transacción distribuida: la falta queda registrada en ms-socios y la reserva, sin cancelar. Al reintentar no se duplica la falta, porque el endpoint es idempotente por `reservaId`. Hasta que el socio reintente, tiene una falta por una reserva que sigue activa.
 - **Sin el perfil `fake`, una cancelación tardía da 500 en lugar de 503.** `SociosClient` solo tiene fake, y el `@Lazy` de `ReservaService` no encuentra ningún bean hasta que A integre el real (decisión 0013, punto 1). Una cancelación sin penalidad funciona, porque no llama a ms-socios.
-- **El endpoint de inasistencias de ms-socios todavía no existe.** Está definido en `docs/contratos/socios.md`, y es de A.
+- **Falta el `SociosClient` real de A.** El endpoint de inasistencias de ms-socios ya existe (MR !25) y coincide con lo que manda la cancelación tardía (`docs/contratos/socios.md`), pero hasta que A integre el cliente real, la llamada va al fake.
 - **Hoy solo el fake lanza `SocioNoEncontradoException`.** El cliente real todavía no existe: falta que `SociosClientImpl` la lance afuera de `SociosHttp`.
 - **El `detail` del 404 se compara contra un texto escrito en los tests, no contra ms-socios.** Hoy los dos dicen `"No existe el socio " + sub`, pero si A cambia su mensaje, estos tests no lo detectan.
 - **Las excepciones de R15 no se pueden dar con datos reales todavía.** CLIMA_DESFAVORABLE la asigna la tarea 5, y REACOMODO_PENDIENTE depende de la reasignación de B.

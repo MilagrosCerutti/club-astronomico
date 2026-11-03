@@ -36,10 +36,9 @@ public class ReevaluacionService {
     private final NochePublicaService noches;
 
     public ReevaluacionService(ReservaConsultas consultas, EquipamientoClient equipamiento,
-                               ReevaluadorReserva reevaluador, Clock reloj,
+                               ReevaluadorReserva reevaluador, Clock reloj, CierreService cierre,
                                // TODO: quitar cada @Lazy cuando B y A integren las reales (decisión 0017, punto 11)
-                               @Lazy ReasignacionService reasignacion, @Lazy CierreService cierre,
-                               @Lazy NochePublicaService noches) {
+                               @Lazy ReasignacionService reasignacion, @Lazy NochePublicaService noches) {
         this.consultas = consultas;
         this.equipamiento = equipamiento;
         this.reevaluador = reevaluador;
@@ -51,7 +50,8 @@ public class ReevaluacionService {
 
     /**
      * Una pasada, con un solo ahora. Cada paso está protegido por separado: que falle uno, por ejemplo porque no se
-     * puede leer la base o falta un bean, no impide los demás. R20 como red de seguridad está pendiente con A (0017).
+     * puede leer la base o falta un bean, no impide los demás. Sin transacción: el cierre automático abre la suya por
+     * cada reserva (decisión 0015, punto 11). R20 como red de seguridad está pendiente con A (0017).
      */
     public void ejecutar() {
         Instant ahora = reloj.instant();

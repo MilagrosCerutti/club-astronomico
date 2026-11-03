@@ -50,8 +50,8 @@ import ar.edu.utn.frc.club.observaciones.reserva.dto.ReservaPedido;
 
 /**
  * Plan 2.5: con el perfil fake, cada interfaz de la Fase 1 tiene exactamente un bean, y es el falso, salvo
- * las que no tienen fake porque solo dependen de la base o del Clock (AvisoService, ReservaConsultas y
- * ReservaComandos: decisiones 0005 y 0008). ArranqueTest prueba lo contrario: sin el perfil, ningún fake.
+ * las que no tienen fake porque solo dependen de la base o del Clock (AvisoService, ReservaConsultas,
+ * ReservaComandos y CierreService: decisiones 0005, 0008 y 0015). ArranqueTest prueba lo contrario: sin el perfil, ningún fake.
  */
 @SpringBootTest(properties = "reevaluacion.cron=-")
 @ActiveProfiles("fake")
@@ -123,8 +123,9 @@ class PerfilFakeTest {
                 .singleElement().isInstanceOf(FakeReasignacionService.class);
     }
 
+    /** Decisión 0015, punto 3: sin fake; con el perfil fake, la reevaluación recibe el real. */
     @Test
-    void elCierreEsElFalso() {
+    void elCierreEsElRealTambienConElPerfilFake() {
         assertThat(contexto.getBeansOfType(CierreService.class).values())
                 .singleElement().isInstanceOf(CierreServiceImpl.class);
     }

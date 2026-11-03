@@ -58,13 +58,12 @@ import ar.edu.utn.frc.club.observaciones.reserva.ReservaRepository;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaService;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservasDePrueba;
 import ar.edu.utn.frc.club.observaciones.reserva.UltimaEvaluacion;
-import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
-import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 
 /**
  * Lo que Mockito no puede probar: una transacción por reserva de verdad, contra PostgreSQL, y varias pasadas seguidas
  * con un reloj que avanza. El test no abre ninguna transacción, y lo que verifica lo vuelve a leer de la base. Sin red
- * ni clima real: el evaluador es un mock, y lo demás son los fakes, salvo cuando un test los hace responder otra cosa.
+ * ni clima real: el evaluador es un mock. El cierre automático es el real de B, y lo demás son los fakes, salvo cuando
+ * un test los hace responder otra cosa.
  */
 @SpringBootTest(properties = "reevaluacion.cron=-")
 @ActiveProfiles("fake")
@@ -534,28 +533,49 @@ class ReevaluacionTransaccionTest {
         assertThat(enLaBase(sigue).getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
     }
 
-    /**
-     * Lo que pasa hoy con el circuito abierto (pendiente con C, decisión 0017): el evaluador lanza en vez de responder
-     * CLIMA_SIN_VERIFICAR. La reserva queda como estaba, sin advertencia, y la pasada no se corta.
-     */
+    /** Un error que el evaluador no traduce a un veredicto: la reserva queda como estaba, y la pasada no se corta. */
     @Test
-    void conElCircuitoAbiertoEsaReservaQuedaIgualYLasDemasSiguen() {
-        Reserva circuitoAbierto = guardada(EstadoReserva.CONFIRMADA, DOBSON_A, Duration.ofHours(20));
+    void siElEvaluadorLanzaUnErrorEsaReservaQuedaIgualYLasDemasSiguen() {
+        Reserva conError = guardada(EstadoReserva.CONFIRMADA, DOBSON_A, Duration.ofHours(20));
         Reserva sigue = guardada(EstadoReserva.CONFIRMADA, DOBSON_B, Duration.ofHours(21));
-        when(evaluador.evaluarClima(any())).thenThrow(
-                CallNotPermittedException.createCallNotPermittedException(CircuitBreaker.ofDefaults("openmeteo")));
+        when(evaluador.evaluarClima(any())).thenThrow(new IllegalStateException("Falla de prueba"));
         elClimaDeEsteTurnoDa(sigue, climaFactible(Advertencia.RIESGO_ROCIO));
 
         servicio.ejecutar();
 
-        assertThat(enLaBase(circuitoAbierto).getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
-        assertThat(enLaBase(circuitoAbierto).getAdvertencias()).isEmpty();
+        assertThat(enLaBase(conError).getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
+        assertThat(enLaBase(conError).getAdvertencias()).isEmpty();
         assertThat(enLaBase(sigue).getAdvertencias()).containsExactly(Advertencia.RIESGO_ROCIO);
     }
 
     // --- Pasada completa --------------------------------------------------------------------------
 
-    /** Con los fakes reales: la pasada llega al cierre automático y a las noches, con el ahora del reloj. */
+    /**
+     * Decisión 0015, punto 11: con una transacción abierta, un fallo la marcaría para deshacerla entera. Con el
+     * CierreServiceImpl real, y una reserva que terminó hace 25 h: queda FINALIZADA, sin horas ni inasistencia.
+     */
+    @Test
+    void cerrarAutomaticamenteCorreSinTransaccionYCierraLaReservaVencida() {
+        Reserva vencida = guardada(EstadoReserva.CONFIRMADA, DOBSON_A, Duration.ofHours(-26));
+        boolean[] transaccionAbierta = new boolean[1];
+        doAnswer(llamada -> {
+            transaccionAbierta[0] = TransactionSynchronizationManager.isActualTransactionActive();
+            return llamada.callRealMethod();
+        }).when(cierre).cerrarAutomaticamente(any());
+
+        servicio.ejecutar();
+
+        verify(cierre).cerrarAutomaticamente(AHORA);
+        assertThat(transaccionAbierta[0]).isFalse();
+        Reserva cerrada = enLaBase(vencida);
+        assertThat(cerrada.getEstado()).isEqualTo(EstadoReserva.FINALIZADA);
+        assertThat(cerrada.isCierreAutomatico()).isTrue();
+        assertThat(cerrada.getAsistio()).isNull();
+        assertThat(cerrada.getHorasUso()).isNull();
+        verify(socios, never()).registrarInasistencia(any(), any(), any(), any());
+    }
+
+    /** La pasada llega al cierre automático y a las noches, con el ahora del reloj. */
     @Test
     void unaPasadaInvocaElCierreYLasNochesConElAhoraDelReloj() {
         reloj.poner(AHORA.plus(Duration.ofHours(3)));

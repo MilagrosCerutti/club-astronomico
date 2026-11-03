@@ -1,6 +1,6 @@
 # 0017 · Reevaluación horaria: lo que el plan no define
 
-Propone: Valentina Bolaño (D) · Fecha: 02/11/2026 · Estado: propuesta (se acepta con el MR; el punto 3 lo revisan A y B, el punto 11 afecta a A y B, y los pendientes, a A y C)
+Propone: Valentina Bolaño (D) · Fecha: 02/11/2026 · Estado: propuesta (se acepta con el MR; el punto 3 lo revisan A y B, el punto 11 afecta a A y B, y los pendientes, a A y a todo el equipo)
 
 ## Contexto
 
@@ -14,7 +14,7 @@ El dominio v4 (proceso B, R12, R14, R16, §8 y la tabla de estados de §11) y el
 - qué significa exactamente que Open-Meteo no responda, si el pedido de la tarea dice que la reserva "queda como estaba" y el dominio §8 pide agregar una advertencia;
 - cómo se sabe si un turno está fuera del alcance cuando no hay filas de Open-Meteo;
 - cuándo se avisa, además de cuando cambian las advertencias;
-- cómo arranca el servicio si `ReasignacionService`, `CierreService` y `NochePublicaService` solo tienen fake.
+- cómo arranca el servicio si `ReasignacionService` y `NochePublicaService` solo tienen fake.
 
 ## Decisión
 
@@ -24,12 +24,12 @@ El dominio v4 (proceso B, R12, R14, R16, §8 y la tabla de estados de §11) y el
    1. reacomodos con el turno empezado: se cancelan con `EQUIPO_NO_DISPONIBLE` (proceso B, paso 5);
    2. estado de los equipos, y reasignación de los que no están operativos (paso 1);
    3. cada reserva futura: reintento de reacomodo, o cielo y clima (pasos 1 a 4);
-   4. cierre automático (paso 6), con `ahora`;
+   4. cierre automático (paso 6), con `ahora` y sin ninguna transacción abierta, como pide la decisión 0015, punto 11;
    5. noches: `evaluarNochesProximas` y `finalizarNochesTerminadas` (paso 7).
 
    Cada uno está protegido por separado: que falle uno no impide los demás. Los reacomodos vencidos y las reservas futuras no se cruzan: una es `inicio <= ahora` y la otra `inicio > ahora`.
 
-3. **Cuatro consultas nuevas en `ReservaConsultas`.** `buscarPorId(id)`, `futurasActivas(ahora)`, `reacomodosEmpezados(ahora)` y `equiposConReservasFuturas(ahora)`. CLAUDE.md, regla 4, pide leer las reservas por esa interfaz, y `reevaluacion/` es otro paquete. La decisión 0014, punto 12, fue a `ReservaRepository` porque ahí la consumidora era `ReservaService`, en el mismo paquete. Son adiciones: las firmas de A.6 no cambian y A y B no tienen que tocar nada. Las dos de reservas devuelven ids, porque la entidad se vuelve a leer dentro de la transacción de cada una. Reciben `ahora`, en lugar de leer el `Clock`, por el punto 2.
+3. **Tres consultas nuevas en `ReservaConsultas`.** `futurasActivas(ahora)`, `reacomodosEmpezados(ahora)` y `equiposConReservasFuturas(ahora)`. Además usa `buscarPorId(id)`, que agregó B (decisión 0015, punto 1). CLAUDE.md, regla 4, pide leer las reservas por esa interfaz, y `reevaluacion/` es otro paquete. La decisión 0014, punto 12, fue a `ReservaRepository` porque ahí la consumidora era `ReservaService`, en el mismo paquete. Son adiciones: las firmas de A.6 no cambian y A y B no tienen que tocar nada. Las dos de reservas devuelven ids, porque la entidad se vuelve a leer con `buscarPorId` dentro de la transacción de cada una. Reciben `ahora`, en lugar de leer el `Clock`, por el punto 2.
 
 4. **Una consulta por equipo, y el "último estado conocido".** La pasada le pregunta a ms-equipamiento una vez por equipo de las futuras CONFIRMADA o CONDICIONAL, y guarda en memoria, solo durante la pasada, los que están OPERATIVOS.
    - **Equipo no operativo:** `procesarEquipoNoOperativo(equipoId)`, fuera de toda transacción de reserva, porque el dominio §8 pide que cada reserva se reasigne en la suya. Es idempotente (A.6).
@@ -43,12 +43,12 @@ El dominio v4 (proceso B, R12, R14, R16, §8 y la tabla de estados de §11) y el
    - **Antes de cancelar se registra la evaluación,** porque `cancelar` no la guarda: así la reserva dice por qué se canceló.
    - **Nunca se llama a `dejarCondicional`,** como pide la decisión 0008, punto 6. Una CONFIRMADA solo sigue CONFIRMADA, se cancela o pasa a reacomodo.
 
-7. **Open-Meteo no responde: manda el dominio §8.** El pedido de la tarea decía que la reserva "queda como estaba" si un servicio externo no responde. Para Open-Meteo, el dominio §8 es más preciso, y manda: "se mantiene la última evaluación, se agrega la advertencia ESTADO_NO_CONFIRMADO y se avisa al socio. Nunca se cancela por falta de datos". Por eso:
+7. **Open-Meteo no responde: manda el dominio §8.** El pedido de la tarea decía que la reserva "queda como estaba" si un servicio externo no responde. Para Open-Meteo, el dominio §8 es más preciso, y manda: "se mantiene la última evaluación, se agrega la advertencia ESTADO_NO_CONFIRMADO y se avisa al socio. Nunca se cancela por falta de datos". Con el circuito abierto es igual: desde el MR !23, el evaluador también responde `CLIMA_SIN_VERIFICAR`. Por eso:
    - el estado y la última evaluación no cambian, y las advertencias de clima que tenía se conservan, incluida `CLIMA_DESFAVORABLE`, que es una excepción de R15;
    - se suma `ESTADO_NO_CONFIRMADO`. Una CONFIRMADA no recibe `CLIMA_SIN_VERIFICAR`, porque el clima ya se verificó una vez;
    - se avisa una sola vez, porque en la vuelta siguiente el conjunto ya es el mismo (C.5);
    - **excepción:** si el cielo se acaba de verificar en esta pasada, se guarda el resultado nuevo, porque la evaluación anterior decía `CIELO_SIN_VERIFICAR` y ya no es cierto;
-   - **alcance:** C.5 dice que una CONDICIONAL fuera del alcance no lleva `ESTADO_NO_CONFIRMADO`, y C.6 lo decide por las filas devueltas, pero sin respuesta no hay filas. En ese caso se usa `factibilidad.clima.pronostico-alcance-dias`: está afuera si `fin > ahora + 16 días`.
+   - **alcance:** C.5 dice que una CONDICIONAL fuera del alcance no lleva `ESTADO_NO_CONFIRMADO`, y C.6 lo decide por las filas devueltas, pero sin respuesta no hay filas. En ese caso se usa `factibilidad.pronostico-alcance-dias`: está afuera si `fin > ahora + 16 días`.
 
    Para ms-equipamiento y Horizons no hay ninguna diferencia: la reserva queda como estaba, salvo que igual se evalúa el clima si solo falta Horizons.
 
@@ -60,7 +60,7 @@ El dominio v4 (proceso B, R12, R14, R16, §8 y la tabla de estados de §11) y el
     - **R14 es inclusivo:** cancela con `inicio - ahora <= reevaluacion.cancelacion-clima-horas` (dominio §5 y C.9). A 24 h exactas, cancela; a 24 h y 1 s, advierte.
     - **El cierre automático sigue siendo estricto, como dice la decisión 0008, punto 4.** El pedido de la tarea citaba C.9 (`ahora - fin >= 24 h`), pero el dominio dice "más de 24 h" y el Anexo C dice que manda el dominio. La reevaluación solo le pasa `ahora` a `CierreService`, y la comparación es de B, con `pendientesDeCierre`. Una reserva que terminó hace exactamente 24 h se cierra en la vuelta siguiente.
 
-11. **`@Lazy` temporal en `ReasignacionService`, `CierreService` y `NochePublicaService`.** Es lo mismo que la decisión 0013, punto 1: hoy solo tienen fake, y el compose y `ArranqueTest` corren sin ese perfil. Sin `@Lazy`, ms-observaciones no arrancaría, para ninguna de las cuatro.
+11. **`@Lazy` temporal en `ReasignacionService` y `NochePublicaService`.** Es lo mismo que la decisión 0013, punto 1: hoy solo tienen fake, y el compose y `ArranqueTest` corren sin ese perfil. Sin `@Lazy`, ms-observaciones no arrancaría, para ninguna de las cuatro. `CierreService` no lo necesita: B integró la implementación real en el MR !24, con y sin el perfil `fake` (decisión 0015, punto 3).
     - **Mientras tanto:** sin el perfil `fake`, esos pasos fallan al llegar a la llamada, se registran en el log y la pasada sigue. Cancelar un reacomodo vencido, el cielo y el clima no dependen de ellos.
     - **Lo quitan B y A, en el MR en que integra cada implementación real, con D como revisora.** Las clases son de D: es una excepción acordada a la regla de dueñas (CLAUDE.md, regla 3), acotada a esos `@Lazy` y su `TODO`. Al quitarlos vuelve el fallo al arrancar si falta un bean, que `@Lazy` esconde. D lo habla con A y B.
 
@@ -69,8 +69,10 @@ El dominio v4 (proceso B, R12, R14, R16, §8 y la tabla de estados de §11) y el
 ## Pendientes
 
 - **R20 como red de seguridad (A).** `NochePublicaService` no tiene ningún método para revisar los equipos de las noches, la reevaluación no sabe cuáles son (A.6 no tiene esa lectura) y `NocheConsultas` no es una flecha del grafo para ella. D le pide a A un método nuevo, por ejemplo `revisarEquiposDeNochesProgramadas()`; A ya tiene la flecha `N --> EQ`. Es un cambio de contrato de A.6, así que va por MR con las consumidoras como revisoras. **Hasta entonces,** solo quedan cubiertos los equipos que además tienen reservas futuras, si la reasignación real de B llama a `quitarEquipo` como pide el plan. El aviso de ms-equipamiento sigue siendo el camino principal.
-- **Circuito abierto en el evaluador (C).** `EvaluadorFactibilidadImpl` en `develop` no captura `CallNotPermittedException`; el arreglo está en `origin/feature/c-horizons-adapter`, sin fusionar. Hasta que entre, con Open-Meteo caído el circuito se abre a los pocos intentos (decisión 0006), y las reservas siguientes salen por el error general: quedan como estaban, sin `ESTADO_NO_CONFIRMADO` ni aviso. Nunca se cancela nada por eso, pero **no se cumple el criterio del Hito 3a** (plan 8.2, etapa 8). Se dedujo leyendo el código, sin ejecutarlo. D se lo pide a C.
-- **`@Version` en `Reserva` (decisión del equipo).** La transacción de cada reserva sigue abierta durante las llamadas a Horizons y Open-Meteo. Si el socio cancela o modifica en ese momento, la reevaluación puede pisar su cambio al confirmar: gana el último. Ya estaba anotado como limitación en los documentos 02, 03 y 04, y con esta tarea el caso puede ocurrir de verdad. El plan no lo pide. Resolverlo cambia la entidad y qué responde un conflicto, así que queda para que lo decida el equipo.
+- **`@Version` en `Reserva` (pendiente del equipo).** La transacción de cada reserva sigue abierta durante las llamadas a Horizons y Open-Meteo. Si el socio cancela o modifica en ese momento, la reevaluación puede pisar su cambio al confirmar: gana el último, y una reserva cancelada podría volver a quedar activa. Ya estaba anotado como limitación en los documentos 02, 03 y 04, y con esta tarea el caso puede ocurrir de verdad. B también recomienda resolverlo (decisión 0015, "Consecuencias").
+  - **No va en esta tarea.** Lo hace D, en un MR aparte después de este (rama `fix/d-reserva-version`), con su propia decisión y el acuerdo del equipo: toca una entidad que usan todas y cambia qué responde un conflicto.
+  - **Qué tiene que resolver ese MR:** el campo `@Version private long version`, primitivo como en `Equipo`, porque Spring Data trataría como nueva una fila con `Long` en `null`; cómo se agrega la columna con filas existentes, que con `NOT NULL` y `ddl-auto: update` falla; un manejador en ms-observaciones, porque hoy el conflicto daría 500, que responda 409 `MODIFICACION_CONCURRENTE`, ampliando A.4, que hoy lo describe solo para ms-equipamiento; y un test de concurrencia real contra PostgreSQL.
+  - **La reevaluación no tendría que cambiar:** el conflicto llegaría al `catch` de cada reserva, y se reintentaría en la pasada siguiente.
 
 ## Alternativas
 
@@ -93,8 +95,8 @@ El dominio v4 (proceso B, R12, R14, R16, §8 y la tabla de estados de §11) y el
 ## Consecuencias
 
 - **A:** quita `@Lazy` de `NochePublicaService` al integrar la real (punto 11) y agrega el método de R20 (pendientes). Usa `evaluarNochesProximas` y `finalizarNochesTerminadas` tal como están: la reevaluación solo los invoca.
-- **B:** quita `@Lazy` de `ReasignacionService` y `CierreService` al integrar las reales (punto 11). `reintentar(reserva)` recibe una entidad administrada dentro de una transacción de D, y lo que falle ahí hace rollback de esa reserva. `procesarEquipoNoOperativo` se llama sin transacción abierta, así que B maneja la de cada reserva. El test de 24 h exactas del cierre automático sigue lo que dice la decisión 0008, punto 4.
-- **C:** fusiona el arreglo del circuito abierto (pendientes). `evaluarClima` y `evaluarCielo` no se cambian. Si R11 rechaza, hoy no informa `RIESGO_ROCIO`, así que esa advertencia se quita aunque la humedad siga alta; es coherente con cómo evalúa C, y no se corrige en esta tarea. Un rechazo ahora sí se guarda: `evaluacion_motivo` admite 255 caracteres, y los motivos de hoy entran.
+- **B:** quita `@Lazy` de `ReasignacionService` al integrar la real (punto 11). `reintentar(reserva)` recibe una entidad administrada dentro de una transacción de D, y lo que falle ahí hace rollback de esa reserva. `procesarEquipoNoOperativo` y `cerrarAutomaticamente` se llaman sin transacción abierta, así que B maneja la de cada reserva. Lo prueba `ReevaluacionTransaccionTest`.
+- **C:** `evaluarClima` y `evaluarCielo` no se cambian. Si R11 rechaza, hoy no informa `RIESGO_ROCIO`, así que esa advertencia se quita aunque la humedad siga alta; es coherente con cómo evalúa C, y no se corrige en esta tarea. Un rechazo ahora sí se guarda: `evaluacion_motivo` admite 255 caracteres, y los motivos de hoy entran.
 - **D:** escribe las adiciones en `docs/contratos/interfaces-observaciones.md`. Sus tests que escriben reservas con `@SpringBootTest` llevan `reevaluacion.cron=-`. La conexión a la base queda retenida durante las llamadas externas, como en `modificar` y `cancelar`; acá es una sola a la vez, porque la tarea corre en un hilo.
 - En el grafo del plan 1 no hay flechas nuevas hacia otras integrantes: la reevaluación usa `EvaluadorFactibilidad` y `FactibilidadProperties` (F), `ReasignacionService` y `CierreService` (CI), `NochePublicaService` (N), `EquipamientoClient` (EQ) y `AvisoService` (AV), más `ReservaConsultas`, que es de D.
 - `docs/plan-v2.md` no se edita, como en las decisiones 0013 y 0014: estas adiciones completan A.6 sin cambiar ningún nombre ni firma.

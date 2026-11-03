@@ -66,7 +66,7 @@ class ReevaluacionServiceTest {
     @BeforeEach
     void crearServicio() {
         servicio = new ReevaluacionService(consultas, equipamiento, reevaluador, Clock.fixed(AHORA, ZoneOffset.UTC),
-                reasignacion, cierre, noches);
+                cierre, reasignacion, noches);
     }
 
     private static Equipo equipo(Long id, EstadoEquipo estado) {
@@ -261,7 +261,7 @@ class ReevaluacionServiceTest {
         assertThat(salida).contains("No se pudo reevaluar las reservas futuras");
     }
 
-    /** Es lo que pasa hoy sin el perfil fake: el proxy de @Lazy no encuentra el bean (decisión 0017, punto 11). */
+    /** El cierre atrapa los errores de cada reserva, pero su consulta inicial puede fallar, por ejemplo sin base. */
     @Test
     void unaFallaDelCierreNoImpideLasNoches(CapturedOutput salida) {
         doThrow(falla()).when(cierre).cerrarAutomaticamente(AHORA);
@@ -273,6 +273,7 @@ class ReevaluacionServiceTest {
         assertThat(salida).contains("No se pudo cerrar automáticamente");
     }
 
+    /** Es lo que pasa hoy sin el perfil fake: el proxy de @Lazy no encuentra el bean (decisión 0017, punto 11). */
     @Test
     void unaFallaAlEvaluarLasNochesNoImpideFinalizarlas(CapturedOutput salida) {
         doThrow(falla()).when(noches).evaluarNochesProximas();

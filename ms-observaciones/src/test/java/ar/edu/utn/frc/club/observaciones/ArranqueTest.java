@@ -197,7 +197,7 @@ class ArranqueTest {
         assertThat(contexto.getBeansOfType(ReevaluadorReserva.class)).hasSize(1);
     }
 
-    /** Sin el perfil fake, el cierre y las noches no tienen bean todavía: esos pasos se registran y la pasada no se corta. */
+    /** Sin el perfil fake, las noches no tienen bean todavía: esos pasos se registran y la pasada no se corta. */
     @Test
     void sinPerfilFakeUnaPasadaNoLanzaNada() {
         assertThatCode(() -> contexto.getBean(ReevaluacionService.class).ejecutar()).doesNotThrowAnyException();

@@ -164,12 +164,12 @@ Aviso getUltimoAviso();
 | Fake | Comportamiento |
 |---|---|
 | `FakeEvaluadorFactibilidad` | Siempre `FACTIBLE`, sin advertencias, con cielo y clima verificados y `evaluadoEn` del `Clock` |
-| `FakeSociosClient` | Los seis socios de la sección 2.8 del plan, con los cupos 1, 2 y 4 de A.7; `socio.suspendido`, suspendido hasta ahora + 30 días. `habilitado` es `true` si no se pide habilitación o si el socio la tiene (AVANZADA incluye a BASICA). Cualquier otro `sub` lanza `RecursoNoEncontradoException` (`SOCIO_NO_ENCONTRADO`). `registrarInasistencia` solo escribe en el log |
+| `FakeSociosClient` | Los seis socios de la sección 2.8 del plan, con los cupos 1, 2 y 4 de A.7; `socio.suspendido`, suspendido hasta ahora + 30 días. `habilitado` es `true` si no se pide habilitación o si el socio la tiene (AVANZADA incluye a BASICA). Cualquier otro `sub` lanza `SocioNoEncontradoException` (`SOCIO_NO_ENCONTRADO`) en los dos métodos. `registrarInasistencia` escribe en el log solo si el socio existe |
 | `FakeEquipamientoClient` | Los cinco equipos de 2.8, OPERATIVOS y con `horasUso` 0. `buscarOperativos` filtra como A.3 (PLANETARIA o CIELO_PROFUNDO también devuelven los AMBAS; ordenados por `id`; un parámetro `null` no filtra). Un equipo desconocido lanza `RecursoNoEncontradoException` (`EQUIPO_NO_ENCONTRADO`). `registrarHoras` y `reportarDanio` solo escriben en el log |
 | `FakeNocheConsultas` | `false` |
-| `FakeNochePublicaService`, `FakeReasignacionService`, `FakeCierreService` | Solo escriben en el log, con el prefijo `[fake]` |
+| `FakeNochePublicaService` | Solo escribe en el log, con el prefijo `[fake]` |
 
-**Pregunta abierta para A** (punto 6): A.4 dice que un 404 de ms-socios para un SOCIO termina en 422 `R1_SOCIO_NO_HABILITADO`, pero no dice si lo traduce `SociosClient` o quien lo llama. El fake no lo traduce.
+**Pregunta para A, ya respondida** (punto 6): A.4 dice que un 404 de ms-socios para un SOCIO termina en 422 `R1_SOCIO_NO_HABILITADO`, pero no dice si lo traduce `SociosClient` o quien lo llama. El fake no lo traduce. La decisión 0013, punto 5, responde que lo traduce quien llama: ver "Adiciones (decisión 0013)".
 
 ### Ping (punto 3)
 
@@ -232,6 +232,178 @@ Operaciones aceptadas en cada estado. Todo lo que no figura lanza `ConflictoExce
 | `equipoTieneReservaActiva(equipoId, franja, excluirReservaId)` | `true` si hay una reserva CONFIRMADA, CONDICIONAL o REACOMODO_PENDIENTE de ese equipo con `inicio < franja.fin` y `franja.inicio < fin` (semiabierta: los turnos contiguos no chocan), sin contar `excluirReservaId` si no es `null` |
 | `futurasActivasDeEquipo(equipoId)` | Las activas de ese equipo con `inicio > ahora` (del `Clock`), incluidas las que ya están en REACOMODO_PENDIENTE, ordenadas por `inicio` y después por `id` (punto 3) |
 | `pendientesDeCierre(finAnteriorA)` | Las CONFIRMADA o CONDICIONAL con `fin < finAnteriorA`, estricto, ordenadas por `fin` y después por `id`. Con `finAnteriorA = ahora - 24 h`, una que terminó exactamente hace 24 h todavía no aparece (punto 4) |
+
+---
+
+## Adiciones (decisión 0013)
+
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0013-proceso-a-reservas.md` (estado: aceptada por A, puntos 1 y 5, y C, punto 2; B la revisa en el MR).
+
+### Reserva (punto 3)
+
+```java
+void verificarModificable();   // pregunta lo mismo que modificar, sin cambiar ningún dato
+```
+
+Pasa en CONFIRMADA y CONDICIONAL. En los demás estados lanza `ConflictoException` con `codigo` `TRANSICION_INVALIDA` (409). Existe porque, al modificar, las llamadas remotas van antes de tocar la entidad y el 409 tiene que salir antes que ellas. El orden al modificar es: 404, 403, 409, R15 sobre el inicio actual, R13 sobre el turno nuevo y, después, igual que al crear desde R17.
+
+### Dependencia nueva en el grafo: reservas y catálogo (punto 2)
+
+`ReservaService` usa `CatalogoService.buscarObjeto(id)` y `buscarSitio(id)`, de C, para la categoría que necesita R5 y para los 404 `OBJETO_NO_ENCONTRADO` y `SITIO_NO_ENCONTRADO`. Van después de R17 y antes de la llamada a ms-equipamiento. Cambiar esas dos firmas pasa a afectar a D.
+
+### `SociosClient` y `NocheConsultas` (puntos 1 y 5)
+
+- `ReservaService` los recibe con `@Lazy` porque hoy solo tienen fake. Sin el perfil `fake`, un pedido que llegue a esas llamadas responde 500. Acordado con A: integra `SociosClient` y `NocheConsultas` en MR separados, `NocheConsultas` antes del Hito 1, y quita cada `@Lazy` en el suyo, con D como revisora.
+- El 404 de ms-socios lo traduce `ReservaService` a 422 `R1_SOCIO_NO_HABILITADO`. Acordado con A: `SociosClientImpl` lanza `SocioNoEncontradoException`, sin reintentar, con `codigo` `SOCIO_NO_ENCONTRADO`. Hereda de `RecursoNoEncontradoException`, que es lo que atrapa `ReservaService`, y se lanza afuera de `SociosHttp`, el bean con `@Retry` y `@CircuitBreaker`. Si ms-socios no responde, sigue siendo `ServicioNoDisponibleException` (503).
+
+---
+
+## Adiciones (decisión 0014)
+
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0014-consulta-y-cancelacion-reservas.md` (estado: aceptada; el punto 5 lo aceptó A).
+
+### Reserva (punto 1)
+
+```java
+void verificarCancelable(MotivoCancelacion motivo);   // pregunta lo mismo que cancelar, sin cambiar ningún dato
+```
+
+Pasa con los motivos que `cancelar` acepta en cada estado (tabla de "Adiciones (decisión 0008)"). En los demás casos lanza `ConflictoException` con `codigo` `TRANSICION_INVALIDA` (409). Existe porque, al cancelar, la llamada a ms-socios va antes de tocar la entidad y el 409 tiene que salir antes que ella. El orden al cancelar es: 404, 403, 409, plazo de R15, inasistencia si corresponde y cambio local.
+
+### `SociosClient.registrarInasistencia` (punto 5)
+
+- Ante un 404, el `SociosClient` real lanza `SocioNoEncontradoException`, sin reintentar y afuera de `SociosHttp`, igual que `consultarElegibilidad` (decisión 0013, punto 5). La excepción ya existe en `cliente/socios`, creada en el MR !22 (D, con el OK de A), y A la reutiliza en el cliente real. `FakeSociosClient` ya la lanza en los dos métodos.
+- `ReservaService` no lo traduce: la respuesta es 404 `SOCIO_NO_ENCONTRADO` y la reserva queda como estaba. La traducción a 422 `R1_SOCIO_NO_HABILITADO` vale solo para `consultarElegibilidad`.
+- Si ms-socios no responde, sigue siendo `ServicioNoDisponibleException` (503).
+
+---
+
+## Adiciones (decisión 0015)
+
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0015-cierre-sesion.md` (estado: aceptada, MR !24).
+
+### ReservaConsultas (punto 1)
+
+```java
+Optional<Reserva> buscarPorId(Long id);   // vacío si no existe; quien llama responde el 404 RESERVA_NO_ENCONTRADA
+```
+
+### CierreService (puntos 3 y 11)
+
+- `FakeCierreService` se borró. `CierreServiceImpl` no lleva `@Profile`: existe con y sin el perfil `fake`, porque depende solo de `ReservaConsultas`, `ReservaComandos`, un parámetro y el `TransactionTemplate` de Spring. Con el perfil `fake`, D recibe la implementación real.
+- `cerrarAutomaticamente(ahora)` usa el `ahora` que recibe, y cierra las de `pendientesDeCierre(ahora - reservas.cierre-automatico-horas)`. Hay una transacción por reserva, que la relee con `buscarPorId`: si ya no se puede cerrar, queda como está, y si falla, registra un WARN y sigue con las demás. **La reevaluación no tiene que llamarlo dentro de una transacción propia.**
+
+### `SociosClient` en el cierre (puntos 4 y 7)
+
+- `CierreSesionService` lo recibe con `@Lazy` porque hoy solo tiene fake. Sin el perfil `fake`, un cierre con `asistio: false` responde 500 hasta que A integre el real. **A quita este `@Lazy` y su `TODO` en ese mismo MR,** además del de `ReservaService` (decisión 0013, punto 1).
+- `SocioNoEncontradoException` en `registrarInasistencia` no se traduce: la respuesta es 404 `SOCIO_NO_ENCONTRADO` y la reserva queda como estaba, igual que al cancelar (decisión 0014, punto 5).
+
+---
+
+## Adiciones (decisión 0017)
+
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0017-reevaluacion-horaria.md` (estado: aceptada, MR !27; corrección en el MR !31).
+
+### `ReservaConsultas` (punto 3)
+
+Además de `buscarPorId`, de la decisión 0015:
+
+```java
+List<Long> futurasActivas(Instant ahora);
+List<Long> reacomodosEmpezados(Instant ahora);
+List<Long> equiposConReservasFuturas(Instant ahora);
+```
+
+| Método | Qué devuelve |
+|---|---|
+| `futurasActivas(ahora)` | Los ids de las CONFIRMADA, CONDICIONAL o REACOMODO_PENDIENTE con `inicio > ahora`, ordenados por `inicio` y después por `id` |
+| `reacomodosEmpezados(ahora)` | Los ids de las REACOMODO_PENDIENTE con `inicio <= ahora`, ordenados por `inicio` y después por `id`. Es el borde opuesto de `futurasActivas`: una reserva cae en una sola de las dos |
+| `equiposConReservasFuturas(ahora)` | Los ids de los equipos, sin repetir y ordenados, de las CONFIRMADA o CONDICIONAL con `inicio > ahora` |
+
+Las usa la reevaluación horaria (D). A y B no tienen que cambiar nada.
+
+### Cómo llama la reevaluación a las interfaces de A.6
+
+- **`ReasignacionService` (B):** `procesarEquipoNoOperativo(equipoId)` y `reintentar(reserva)`, los dos sin ninguna transacción abierta. `reintentar` recibe la reserva leída fuera de una transacción, y B la vuelve a leer en la suya (decisión 0018, punto 6). La firma de A.6 no cambia (puntos 1 y 4).
+- **`EvaluadorFactibilidad` (C):** `evaluarCielo` solo si la reserva es CONDICIONAL con `CIELO_SIN_VERIFICAR`, y `evaluarClima` en las CONFIRMADA y CONDICIONAL cuyo equipo está operativo. No usa `evaluar` (punto 5).
+- **`Reserva` (D):** `registrarEvaluacion` y `confirmar` reciben las advertencias ya combinadas. Si Open-Meteo no responde, la última evaluación se conserva. No hay métodos nuevos (puntos 6 y 7).
+- **`CierreService` (B):** `cerrarAutomaticamente(ahora)` sin ninguna transacción abierta, como pide la decisión 0015, punto 11.
+- **`ReasignacionService` y `NochePublicaService`:** ya no llevan `@Lazy`. B integró la real de `ReasignacionService`, con y sin el perfil `fake` (decisión 0018, punto 2), y A la de `NochePublicaService`, con `@Profile("!fake")` (decisión 0019, punto 6).
+
+### Pendiente con A
+
+R20 como red de seguridad necesita un método nuevo en `NochePublicaService`, que todavía no existe ni forma parte de este contrato (sección "Pendientes" de la decisión 0017).
+
+---
+
+## Adiciones (decisión 0018)
+
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0018-reasignacion.md` (estado: propuesta; D y A revisan).
+
+### ReasignacionService (puntos 2, 9 y 11)
+
+- `FakeReasignacionService` se borró. `ReasignacionServiceImpl` no lleva `@Profile`: existe con y sin el perfil `fake`. Con el perfil `fake`, D recibe la implementación real.
+- `procesarEquipoNoOperativo(equipoId)` procesa cada reserva futura activa en su propia transacción, y después llama a `quitarEquipo`. **Lanza una excepción si falla `quitarEquipo` o si una reserva no se pudo guardar;** lo ya procesado queda guardado. Si falla solo una consulta, no lanza nada: esa reserva queda en REACOMODO_PENDIENTE.
+- `reintentar(reserva)` no hace nada si el turno ya empezó (`inicio <= ahora`): **la cancelación por R16 la hace la reevaluación.** No llama a `quitarEquipo`, y no lanza nada si falla una consulta.
+- **La reevaluación no tiene que llamarlos dentro de una transacción propia:** un fallo la marcaría para deshacerla entera, y la relectura devolvería lo que JPA ya tiene en memoria.
+
+### `SociosClient`, `NocheConsultas` y `NochePublicaService` en la reasignación (punto 3)
+
+- `SelectorEquivalente` recibe los dos primeros, y `ReasignacionServiceImpl` el tercero, con `@Lazy`, porque hoy solo tienen fake. **A quita cada `@Lazy` y su `TODO` en el MR en que integra esa implementación.**
+- Sin el perfil `fake`, las reservas de un equipo roto quedan en REACOMODO_PENDIENTE, y el evento responde 5xx hasta que exista `quitarEquipo`.
+
+**Modificado por la decisión 0019, punto 6:** `NocheConsultas` y `NochePublicaService` ya tienen implementación real, y `SelectorEquivalente` y `ReasignacionServiceImpl` los reciben sin `@Lazy`. Solo `SociosClient` sigue con `@Lazy`. Sin el perfil `fake`, las reservas de un equipo roto siguen quedando en REACOMODO_PENDIENTE mientras falte `SociosClient`, pero el evento responde 202: `quitarEquipo` existe y no encuentra noches.
+
+---
+
+## Adiciones (decisión 0019)
+
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0019-noche-consultas-y-quitar-equipo-acotado.md` (estado: aceptada, MR !32).
+
+### NocheConsultas (punto 1)
+
+| Método | Qué devuelve |
+|---|---|
+| `equipoComprometido(equipoId, franja)` | `true` si hay una noche **PROGRAMADA** que usa el equipo y cuya franja se superpone con `franja` según `FranjaHoraria.seSuperpone` (semiabierta: los contiguos no chocan). CHARLA y FINALIZADA no cuentan |
+| `instructorComprometido(instructorSub, franja)` | Lo mismo para el instructor de alguno de los equipos, contando **PROGRAMADA y CHARLA** (R18). FINALIZADA no cuenta |
+
+No excluyen ninguna noche: a diferencia de `equipoTieneReservaActiva`, no tienen un parámetro para no contarse a sí mismas. Una noche no se modifica (R18), así que no hace falta; al crear una, se controla antes de guardarla.
+
+### Perfiles y fakes (punto 2)
+
+`NocheConsultasImpl` y `NochePublicaServiceImpl` llevan `@Profile("!fake")`. `FakeNocheConsultas` y `FakeNochePublicaService` **no se borran**: siguen con `@Profile("fake")`, como `FakeEquipamientoClient` (decisión 0006, punto 7). Modifica, para estas dos interfaces, el "su dueña borra el fake en el mismo MR" de "Adiciones (decisión 0005)".
+
+### NochePublicaService, acotado (puntos 3 a 5)
+
+| Método | Qué hace hasta la tarea de noches |
+|---|---|
+| `quitarEquipo(equipoId)` | Nada si el equipo no está en ninguna noche PROGRAMADA con `fin > ahora` (del `Clock`). Si está en alguna, lanza `UnsupportedOperationException` ("R20 todavía no está implementada: …"). Hoy no se puede disparar: no hay forma de crear noches |
+| `evaluarNochesProximas()` | Lanza siempre `UnsupportedOperationException` ("R19 todavía no está implementada: …") |
+| `finalizarNochesTerminadas()` | Lanza siempre `UnsupportedOperationException` ("El proceso D, paso 6, todavía no está implementado: …") |
+
+La reevaluación atrapa las dos últimas en su `paso` y sigue: sin el perfil `fake`, dos WARN por hora en el log.
+
+---
+
+## Adiciones (decisión 0020)
+
+No cambian ninguna firma de A.6. Están registradas en `docs/decisiones/0020-reserva-version.md` (estado: propuesta; B acordó los puntos 2 y 6).
+
+### `Reserva` (punto 1)
+
+- Tiene `@Version`: si se guarda una copia leída antes de que otro pedido la cambiara, el guardado falla con `OptimisticLockingFailureException` en lugar de pisar ese cambio. La versión no tiene setter y no va al `ReservaDTO`.
+
+### `ReservaComandos` (puntos 5 y 6)
+
+- `guardar(reserva)` puede lanzar `OptimisticLockingFailureException`. La usan B, en el cierre y la reasignación, y D, en la reevaluación.
+
+### Respuesta de la API ante el conflicto (punto 2)
+
+- 409 `MODIFICACION_CONCURRENTE`, con el mismo ProblemDetail que en ms-equipamiento, para cualquier endpoint de ms-observaciones, incluido el cierre de sesión de B. Reintentar es seguro: el reintento relee la reserva.
+
+### Cómo llama la reevaluación al evaluador (punto 5)
+
+- `evaluarCielo` y `evaluarClima` se llaman sin ninguna transacción abierta. Cambia lo que decía "Cómo llama la reevaluación a las interfaces de A.6", que daba por hecho la transacción de la reserva.
 
 ---
 

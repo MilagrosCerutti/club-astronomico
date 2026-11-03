@@ -1,6 +1,6 @@
 # 0006 · Clientes HTTP de ms-observaciones: lo que el plan no define
 
-Propone: B · Fecha: 25/10/2026 · Estado: propuesta (se acepta con el MR de los clientes HTTP; A la tiene que aceptar porque su `SociosClient` usa esta configuración, y D por el cambio en `ArranqueTest`)
+Propone: B · Fecha: 25/10/2026 · Estado: aceptada (MR !10)
 
 ## Contexto
 

@@ -1,6 +1,6 @@
 # 0003 · ms-equipamiento: lo que el plan no define
 
-Propone: B · Fecha: 25/10/2026 · Estado: propuesta (se acepta con el MR de ms-equipamiento)
+Propone: B · Fecha: 25/10/2026 · Estado: aceptada (MR !5)
 
 ## Contexto
 

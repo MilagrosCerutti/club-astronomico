@@ -14,13 +14,14 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor;
 import org.springframework.test.context.ActiveProfiles;
 
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoServiceImpl;
 import ar.edu.utn.frc.club.observaciones.cierre.CierreService;
-import ar.edu.utn.frc.club.observaciones.cierre.FakeCierreService;
+import ar.edu.utn.frc.club.observaciones.cierre.CierreServiceImpl;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.FakeEquipamientoClient;
 import ar.edu.utn.frc.club.observaciones.cliente.socios.FakeSociosClient;
@@ -34,19 +35,26 @@ import ar.edu.utn.frc.club.observaciones.noche.FakeNocheConsultas;
 import ar.edu.utn.frc.club.observaciones.noche.FakeNochePublicaService;
 import ar.edu.utn.frc.club.observaciones.noche.NocheConsultas;
 import ar.edu.utn.frc.club.observaciones.noche.NochePublicaService;
-import ar.edu.utn.frc.club.observaciones.reasignacion.FakeReasignacionService;
 import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionService;
+import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionServiceImpl;
+import ar.edu.utn.frc.club.observaciones.reserva.EstadoReserva;
+import ar.edu.utn.frc.club.observaciones.reserva.Reserva;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandos;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandosImpl;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultasImpl;
+import ar.edu.utn.frc.club.observaciones.reserva.ReservaRepository;
+import ar.edu.utn.frc.club.observaciones.reserva.ReservaService;
+import ar.edu.utn.frc.club.observaciones.reserva.dto.ReservaDTO;
+import ar.edu.utn.frc.club.observaciones.reserva.dto.ReservaPedido;
 
 /**
- * Plan 2.5: con el perfil fake, cada interfaz de la Fase 1 tiene exactamente un bean, y es el falso, salvo
- * las que no tienen fake porque solo dependen de la base o del Clock (AvisoService, ReservaConsultas y
- * ReservaComandos: decisiones 0005 y 0008). ArranqueTest prueba lo contrario: sin el perfil, ningún fake.
+ * Plan 2.5: con el perfil fake, cada interfaz de la Fase 1 tiene exactamente un bean, y es el falso, salvo las que
+ * no tienen fake: AvisoService, ReservaConsultas y ReservaComandos, que solo dependen de la base o del Clock
+ * (decisiones 0005 y 0008), y CierreService y ReasignacionService, que existen con y sin el perfil (decisiones 0015 y
+ * 0018). ArranqueTest prueba lo contrario: sin el perfil, ningún fake.
  */
-@SpringBootTest
+@SpringBootTest(properties = "reevaluacion.cron=-")
 @ActiveProfiles("fake")
 @Import({ PostgresDePrueba.class, PerfilFakeTest.RelojFijo.class })
 class PerfilFakeTest {
@@ -110,16 +118,18 @@ class PerfilFakeTest {
                 .singleElement().isInstanceOf(FakeEquipamientoClient.class);
     }
 
+    /** Decisión 0018, punto 2: sin fake; con el perfil fake, la reevaluación recibe la real. */
     @Test
-    void laReasignacionEsLaFalsa() {
+    void laReasignacionEsLaRealTambienConElPerfilFake() {
         assertThat(contexto.getBeansOfType(ReasignacionService.class).values())
-                .singleElement().isInstanceOf(FakeReasignacionService.class);
+                .singleElement().isInstanceOf(ReasignacionServiceImpl.class);
     }
 
+    /** Decisión 0015, punto 3: sin fake; con el perfil fake, la reevaluación recibe el real. */
     @Test
-    void elCierreEsElFalso() {
+    void elCierreEsElRealTambienConElPerfilFake() {
         assertThat(contexto.getBeansOfType(CierreService.class).values())
-                .singleElement().isInstanceOf(FakeCierreService.class);
+                .singleElement().isInstanceOf(CierreServiceImpl.class);
     }
 
     /** AvisoService no tiene fake: también con el perfil fake es la implementación real (decisión 0005, punto 6). */
@@ -127,6 +137,12 @@ class PerfilFakeTest {
     void elServicioDeAvisosEsElRealTambienConElPerfilFake() {
         assertThat(contexto.getBeansOfType(AvisoService.class).values())
                 .singleElement().isInstanceOf(AvisoServiceImpl.class);
+    }
+
+    /** Decisión 0017, punto 12: con este valor Spring apaga el @Scheduled, y la tarea no toca las reservas de los tests. */
+    @Test
+    void conElCronEnGuionNoHayNingunaTareaProgramada() {
+        assertThat(contexto.getBean(ScheduledAnnotationBeanPostProcessor.class).getScheduledTasks()).isEmpty();
     }
 
     /** Decisión 0005, punto 6: lo que pueden esperar del evaluador falso quienes programan contra él. */
@@ -144,5 +160,26 @@ class PerfilFakeTest {
         assertThat(resultado.cieloVerificado()).isTrue();
         assertThat(resultado.climaVerificado()).isTrue();
         assertThat(resultado.evaluadoEn()).isEqualTo(AHORA);
+    }
+
+    /**
+     * Proceso A de punta a punta contra los fakes, el catálogo cargado y PostgreSQL. Sin red ni clima real: con este
+     * perfil, EquipamientoClient y EvaluadorFactibilidad son los falsos (los tests de arriba) y las clases que hacen
+     * HTTP ni se crean. Lee de la base después de la transacción: el aviso se registra después de guardar y tiene que
+     * llegar igual (decisión 0013, punto 9). También prueba que los proxies de @Lazy encuentran a los fakes.
+     */
+    @Test
+    void conLosFakesUnSocioCreaUnaReservaYElAvisoQuedaGuardado() {
+        ReservaPedido pedido = new ReservaPedido(3L, 6L, null,
+                Instant.parse("2026-11-15T02:00:00Z"), Instant.parse("2026-11-15T04:00:00Z"));
+
+        ReservaDTO creada = contexto.getBean(ReservaService.class).crear("22222222-2222-2222-2222-222222222222", pedido);
+
+        assertThat(creada.estado()).isEqualTo(EstadoReserva.CONFIRMADA);
+        assertThat(creada.sitioId()).isEqualTo(1L);
+        Reserva guardada = contexto.getBean(ReservaRepository.class).findById(creada.id()).orElseThrow();
+        assertThat(guardada.getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
+        assertThat(guardada.getUltimoAviso().mensaje()).isEqualTo("Tu reserva quedó confirmada");
+        assertThat(guardada.getUltimoAviso().fecha()).isEqualTo(AHORA);
     }
 }

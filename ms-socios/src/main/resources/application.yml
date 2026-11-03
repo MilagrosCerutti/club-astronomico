@@ -1,0 +1,56 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: ms-socios
+
+  # Plan 2.7: cada servicio en su esquema, con su usuario
+  datasource:
+    url: jdbc:postgresql://postgres:5432/club?currentSchema=socios
+    username: ${SOCIOS_DB_USER}
+    password: ${SOCIOS_DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        default_schema: socios
+    # data.sql después de que Hibernate cree las tablas
+    defer-datasource-initialization: true
+    # Sin consultas a la base fuera del service: las entidades no salen del controller
+    open-in-view: false
+  sql:
+    init:
+      # Ejecutar data.sql (los socios de prueba de 2.8) también contra PostgreSQL (no es una base embebida).
+      # En los tests no corre: lo desactiva src/test/resources/application.properties
+      mode: always
+
+  # Plan 2.2: iss con la URL pública; las claves, por la red interna. Con jwk-set-uri
+  # Spring no llama a Keycloak al arrancar.
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/club
+          jwk-set-uri: http://keycloak:8080/realms/club/protocol/openid-connect/certs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+# Anexo A.7: cupo semanal de R2 por categoría (CupoProperties). ms-socios lo informa; las reservas las cuenta ms-observaciones
+socios:
+  cupo:
+    inicial: 1
+    pleno: 2
+    investigador: 4
+  # Anexo A.7: R4 (InasistenciasProperties y SuspensionProperties). En días: se leen como Duration de N × 24 h
+  # (decisión 0012, puntos 1 y 3)
+  inasistencias:
+    ventana-dias: 90
+    limite: 3
+  suspension:
+    dias: 30

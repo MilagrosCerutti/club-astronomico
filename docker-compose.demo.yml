@@ -1,0 +1,18 @@
+name: club-astronomico-demo
+services:
+  wiremock:
+    image: wiremock/wiremock:3.13.2
+    volumes:
+      - ./infra/wiremock:/home/wiremock:ro
+    networks:
+      - club-net
+
+  ms-observaciones:
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      DEMO_DESFASERELOJ: ${DEMO_DESFASERELOJ:-PT25H}
+      HORIZONS_URL: ${DEMO_HORIZONS_URL:-http://wiremock:8080/horizons/despejado}
+      OPENMETEO_URL: ${DEMO_OPENMETEO_URL:-http://wiremock:8080/open-meteo/despejado}
+    depends_on:
+      wiremock:
+        condition: service_started

@@ -1,0 +1,46 @@
+info:
+  name: Cancelar la CONDICIONAL
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas/{{idCancelarCondicional}}/cancelacion"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Si 02-condicional no creó nada, se cancela la reserva 0, que no existe (404).
+        bru.setVar("idCancelarCondicional", bru.getVar("idCondicional") || 0);
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          bru.setVar("idCondicional", "");
+        }
+    - type: tests
+      code: |-
+        if (Number(bru.getVar("idCancelarCondicional")) === 0) {
+          test("no había CONDICIONAL: 404 RESERVA_NO_ENCONTRADA", () => {
+            expect(res.getStatus()).to.equal(404);
+            expect(res.getBody().codigo).to.equal("RESERVA_NO_ENCONTRADA");
+          });
+        } else {
+          test("200 cancelada", () => expect(res.getStatus()).to.equal(200));
+          test("estado CANCELADA, motivo SOCIO", () => {
+            expect(res.getBody().estado).to.equal("CANCELADA");
+            expect(res.getBody().motivoCancelacion).to.equal("SOCIO");
+          });
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Cancela la reserva de 02-condicional (turno a 20 días: no genera inasistencia).
+  Si no hay id guardado, cancela la reserva 0, que responde 404 RESERVA_NO_ENCONTRADA (ver 01-cancelar-confirmada).

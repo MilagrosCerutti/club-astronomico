@@ -1,0 +1,47 @@
+info:
+  name: 422 R8 · M31 nunca supera 25°
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoDobsonA}},
+        "objetoId": {{objetoM31}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoR8Inicio}}",
+        "fin": "{{turnoR8Fin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        // Con el perfil fake el evaluador confirma y se crea una reserva: 03-limpieza la cancela
+        if (res.getStatus() === 201) {
+          bru.setVar("idR8", res.getBody().id);
+        }
+    - type: tests
+      code: |-
+        test("422 regla de negocio", () => expect(res.getStatus()).to.equal(422));
+        test("codigo R8_ALTURA_MINIMA", () => expect(res.getBody().codigo).to.equal("R8_ALTURA_MINIMA"));
+        test("regla R8", () => expect(res.getBody().regla).to.equal("R8"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  M31 con el Dobson A (apto para cielo profundo y BASICA), a 3 días.
+  Su elevación la calcula el servicio con la ascensión recta y la declinación, sin Horizons: con
+  declinación +41,3° y latitud −34,6°, nunca pasa de unos 14°. R8 es la primera regla del cielo, así que
+  da 422 cualquier día y con cualquier escenario de WireMock.
+  Con el perfil fake falla a propósito (queda CONFIRMADA): el after-response guarda el id y 03-limpieza la cancela.

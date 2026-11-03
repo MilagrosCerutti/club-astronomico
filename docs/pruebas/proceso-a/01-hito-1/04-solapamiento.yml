@@ -1,0 +1,37 @@
+info:
+  name: 409 SOLAPAMIENTO · mismo equipo y turno que la CONFIRMADA
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoRefractor}},
+        "objetoId": {{objetoMarte}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoFijoInicio}}",
+        "fin": "{{turnoFijoFin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("409 conflicto", () => expect(res.getStatus()).to.equal(409));
+        test("codigo SOLAPAMIENTO", () => expect(res.getBody().codigo).to.equal("SOLAPAMIENTO"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  El mismo cuerpo que 01-confirmada. R17 lo rechaza con 409 antes de llamar a ms-equipamiento y a
+  ms-socios (C.2 y decisión 0013, punto 2): consulta solo la base. Necesita que 01-confirmada haya creado la reserva.

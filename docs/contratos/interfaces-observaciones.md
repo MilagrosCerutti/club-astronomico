@@ -123,7 +123,7 @@ Las clientes (`SociosClient`, `EquipamientoClient`) lanzan `ServicioNoDisponible
 
 ## Adiciones (decisión 0005)
 
-No forman parte de A.6. Las agregó D en el esqueleto y están registradas en `docs/decisiones/0005-esqueleto-ms-observaciones.md` (estado: propuesta).
+No forman parte de A.6. Las agregó D en el esqueleto y están registradas en `docs/decisiones/0005-esqueleto-ms-observaciones.md` (estado: aceptada, MR !8).
 
 ### Tipos que pide A.6 sin definirlos
 
@@ -185,7 +185,7 @@ Aviso getUltimoAviso();
 
 ## Adiciones (decisión 0008)
 
-No forman parte de A.6: completan cómo se comportan la entidad `Reserva` y `ReservaConsultas`. Están registradas en `docs/decisiones/0008-reserva-state.md` (estado: propuesta). Las firmas de A.6 no cambian.
+No forman parte de A.6: completan cómo se comportan la entidad `Reserva` y `ReservaConsultas`. Están registradas en `docs/decisiones/0008-reserva-state.md` (estado: aceptada, MR !13). Las firmas de A.6 no cambian.
 
 ### Reserva
 
@@ -387,7 +387,7 @@ La reevaluación atrapa las dos últimas en su `paso` y sigue: sin el perfil `fa
 
 ## Adiciones (decisión 0020)
 
-No cambian ninguna firma de A.6. Están registradas en `docs/decisiones/0020-reserva-version.md` (estado: propuesta; B acordó los puntos 2 y 6).
+No cambian ninguna firma de A.6. Están registradas en `docs/decisiones/0020-reserva-version.md` (estado: aceptada, MR !35).
 
 ### `Reserva` (punto 1)
 

@@ -1,0 +1,108 @@
+opencollection: 1.0.0
+
+info:
+  name: Proceso A · Crear una reserva (Hito 1)
+config:
+  proxy:
+    inherit: true
+    config:
+      protocol: http
+      hostname: ""
+      port: ""
+      auth:
+        username: ""
+        password: ""
+      bypassProxy: ""
+
+request:
+  auth:
+    type: oauth2
+    flow: authorization_code
+    authorizationUrl: http://localhost:8180/realms/club/protocol/openid-connect/auth
+    accessTokenUrl: http://localhost:8180/realms/club/protocol/openid-connect/token
+    callbackUrl: https://oauth.usebruno.com/callback
+    credentials:
+      clientId: club-web
+      placement: body
+    scope: openid
+    pkce: {}
+    tokenConfig:
+      id: socio
+      placement:
+        header: Bearer
+      source: access_token
+    settings:
+      autoFetchToken: true
+      autoRefreshToken: false
+  scripts:
+    - type: before-request
+      code: |-
+        // Turnos relativos al "ahora" de ms-observaciones: reloj real + DEMO_DESFASERELOJ, en segundos.
+        // DESFASE_SEGUNDOS se lee de docs/pruebas/proceso-a/.env, que no se sube (README, "Perfil demo").
+        const desfase = Number(bru.getProcessEnv("DESFASE_SEGUNDOS"));
+        if (bru.getProcessEnv("DESFASE_SEGUNDOS") === undefined || !Number.isFinite(desfase)) {
+          throw new Error("No se pudo leer DESFASE_SEGUNDOS de docs/pruebas/proceso-a/.env. "
+              + "Levantá el demo con el bloque del README que calcula DEMO_DESFASERELOJ: también escribe ese archivo.");
+        }
+        const HORA = 60 * 60 * 1000;
+        const DIA = 24 * HORA;
+        const ahora = Date.now() + desfase * 1000;
+        const iso = (ms) => new Date(ms).toISOString().replace(".000Z", "Z");
+        // Turnos de 1 h que empiezan en punto: minuto exacto (decisión 0013, punto 4) y duración válida para R13
+        const turno = (dias, nombre) => {
+          const inicio = Math.floor((ahora + dias * DIA) / HORA) * HORA;
+          bru.setVar(nombre + "Inicio", iso(inicio));
+          bru.setVar(nombre + "Fin", iso(inicio + HORA));
+        };
+        bru.setVar("ahoraServidor", iso(ahora));
+        turno(20, "turnoCondicional");
+        turno(3, "turnoR8");
+        turno(4, "turnoSociosCaido");
+
+docs:
+  content: |-
+    # Proceso A · Hito 1 (plan 8.2, etapa 5)
+
+    Los cinco resultados de crear una reserva, por el Gateway y con un token real de Keycloak.
+    Se corre contra el perfil `demo`. Los pasos completos están en el README, sección
+    "Pruebas de punta a punta (proceso A)".
+
+    ## Usuario
+
+    `socio.pleno` / `club123` (PLENO, BASICA, cupo de 2 por semana). El token se pide desde la
+    configuración de la colección (Auth: OAuth 2.0 con PKCE contra `club-web`) y lo heredan todos
+    los pedidos, salvo `04-sin-token`.
+
+    ## Fechas
+
+    - **CONFIRMADA: turno fijo, 20/10/2026 de 08:30 a 09:30 UTC.** Las respuestas guardadas de WireMock
+      son de ese horario, y el evaluador exige las muestras exactas de cada turno: ninguna otra fecha
+      puede quedar CONFIRMADA en el demo. Por eso el demo se levanta con el reloj de ms-observaciones
+      en el 18/10/2026 a las 08:30 UTC (`DEMO_DESFASERELOJ` negativo), y el turno queda a 2 días.
+    - **El Sol del fixture no es real:** marca entre −25° y −27°, pero ese día el Sol sale en Buenos
+      Aires cerca de las 09:10 UTC. El demo prueba el recorrido con datos controlados, no que el turno
+      sea observable.
+    - **Los demás turnos son relativos** al "ahora" del servidor = hora real + `DESFASE_SEGUNDOS`, que se
+      lee de `docs/pruebas/proceso-a/.env` (no se sube). El bloque del README que calcula
+      `DEMO_DESFASERELOJ` escribe también ese archivo:
+      - PowerShell: `$segundos = [long]([datetimeoffset]'2026-10-18T08:30:00Z' - [datetimeoffset]::UtcNow).TotalSeconds`
+      - bash: `segundos=$(( $(date -u -d '2026-10-18T08:30:00Z' +%s) - $(date -u +%s) ))`
+    - Pendiente (C): fixtures que sigan la fecha del pedido, para que la CONFIRMADA también sea relativa.
+
+    ## Orden
+
+    1. `00-preparacion`, `01-hito-1` y `03-limpieza`, con el Runner.
+    2. `02-manual` (503), a mano: con ms-socios detenido y `SOCIOS_DETENIDO=si` en el `.env`.
+
+    ## Perfil fake
+
+    Mientras no exista el `SociosClient` real (A), se puede sumar el perfil `fake` con un archivo fuera
+    del repositorio. Con `fake`, la CONFIRMADA y el 409 pasan; la CONDICIONAL y R8 fallan, porque el
+    evaluador falso siempre confirma, y el 503 no se puede probar.
+  type: text/markdown
+bundled: false
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git

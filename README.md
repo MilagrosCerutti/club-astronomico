@@ -1,93 +1,524 @@
-# tpi-backend-2026-club-astronomico
+# Club Astronómico · TPI Backend 2026
 
+Backend de un club astronómico (Backend de Aplicaciones, UTN FRC). Coordina los turnos de observación y, antes de confirmar una reserva, verifica tres cosas: que el socio pueda reservar, que el equipo sirva y que el cielo lo permita. Para eso consulta datos propios y dos APIs externas: JPL Horizons (posición de los astros) y Open-Meteo (pronóstico). Una tarea horaria reevalúa las reservas, reasigna las de un equipo que sale de servicio y cierra las sesiones que nadie cerró.
 
+Las reglas del negocio están en [`docs/dominio-v4.md`](docs/dominio-v4.md) y las decisiones técnicas en [`docs/plan-v2.md`](docs/plan-v2.md). El índice de toda la documentación está al final, en [Documentación](#documentación).
 
-## Getting started
+## Estado al 03/11/2026
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+Esta sección se actualiza en cada hito. La mantiene D, dueña del README.
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+| Parte | Estado |
+|---|---|
+| Infraestructura: compose, PostgreSQL, Keycloak, Gateway | Funciona; los seis contenedores quedan healthy |
+| ms-equipamiento | Implementado: ABM, mantenimiento, daños, endpoints internos y aviso de eventos |
+| ms-socios | Implementados el ping y los endpoints internos de elegibilidad e inasistencias. **Pendiente (A):** los endpoints públicos de socios y habilitaciones |
+| ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación | Implementados, con sus tests |
+| ms-observaciones: cliente real de ms-socios (`SociosClient`) | **Pendiente (A).** Sin él, un `POST /api/reservas` que pasa los primeros controles responde 500 (decisión 0013, punto 1). También fallan el cierre con `asistio: false` y la elección de un equipo equivalente |
+| Noches públicas (proceso D) | **Pendiente (A).** Solo existen las consultas que usan las reservas (decisión 0019) |
+| Colección E2E del proceso A (Hito 1) | Escrita. CONFIRMADA y 409 verificados el 03/11/2026 con el perfil `fake`; CONDICIONAL, 422 R8 y 503, pendientes del `SociosClient` real (A). Ver "Pruebas de punta a punta" |
 
-## Add your files
+## Arquitectura
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+| Componente | Qué hace | Puerto interno | Publicado |
+|---|---|---|---|
+| `api-gateway` | Valida el JWT y enruta por prefijo; no enruta `/internal/**` (responde 404) | 8080 | **8080** |
+| `keycloak` | Realm `club`: usuarios, roles y los clientes `club-web` y `club-servicio` | 8080 | **8180** |
+| `ms-socios` | Socios, habilitaciones, inasistencias y suspensiones | 8081 | No |
+| `ms-equipamiento` | Equipos, horas de uso, daños y avisos de equipo no operativo | 8082 | No |
+| `ms-observaciones` | Catálogo, reservas, factibilidad, reevaluación, cierre, reasignación y noches | 8083 | No |
+| `postgres` | Base `club` con un esquema y un usuario por servicio, más la base `keycloak` | 5432 | No |
 
+- **Zona de confianza:** al host solo llegan el Gateway (8080) y Keycloak (8180). Los servicios se hablan por la red interna de Docker, y solo ms-observaciones sale a Internet.
+- **`club-commons`:** es un JAR, no un contenedor. Trae el formato de error (ProblemDetail con `codigo`), las excepciones base, la seguridad común y `FranjaHoraria`. Se instala en el `.m2` local y cada servicio lo lleva adentro de su JAR.
+
+Diagramas: [C1 · contexto](docs/C1_contexto.png) y [C2 · contenedores](docs/C2_contenedores.png).
+
+## Requisitos
+
+- **JDK 21.** Se compila en tu máquina; los Dockerfile solo copian el JAR. Maven no hace falta, porque cada proyecto trae su `mvnw`.
+- **Docker** con Compose v2 (`docker compose`, no `docker-compose`).
+- **Git.** En Windows, Git for Windows, que trae **Git Bash** para correr `scripts/build-all.sh`.
+- Para pedir tokens: [Bruno](https://www.usebruno.com/) o Postman.
+
+## Levantar el sistema desde un clon limpio
+
+**1. Clonar y pasar a `develop`.**
+
+```bash
+git clone <url-del-repositorio>
+cd tpi-backend-2026-club-astronomico
+git switch develop
 ```
-cd existing_repo
-git remote add origin https://labsys.frc.utn.edu.ar/gitlab/backend-app/cohorte/2026/3k2/409029-cerutti/tpi-backend-2026-club-astronomico.git
-git branch -M main
-git push -uf origin main
+
+**2. Crear el `.env`.** Nunca se sube. Los valores de `.env.example` sirven tal cual para desarrollo: las contraseñas dicen `cambiar` y el secreto de `club-servicio` es el de desarrollo, el mismo que tiene el realm (decisión 0001).
+
+```bash
+cp .env.example .env                          # bash
+```
+```powershell
+Copy-Item .env.example .env                   # PowerShell
 ```
 
-## Integrate with your tools
+**3. Compilar.** Instala `club-commons` en el `.m2`, con sus tests, y empaqueta el Gateway y los tres servicios sin tests.
 
-* [Set up project integrations](https://labsys.frc.utn.edu.ar/gitlab/backend-app/cohorte/2026/3k2/409029-cerutti/tpi-backend-2026-club-astronomico/-/settings/integrations)
+```bash
+./scripts/build-all.sh                        # bash o Git Bash
+```
 
-## Collaborate with your team
+Desde PowerShell, el equivalente es (corta en el primer proyecto que falla):
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+```powershell
+Push-Location club-commons; .\mvnw.cmd clean install; $codigo = $LASTEXITCODE; Pop-Location
+if ($codigo -ne 0) { Write-Error "Falló club-commons" }
+else {
+  foreach ($p in 'api-gateway', 'ms-socios', 'ms-equipamiento', 'ms-observaciones') {
+    Push-Location $p; .\mvnw.cmd clean package -DskipTests; $codigo = $LASTEXITCODE; Pop-Location
+    if ($codigo -ne 0) { Write-Error "Falló $p"; break }
+  }
+}
+```
 
-## Test and Deploy
+No escribas `bash scripts/build-all.sh` en PowerShell: puede abrir el bash de WSL, que no tiene el JDK de Windows (ver "Problemas frecuentes").
 
-Use the built-in continuous integration in GitLab.
+**4. Levantar.**
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+```bash
+docker compose up --build -d
+```
 
-***
+La primera vez se bajan las imágenes y Keycloak importa el realm, así que tarda varios minutos. El orden lo resuelven los healthchecks: primero `postgres`, después `keycloak` y al final el Gateway y los servicios.
 
-# Editing this README
+**5. Comprobar que todo está healthy.**
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+```bash
+docker compose ps
+```
 
-## Suggestions for a good README
+Los seis contenedores tienen que decir `(healthy)` en la columna `STATUS`. Si alguno dice `(unhealthy)` o se reinicia, mirá su log con `docker compose logs -f <servicio>`. En el perfil `demo` son siete (ver más abajo).
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+**6. Prueba rápida por el Gateway.** En PowerShell usá `curl.exe`, no `curl`: en Windows PowerShell 5.1, `curl` es otro comando.
 
-## Name
-Choose a self-explaining name for your project.
+```bash
+curl.exe -s http://localhost:8080/actuator/health        # {"status":"UP"}
+curl.exe -i http://localhost:8080/api/reservas/ping      # 401 con "codigo":"NO_AUTENTICADO"
+```
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+Con un token (ver "Tokens"), `GET /api/reservas/ping`, `/api/socios/ping` y `/api/equipos/ping` responden 200 con el `sub` del usuario.
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+### Apagar
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+```bash
+docker compose down        # apaga y conserva la base
+docker compose down -v     # apaga y borra el volumen: base y realm vuelven a cargarse desde cero
+```
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+Después de un `down -v`:
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+- el script de PostgreSQL (`infra/postgres/init/01-esquemas.sql`) se vuelve a ejecutar, porque solo corre con el volumen vacío;
+- Keycloak reimporta el realm con claves de firma nuevas, así que **los tokens que tenías dejan de servir** (decisión 0007).
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+Si cambiás código, volvé a correr el paso 3 y después `docker compose up --build -d`.
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+## Perfil `demo`
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+Sirve para que las pruebas de punta a punta no dependan del clima real ni de la hora (plan 8.5). Se levanta combinando los dos archivos:
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+```bash
+docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d
+```
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+| Pieza | Qué cambia | Estado |
+|---|---|---|
+| WireMock (C) | Un contenedor `wiremock` con respuestas guardadas de Horizons y Open-Meteo. No publica puertos | Implementado |
+| Reloj desplazado (D) | El `Clock` de ms-observaciones suma `DEMO_DESFASERELOJ`; en el demo vale `PT25H` por defecto | Implementado |
+| Cron rápido (D) | La reevaluación corre cada minuto, no cada hora | Implementado |
+| Cupo chico (A) | `noches.visitantes-por-equipo: 2` | **Pendiente (A):** `noches.yml` todavía está vacío |
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+El perfil `demo` solo cambia ms-observaciones. Los demás servicios usan su reloj real.
 
-## License
-For open source projects, say how it is licensed.
+### El demo es otro proyecto de Docker
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+`docker-compose.demo.yml` declara `name: club-astronomico-demo`, y ese nombre reemplaza al del stack normal. Por eso:
+
+- **Todos los comandos del demo llevan los mismos dos `-f`**, si no, actúan sobre el stack normal:
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml ps
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml logs -f ms-observaciones
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v
+  ```
+- **Tiene su propia base.** El volumen es `club-astronomico-demo_postgres-data`, distinto del normal. Arranca con los datos de prueba (usuarios, socios, equipos y catálogo), porque se cargan en cada arranque, pero sin nada de lo que se haya creado en el stack normal.
+- **Son siete contenedores, y los siete tienen que decir `(healthy)`.** El compose no le define un healthcheck a `wiremock`, pero su imagen trae uno propio.
+- **No se pueden levantar los dos stacks a la vez.** Los dos publican 8080 y 8180. Antes de levantar uno, apagá el otro con `down`.
+
+### Escenarios de WireMock
+
+Se eligen con variables de entorno **antes** del `up`:
+
+| Variable | Valores | Por defecto |
+|---|---|---|
+| `DEMO_HORIZONS_URL` | `http://wiremock:8080/horizons/despejado`, `.../horizons/bajo`, `.../horizons/sin-soe` | `despejado` |
+| `DEMO_OPENMETEO_URL` | `http://wiremock:8080/open-meteo/despejado`, `.../open-meteo/nublado`, `.../open-meteo/fuera-de-alcance` | `despejado` |
+| `DEMO_DESFASERELOJ` | Duración ISO-8601, por ejemplo `PT25H` o `PT-1209600S` | `PT25H` |
+
+```powershell
+$env:DEMO_HORIZONS_URL = 'http://wiremock:8080/horizons/despejado'     # PowerShell
+docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d
+```
+
+### Las respuestas guardadas tienen fecha fija
+
+Los fixtures de WireMock son del **20/10/2026, de 08:30 a 09:30 UTC**: Marte, el Sol y la Luna en Horizons, y las horas de 08:00 a 10:00 en Open-Meteo. El evaluador exige las muestras exactas de cada turno, así que **solo un turno en ese horario puede quedar CONFIRMADO**. Cualquier otra fecha sale CONDICIONAL: falta el cielo (CIELO_SIN_VERIFICAR) y el pronóstico queda fuera de alcance.
+
+Para un turno en esa fecha, el reloj del servicio tiene que estar antes. Si `DEMO_DESFASERELOJ` se calcula para que ms-observaciones crea que es el **18/10/2026 a las 08:30 UTC**, el turno queda a 2 días:
+
+```powershell
+# PowerShell
+$segundos = [long]([datetimeoffset]'2026-10-18T08:30:00Z' - [datetimeoffset]::UtcNow).TotalSeconds
+$env:DEMO_DESFASERELOJ = "PT${segundos}S"
+Set-Content -Path docs/pruebas/proceso-a/.env -Value "DESFASE_SEGUNDOS=$segundos" -Encoding ascii
+docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d
+```
+```bash
+# bash o Git Bash (en macOS: date -j -u -f '%Y-%m-%dT%H:%M:%SZ' 2026-10-18T08:30:00Z +%s)
+segundos=$(( $(date -u -d '2026-10-18T08:30:00Z' +%s) - $(date -u +%s) ))
+export DEMO_DESFASERELOJ="PT${segundos}S"
+echo "DESFASE_SEGUNDOS=$segundos" > docs/pruebas/proceso-a/.env
+docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d
+```
+
+- El desfase es negativo (por ejemplo `PT-1426289S`), y Java lo acepta en ese formato.
+- El mismo número de segundos queda en `docs/pruebas/proceso-a/.env` para la colección E2E (ver "Pruebas de punta a punta"). Ese archivo no se sube: lo ignora el `.gitignore` de la colección.
+- Se calcula en el momento del `up`. Desde ahí, el reloj del servicio avanza al ritmo real.
+- Para volver a `PT25H`, cerrá la terminal o borrá la variable (`Remove-Item Env:DEMO_DESFASERELOJ` en PowerShell, `unset DEMO_DESFASERELOJ` en bash) y repetí el `up`.
+
+**Pendiente (C):** que los fixtures sigan la fecha del pedido, con las plantillas de respuesta de WireMock, para que cualquier fecha relativa pueda quedar CONFIRMADA sin mover el reloj.
+
+## Tokens
+
+El realm `club` tiene dos clientes (plan 2.2 y decisión 0007):
+
+- **Personas: `club-web`.** Es público y usa OAuth 2.0 Authorization Code con PKCE (S256). **No** tiene password grant: un pedido con `grant_type=password` responde `unauthorized_client`.
+- **Sistema: `club-servicio`.** Es confidencial y usa client credentials. Su token trae solo el rol `SERVICIO`.
+
+Tampoco se usan archivos `.http` del REST Client de VS Code, porque no soportan PKCE (plan 2.1).
+
+**Datos para configurar la herramienta:**
+
+| Campo | Valor |
+|---|---|
+| Authorization URL | `http://localhost:8180/realms/club/protocol/openid-connect/auth` |
+| Access Token URL | `http://localhost:8180/realms/club/protocol/openid-connect/token` |
+| Client ID (personas) | `club-web`, sin secreto, con PKCE (SHA-256) |
+| Callback URL | Bruno: `https://oauth.usebruno.com/callback` · Postman de escritorio: `https://oauth.pstmn.io/v1/callback` · Postman web: `https://oauth.pstmn.io/v1/browser-callback` |
+| Scope | `openid` |
+
+**Cómo se usa:**
+
+- Al pedir el token se abre el login de Keycloak: ahí elegís con qué usuario entrar (tabla de abajo).
+- Si querés cambiar de usuario y la herramienta entra directo con el anterior, es porque reusa la sesión de Keycloak: cerrá esa sesión o borrá las cookies de la herramienta.
+- El token dura 5 minutos (el valor por defecto de Keycloak), así que hay que renovarlo seguido.
+
+**Token de servicio desde la terminal.** Solo hace falta para probar endpoints internos directo contra un servicio. El secreto es el de desarrollo, nunca uno real:
+
+```powershell
+curl.exe -s -u club-servicio:club-servicio-dev-secret -d grant_type=client_credentials `
+  http://localhost:8180/realms/club/protocol/openid-connect/token
+```
+
+El `iss` de todos los tokens es `http://localhost:8180/realms/club`. Por eso se piden en `localhost:8180`, aunque adentro de Docker los servicios ven a Keycloak como `keycloak:8080`.
+
+## Usuarios de prueba
+
+Contraseña de todos, **solo para desarrollo:** `club123`. Además de su rol propio, todos tienen VISITANTE, que es el rol por defecto del realm (plan 2.8 y decisión 0007).
+
+| Usuario | `sub` | Rol propio | Datos en ms-socios | Sirve para probar |
+|---|---|---|---|---|
+| `socio.inicial` | `11111111-1111-1111-1111-111111111111` | SOCIO | INICIAL, cuota al día, BASICA | Cupo semanal de 1 (R2) |
+| `socio.pleno` | `22222222-2222-2222-2222-222222222222` | SOCIO | PLENO, cuota al día, BASICA | Caso normal del proceso A |
+| `socio.investigador` | `33333333-3333-3333-3333-333333333333` | SOCIO | INVESTIGADOR, cuota al día, AVANZADA | R3 con el telescopio principal |
+| `socio.moroso` | `44444444-4444-4444-4444-444444444444` | SOCIO | PLENO, cuota atrasada, BASICA | R1 (422) |
+| `socio.suspendido` | `55555555-5555-5555-5555-555555555555` | SOCIO | PLENO, suspendido 30 días desde la primera carga | R1 (422) |
+| `socio.inactivo` | `aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa` | SOCIO | PLENO, INACTIVO, BASICA | R1 (422) |
+| `instructor` | `66666666-6666-6666-6666-666666666666` | INSTRUCTOR | No es socio | Gestión, cierre, noches |
+| `instructor2` | `88888888-8888-8888-8888-888888888888` | INSTRUCTOR | No es socio | Instructor superpuesto (R18) |
+| `comision` | `77777777-7777-7777-7777-777777777777` | COMISION | No es socio | ABM de socios |
+| `visitante` | `99999999-9999-9999-9999-999999999999` | VISITANTE | No es socio | Noches públicas |
+
+**Equipos** (`ms-equipamiento`, `data.sql`):
+
+| id | Nombre | Tipo | Aptitud | Habilitación |
+|---|---|---|---|---|
+| 1 | Telescopio principal 300 mm | TELESCOPIO | AMBAS | AVANZADA |
+| 2 | Refractor 80 mm | TELESCOPIO | PLANETARIA | BASICA |
+| 3 | Dobson 200 mm A | TELESCOPIO | CIELO_PROFUNDO | BASICA |
+| 4 | Dobson 200 mm B | TELESCOPIO | CIELO_PROFUNDO | BASICA |
+| 5 | Cámara de astrofotografía | CAMARA | CIELO_PROFUNDO | AVANZADA |
+
+**Catálogo** (`ms-observaciones`, `data-catalogo.sql`):
+
+- Sitio 1: el del club, en −34,6037; −58,3816.
+- Objetos 1 a 4, de Horizons: Luna, Marte, Júpiter y Saturno.
+- Objetos 5 a 9, de catálogo: M31, M42, M8, M13 y M104.
+
+## Swagger
+
+Los servicios no publican sus puertos. Para ver Swagger en tu máquina, agregá un `docker-compose.override.yml` en la raíz. Es local: está en `.gitignore` y no se sube.
+
+```yaml
+# docker-compose.override.yml
+services:
+  ms-socios:
+    ports: ["8081:8081"]
+  ms-equipamiento:
+    ports: ["8082:8082"]
+  ms-observaciones:
+    ports: ["8083:8083"]
+  postgres:
+    ports: ["5432:5432"]   # solo si querés entrar a la base desde el host (DBeaver, psql)
+```
+
+- **Con el stack normal**, `docker compose up -d` carga el override solo. Swagger queda en http://localhost:8081/swagger-ui.html, http://localhost:8082/swagger-ui.html y http://localhost:8083/swagger-ui.html.
+- **Con el demo**, el override no se carga solo, porque los `-f` explícitos lo reemplazan: hay que agregarlo como tercer `-f`.
+- El Gateway no tiene un Swagger que reúna los tres servicios: es un extra que no se hizo (plan 4).
+
+Con esos puertos publicados también se pueden probar los endpoints `/internal/**` directo contra cada servicio, con el token de servicio.
+
+## Tests
+
+Cada proyecto se testea por separado. Antes de testear un servicio, `club-commons` tiene que estar instalado en el `.m2` (paso 3).
+
+```bash
+cd ms-observaciones && ./mvnw test && cd ..             # bash
+```
+```powershell
+Push-Location ms-observaciones; .\mvnw.cmd test; Pop-Location   # PowerShell
+```
+
+- **ms-socios, ms-equipamiento y ms-observaciones** usan Testcontainers para los tests de repositorio, así que **Docker tiene que estar andando**.
+- **club-commons y api-gateway** no lo necesitan.
+- Los tests no dependen de la hora ni del clima: usan un `Clock` fijo y respuestas guardadas.
+
+## Pruebas de punta a punta (proceso A)
+
+Colección de [Bruno](https://www.usebruno.com/) en [`docs/pruebas/proceso-a/`](docs/pruebas/proceso-a/) con los cinco resultados del Hito 1 (plan 8.2, etapa 5), por el Gateway y con un token real de Keycloak. Está en el formato de Bruno 4.3 (YAML, `opencollection.yml`). Se probó con Bruno 4.3.0.
+
+### Qué prueba
+
+| Carpeta | Pedido | Resultado esperado |
+|---|---|---|
+| `00-preparacion` | Ping, catálogo, equipos y un pedido sin token | El token es de `socio.pleno`, los ids del entorno existen y el Gateway responde 401 sin token |
+| `01-hito-1` | Marte con el Refractor (2) en el turno fijo | 201 **CONFIRMADA** |
+| | Marte con el Refractor a +20 días | 201 **CONDICIONAL** |
+| | M31 (5) con el Dobson A (3) a +3 días | 422 `R8_ALTURA_MINIMA` |
+| | El mismo turno y el mismo equipo que la CONFIRMADA | 409 `SOLAPAMIENTO` |
+| `02-manual` | Con ms-socios detenido | 503 `SERVICIO_NO_DISPONIBLE` |
+| `03-limpieza` | Cancela lo que se creó | 200 `CANCELADA`, o 404 si no había nada que cancelar |
+
+- Cada pedido controla el código HTTP y, en los errores, el `codigo` del ProblemDetail.
+- M31 sirve para R8 cualquier día: desde la latitud del club nunca sube más de unos 14°, y su elevación se calcula en el servicio, sin Horizons.
+- La limpieza deja que la colección se pueda volver a correr. Si un pedido no creó nada, la cancelación apunta a la reserva `0`, que no existe: el 404 `RESERVA_NO_ENCONTRADA` se toma como "nada que cancelar".
+
+### Por qué la CONFIRMADA tiene fecha fija
+
+Las respuestas guardadas de WireMock son del 20/10/2026, de 08:30 a 09:30 UTC (ver "Las respuestas guardadas tienen fecha fija", en "Perfil demo"). Es el único turno que el demo puede confirmar.
+
+- Con esos datos, el evaluador da FACTIBLE:
+  - Marte, entre 26,18° y 31,2° (R8);
+  - el Sol, entre −25° y −27° (R9);
+  - nubosidad 15 %, viento 10 km/h y humedad 60 % (R11).
+- **El Sol del fixture no es real:** ese día el Sol sale en Buenos Aires cerca de las 09:10 UTC, y con datos reales R9 rechazaría el turno. El demo prueba el recorrido con datos controlados.
+- El demo se levanta con el reloj de ms-observaciones en el 18/10/2026 a las 08:30 UTC, y el turno queda a 2 días.
+- Los demás turnos se calculan en el script de la colección, relativos al "ahora" del servidor: `hora real + DESFASE_SEGUNDOS`.
+- El primer pedido controla que el desfase de la colección coincida con el del servidor.
+
+**Pendiente (C):** con fixtures que sigan la fecha del pedido, la CONFIRMADA también podría ser relativa.
+
+### Cómo correrla
+
+1. En Bruno, *Open Collection* sobre `docs/pruebas/proceso-a/`. Elegir el entorno `demo`.
+2. Compilar (paso 3 de "Levantar el sistema") y levantar el demo con el desfase calculado (bloque de "Las respuestas guardadas tienen fecha fija"). Ese bloque también escribe `docs/pruebas/proceso-a/.env` con `DESFASE_SEGUNDOS`.
+3. Esperar a que los siete contenedores digan `(healthy)`.
+4. En la configuración de la colección (*Auth*, OAuth 2.0), pedir el token e iniciar sesión como `socio.pleno` / `club123`. Lo heredan todos los pedidos, salvo `04-sin-token`.
+   - Si Keycloak no responde, Bruno no manda esos pedidos: antes intenta pedir el token.
+5. Correr con el *Runner* las carpetas `00-preparacion`, `01-hito-1` y `03-limpieza`, en ese orden.
+6. **El 503, a mano:**
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.demo.yml stop ms-socios
+   ```
+   - Agregar `SOCIOS_DETENIDO=si` al `.env` de la colección y enviar el pedido de `02-manual`.
+   - Después, levantar ms-socios otra vez y borrar esa línea:
+     ```bash
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml start ms-socios
+     ```
+   - El pedido no sale si falta esa línea, así el *Runner* no lo manda por error con ms-socios andando.
+
+### Verificar sin el `SociosClient` real: perfil `fake`
+
+Mientras A no integre `SociosClient`, todo `POST /api/reservas` termina en 500 (ver "Estado"). Para probar lo que no depende de él, se puede sumar el perfil `fake` a ms-observaciones, con un archivo **fuera del repositorio**. Así nunca se carga solo ni se puede commitear por error.
+
+```yaml
+# ..\demo-fake.yml (en la carpeta que contiene el repositorio)
+services:
+  ms-observaciones:
+    environment:
+      SPRING_PROFILES_ACTIVE: demo,fake
+```
+```bash
+docker compose -f docker-compose.yml -f docker-compose.demo.yml -f ../demo-fake.yml up --build -d
+```
+
+Los demás comandos de esa sesión (`ps`, `logs`, `down -v`) usan los mismos tres `-f`.
+
+Con `fake` se activan `FakeSociosClient`, `FakeEquipamientoClient`, `FakeEvaluadorFactibilidad`, `FakeNocheConsultas` y `FakeNochePublicaService`. El evaluador falso responde siempre `FACTIBLE`. Por eso:
+
+| Resultado | Con el perfil `fake` | Corrida del 03/11/2026 |
+|---|---|---|
+| CONFIRMADA | Verifica el recorrido completo (token PKCE, Gateway, controller, base y DTO), pero **no** la evaluación de factibilidad | Pasó |
+| 409 `SOLAPAMIENTO` | Se verifica igual que sin `fake`: R17 consulta la base | Pasó |
+| CONDICIONAL | Falla a propósito: queda CONFIRMADA | Falló como se esperaba |
+| 422 R8 | Falla a propósito: queda CONFIRMADA, y `03-limpieza` la cancela | Falló como se esperaba |
+| 503 | No se puede verificar: el cliente falso nunca falla | No se corrió |
+
+Estado: **CONFIRMADA y 409 verificados con `FakeSociosClient`; los cinco, pendientes de verificar con el `SociosClient` real de A.**
+
+## Problemas frecuentes
+
+| Síntoma | Causa | Qué hacer |
+|---|---|---|
+| `Could not find artifact ar.edu.utn.frc.club:club-commons:jar:1.1.0` | `club-commons` no está en tu `.m2`, o cambió de versión al traer `develop` | Correr el paso 3 (`build-all.sh`) |
+| `required variable POSTGRES_PASSWORD is missing a value: definir en .env` | Falta el `.env` | Paso 2 |
+| `/usr/bin/env: 'bash\r'` o `$'\r': command not found` | Un `.sh` o un `mvnw` quedó con finales de línea de Windows (CRLF) | `.gitattributes` los fuerza a LF al hacer checkout. Borrá el archivo y restauralo: `rm scripts/build-all.sh && git checkout -- scripts/build-all.sh`, o en PowerShell `Remove-Item scripts/build-all.sh; git checkout -- scripts/build-all.sh`. No lo guardes con CRLF desde el editor |
+| `./mvnw: Permission denied` en `api-gateway`, en Linux o Mac | `api-gateway/mvnw` está en el repositorio sin permiso de ejecución. **Pendiente (C)** | Mientras tanto, `chmod +x api-gateway/mvnw` en tu máquina, sin commitearlo. En Git Bash de Windows no pasa |
+| `bash` desde PowerShell no encuentra Java, o abre Linux | Ese `bash` es el de WSL | Usar Git Bash, o el equivalente de PowerShell del paso 3 |
+| Después de cambiar una contraseña del `.env`, un servicio no conecta a la base | El script de PostgreSQL solo corre con el volumen vacío | `docker compose down -v` y volver a levantar |
+| 401 con un token que antes andaba | Venció (5 min) o hubo un `down -v` y Keycloak cambió las claves | Pedir un token nuevo |
+| `port is already allocated` en 8080 u 8180 | Están levantados el stack normal y el demo, u otro programa usa el puerto | `down` del otro stack |
+| `POST /api/reservas` responde 500 `ERROR_INTERNO` | Falta el `SociosClient` real. **Pendiente (A)** | Ver "Estado" |
+| `socio.suspendido` ya no está suspendido | Su suspensión dura 30 días desde la primera carga del volumen | `docker compose down -v` |
+| Dos `WARN` por hora en el log de ms-observaciones con `UnsupportedOperationException` | Las noches públicas (R19 y el cierre de noches) todavía no existen | Es esperado (decisión 0019) |
+| Bruno no manda ningún pedido: "No se pudo leer DESFASE_SEGUNDOS" | Falta `docs/pruebas/proceso-a/.env`, o se escribió a mano con otro nombre | Levantar el demo con el bloque que calcula `DEMO_DESFASERELOJ`: también escribe ese archivo |
+| Falla el test "el desfase de la colección coincide con DEMO_DESFASERELOJ" | El demo se volvió a levantar con otro desfase y el `.env` quedó viejo, o al revés | Repetir el bloque del desfase completo, con el `up` |
+| En Bruno, una URL con `?param=valor` escrita a mano desaparece al guardar | Bruno 4.3 guarda los parámetros en la tabla *Params*, no en la URL | Cargarlos en *Params*. La colección del proceso A no usa ninguno |
+| `git diff` o `git log` no vuelve a la terminal | Abrió el paginador | Apretar `q`. Para no usarlo: `git --no-pager diff` |
+
+## Documentación
+
+### Fuentes de verdad
+
+Si dos documentos dicen cosas distintas, manda el de más arriba, salvo una decisión posterior, que modifica a los dos primeros en lo que dice:
+
+1. [`docs/dominio-v4.md`](docs/dominio-v4.md) (también en [PDF](docs/dominio-v4.pdf)): reglas R1–R20, procesos A–D, fallas, permisos y estados de la reserva.
+2. [`docs/plan-v2.md`](docs/plan-v2.md): decisiones técnicas, reparto de tareas, nombres y contratos (Anexo A) y reglas de implementación (Anexo C).
+3. [`docs/decisiones/`](docs/decisiones/): lo que el equipo resolvió después del plan (tabla de abajo).
+
+Además:
+
+- [`CLAUDE.md`](CLAUDE.md): cómo trabajan los asistentes de IA. No agrega reglas propias.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): ramas, commits, Merge Requests, dueñas de archivos y secretos.
+- [Plantilla de Merge Request](.gitlab/merge_request_templates/Default.md).
+
+### Arquitectura
+
+- [C1 · contexto](docs/C1_contexto.png) y [C2 · contenedores](docs/C2_contenedores.png). Los mantiene C alineados con lo desplegado.
+- `docs/arquitectura.md` (C1 y C2 comentados, zona de confianza y estrategia de persistencia): **pendiente (C)**.
+
+### Decisiones
+
+Una decisión por archivo, con contexto, decisión, alternativas y consecuencias. El estado de cada una (propuesta o aceptada, y en qué MR) está en su encabezado.
+
+| N.º | Tema | Propone |
+|---|---|---|
+| [0001](docs/decisiones/0001-variables-de-entorno.md) | Variables de entorno | B |
+| [0002](docs/decisiones/0002-errores-de-commons.md) | Errores de club-commons y versión de Spring Boot | B |
+| [0003](docs/decisiones/0003-equipamiento.md) | ms-equipamiento: lo que el plan no define | B |
+| [0004](docs/decisiones/0004-commons-1.0.1-webmvctest.md) | club-commons 1.0.1: el manejador de errores en los `@WebMvcTest` | B |
+| [0005](docs/decisiones/0005-esqueleto-ms-observaciones.md) | Esqueleto de ms-observaciones | D |
+| [0006](docs/decisiones/0006-clientes-http-observaciones.md) | Clientes HTTP de ms-observaciones | B |
+| [0006](docs/decisiones/0006-contrato-catalogo.md) | Cuerpos y unidades del catálogo | C |
+| [0007](docs/decisiones/0007-realm-semilla-y-datos-keycloak.md) | Realm de Keycloak: semilla con ids fijos | A |
+| [0008](docs/decisiones/0008-reserva-state.md) | Reserva con State | D |
+| [0009](docs/decisiones/0009-proveedor-efemerides.md) | Firma del proveedor de efemérides | C |
+| [0010](docs/decisiones/0010-strategy-factibilidad.md) | Interfaz interna de Strategy para factibilidad | C |
+| [0011](docs/decisiones/0011-commons-seguridad.md) | club-commons 1.1.0: paquete `seguridad/` | A |
+| [0012](docs/decisiones/0012-aplicacion-de-r4.md) | Cómo se aplica R4 en ms-socios | A |
+| [0013](docs/decisiones/0013-proceso-a-reservas.md) | Proceso A: crear y modificar reservas | D |
+| [0014](docs/decisiones/0014-consulta-y-cancelacion-reservas.md) | Consulta y cancelación de reservas | D |
+| [0015](docs/decisiones/0015-cierre-sesion.md) | Cierre de sesión y cierre automático | B |
+| [0016](docs/decisiones/0016-ventana-y-limite-de-r4.md) | R4: límite superior de la ventana | A |
+| [0017](docs/decisiones/0017-reevaluacion-horaria.md) | Reevaluación horaria | D |
+| [0018](docs/decisiones/0018-reasignacion.md) | Reasignación de reservas (R16) | B |
+| [0019](docs/decisiones/0019-noche-consultas-y-quitar-equipo-acotado.md) | `NocheConsultas` real y `NochePublicaService` acotado | A |
+| [0020](docs/decisiones/0020-reserva-version.md) | Bloqueo optimista en la reserva | D |
+
+Hay dos archivos con el número 0006, uno de B y otro de C. La 0007 lo aclara y sigue con la numeración siguiente.
+
+### Contratos
+
+Copias del Anexo A del plan, con lo que agregaron las decisiones. Tienen que coincidir con él.
+
+| Contrato | Proveedora | Qué define |
+|---|---|---|
+| [`socios.md`](docs/contratos/socios.md) | A | Endpoints internos de ms-socios: elegibilidad e inasistencias |
+| [`equipamiento.md`](docs/contratos/equipamiento.md) | B | Endpoints internos de ms-equipamiento |
+| [`eventos.md`](docs/contratos/eventos.md) | B | Aviso de equipos no operativos a ms-observaciones |
+| [`interfaces-observaciones.md`](docs/contratos/interfaces-observaciones.md) | Cada interfaz, la suya (el archivo es de D) | Interfaces Java de ms-observaciones (A.6) y sus adiciones; también los cuerpos del catálogo (C) |
+
+### Recorridos de los procesos
+
+Recorridos de punta a punta en `docs/procesos/`. Cada uno lo escribe alguien que no programó ese proceso y lo revisa su autora principal (plan 7.4).
+
+| Proceso | Escribe | Revisa | Estado |
+|---|---|---|---|
+| A · Crear una reserva (`proceso-a.md`) | C | D | Pendiente |
+| B · Reevaluación horaria (`proceso-b.md`) | A | D | Pendiente |
+| C · Cierre y reasignación (`proceso-c.md`) | D | B | Pendiente |
+| D · Noches públicas (`proceso-d.md`) | B | A | Pendiente |
+
+### Pruebas de punta a punta
+
+Colecciones por proceso en `docs/pruebas/`, contra el stack levantado y por el Gateway (plan 8.1 y 8.2).
+
+| Colección | Hito | Líder | Estado |
+|---|---|---|---|
+| [Proceso A](docs/pruebas/proceso-a/) | Hito 1 | D | Escrita; ver [Pruebas de punta a punta](#pruebas-de-punta-a-punta-proceso-a) |
+| Proceso C | Hito 2 | B | Pendiente |
+| Proceso B | Hito 3a | D | Pendiente |
+| Proceso D | Hito 3b | A | Pendiente |
+
+### Documentación de cada integrante
+
+Un documento por tarea, con la plantilla de 17 secciones del plan (7.2). Cada una escribe en su carpeta, y el README solo enlaza.
+
+**A · Trinidad Sivoff** (identidad, socios y noches públicas)
+- [01 · Realm de Keycloak](docs/integrantes/a/01-keycloak-realm.md)
+- [02 · Seguridad de club-commons](docs/integrantes/a/02-commons-seguridad.md)
+- [03 · Esqueleto de ms-socios](docs/integrantes/a/03-ms-socios-esqueleto.md)
+- [04 · Elegibilidad de los socios](docs/integrantes/a/04-socios-elegibilidad.md)
+- [05 · Inasistencias y suspensión automática (R4)](docs/integrantes/a/05-socios-inasistencias.md)
+- [06 · `NocheConsultas` real y `NochePublicaService` acotado](docs/integrantes/a/06-noche-consultas.md)
+
+**B · Milagros Cerutti** (equipamiento, base común y proceso C)
+- [01 · Estructura inicial del repositorio](docs/integrantes/b/01-estructura-inicial.md)
+- [02 · Docker Compose, PostgreSQL y build-all](docs/integrantes/b/02-compose-postgres.md)
+- [03 · club-commons 1.0.0: errores y `FranjaHoraria`](docs/integrantes/b/03-commons-errores.md)
+- [04 · ms-equipamiento](docs/integrantes/b/04-equipamiento.md)
+- [05 · Clientes HTTP y `EquipamientoClient`](docs/integrantes/b/05-obs-clientes-http.md)
+- [06 · Cierre de sesión y cierre automático](docs/integrantes/b/06-cierre-sesion.md)
+- [07 · Reasignación de reservas (R16)](docs/integrantes/b/07-reasignacion.md)
+
+**C · María Trinidad Iglesias** (factibilidad astronómica, APIs externas y Gateway)
+- [01 · Gateway y rutas](docs/integrantes/c/01-gateway.md)
+- [02 · Catálogo y sitio de observación](docs/integrantes/c/02-catalogo.md)
+- [03 · Adaptador de JPL Horizons](docs/integrantes/c/03-horizons.md)
+- [04 · Demo local con WireMock](docs/integrantes/c/04-wiremock-demo.md)
+- [05 · Evaluación de factibilidad](docs/integrantes/c/05-factibilidad.md)
+
+**D · Valentina Bolaño** (reservas, ciclo de vida y reevaluación)
+- [01 · Esqueleto de ms-observaciones y avisos](docs/integrantes/d/01-esqueleto-ms-observaciones.md)
+- [02 · Reserva con patrón State](docs/integrantes/d/02-reserva-state.md)
+- [03 · Proceso A: crear y modificar reservas](docs/integrantes/d/03-proceso-a-crear-modificar.md)
+- [04 · R15: consultar y cancelar reservas](docs/integrantes/d/04-reserva-cancelacion-r15.md)
+- [05 · Reevaluación horaria (proceso B)](docs/integrantes/d/05-reevaluacion-horaria.md)
+- [06 · Bloqueo optimista en la reserva](docs/integrantes/d/06-reserva-version.md)
+- [07 · README general, índice de la documentación y colección E2E del proceso A](docs/integrantes/d/07-readme-general.md)

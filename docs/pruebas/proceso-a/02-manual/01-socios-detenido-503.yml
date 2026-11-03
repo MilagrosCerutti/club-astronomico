@@ -1,0 +1,51 @@
+info:
+  name: 503 · ms-socios detenido
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoRefractor}},
+        "objetoId": {{objetoMarte}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoSociosCaidoInicio}}",
+        "fin": "{{turnoSociosCaidoFin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        if (bru.getProcessEnv("SOCIOS_DETENIDO") !== "si") {
+          throw new Error("Este pedido se corre a mano: detené ms-socios y agregá SOCIOS_DETENIDO=si al .env "
+              + "de la colección (README, 'Pruebas de punta a punta').");
+        }
+    - type: tests
+      code: |-
+        test("503 servicio no disponible", () => expect(res.getStatus()).to.equal(503));
+        test("codigo SERVICIO_NO_DISPONIBLE", () => expect(res.getBody().codigo).to.equal("SERVICIO_NO_DISPONIBLE"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Marte con el Refractor, a 4 días. Pasa R13, R17, el objeto, el sitio y ms-equipamiento, y al consultar
+  la elegibilidad ms-socios no responde: después de los reintentos de Resilience4j (unos 3,5 s con el
+  contenedor detenido), 503 y no se guarda nada (dominio §8, decisión 0006).
+
+  Antes:  docker compose -f docker-compose.yml -f docker-compose.demo.yml stop ms-socios
+          y SOCIOS_DETENIDO=si en docs/pruebas/proceso-a/.env
+  Después: docker compose -f docker-compose.yml -f docker-compose.demo.yml start ms-socios
+          y borrar SOCIOS_DETENIDO del .env
+
+  Pendiente: necesita el SociosClient real de A. Hoy da 500, y con el perfil fake no se puede probar.

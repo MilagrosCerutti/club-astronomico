@@ -43,7 +43,7 @@ El State vive **en la entidad** y no en un servicio: así cualquiera que tenga u
 
 ## 4. Decisiones de diseño
 
-Las que no están en el dominio ni en el plan están en la decisión 0008, con estado "propuesta".
+Las que no están en el dominio ni en el plan están en la decisión 0008, aceptada en el MR !13.
 
 ### 4.1 Entidad `Reserva`
 
@@ -184,7 +184,7 @@ Rutas de código bajo `ms-observaciones/src/main/java/ar/edu/utn/frc/club/observ
 | test `aviso/AvisoServiceImplTest.java` | Modificado | Usa el constructor real de `Reserva` y revisa el socio en el log |
 | test `ArranqueTest.java`, `PerfilFakeTest.java` | Modificados | Las consultas y los comandos de reservas son los reales, con y sin el perfil `fake` |
 | `docs/integrantes/d/02-reserva-state.md` | Nuevo | Este documento |
-| `docs/decisiones/0008-reserva-state.md` | Nuevo | Lo que el plan no define (propuesta; modifica la 0005 en los fakes de reservas) |
+| `docs/decisiones/0008-reserva-state.md` | Nuevo | Lo que el plan no define (aceptada, MR !13; modifica la 0005 en los fakes de reservas) |
 | `docs/contratos/interfaces-observaciones.md` | Modificado | Fakes actualizados y "Adiciones (decisión 0008)" |
 
 ## 6. Explicación del código
@@ -428,7 +428,7 @@ Resultado al cerrar la tarea: **255 tests, 0 fallos** (eran 114 antes de la tare
 - **La reevaluación y `dejarCondicional`.** La entidad acepta `dejarCondicional` sobre una CONFIRMADA porque la necesita la modificación, y no puede saber quién la llama. **La reevaluación nunca debe llamar a `dejarCondicional` sobre una CONFIRMADA**; ese control queda a cargo de quien llama (decisión 0008, punto 6). Es un riesgo conocido: un error en la tarea 5 no lo detectaría el State. Lo tiene que cubrir un test de la reevaluación.
 - **Advertencias de cielo y de clima (tarea 5).** `confirmar`, `dejarCondicional` y `registrarEvaluacion` reemplazan el conjunto de advertencias y la última evaluación. C.5 recalcula por separado las de clima y la de cielo, y el dominio §8 pide mantener la última evaluación y agregar ESTADO_NO_CONFIRMADO si Open-Meteo no responde en la reevaluación. Cómo se combina se define en la tarea 5; si hace falta un método nuevo en `Reserva`, es un cambio de contrato con su propia decisión (decisión 0008, punto 8).
 - **Control de concurrencia: resuelto en el documento 06 (decisión 0020).** `Reserva` tiene `@Version`: si la reevaluación y el socio cambian la misma reserva a la vez, el segundo guardado falla en lugar de pisar al primero.
-- **Decisión 0008 en estado "propuesta".** La tiene que ratificar el equipo; los puntos 2, 4, 5 y 9 afectan a B y el punto 2 también a A. Modifica la 0005 en los fakes de reservas.
+- **Decisión 0008: aceptada (MR !13).** Ya no queda pendiente de ratificar. Modifica la 0005 en los fakes de reservas.
 - **El log del aviso puede decir `reserva null`.** Si se avisa antes de guardar una reserva nueva, todavía no tiene id. Quien llama decide el orden (tarea 3).
 - **Textos de hasta 255 caracteres.** `evaluacion_motivo` y `aviso_mensaje` usan el largo por defecto de las columnas de texto de Hibernate (255). Un motivo más largo de C, o un aviso más largo, fallaría al guardar. Si aparece el caso, se agranda la columna.
 - **Sin integrar.** Nadie llama todavía a estos métodos: `ReservaService` (tareas 3 y 4), la reevaluación (tarea 5) y el cierre y la reasignación de B. El 409 por HTTP se prueba cuando exista el primer endpoint que los use.

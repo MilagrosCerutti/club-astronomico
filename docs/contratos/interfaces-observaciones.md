@@ -358,7 +358,7 @@ No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/dec
 
 ## Adiciones (decisión 0019)
 
-No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0019-noche-consultas-y-quitar-equipo-acotado.md` (estado: propuesta).
+No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/decisiones/0019-noche-consultas-y-quitar-equipo-acotado.md` (estado: aceptada, MR !32).
 
 ### NocheConsultas (punto 1)
 

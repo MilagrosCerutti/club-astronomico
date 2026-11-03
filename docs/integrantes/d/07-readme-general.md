@@ -1,5 +1,5 @@
 # 07 · README general, índice de la documentación y colección E2E del proceso A
-Autora: Valentina Bolaño (D) · MR: pendiente · Estado: README e índice escritos; colección escrita y verificada en parte (CONFIRMADA y 409 con el perfil `fake`, 03/11/2026) · Decisiones: pasan a aceptadas la 0005 (MR !8), la 0008 (MR !13) y la 0020 (MR !35); no hay una decisión nueva · Rama: `docs/d-readme-general`
+Autora: Valentina Bolaño (D) · MR: !37 · Estado: README e índice escritos; colección escrita y verificada en parte (CONFIRMADA y 409 con el perfil `fake`, 03/11/2026) · Decisiones: pasan a aceptadas la 0005 (MR !8), la 0008 (MR !13) y la 0020 (MR !35); no hay una decisión nueva · Rama: `docs/d-readme-general`
 
 ## 1. Objetivo funcional
 
@@ -258,5 +258,5 @@ Comandos: los del README ("Perfil demo" y "Pruebas de punta a punta"). No agrega
   - commons 1.1.0 ya tiene el suyo (decisión 0011);
   - falta cambiar la línea de `SeguridadConfig`, borrar la clase y su test, y comprobar que `ConversorConectadoTest` sigue pasando.
 - **Verificación desde un clon limpio:** la hace otra integrante (plan 3; en el Hito 1, A).
-- **El número del MR y las anclas con tilde en GitLab:** se completan y se revisan después del push.
+- **Las anclas con tilde en GitLab:** se revisan en el MR !37.
 - **La sección "Estado" del README:** se actualiza en cada hito.

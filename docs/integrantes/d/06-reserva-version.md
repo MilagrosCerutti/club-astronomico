@@ -192,4 +192,4 @@ No hay parámetros ni dependencias nuevas. `TransactionTemplate` lo crea Spring 
 - **La ventana entre el `save` y el commit.** Si otro pedido confirma justo ahí, el aviso no queda guardado, pero su línea de log ya se escribió. La alternativa sería escribir el log en un `afterCommit`; no se hizo porque cambia `AvisoService`, que usan A y B (0020).
 - **Dos `crear` simultáneos (R2 y R17):** `@Version` no protege filas nuevas. Sigue como en el documento 03.
 - **Cancelación tardía con conflicto:** la inasistencia puede quedar registrada si la reevaluación canceló por clima en ese momento (0020).
-- **El estado de la 0020:** pasa a "aceptada (MR !35)" después del merge, en un commit de documentación, como las anteriores.
+- **El estado de la 0020:** aceptada (MR !35), en un commit de documentación posterior al merge, como las anteriores.

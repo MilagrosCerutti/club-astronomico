@@ -1,6 +1,6 @@
 # 0005 · Esqueleto de ms-observaciones: lo que el plan no define
 
-Propone: D · Fecha: 25/10/2026 · Estado: propuesta (se acepta con el MR del esqueleto de ms-observaciones; los puntos 5 y 6 los tiene que aceptar A, los puntos 1 y 4 afectan a C y el punto 9 a B)
+Propone: D · Fecha: 25/10/2026 · Estado: aceptada (MR !8)
 
 ## Contexto
 

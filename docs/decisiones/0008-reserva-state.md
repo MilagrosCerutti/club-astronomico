@@ -1,6 +1,6 @@
 # 0008 · Reserva con State: lo que el plan no define
 
-Propone: Valentina Bolaño (D) · Fecha: 27/10/2026 · Estado: propuesta (se ratifica en equipo; los puntos 2, 4, 5 y 9 afectan a B y el punto 2 también a A)
+Propone: Valentina Bolaño (D) · Fecha: 27/10/2026 · Estado: aceptada (MR !13)
 
 ## Contexto
 

@@ -37,7 +37,7 @@ El plan 2.6 me asigna `ms-observaciones/` como proyecto: `pom.xml`, `application
 
 ## 4. Decisiones de diseño
 
-Las que no están en el dominio ni en el plan están en la decisión 0005, con estado "propuesta".
+Las que no están en el dominio ni en el plan están en la decisión 0005, aceptada en el MR !8.
 
 ### 4.1 Proyecto y dependencias
 
@@ -238,7 +238,7 @@ Todo es nuevo en este MR, salvo `ms-observaciones/.gitkeep`, que se borró. Ruta
 | Archivo | Responsabilidad |
 |---|---|
 | `docs/integrantes/d/01-esqueleto-ms-observaciones.md` | Este documento |
-| `docs/decisiones/0005-esqueleto-ms-observaciones.md` | Lo que el plan no define (propuesta) |
+| `docs/decisiones/0005-esqueleto-ms-observaciones.md` | Lo que el plan no define (aceptada, MR !8) |
 | `docs/contratos/interfaces-observaciones.md` | Copia de A.6 y adiciones de la 0005 |
 
 ## 6. Explicación del código

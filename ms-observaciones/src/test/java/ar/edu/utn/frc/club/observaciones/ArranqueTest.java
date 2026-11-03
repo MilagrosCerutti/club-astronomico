@@ -188,9 +188,8 @@ class ArranqueTest {
     }
 
     /**
-     * Decisión 0017, punto 11: sin el perfil fake, NochePublicaService no existe (arriba), y la reevaluación arranca
-     * igual gracias a @Lazy. ReasignacionService ya tiene la real de B, sin @Lazy (decisión 0018, punto 2). Este test
-     * sigue valiendo cuando A integre la suya y se quite.
+     * Decisión 0017, punto 11: sin el perfil fake, ReasignacionService y NochePublicaService tienen sus reales
+     * (decisión 0018 de B, punto 2, y la de A) y se inyectan sin @Lazy.
      */
     @Test
     void laReevaluacionExisteSinPerfilFake() {
@@ -200,8 +199,8 @@ class ArranqueTest {
     }
 
     /**
-     * Sin el perfil fake, ReasignacionService no tiene bean y NochePublicaServiceImpl todavía lanza
-     * UnsupportedOperationException en R19 y en el proceso D, paso 6: esos pasos se registran y la pasada no se corta.
+     * Sin el perfil fake, NochePublicaServiceImpl todavía lanza UnsupportedOperationException en R19 y en el proceso D,
+     * paso 6: esos pasos se registran y la pasada no se corta.
      */
     @Test
     void sinPerfilFakeUnaPasadaNoLanzaNada() {

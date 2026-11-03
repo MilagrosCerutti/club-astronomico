@@ -3,7 +3,10 @@ package ar.edu.utn.frc.club.observaciones.reevaluacion;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -22,10 +25,15 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
+import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoServiceImpl;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.Aptitud;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.Equipo;
@@ -41,6 +49,7 @@ import ar.edu.utn.frc.club.observaciones.factibilidad.Veredicto;
 import ar.edu.utn.frc.club.observaciones.reserva.EstadoReserva;
 import ar.edu.utn.frc.club.observaciones.reserva.MotivoCancelacion;
 import ar.edu.utn.frc.club.observaciones.reserva.Reserva;
+import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandos;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservasDePrueba;
 
@@ -64,17 +73,26 @@ class ReevaluadorReservaTest {
     @Mock
     private ReservaConsultas consultas;
     @Mock
+    private ReservaComandos comandos;
+    @Mock
     private EvaluadorFactibilidad evaluador;
+    @Mock
+    private PlatformTransactionManager transacciones;
 
     private ReevaluadorReserva reevaluador;
+    /** El AvisoServiceImpl real, espiado para ver en qué orden avisa. */
+    private AvisoService avisos;
 
     @BeforeEach
     void crearReevaluador() {
         FactibilidadProperties factibilidad = new FactibilidadProperties(25, new FactibilidadProperties.Sol(-18, -6),
                 new FactibilidadProperties.Luna(50, 0), new FactibilidadProperties.Clima(40, 85), 30,
                 new FactibilidadProperties.Cache(60), 16);
-        reevaluador = new ReevaluadorReserva(consultas, evaluador, new AvisoServiceImpl(Clock.fixed(AHORA, ZoneOffset.UTC)),
-                new ReevaluacionProperties(24), factibilidad);
+        avisos = spy(new AvisoServiceImpl(Clock.fixed(AHORA, ZoneOffset.UTC)));
+        reevaluador = new ReevaluadorReserva(consultas, comandos, evaluador, avisos, new ReevaluacionProperties(24),
+                factibilidad, new TransactionTemplate(transacciones));
+        // El guardado devuelve la misma reserva: así los tests miran el objeto que preparan
+        lenient().when(comandos.guardar(any())).thenAnswer(pedido -> pedido.getArgument(0));
     }
 
     /** Un turno de una hora, con esa anticipación respecto de AHORA. Una CONDICIONAL arranca con CIELO_SIN_VERIFICAR. */
@@ -143,7 +161,7 @@ class ReevaluadorReservaTest {
 
     /**
      * Pasó a REACOMODO_PENDIENTE después de que ReevaluacionService la leyera: los pasos 2 a 4 no se le aplican, y el
-     * reintento queda para la pasada siguiente, fuera de esta transacción (ReevaluacionServiceTest).
+     * reintento queda para la pasada siguiente, fuera de este reevaluador (ReevaluacionServiceTest).
      */
     @Test
     void unaReservaQuePasoAReacomodoNoSeEvalua() {
@@ -152,7 +170,7 @@ class ReevaluadorReservaTest {
         reevaluar();
 
         assertThat(reserva.getEstado()).isEqualTo(EstadoReserva.REACOMODO_PENDIENTE);
-        verifyNoInteractions(evaluador);
+        verifyNoInteractions(evaluador, comandos);
     }
 
     /** Dominio §8: sin datos del equipo no se conoce su umbral de viento, y no se asume que se rompió. */
@@ -169,7 +187,7 @@ class ReevaluadorReservaTest {
         assertThat(reserva.getUltimaEvaluacion()).isEqualTo(evaluacion);
         assertThat(reserva.getAdvertencias()).isEqualTo(advertencias);
         assertThat(reserva.getUltimoAviso()).isNull();
-        verifyNoInteractions(evaluador);
+        verifyNoInteractions(evaluador, comandos);
     }
 
     /** El socio pudo cancelarla o B cerrarla después de que la pasada listó los ids. */
@@ -181,7 +199,7 @@ class ReevaluadorReservaTest {
         reevaluar();
 
         assertThat(reserva.getEstado()).isEqualTo(estado);
-        verifyNoInteractions(evaluador);
+        verifyNoInteractions(evaluador, comandos);
     }
 
     @Test
@@ -220,6 +238,19 @@ class ReevaluadorReservaTest {
         assertThat(reserva.getEstado()).isEqualTo(estado);
         assertThat(reserva.getMotivoCancelacion()).isEqualTo(motivo);
         assertThat(reserva.getUltimoAviso()).isNull();
+        verifyNoInteractions(comandos);
+    }
+
+    /** Decisión 0020, punto 5: si @Version rechaza el guardado, el socio no recibe el aviso de algo que no se guardó. */
+    @Test
+    void unReacomodoVencidoQueChocaPorVersionNoAvisa() {
+        existe(EstadoReserva.REACOMODO_PENDIENTE, Duration.ofMinutes(-5));
+        when(comandos.guardar(any())).thenThrow(new ObjectOptimisticLockingFailureException(Reserva.class, ID));
+
+        assertThatThrownBy(() -> reevaluador.cancelarReacomodoVencido(ID))
+                .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+
+        verify(avisos, never()).avisarSocio(any(), any());
     }
 
     @Test
@@ -409,10 +440,10 @@ class ReevaluadorReservaTest {
     /** El parámetro manda, no un 24 fijo en el código. */
     @Test
     void laVentanaDeCancelacionSaleDelParametro() {
-        reevaluador = new ReevaluadorReserva(consultas, evaluador, new AvisoServiceImpl(Clock.fixed(AHORA, ZoneOffset.UTC)),
+        reevaluador = new ReevaluadorReserva(consultas, comandos, evaluador, avisos,
                 new ReevaluacionProperties(12), new FactibilidadProperties(25, new FactibilidadProperties.Sol(-18, -6),
                         new FactibilidadProperties.Luna(50, 0), new FactibilidadProperties.Clima(40, 85), 30,
-                        new FactibilidadProperties.Cache(60), 16));
+                        new FactibilidadProperties.Cache(60), 16), new TransactionTemplate(transacciones));
         Reserva reserva = existe(EstadoReserva.CONFIRMADA, Duration.ofHours(13));
         elClimaDa(climaNoCumple());
 
@@ -628,7 +659,7 @@ class ReevaluadorReservaTest {
 
     // --- Errores ---------------------------------------------------------------------------------
 
-    /** La atrapa ReevaluacionService, afuera de la transacción: acá tiene que salir para que haya rollback. */
+    /** La atrapa ReevaluacionService. Acá tiene que salir antes del guardado, así la base no cambia. */
     @Test
     void unErrorDelEvaluadorSaleSinTocarLaReserva() {
         Reserva reserva = existe(EstadoReserva.CONFIRMADA, CERCA);
@@ -638,5 +669,37 @@ class ReevaluadorReservaTest {
 
         assertThat(reserva.getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
         assertThat(reserva.getUltimoAviso()).isNull();
+        verifyNoInteractions(comandos);
+    }
+
+    // --- Guardado (decisión 0020, punto 5) ---------------------------------------------------------
+
+    /** Primero el evaluador, sin transacción; después, en una sola, el save y recién ahí el aviso. */
+    @Test
+    void evaluaPrimeroYDespuesGuardaYAvisaEnUnaSolaTransaccion() {
+        Reserva reserva = condicionalConElCieloVerificado(LEJOS);
+        elClimaDa(climaFactible());
+
+        reevaluar();
+
+        InOrder orden = inOrder(evaluador, transacciones, comandos, avisos);
+        orden.verify(evaluador).evaluarClima(any());
+        orden.verify(transacciones).getTransaction(any());
+        orden.verify(comandos).guardar(reserva);
+        orden.verify(avisos).avisarSocio(reserva, ReevaluadorReserva.AVISO_CONFIRMADA);
+        orden.verify(transacciones).commit(any());
+    }
+
+    /** Si @Version rechaza el guardado, el socio no recibe el aviso de algo que no se guardó, y la excepción sale. */
+    @Test
+    void siElGuardadoChocaPorVersionNoAvisaYSale() {
+        condicionalConElCieloVerificado(LEJOS);
+        elClimaDa(climaFactible());
+        when(comandos.guardar(any())).thenThrow(new ObjectOptimisticLockingFailureException(Reserva.class, ID));
+
+        assertThatThrownBy(this::reevaluar).isInstanceOf(ObjectOptimisticLockingFailureException.class);
+
+        verify(avisos, never()).avisarSocio(any(), any());
+        verify(transacciones).rollback(any());
     }
 }

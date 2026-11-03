@@ -3,6 +3,8 @@ package ar.edu.utn.frc.club.observaciones.reserva;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -14,6 +16,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
@@ -25,15 +28,18 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import ar.edu.utn.frc.club.commons.error.ReglaNegocioException;
 import ar.edu.utn.frc.club.commons.error.ServicioNoDisponibleException;
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.observaciones.PostgresDePrueba;
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
 import ar.edu.utn.frc.club.observaciones.cliente.socios.MotivoInasistencia;
 import ar.edu.utn.frc.club.observaciones.cliente.socios.SociosClient;
 import ar.edu.utn.frc.club.observaciones.factibilidad.Advertencia;
@@ -44,8 +50,9 @@ import ar.edu.utn.frc.club.observaciones.reserva.dto.ReservaDTO;
 import ar.edu.utn.frc.club.observaciones.reserva.dto.ReservaPedido;
 
 /**
- * Lo que Mockito no puede probar: @Transactional de verdad contra PostgreSQL. El test no abre ninguna transacción,
- * así que cada llamada al servicio confirma o deshace la suya, y lo que se verifica se vuelve a leer de la base.
+ * Lo que Mockito no puede probar: las transacciones de verdad contra PostgreSQL, y que las llamadas remotas corren sin
+ * ninguna abierta (decisión 0020). El test no abre ninguna transacción, así que cada llamada al servicio confirma o
+ * deshace la suya, y lo que se verifica se vuelve a leer de la base.
  * Sin red ni clima real: con el perfil fake, las clases que hacen HTTP ni se crean. El evaluador es un mock para
  * elegir el veredicto, y AvisoService es el real salvo cuando un test lo hace fallar.
  */
@@ -81,6 +88,10 @@ class ReservaServiceTransaccionTest {
     /** El FakeSociosClient real, salvo cuando un test lo hace fallar. */
     @MockitoSpyBean
     private SociosClient socios;
+
+    /** El FakeEquipamientoClient real, espiado para ver si cada llamada corre con una transacción abierta. */
+    @MockitoSpyBean
+    private EquipamientoClient equipamiento;
 
     @Autowired
     private ReservaService servicio;
@@ -133,7 +144,123 @@ class ReservaServiceTransaccionTest {
                 .when(socios).registrarInasistencia(any(), any(), any(), any());
     }
 
-    /** Sin save, como modificar: la entidad está administrada y el cambio se guarda al confirmar la transacción. */
+    /** Las llamadas remotas de un test, en orden, y cuáles corrieron con una transacción abierta. */
+    private final List<String> llamadas = new ArrayList<>();
+    private final List<String> conTransaccion = new ArrayList<>();
+
+    private void anotar(String llamada) {
+        llamadas.add(llamada);
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            conTransaccion.add(llamada);
+        }
+    }
+
+    /** Decisión 0020, punto 3: cada llamada remota se anota, y también si había una transacción abierta. */
+    private void anotarLasLlamadasRemotas() {
+        doAnswer(llamada -> {
+            anotar("ms-equipamiento");
+            return llamada.callRealMethod();
+        }).when(equipamiento).obtenerEquipo(any());
+        doAnswer(llamada -> {
+            anotar("ms-socios");
+            return llamada.callRealMethod();
+        }).when(socios).consultarElegibilidad(any(), any());
+        doAnswer(llamada -> {
+            anotar("ms-socios");
+            return llamada.callRealMethod();
+        }).when(socios).registrarInasistencia(any(), any(), any(), any());
+        when(evaluador.evaluar(any())).thenAnswer(llamada -> {
+            anotar("evaluador");
+            return ReservasDePrueba.factible();
+        });
+    }
+
+    @Test
+    void alCrearNingunaLlamadaRemotaCorreConUnaTransaccionAbierta() {
+        anotarLasLlamadasRemotas();
+
+        servicio.crear(SOCIO_PLENO, PEDIDO);
+
+        assertThat(llamadas).containsExactly("ms-equipamiento", "ms-socios", "evaluador");
+        assertThat(conTransaccion).isEmpty();
+    }
+
+    @Test
+    void alModificarNingunaLlamadaRemotaCorreConUnaTransaccionAbierta() {
+        Long id = servicio.crear(SOCIO_PLENO, PEDIDO).id();
+        anotarLasLlamadasRemotas();
+
+        servicio.modificar(id, SOCIO_PLENO, otroTurno());
+
+        assertThat(llamadas).containsExactly("ms-equipamiento", "ms-socios", "evaluador");
+        assertThat(conTransaccion).isEmpty();
+    }
+
+    @Test
+    void alCancelarTardeLaLlamadaAMsSociosCorreSinTransaccion() {
+        Long id = reservaConTurnoTardio();
+        anotarLasLlamadasRemotas();
+
+        servicio.cancelar(id, SOCIO_PLENO);
+
+        assertThat(llamadas).containsExactly("ms-socios");
+        assertThat(conTransaccion).isEmpty();
+    }
+
+    /**
+     * El conflicto real, sin hilos: el evaluador, dentro de su propia llamada, cancela la misma reserva como lo haría
+     * otro pedido del socio. Esa cancelación se confirma, y el save de modificar falla por versión en lugar de pisarla.
+     * Como el aviso va después del save, el socio no queda avisado de una modificación que no se guardó.
+     */
+    @Test
+    void siElSocioCancelaMientrasSeModificaElSaveFallaYLaReservaQuedaCanceladaSinAvisoNuevo() {
+        Long id = servicio.crear(SOCIO_PLENO, PEDIDO).id();
+        clearInvocations(avisos);
+        when(evaluador.evaluar(any())).thenAnswer(llamada -> {
+            servicio.cancelar(id, SOCIO_PLENO);
+            return ReservasDePrueba.factible();
+        });
+
+        assertThatThrownBy(() -> servicio.modificar(id, SOCIO_PLENO, otroTurno()))
+                .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+
+        Reserva guardada = enLaBase(id);
+        assertThat(guardada.getEstado()).isEqualTo(EstadoReserva.CANCELADA);
+        assertThat(guardada.getMotivoCancelacion()).isEqualTo(MotivoCancelacion.SOCIO);
+        assertThat(guardada.getEquipoId()).isEqualTo(3L);
+        assertThat(guardada.getFranja()).isEqualTo(FRANJA);
+        assertThat(guardada.getUltimoAviso().mensaje()).isEqualTo(CONFIRMADA);
+        verify(avisos, never()).avisarSocio(any(), any());
+    }
+
+    /**
+     * El conflicto al cancelar, sin hilos: mientras ms-socios registra la inasistencia, otro pedido (como la
+     * reevaluación) le agrega una advertencia a la misma reserva. El save del socio falla y no pisa ese cambio. El
+     * reintento cancela, y la inasistencia se vuelve a mandar, que es seguro porque es idempotente por reservaId (C.3).
+     */
+    @Test
+    void siOtroPedidoCambiaLaReservaMientrasSeRegistraLaInasistenciaElSaveFallaYElReintentoCancela() {
+        Long id = reservaConTurnoTardio();
+        doAnswer(llamada -> {
+            Reserva otra = enLaBase(id);
+            otra.registrarEvaluacion(ReservasDePrueba.factible(Advertencia.RIESGO_ROCIO));
+            repositorio.save(otra);
+            return null;
+        }).doCallRealMethod().when(socios).registrarInasistencia(any(), any(), any(), any());
+
+        assertThatThrownBy(() -> servicio.cancelar(id, SOCIO_PLENO))
+                .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+        Reserva cambiada = enLaBase(id);
+        assertThat(cambiada.getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
+        assertThat(cambiada.getAdvertencias()).containsExactly(Advertencia.RIESGO_ROCIO);
+
+        servicio.cancelar(id, SOCIO_PLENO);
+
+        assertThat(enLaBase(id).getEstado()).isEqualTo(EstadoReserva.CANCELADA);
+        verify(socios, times(2)).registrarInasistencia(SOCIO_PLENO, id, inicioTardio(), MotivoInasistencia.CANCELACION_TARDIA);
+    }
+
+    /** Un solo save al final, después de las llamadas remotas (decisión 0020, punto 3). */
     @Test
     void alCancelarElCambioQuedaEnLaBase() {
         Long id = servicio.crear(SOCIO_PLENO, PEDIDO).id();
@@ -174,7 +301,7 @@ class ReservaServiceTransaccionTest {
         verify(socios, times(2)).registrarInasistencia(SOCIO_PLENO, id, inicioTardio(), MotivoInasistencia.CANCELACION_TARDIA);
     }
 
-    /** Sin save en modificar: la entidad está administrada y los cambios se guardan al confirmar la transacción. */
+    /** Guardar y avisar en una transacción corta, después de las llamadas remotas (decisión 0020, punto 4). */
     @Test
     void alModificarLosCambiosQuedanEnLaBase() {
         Long id = servicio.crear(SOCIO_PLENO, PEDIDO).id();
@@ -204,7 +331,7 @@ class ReservaServiceTransaccionTest {
         sigueComoAlCrearla(id);
     }
 
-    /** El aviso falla después de reserva.modificar: la reserva ya cambió en memoria, y solo el rollback lo deshace. */
+    /** El aviso falla después del save, dentro de la transacción corta: el rollback deshace el save. */
     @Test
     void siFallaDespuesDeModificarElRollbackDeshaceLosCambios() {
         Long id = servicio.crear(SOCIO_PLENO, PEDIDO).id();
@@ -216,7 +343,7 @@ class ReservaServiceTransaccionTest {
         sigueComoAlCrearla(id);
     }
 
-    /** El aviso falla después del save, que con IDENTITY ya insertó la fila: el rollback la borra. */
+    /** El aviso falla después del save, que con IDENTITY ya insertó la fila: el rollback de la transacción corta la borra. */
     @Test
     void siFallaDespuesDeGuardarAlCrearNoQuedaNingunaFila() {
         doThrow(new IllegalStateException("Falla de prueba")).when(avisos).avisarSocio(any(), any());

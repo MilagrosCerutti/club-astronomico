@@ -7,6 +7,8 @@ import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 
+import org.hibernate.annotations.ColumnDefault;
+
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.observaciones.aviso.Aviso;
 import ar.edu.utn.frc.club.observaciones.cliente.socios.CategoriaSocio;
@@ -25,6 +27,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.Version;
 
 /**
  * Reserva de un equipo por un socio (dominio §4; ReservaDTO del Anexo A.5). No tiene setters: los datos
@@ -107,6 +110,15 @@ public class Reserva {
 
     @Column(nullable = false)
     private Instant creadaEn;
+
+    /**
+     * Bloqueo optimista (decisión 0020, punto 1): Hibernate agrega "and version = ?" a cada UPDATE y, si otro guardado
+     * la cambió en el medio, falla en lugar de pisarlo. Primitivo, como en Equipo: con un Long en null Spring Data la
+     * trataría como nueva. El valor por defecto completa con 0 las filas que ya existían cuando ddl-auto agrega la columna.
+     */
+    @Version
+    @ColumnDefault("0")
+    private long version;
 
     /** Solo para JPA. */
     protected Reserva() {
@@ -311,5 +323,10 @@ public class Reserva {
 
     public Instant getCreadaEn() {
         return creadaEn;
+    }
+
+    /** Solo para los tests del paquete: no va al DTO, porque A.5 no la tiene. */
+    long getVersion() {
+        return version;
     }
 }

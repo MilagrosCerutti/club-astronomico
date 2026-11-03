@@ -3,6 +3,7 @@ package ar.edu.utn.frc.club.observaciones.reserva;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -25,8 +26,11 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import ar.edu.utn.frc.club.commons.error.ConflictoException;
 import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
@@ -88,6 +92,8 @@ class ReservaServiceCrearTest {
     private SociosClient socios;
     @Mock
     private NocheConsultas noches;
+    @Mock
+    private PlatformTransactionManager transacciones;
 
     private ReservaService servicio;
 
@@ -98,7 +104,8 @@ class ReservaServiceCrearTest {
         ReservasProperties parametros = new ReservasProperties(new ReservasProperties.Anticipacion(2, 30),
                 new ReservasProperties.Turno(30, 6, 30), 1L, 3);
         servicio = new ReservaService(repositorio, consultas, new ValidadorTurno(reloj, parametros), parametros,
-                catalogo, equipamiento, evaluador, new AvisoServiceImpl(reloj), reloj, socios, noches);
+                catalogo, equipamiento, evaluador, new AvisoServiceImpl(reloj), reloj, socios, noches,
+                new TransactionTemplate(transacciones));
 
         lenient().when(catalogo.buscarObjeto(6L)).thenReturn(objeto(CategoriaObservacion.CIELO_PROFUNDO));
         lenient().when(catalogo.buscarSitio(1L)).thenReturn(new SitioObservacion("Sitio del club", -34.6037, -58.3816, 0));
@@ -190,7 +197,7 @@ class ReservaServiceCrearTest {
         verify(catalogo).buscarSitio(1L);
     }
 
-    /** Decisión 0013, punto 9: al guardar todavía no hay aviso; se guarda después, al confirmar la transacción. */
+    /** Decisión 0013, punto 9: al guardar todavía no hay aviso; se guarda después, en la misma transacción corta. */
     @Test
     void primeroGuardaYDespuesAvisa() {
         when(repositorio.save(any(Reserva.class))).thenAnswer(pedido -> {
@@ -202,6 +209,20 @@ class ReservaServiceCrearTest {
         ReservaDTO creada = servicio.crear(SOCIO, PEDIDO);
 
         assertThat(creada.ultimoAviso()).isNotNull();
+    }
+
+    /** Decisión 0020, punto 4: primero todas las llamadas remotas; después, guardar y avisar en una sola transacción. */
+    @Test
+    void guardaYAvisaEnUnaSolaTransaccionDespuesDeLasLlamadasRemotas() {
+        servicio.crear(SOCIO, PEDIDO);
+
+        InOrder orden = inOrder(equipamiento, socios, evaluador, transacciones, repositorio);
+        orden.verify(equipamiento).obtenerEquipo(3L);
+        orden.verify(socios).consultarElegibilidad(SOCIO, TipoHabilitacion.BASICA);
+        orden.verify(evaluador).evaluar(any());
+        orden.verify(transacciones).getTransaction(any());
+        orden.verify(repositorio).save(any(Reserva.class));
+        orden.verify(transacciones).commit(any());
     }
 
     // --- CONDICIONAL (tabla de veredictos de A.6) ------------------------------------------------

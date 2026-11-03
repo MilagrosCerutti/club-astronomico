@@ -1,6 +1,8 @@
 # 05 · Reevaluación horaria (proceso B)
 Autora: Valentina Bolaño (D) · MR: !27 y !31 (reintentar fuera de la transacción) · Estado: implementado y probado contra fakes y con el cierre automático y la reasignación reales de B (sin integrar: faltan las noches reales de A y el `SociosClient` real) · Decisiones: `docs/decisiones/0017-reevaluacion-horaria.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
 
+> **Actualizado por la decisión 0020 (documento 06):** `reevaluar` y `cancelarReacomodoVencido` ya no tienen `@Transactional`; el evaluador corre sin transacción y la reserva se guarda y se avisa al final, en una transacción corta. Lo que sigue describe la versión de los MR !27 y !31.
+
 ## 1. Objetivo funcional
 
 Una reserva se puede hacer hasta 30 días antes, y en ese tiempo el mundo cambia: el pronóstico mejora o empeora, un equipo se rompe, o una API que estaba caída vuelve a responder. Una vez por hora, esta tarea revisa las reservas sin que nadie tenga que pedirlo:
@@ -29,12 +31,12 @@ Una reserva se puede hacer hasta 30 días antes, y en ese tiempo el mundo cambia
 
 El plan 2.6 y 3 me asignan el paquete `reevaluacion/`. La tarea vive en ms-observaciones porque las reservas son suyas, y es el único servicio que consume las APIs externas.
 
-Orquesta y decide lo que le corresponde, sin hacer el trabajo de las demás: cielo y clima los evalúa C, la reasignación y el cierre son de B, las noches son de A, y los cambios de estado los decide el State. Solo inyecta las flechas del grafo del plan 1 (`RE --> F, CI, N, EQ, AV`) y `ReservaConsultas`, que es mía. Así no hay ciclos entre beans.
+Orquesta y decide lo que le corresponde, sin hacer el trabajo de las demás: cielo y clima los evalúa C, la reasignación y el cierre son de B, las noches son de A, y los cambios de estado los decide el State. Solo inyecta las flechas del grafo del plan 1 (`RE --> F, CI, N, EQ, AV`) y `ReservaConsultas` y `ReservaComandos`, que son mías (la segunda, desde la decisión 0020). Así no hay ciclos entre beans.
 
 **Qué no le corresponde a esta tarea:**
 - Implementar la reasignación (B), R19, R20 y la finalización de noches (A), ni el cierre automático (B). Solo se invocan.
 - La evaluación de R8 a R11 ni el manejo de las fallas de Horizons y Open-Meteo dentro del evaluador (C).
-- Agregar `@Version` a `Reserva`: va en un MR aparte (sección 17).
+- Agregar `@Version` a `Reserva`: se hizo en un MR aparte (documento 06, decisión 0020).
 
 ## 4. Decisiones de diseño
 
@@ -431,12 +433,12 @@ Ningún test hace llamadas HTTP de verdad ni depende de la hora o del clima: usa
 ## 17. Limitaciones y pendientes
 
 - **R20 como red de seguridad, pendiente con A.** `NochePublicaService` no tiene ningún método para revisar los equipos de las noches. Hasta que A agregue uno, solo quedan cubiertos los equipos que además tienen reservas futuras, si la reasignación real de B llama a `quitarEquipo` como pide el plan. El aviso de ms-equipamiento sigue siendo el camino principal.
-- **`@Version` en `Reserva`, pendiente del equipo.** La transacción sigue abierta durante las llamadas a las APIs. Si el socio cancela o modifica en ese momento, la reevaluación puede pisar su cambio al confirmar: gana el último, y una reserva cancelada podría volver a quedar activa. Lo hago en un MR aparte (rama `fix/d-reserva-version`), con su decisión y el acuerdo del equipo (decisión 0017, "Pendientes").
+- **`@Version` en `Reserva`: resuelto en el documento 06 (decisión 0020).** Si la reserva cambió mientras se evaluaba, el guardado falla, la reserva queda como la dejó el socio y se revisa en la pasada siguiente.
 - **`@Lazy` temporal.** Sin el perfil `fake`, las noches no tienen bean, así que esos pasos registran un error con stack trace en cada pasada: cada minuto en el perfil `demo`. La pasada sigue. Lo quita A al integrar su implementación (decisión 0017, punto 11). El de la reasignación ya no está (MR !28).
 - **Tests de B con el cron activo: resuelto.** B puso `reevaluacion.cron=-` en `CierreAutomaticoTest`, `CierreFlujoTest`, `CierreSesionPersistenciaTest` y `CierreSinSociosClientTest` (MR !28).
 - **Cierre automático: 24 h exactas.** Una reserva que terminó hace exactamente 24 h se cierra en la vuelta siguiente, como dice la decisión 0008, punto 4. El pedido original citaba C.9, que es inclusivo.
 - **`RIESGO_ROCIO` cuando R11 rechaza.** El evaluador no la informa en un rechazo, así que se quita aunque la humedad siga alta. Es coherente con cómo evalúa C, y no se corrige en esta tarea.
-- **Conexión retenida durante Horizons y Open-Meteo.** Cada reserva retiene una conexión a la base mientras el evaluador consulta las APIs, como en `modificar` y `cancelar`. Acá es una sola a la vez, porque la tarea corre en un hilo, y la caché hace que casi siempre espere solo la primera reserva. Se resuelve junto con `@Version`, en `fix/d-reserva-version`: evaluar fuera de la transacción y aplicar el resultado en una corta que vuelva a leer la reserva (decisión 0017, "Pendientes"). El reintento de la reasignación ya no retiene ninguna (MR !31).
+- **Conexión retenida durante Horizons y Open-Meteo: resuelto en el documento 06 (decisión 0020).** El evaluador corre sin transacción, y la reserva se guarda al final en una transacción corta. El reintento de la reasignación ya no retenía ninguna desde el MR !31.
 - **Una pasada lenta atrasa la siguiente.** Si las APIs tardan, la pasada puede durar más que el intervalo, sobre todo en `demo`. Spring no las superpone: la siguiente espera, porque hay un solo hilo de tareas.
 - **Una reserva queda sin evaluar si su equipo no figura operativo.** Si ms-equipamiento está caído mucho tiempo, R14 no se aplica a esas reservas hasta que vuelva. Nunca se cancela por eso.
 - **Colección E2E.** Los recorridos del Hito 3a quedan para cuando estén las implementaciones reales de A y B (plan 8.2, etapa 8).

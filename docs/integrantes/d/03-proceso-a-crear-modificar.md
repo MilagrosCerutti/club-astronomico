@@ -1,6 +1,8 @@
 # 03 · Proceso A: crear y modificar reservas
 Autora: Valentina Bolaño (D) · MR: !19 · Estado: implementado y probado contra fakes (sin integrar: faltan las implementaciones reales de A; decisión 0013 aceptada por A y C, B la revisa en el MR) · Decisiones: `docs/decisiones/0013-proceso-a-reservas.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
 
+> **Actualizado por la decisión 0020 (documento 06):** `crear` y `modificar` ya no tienen `@Transactional`; los controles y las llamadas remotas corren sin transacción, y la reserva se guarda y se avisa al final, en una transacción corta. Lo que sigue describe la versión original de esta tarea.
+
 ## 1. Objetivo funcional
 
 Hoy los turnos del club se pierden porque el cielo se nubló, el objeto no estaba visible o el equipo estaba en reparación. Esta tarea hace que un socio pueda pedir un turno y que el sistema, antes de aceptarlo, verifique tres cosas: que el socio pueda reservar, que el equipo sirva y que el cielo lo permita.
@@ -454,8 +456,8 @@ Ningún test hace llamadas HTTP de verdad ni depende del clima o de la hora: con
 - **`NocheConsultas` real, antes del Hito 1.** El plan deja las noches para después del Hito 1 (5.4, `H1 --> A5`), y con solo `SociosClient`, sin el perfil `fake`, R17 seguiría dando 500. Acordado con A: la adelanta, en un MR separado del de `SociosClient`. Hasta que entre, el recorrido E2E del proceso A no pasa (decisión 0013, punto 1).
 - **`SocioNoEncontradoException` todavía no existe.** Acordado con A: hereda de `RecursoNoEncontradoException` y la lanza `SociosClientImpl`, afuera de `SociosHttp` (decisión 0013, punto 5). Mi código ya la atrapa sin cambios, pero hasta ese MR solo está probado con la clase madre. Al revisarlo, miro que siga dando 422 `R1_SOCIO_NO_HABILITADO` y que un 404 no se reintente.
 - **El 401 sale sin ProblemDetail.** `SeguridadConfig` sigue con el conversor temporal: falta aplicar el fragmento de commons 1.1.0 (decisión 0011). Va en otro MR, que además suma `$.codigo` a los tests de 401.
-- **Carrera en R17 y R2.** Dos pedidos simultáneos pueden pasar los dos controles, porque no hay bloqueo ni restricción en la base, y las llamadas remotas agrandan esa ventana. `Reserva` tampoco tiene `@Version`: si la reevaluación y el socio la cambian a la vez, gana el último. El plan no lo pide; resolverlo necesita una decisión del equipo.
-- **Conexión retenida.** C.1 pide todo en una transacción, así que se retiene una conexión a la base durante las llamadas remotas, y cada cliente puede tardar hasta unos 33,5 s en el peor caso (decisión 0006). Con varios pedidos así, se puede agotar el pool de conexiones.
+- **Carrera en R17 y R2.** Dos pedidos simultáneos pueden pasar los dos controles, porque no hay bloqueo ni restricción en la base, y las llamadas remotas agrandan esa ventana. `@Version` no cierra esa ventana, porque son filas nuevas. Que la reevaluación y el socio se pisen sí quedó resuelto en el documento 06 (decisión 0020).
+- **Conexión retenida: resuelto en el documento 06 (decisión 0020).** Las llamadas remotas corren sin transacción, y la reserva se guarda al final en una transacción corta.
 - **Circuito abierto en el evaluador.** Según C, ya está resuelto en su rama, pero todavía no está en `develop`, y no lo pude revisar. Hasta que entre, `EvaluadorFactibilidadImpl` captura `RestClientException` y `ErrorRespuestaExterna`, y `CallNotPermittedException` no es ninguna de las dos: con Horizons u Open-Meteo caídos un rato, la reserva daría 500 en lugar de CONDICIONAL (dominio §8). Lo vi leyendo el código, sin ejecutarlo.
 - **`Location` apunta a una ruta que todavía no existe.** `GET /api/reservas/{id}` es de la tarea 4.
 - **Colección E2E del proceso A.** Es mía y queda para el Hito 1 (plan 3 y 8.2, etapa 5).

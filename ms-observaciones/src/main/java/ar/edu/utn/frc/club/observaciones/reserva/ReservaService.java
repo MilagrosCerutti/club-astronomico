@@ -7,6 +7,7 @@ import java.util.List;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import ar.edu.utn.frc.club.commons.error.ConflictoException;
 import ar.edu.utn.frc.club.commons.error.ProhibidoException;
@@ -35,6 +36,8 @@ import ar.edu.utn.frc.club.observaciones.reserva.dto.ReservaPedido;
 /**
  * Proceso A (dominio §6): orquesta los controles y aplica el resultado. Depende solo de las flechas del grafo del
  * plan 1, más la del catálogo (decisión 0013, punto 2), y programa contra las interfaces, nunca contra los fakes.
+ * Ninguna llamada a otro servicio ni al evaluador corre con una transacción abierta: la reserva se guarda al final, en
+ * una transacción corta, y @Version rechaza el guardado si otro pedido la cambió mientras tanto (decisión 0020).
  */
 @Service
 public class ReservaService {
@@ -54,6 +57,7 @@ public class ReservaService {
     private final Clock reloj;
     private final SociosClient socios;
     private final NocheConsultas noches;
+    private final TransactionTemplate transaccion;
 
     public ReservaService(ReservaRepository repositorio, ReservaConsultas consultas, ValidadorTurno validador,
                           ReservasProperties parametros, CatalogoService catalogo,
@@ -61,7 +65,7 @@ public class ReservaService {
                           AvisoService avisos, Clock reloj,
                           // TODO Hito 1: quitar @Lazy cuando A integre la real (decisión 0013, punto 1). Hoy solo
                           // tiene fake, y sin ese perfil una dependencia normal no dejaría arrancar el servicio.
-                          @Lazy SociosClient socios, NocheConsultas noches) {
+                          @Lazy SociosClient socios, NocheConsultas noches, TransactionTemplate transaccion) {
         this.repositorio = repositorio;
         this.consultas = consultas;
         this.validador = validador;
@@ -73,10 +77,14 @@ public class ReservaService {
         this.reloj = reloj;
         this.socios = socios;
         this.noches = noches;
+        this.transaccion = transaccion;
     }
 
-    /** socioId es el sub del JWT. Primero se guarda, así el log del aviso lleva el id (decisión 0013, punto 9). */
-    @Transactional
+    /**
+     * socioId es el sub del JWT. Los controles y las llamadas remotas van sin transacción, y al final se guarda y se
+     * avisa en una transacción corta (decisión 0020, punto 4). Primero se guarda, así el log del aviso lleva el id
+     * (decisión 0013, punto 9); si el aviso falla, el rollback borra la fila.
+     */
     public ReservaDTO crear(String socioId, ReservaPedido pedido) {
         FranjaHoraria franja = new FranjaHoraria(pedido.inicio(), pedido.fin());
         Long sitioId = sitioDe(pedido);
@@ -85,17 +93,16 @@ public class ReservaService {
         Reserva reserva = new Reserva(socioId, verificacion.elegibilidad().categoria(), pedido.equipoId(),
                 pedido.objetoId(), sitioId, franja, reloj.instant());
         aplicar(verificacion, reserva);
-        Reserva guardada = repositorio.save(reserva);
-        avisos.avisarSocio(guardada, mensajeDe(verificacion));
-        return ReservaDTO.desde(guardada);
+        return ReservaDTO.desde(guardarYAvisar(reserva, mensajeDe(verificacion)));
     }
 
     /**
      * Anexo C.1, en el orden de la decisión 0013, punto 3: 404, 403, 409, R15 y después los controles de crear, sin
-     * contar a la reserva misma. Todos terminan antes de tocarla, así que un rechazo la deja como estaba; si algo
-     * falla después, @Transactional deshace el cambio. Sin save: la entidad está administrada y se guarda al confirmar.
+     * contar a la reserva misma. Sin transacción mientras se consulta a ms-equipamiento, a ms-socios y al evaluador
+     * (decisión 0020, punto 3): la reserva leída es una copia que JPA no sigue, y la base no cambia hasta el save, así
+     * que cualquier falla la deja exactamente como estaba. Si otro pedido la cambió mientras tanto, @Version hace fallar
+     * el save antes de avisar, y ConcurrenciaAdvice responde 409 MODIFICACION_CONCURRENTE.
      */
-    @Transactional
     public ReservaDTO modificar(Long reservaId, String socioId, ReservaPedido pedido) {
         Reserva reserva = buscar(reservaId);
         if (!reserva.getSocioId().equals(socioId)) {
@@ -110,8 +117,7 @@ public class ReservaService {
 
         reserva.modificar(pedido.equipoId(), pedido.objetoId(), sitioId, franja);
         aplicar(verificacion, reserva);
-        avisos.avisarSocio(reserva, mensajeDe(verificacion));
-        return ReservaDTO.desde(reserva);
+        return ReservaDTO.desde(guardarYAvisar(reserva, mensajeDe(verificacion)));
     }
 
     /** R15: veTodas lo calcula el controller con los roles del token (decisión 0014, puntos 4 y 10). */
@@ -134,10 +140,10 @@ public class ReservaService {
 
     /**
      * R15 y Anexo C.3, en el orden de la decisión 0014, punto 1: 404, 403, 409, plazo, inasistencia y cambio local.
-     * La llamada a ms-socios va antes de cancelar: si falla, la reserva queda como estaba. Si responde y después falla
-     * el guardado, reintentar es seguro, porque la inasistencia es idempotente por reservaId. Sin save, como modificar.
+     * La llamada a ms-socios va antes de cancelar y sin transacción (decisión 0020, punto 3): si falla, la reserva queda
+     * como estaba. Si responde y después el save choca con otro cambio, 409 MODIFICACION_CONCURRENTE; reintentar es
+     * seguro, porque la inasistencia es idempotente por reservaId. Sin aviso (decisión 0014, punto 6).
      */
-    @Transactional
     public ReservaDTO cancelar(Long reservaId, String socioId) {
         Reserva reserva = buscar(reservaId);
         if (!reserva.getSocioId().equals(socioId)) {
@@ -151,7 +157,21 @@ public class ReservaService {
             socios.registrarInasistencia(socioId, reservaId, inicio, MotivoInasistencia.CANCELACION_TARDIA);
         }
         reserva.cancelar(MotivoCancelacion.SOCIO);
-        return ReservaDTO.desde(reserva);
+        return ReservaDTO.desde(repositorio.save(reserva));
+    }
+
+    /**
+     * La única escritura de crear y modificar, en una transacción corta (decisión 0020, punto 4). El aviso va después
+     * del save y sobre la entidad que devuelve: si @Version rechaza el save, no se avisa de algo que no se guardó, y si
+     * el aviso falla, el rollback deshace el save. Con TransactionTemplate porque un método @Transactional de esta misma
+     * clase no pasaría por el proxy.
+     */
+    private Reserva guardarYAvisar(Reserva reserva, String mensaje) {
+        return transaccion.execute(estado -> {
+            Reserva guardada = repositorio.save(reserva);
+            avisos.avisarSocio(guardada, mensaje);
+            return guardada;
+        });
     }
 
     /** R15: tardía, salvo sus dos excepciones. Se lee antes de cancelar: después el estado cambió (decisión 0014, punto 11). */

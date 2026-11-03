@@ -50,6 +50,7 @@ El dominio v4 (R15, §8, §9 y la tabla de estados de §11) y el plan v2 (A.4, A
 11. **Dónde va cada cálculo.** La comparación de tiempo va en `ValidadorTurno`, que ya tiene el `Clock` y el plazo de modificar: `validarPlazoParaCancelar(inicio)` y `esCancelacionTardia(inicio)`. Las dos excepciones van en un método privado de `ReservaService`, y se leen antes de cancelar, porque después el estado ya cambió. Leer `getEstado()` acá no repite una regla del State: el State decide si se puede cancelar, y la penalidad es de esta tarea (documento 02, sección 10).
 
 12. **Lecturas y guardado.** Las dos consultas nuevas van en `ReservaRepository` (`findAllByOrderByIdAsc` y `findBySocioIdOrderByIdAsc`), no en `ReservaConsultas`, porque solo las usa `ReservaService`: agregarlas cambiaría A.6 sin ninguna otra consumidora, el mismo criterio que el conteo de R2 (documento 03, sección 4.2). `cancelar` no llama a `save`, igual que `modificar`: dentro de `@Transactional`, `findById` devuelve una entidad administrada y sus cambios se escriben al confirmar la transacción.
+   - **Modificado por la decisión 0020, punto 3:** `cancelar` y `modificar` ya no tienen `@Transactional`; leen una copia que JPA no sigue y guardan al final con `save`.
 
 ## Alternativas
 

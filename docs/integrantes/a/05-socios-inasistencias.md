@@ -1,5 +1,5 @@
 # 05 · Inasistencias y suspensión automática (R4)
-Autora: Trinidad Sivoff (A) · MR: pendiente · Estado: implementado y probado (150 tests y prueba de punta a punta con Docker Compose desde cero) · Decisiones que usa: 0002, 0004, 0011, 0012 y 0016 · Menciona: 0006, 0007, 0013, 0014 y 0015
+Autora: Trinidad Sivoff (A) · MR: !25 · Estado: implementado y probado (150 tests y prueba de punta a punta con Docker Compose desde cero) · Decisiones que usa: 0002, 0004, 0011, 0012 y 0016 · Menciona: 0006, 0007, 0013, 0014 y 0015
 
 ## 1. Objetivo funcional
 

@@ -29,7 +29,7 @@ El dominio v4 (proceso B, paso 6; proceso C, pasos 1 a 4; R15; §8; §9; tabla d
 4. **`@Lazy` temporal en `SociosClient`, como la decisión 0013, punto 1.** Hoy esa interfaz solo tiene fake, y el compose y `ArranqueTest` corren sin ese perfil. Si `CierreSesionService` la pidiera por constructor de la forma normal, ms-observaciones no arrancaría. Con `@Lazy`, Spring inyecta un proxy y busca el bean recién en la primera llamada.
    - **Mientras tanto:** sin el perfil `fake`, un cierre con `asistio: false` responde **500 `ERROR_INTERNO`**, y no 503, hasta que A integre su `SociosClient`. Si la reserva cumple los controles, el error sale al llamar a `registrarInasistencia`, y no se guarda nada. Un cierre con `asistio: true` funciona, porque no llama a ms-socios.
    - **A quita este `@Lazy` y su `TODO` de `CierreSesionService`,** en el mismo MR en que integra `SociosClient` real, además del de `ReservaService` (decisión 0013, punto 1), con B como revisora de este cambio. Al quitarlo vuelve el fallo al arrancar si falta el bean, que `@Lazy` esconde.
-   - El endpoint `POST /internal/socios/{sub}/inasistencias` de ms-socios tampoco existe todavía: está en `docs/contratos/socios.md`, y es de A. Hasta entonces, la inasistencia solo se prueba con mocks y con el fake.
+   - El endpoint `POST /internal/socios/{sub}/inasistencias` de ms-socios ya existe (MR !25, de A). **Solo falta el `SociosClient` real de A.** Hasta entonces, desde el cierre la inasistencia solo se prueba con mocks y con el fake.
 
 5. **Orden de los controles.** El primero que falla define la respuesta:
 

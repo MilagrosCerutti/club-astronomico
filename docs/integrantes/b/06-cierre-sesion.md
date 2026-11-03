@@ -271,7 +271,7 @@ Comando: `cd ms-observaciones && ./mvnw test` (con Docker corriendo, por Testcon
 
 **Lo que NO se probó:**
 - **Nada con `docker compose`:** ni por el Gateway ni con un token real de Keycloak. El JWT lo arma `spring-security-test`. Queda para la colección E2E del Hito 2.
-- **`SociosClient` real y el endpoint de inasistencias:** no existen. La inasistencia se prueba con un mock y con el fake.
+- **`SociosClient` real:** no existe. El endpoint de inasistencias de ms-socios ya existe (MR !25, de A), pero el cierre todavía no llega a él: desde el cierre, la inasistencia se prueba con un mock y con el fake.
 - **`EquipamientoClient` real dentro de un cierre:** los tests del cierre usan el fake o un mock. El cliente real tiene sus propios tests (documento 05).
 - **Etapa 7 del plan 8.2 completa:** "daño en un cierre → reserva futura reasignada" necesita la tarea siguiente.
 - **La llamada desde la reevaluación:** la tarea de D no existe. `cerrarAutomaticamente` se prueba llamándolo directamente.
@@ -314,7 +314,7 @@ Comando: `cd ms-observaciones && ./mvnw test` (con Docker corriendo, por Testcon
 ## 17. Limitaciones y pendientes
 
 - **`@Lazy` temporal: 500 hasta que A integre `SociosClient`.** Sin el perfil `fake`, un cierre con `asistio: false` responde **500 `ERROR_INTERNO`**, y no 503, porque no hay ningún bean real. La reserva queda como estaba. Con `asistio: true` funciona. **A tiene que quitar el `@Lazy` de `CierreSesionService` cuando integre su `SociosClient`,** y borrar el test temporal (decisión 0015, punto 4). Al quitarlo, si falta el bean, `ArranqueTest` falla.
-- **El endpoint de inasistencias de ms-socios todavía no existe.** Está en `docs/contratos/socios.md`, y es de A.
+- **El endpoint de inasistencias de ms-socios ya existe (MR !25, de A); solo falta el `SociosClient` real de A.** Hasta que esté, el cierre no llega a ese endpoint: sin el perfil `fake`, da el 500 de arriba.
 - **Carrera entre el cierre automático y el manual: reducida, no eliminada.** La relectura evita pisar un cierre manual guardado antes. Quedan dos casos, sin probar: si el manual se guarda entre la relectura y el commit del automático, se pierden `asistio` y `horasUso`, aunque las horas ya estén en ms-equipamiento; si el manual tarda en las llamadas remotas y se guarda después del automático, gana el manual, con sus datos, y `cierreAutomatico` vuelve a `false`.
 - **Recomendación a D: `@Version` en `Reserva`.** Es la solución completa: el segundo guardado falla en lugar de pisar al primero. `Equipo` ya lo usa en ms-equipamiento. No se hizo porque `Reserva` es de D, y porque hay que decidir qué responde cada llamadora si el guardado falla por versión: ms-observaciones no tiene un manejador para ese error, que hoy daría 500. D todavía no lo vio.
 - **Reintentos con datos distintos.** Las llamadas son idempotentes por `reservaId`: vale lo primero que llegó. Si un cierre registra las horas, falla el daño y se reintenta con otros valores, ms-equipamiento conserva las primeras horas y la reserva guarda las segundas. Si se reintenta con `asistio: false`, quedan las horas y además la inasistencia. ms-equipamiento guarda un solo daño por reserva.

@@ -1,6 +1,6 @@
 # 0016 · R4: límite superior de la ventana y más inasistencias que el límite
 
-Propone: Trinidad Sivoff (A) · Fecha: 02/11/2026 · Estado: propuesta (se acepta con el MR de las inasistencias; B y D revisan) · Modifica los puntos 1 y 2 y completa el punto 4 de la decisión 0012
+Propone: Trinidad Sivoff (A) · Fecha: 02/11/2026 · Estado: aceptada (MR !25) · Modifica los puntos 1 y 2 y completa el punto 4 de la decisión 0012
 
 ## Contexto
 

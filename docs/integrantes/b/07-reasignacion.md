@@ -1,5 +1,5 @@
 # 07 · ms-observaciones: reasignación de reservas (R16)
-Autora: Milagros Cerutti (B) · MR: pendiente (revisoras: D por `ArranqueTest`, `PerfilFakeTest` y el contrato; A por los `@Lazy` y `quitarEquipo`) · Estado: implementado y probado dentro del servicio (sin integrar: faltan `SociosClient`, `NocheConsultas` y `NochePublicaService` reales de A, y la reevaluación de D) · Decisiones: `docs/decisiones/0018-reasignacion.md`; usa `0003-equipamiento.md`, `0005-esqueleto-ms-observaciones.md`, `0006-clientes-http-observaciones.md`, `0008-reserva-state.md`, `0013-proceso-a-reservas.md`, `0014-consulta-y-cancelacion-reservas.md` y `0015-cierre-sesion.md`
+Autora: Milagros Cerutti (B) · MR: pendiente (revisoras: D por `ArranqueTest`, `PerfilFakeTest`, `ReevaluacionTransaccionTest`, el `@Lazy` quitado de la reevaluación y el contrato; A por los `@Lazy` y `quitarEquipo`) · Estado: implementado y probado dentro del servicio, y llamado por la reevaluación de D (sin integrar: faltan `SociosClient`, `NocheConsultas` y `NochePublicaService` reales de A) · Decisiones: `docs/decisiones/0018-reasignacion.md`; usa `0003-equipamiento.md`, `0005-esqueleto-ms-observaciones.md`, `0006-clientes-http-observaciones.md`, `0008-reserva-state.md`, `0013-proceso-a-reservas.md`, `0014-consulta-y-cancelacion-reservas.md` y `0015-cierre-sesion.md`
 
 ## 1. Objetivo funcional
 
@@ -80,16 +80,20 @@ Rutas bajo `ms-observaciones/src/.../observaciones/`.
 | `reasignacion/FakeReasignacionService.java` | **Borrado** | Lo reemplaza `ReasignacionServiceImpl` |
 | Test `ArranqueTest.java` | Modificado (de D) | Una línea: hay un `ReasignacionService`, y es el real |
 | Test `PerfilFakeTest.java` | Modificado (de D) | Dos líneas: el import y la clase esperada |
+| `reevaluacion/ReevaluacionService.java`, `reevaluacion/ReevaluadorReserva.java` | Modificados (de D) | Sin `@Lazy` en `ReasignacionService`: ya tiene la real (decisión 0017 de D, punto 11). El de `NochePublicaService` queda, es de A |
+| Test `ReevaluacionTransaccionTest.java` | Modificado (de D) | Un test le pide a `reintentar` que no haga nada: la real reasignaría al equipo que el fake informa operativo |
+| Test `ArranqueTest.java`, comentario de la reevaluación | Modificado (de D) | Dice que el `@Lazy` que queda es el de `NochePublicaService` |
+| Tests `@SpringBootTest` de `cierre/` y `reasignacion/` | Modificados | `reevaluacion.cron=-`: la tarea horaria no toca sus reservas (decisión 0017 de D, punto 12) |
 | Tests `reasignacion/` | Nuevos | Sección 13 |
 | `docs/decisiones/0018-reasignacion.md` | Nuevo | Decisiones de esta tarea |
-| `docs/contratos/interfaces-observaciones.md` | Modificado (de D) | "Adiciones (decisión 0018)", la fila del fake y el estado de la 0015 |
+| `docs/contratos/interfaces-observaciones.md` | Modificado (de D) | "Adiciones (decisión 0018)", la fila del fake, el estado de la 0015 y, en las adiciones de la 0017, la viñeta del `@Lazy` |
 | `docs/decisiones/0002`, `0003`, `0004`, `0006-clientes`, `0015` | Modificados | Pasan a `aceptada (MR !N)`; la 0015 también actualiza lo del endpoint de inasistencias |
 | `docs/integrantes/b/06-cierre-sesion.md` | Modificado | Sección 17: el endpoint de inasistencias ya existe |
 
 ## 6. Explicación del código
 
 - **`EventoEquipoController`.** Existe para que ms-equipamiento tenga dónde avisar. Lo llama `ReintentoEventosTarea`. Solo valida y le pasa `equipoId` al servicio: la decisión no depende del `estadoNuevo` del cuerpo, porque el evento puede llegar tarde. Si sale una excepción, responde el manejador de commons.
-- **`ReasignacionServiceImpl.procesarEquipoNoOperativo(equipoId)`.** Lo llama el controller, y puede llamarlo la reevaluación. Recorre `futurasActivasDeEquipo`, procesa cada una, llama a `quitarEquipo` y, si hubo una falla al guardar, lanza una excepción al final. No corta el recorrido: cada reserva es independiente (§8).
+- **`ReasignacionServiceImpl.procesarEquipoNoOperativo(equipoId)`.** Lo llama el controller, y también la reevaluación de D, cuando ms-equipamiento informa que un equipo con reservas futuras no está operativo. Recorre `futurasActivasDeEquipo`, procesa cada una, llama a `quitarEquipo` y, si hubo una falla al guardar, lanza una excepción al final. No corta el recorrido: cada reserva es independiente (§8).
 - **`ReasignacionServiceImpl.reintentar(reserva)`.** Lo llama la reevaluación para las pendientes. Si el turno ya empezó no hace nada, y nunca llama a `quitarEquipo`.
 - **`decidir` (privado).** Es la parte sin transacción: pregunta el estado del equipo y le pide el equivalente al selector. El `catch` de `RuntimeException` es deliberadamente amplio: cualquier falla significa "no se sabe". Devuelve una de cuatro acciones: `REASIGNAR`, `CANCELAR`, `DEJAR_PENDIENTE` o `NO_TOCAR`.
 - **`aplicar` (privado).** Corre dentro de `TransactionTemplate`. Relee la reserva y compara estado, equipo y franja con lo que se leyó al principio. Si sigue igual, pasa a reacomodo si hace falta, aplica la acción, avisa y guarda. Con `TransactionTemplate` y no `@Transactional`, porque un método de la misma clase no pasaría por el proxy.
@@ -128,7 +132,7 @@ sequenceDiagram
 
 No pasa por el Gateway: no enruta `/internal/**` (plan 2.2). Si `elegir` responde vacío, en lugar de `reasignar` va `cancelar(EQUIPO_NO_DISPONIBLE)`. Si lanza una excepción, solo se guarda el pase a reacomodo, sin aviso, y el evento responde 202 igual. Si falla `quitarEquipo`, responde 5xx.
 
-**Desde la reevaluación (cuando exista):** `reintentar(reserva)` hace el mismo camino de cada vuelta del `loop`, sin evento y sin `quitarEquipo`.
+**Desde la reevaluación de D, una vez por hora:** `reintentar(reserva)` hace el mismo camino de cada vuelta del `loop`, sin evento y sin `quitarEquipo`.
 
 ## 8. Interacciones
 
@@ -203,7 +207,7 @@ Un 409 del State dentro de `aplicar` no debería ocurrir, porque se relee y se m
 
 ## 13. Pruebas
 
-Comando: `cd ms-observaciones && ./mvnw test` (con Docker corriendo, por Testcontainers). Resultado al cerrar la tarea: **776 tests, 0 fallos**. Eran 683 antes de esta tarea, así que son **93 nuevos**.
+Comando: `cd ms-observaciones && ./mvnw test` (con Docker corriendo, por Testcontainers). Resultado al cerrar la tarea: **776 tests, 0 fallos**. Eran 683 antes de esta tarea, así que son **93 nuevos**. Después de traer develop, con la reevaluación de D: **875 tests, 0 fallos**.
 
 | Test | Cantidad | Tipo | Qué prueba |
 |---|---|---|---|
@@ -232,7 +236,7 @@ Los casos que los fakes no permiten se prueban con mocks: `FakeNocheConsultas` s
 - **Nada con `docker compose`:** ni ms-equipamiento real llamando a este endpoint, ni el token real de `club-servicio`, ni el JSON de punta a punta entre los dos servicios. Los dos lados usan el JSON del contrato, y hasta acá no se hablaron de verdad.
 - **Etapa 7 del plan 8.2 completa:** "daño en un cierre → reserva futura reasignada y avisada" necesita los clientes reales de A. Con el perfil `fake`, `FakeEquipamientoClient` nunca tiene un equipo roto.
 - **`SociosClient`, `NocheConsultas` y `NochePublicaService` reales:** no existen. Tampoco la versión acotada de `quitarEquipo` de A: se simula con una excepción.
-- **La llamada desde la reevaluación:** la tarea de D no existe. `reintentar` se prueba llamándolo directamente.
+- **La llamada desde la reevaluación, con mis tests:** `reintentar` se prueba llamándolo directamente. La llamada desde la reevaluación la prueba `ReevaluacionTransaccionTest` de D, con un spy sobre la real.
 - **Dos corridas concurrentes de verdad.** La relectura se prueba metiendo el cambio en medio de la consulta, en un solo hilo. El caso entre la relectura y el commit sale de razonar el código.
 
 ## 14. Configuración
@@ -257,7 +261,7 @@ Los casos que los fakes no permiten se prueban con mocks: `FakeNocheConsultas` s
 | Quién | Qué |
 |---|---|
 | A | Al integrar cada una: quitar su `@Lazy` y su `TODO` (`SelectorEquivalente`, `ReasignacionServiceImpl`). Borrar `EventoSinBeansDeATest` en el MR de la última. Lanzar la excepción de "R20 no implementada" si `quitarEquipo` encuentra una noche |
-| D | Revisar las líneas de sus tests y el contrato. En la reevaluación: llamar a `reintentar` para las pendientes, atrapar la excepción de `procesarEquipoNoOperativo`, **cancelar por R16 las que llegan al turno**, y no llamar a ninguno de los dos dentro de una transacción propia |
+| D | Revisar las líneas de sus archivos y el contrato. La reevaluación ya llama a `reintentar` para las pendientes, atrapa la excepción de `procesarEquipoNoOperativo` y cancela por R16 las que llegan al turno. **Falta acordar** si `reintentar` se llama dentro de su transacción (sección 17) |
 | C | Nada: `buscarObjeto` ya existía |
 
 ## 16. Relación con el enunciado
@@ -271,7 +275,11 @@ Los casos que los fakes no permiten se prueban con mocks: `FakeNocheConsultas` s
 
 ## 17. Limitaciones y pendientes
 
-- **Hasta que D escriba la reevaluación, nadie retoma las reservas en REACOMODO_PENDIENTE.** El evento responde 202 y queda entregado, así que ms-equipamiento no lo vuelve a mandar. Una reserva que quedó pendiente sigue así. **Tampoco se cancela al llegar el turno** (R16), porque esa tarea también es de D (decisión 0018, consecuencias).
+- **La reevaluación horaria de D ya retoma las reservas en REACOMODO_PENDIENTE.** El evento responde 202 y queda entregado, así que ms-equipamiento no lo vuelve a mandar. En cada pasada, D llama a `reintentar` con las pendientes futuras, y cancela por R16, con motivo EQUIPO_NO_DISPONIBLE, las que llegaron al turno sin reasignar (decisión 0017 de D, proceso B, paso 5).
+- **Pendiente de acordar con D: si `reintentar` se llama dentro de una transacción.** El contrato tiene dos textos que se contradicen, y quedan los dos hasta que se acuerde. En "Adiciones (decisión 0018)" dice que la reevaluación no lo llama dentro de una transacción propia. En "Adiciones (decisión 0017)", D lo llama dentro de la transacción de cada reserva, con la entidad administrada, y `ReevaluacionTransaccionTest` lo verifica. Hoy funciona y los tests pasan, pero así se pierden dos cosas de la decisión 0018:
+  - **La conexión a la base queda retenida durante las consultas remotas.** `decidir` consulta a ms-equipamiento, al catálogo y a ms-socios con la transacción de D abierta, así que la conexión a PostgreSQL queda tomada mientras espera, hasta 33,5 s por llamada (documento 05). El punto 6 pone las consultas afuera de la transacción justamente para evitarlo.
+  - **La relectura deja de proteger.** El `TransactionTemplate` de `aplicar` se suma a la transacción de D, y `buscarPorId` devuelve la misma instancia que JPA ya tiene en memoria. `sigueIgual` compara la reserva consigo misma, así que no detecta un cambio que se guardó mientras se consultaba (por ejemplo, el socio la canceló), y el guardado final lo pisa.
+  - **Hay dos salidas:** que D llame a `reintentar` afuera de su transacción, o que B adapte el contrato y el código para que funcione dentro de una. La elección se registra en la 0017 o en la 0018, y el contrato queda con un solo texto.
 - **Sin el perfil `fake`, todo evento da 5xx hasta que A integre `quitarEquipo`.** No hay bean. ms-equipamiento reintenta cada minuto, sin límite. Las reservas quedan en REACOMODO_PENDIENTE, porque tampoco hay `SociosClient` ni `NocheConsultas`. **Hoy, en el compose, la reasignación no reasigna nada.**
 - **`@Lazy` temporal en tres componentes.** A los quita al integrar cada uno, y borra el test temporal. Al quitarlos, si falta un bean, `ArranqueTest` falla.
 - **Con la versión acotada de `quitarEquipo`, un equipo en una noche programada da 5xx hasta que exista R20.** Las reservas se procesan igual; solo ese evento sigue pendiente.

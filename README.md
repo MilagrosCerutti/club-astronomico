@@ -521,3 +521,4 @@ Un documento por tarea, con la plantilla de 17 secciones del plan (7.2). Cada un
 - [04 · R15: consultar y cancelar reservas](docs/integrantes/d/04-reserva-cancelacion-r15.md)
 - [05 · Reevaluación horaria (proceso B)](docs/integrantes/d/05-reevaluacion-horaria.md)
 - [06 · Bloqueo optimista en la reserva](docs/integrantes/d/06-reserva-version.md)
+- [07 · README general, índice de la documentación y colección E2E del proceso A](docs/integrantes/d/07-readme-general.md)

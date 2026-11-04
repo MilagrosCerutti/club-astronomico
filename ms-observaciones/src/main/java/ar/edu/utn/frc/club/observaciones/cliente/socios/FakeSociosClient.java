@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * FALSA (plan 2.5; decisión 0005, punto 6): los seis socios de la sección 2.8 del plan.
- * Se borra cuando A escriba la real con @Profile("!fake").
+ * Se mantiene junto a la real, SociosClientImpl con @Profile("!fake"), igual que FakeEquipamientoClient (decisión 0021).
  */
 @Component
 @Profile("fake")

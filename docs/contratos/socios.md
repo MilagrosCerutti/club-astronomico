@@ -451,12 +451,23 @@ El 401 es `error-sin-token`, con `instance` `/internal/socios/{sub}/inasistencia
 }
 ```
 
+**Adición: qué hace cada consumidora ante un 404 (decisiones 0013, 0014, 0015 y 0018).** En los dos endpoints, el `SociosClient` real lanza `SocioNoEncontradoException` (`codigo` `SOCIO_NO_ENCONTRADO`), en un solo intento y sin traducir. Lo traduce, o no, quien lo llama:
+
+| Consumidora | Endpoint | Resultado en ms-observaciones | Decisión |
+|---|---|---|---|
+| D, al crear o modificar una reserva | elegibilidad | 422 `R1_SOCIO_NO_HABILITADO` (A.4) | 0013, punto 5 |
+| D, al cancelar con cancelación tardía | inasistencias | 404 `SOCIO_NO_ENCONTRADO`; la reserva no se cancela | 0014, punto 5 |
+| B, al cerrar una sesión con `asistio: false` | inasistencias | 404 `SOCIO_NO_ENCONTRADO`; no se guarda nada | 0015, punto 7 |
+| B, en la reasignación | elegibilidad | La reserva queda en REACOMODO_PENDIENTE, como ante cualquier falla de consulta | 0018, punto 4 |
+
+La traducción a 422 vale solo al reservar y al modificar (decisiones 0014, punto 5, y 0015, punto 7).
+
 ---
 
 ## Qué NO hace ms-socios
 
 - **No cuenta reservas para R2.** Solo informa `cupoSemanal`; las reservas activas de la semana las cuenta ms-observaciones (dominio, R2).
-- **No responde 422.** Informa los datos y ms-observaciones decide: deduce R1 y R3 de la elegibilidad, y traduce el 404 según A.4 (un 404 para el `sub` de un token con rol SOCIO termina en 422 `R1_SOCIO_NO_HABILITADO`). Si lo traduce el cliente o quien lo llama se decide en la tarea del `SociosClient`.
+- **No responde 422.** Informa los datos y ms-observaciones decide: deduce R1 y R3 de la elegibilidad, y traduce el 404 según A.4 (un 404 para el `sub` de un token con rol SOCIO termina en 422 `R1_SOCIO_NO_HABILITADO`). Lo traduce quien llama, no el cliente: ver "qué hace cada consumidora ante un 404", después de `error-inasistencia-no-socio`.
 - **No conoce reservas ni equipos.** `reservaId` es solo la clave de idempotencia: ms-socios no comprueba que la reserva exista ni de quién es. La `habilitacion` que se pide la elige ms-observaciones con la `habilitacionRequerida` del equipo.
 
 ---

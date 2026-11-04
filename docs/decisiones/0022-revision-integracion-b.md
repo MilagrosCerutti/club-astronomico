@@ -1,6 +1,6 @@
 # 0022 · Revisión de integración: equipo incompleto, tiempos de los tests y club-commons 1.1.1
 
-Propone: Milagros Cerutti (B) · Fecha: 04/11/2026 · Estado: propuesta (MR pendiente; revisoras: A y D por la versión de commons en sus `pom.xml`) · Precisa: 0002 (400 `VALIDACION`), 0006 (punto 5) · Aplica: 0004 (criterio de versión)
+Propone: Milagros Cerutti (B) · Fecha: 04/11/2026 · Estado: propuesta (MR pendiente; revisoras: A y D por la versión de commons en sus `pom.xml`, y A además por los dos ejemplos de `docs/contratos/socios.md`, que actualiza ella en el mismo MR) · Precisa: 0002 (400 `VALIDACION`), 0006 (punto 5) · Aplica: 0004 (criterio de versión)
 
 ## Contexto
 
@@ -69,10 +69,18 @@ Una revisión del código de B encontró tres problemas:
 - **A (ms-socios y `SociosClient`):**
   - revisa la línea de `club-commons.version` en `ms-socios/pom.xml`;
   - aplica el punto 2 en `Elegibilidad` cuando le parezca, en un MR suyo;
-  - si algún test suyo comprobaba el `detail` de Spring de un 400, ahora recibe el de la tabla del punto 4.
+  - **en este mismo MR**, actualiza los dos ejemplos de `docs/contratos/socios.md` que cambian (ver el último punto) y sus tests en ms-socios: `ElegibilidadInternoControllerTest.habilitacionInvalidaResponde400AntesQueElRol`, `InasistenciaInternoControllerTest.errorInasistenciaMotivoDesconocido` e `InasistenciaInternoControllerTest.unaFechaConFormatoInvalidoResponde400SinErrores`, que hoy exigen que no haya `errores`. B no toca esos archivos.
 - **D (ms-observaciones):**
   - revisa la línea de `club-commons.version` en `ms-observaciones/pom.xml`;
   - `obtenerEquipo` y `buscarOperativos` siguen lanzando las mismas excepciones, ahora también por una respuesta incompleta; su código no cambia.
 - **C:** no cambia nada. Si replica el 400 en el Gateway, usa la misma forma.
 - **Las cuatro:** después de fusionar, corren `./scripts/build-all.sh` (plan 6.4) para tener 1.1.1 en el `.m2`.
-- No cambia ningún contrato del Anexo A: el 400 pasa a cumplir lo que A.4 ya decía.
+- **A.4 no cambia:** el 400 pasa a cumplir lo que A.4 ya decía.
+- **Sí cambian dos ejemplos de `docs/contratos/socios.md`**, que decían que el 400 "no lleva `errores`" y que ahora pasan a llevarla:
+
+  | Ejemplo | Antes | Con 1.1.1 |
+  |---|---|---|
+  | `error-elegibilidad-habilitacion-invalida` (`?habilitacion=EXPERTA`) | Sin `errores` | `errores: [{ "campo": "habilitacion", "mensaje": "No tiene el tipo esperado" }]` (parámetro de tipo incorrecto, punto 4) |
+  | `error-inasistencia-motivo-desconocido` (`"motivo": "OTRO"`) | Sin `errores` | `errores: []` (cuerpo que no se puede leer, punto 4) |
+
+  En el primero cambia una parte que el contrato de socios declara como contrato: el `campo` de cada elemento de `errores`. Estos cambios y sus tests los hace A, la dueña del contrato y de ms-socios, en este mismo MR (ver las consecuencias para A), así `develop` no queda con ms-socios en rojo.

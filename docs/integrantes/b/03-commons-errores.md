@@ -1,5 +1,5 @@
 # 03 · club-commons 1.0.0: errores y FranjaHoraria
-Autora: Milagros Cerutti (B) · MR: pendiente · Estado: implementado y probado (sin integrar: los servicios todavía no existen) · Decisiones: `docs/decisiones/0002-errores-de-commons.md`
+Autora: Milagros Cerutti (B) · MR: pendiente · Estado: implementado y probado (sin integrar: los servicios todavía no existen) · Decisiones: `docs/decisiones/0002-errores-de-commons.md`; actualizado en 1.1.1 por `docs/decisiones/0022-revision-integracion-b.md` (todo 400 con `errores`)
 
 ## 1. Objetivo funcional
 
@@ -86,7 +86,7 @@ Qué **no** le corresponde a esta tarea:
 | Decisión | Alternativas | Elegida y por qué |
 |---|---|---|
 | Base | Un `@RestControllerAdvice` desde cero | Extiende `ResponseEntityExceptionHandler` de Spring MVC, que ya traduce a ProblemDetail los errores del framework (JSON mal formado, parámetro faltante, método no permitido...). Se sobrescribe para agregarles `codigo` e `instance` y no tener que conocerlos uno por uno |
-| 400 de validación | Solo `MethodArgumentNotValidException` | Tres casos con el mismo formato `VALIDACION` y `errores`: `MethodArgumentNotValidException` (`@Valid @RequestBody`), `HandlerMethodValidationException` (restricciones en `@PathVariable` o `@RequestParam`, Spring 6.1+) y `ConstraintViolationException` (`@Validated`). JSON mal formado, parámetro faltante o de tipo incorrecto (por ejemplo un enum que no existe) también son 400 `VALIDACION`, sin lista por campo. `FranjaHorariaInvalidaException` (4.6) también es 400 `VALIDACION` |
+| 400 de validación | Solo `MethodArgumentNotValidException` | Tres casos con el mismo formato `VALIDACION` y `errores`: `MethodArgumentNotValidException` (`@Valid @RequestBody`), `HandlerMethodValidationException` (restricciones en `@PathVariable` o `@RequestParam`, Spring 6.1+) y `ConstraintViolationException` (`@Validated`). JSON mal formado, parámetro faltante o de tipo incorrecto (por ejemplo un enum que no existe) también son 400 `VALIDACION`. `FranjaHorariaInvalidaException` (4.6) también es 400 `VALIDACION`. **Desde 1.1.1 todo 400 lleva `errores`** (A.4), vacío si no hay un campo que nombrar, y el `detail` en español: el cuerpo que no se puede leer dice "El cuerpo del pedido no se puede leer"; el parámetro faltante o de tipo incorrecto va en `errores` con su nombre (decisión 0022, punto 4) |
 | 403 de `AccessDeniedException` | Dejar que lo resuelva el `AccessDeniedHandler` de A | Cuando `@PreAuthorize` rechaza, la excepción se lanza **dentro** del controller, así que pasa primero por el manejador. Si hay un caso genérico (`Exception` → 500) la atraparía y el usuario vería un 500 en vez de un 403. Por eso el manejador la atiende explícitamente: 403 `PROHIBIDO`. El `AccessDeniedHandler` de A cubre los rechazos en el filtro, antes del controller |
 | Otros errores del framework | Omitir `codigo` en los que A.4 no lista | **Siempre hay `codigo`** (decisión 0002): un genérico por estado. 404 de ruta inexistente → `RUTA_NO_ENCONTRADA`, 405 → `METODO_NO_PERMITIDO`, 415 → `TIPO_NO_SOPORTADO`, otro 4xx → `SOLICITUD_NO_SOPORTADA` (`VALIDACION` queda solo para el 400 de datos), otro 5xx → `ERROR_INTERNO`. Se mantiene el estado que pone Spring. Así el cliente siempre puede decidir por `codigo` sin mirar el texto |
 | Error inesperado (500) | No atraparlo (Spring responde con su JSON propio, que no es ProblemDetail) | `Exception` → 500 con `codigo` `ERROR_INTERNO` y un `detail` genérico. El mensaje y el stack trace van **solo al log**: mostrarlos en la respuesta le daría a cualquiera detalles internos (clases, consultas SQL) |
@@ -218,8 +218,11 @@ Todos con `Content-Type: application/problem+json` y `type` bajo `https://club-a
 | Rol insuficiente (`@PreAuthorize`) | `AccessDeniedException` | 403 | `PROHIBIDO` | "No tiene permiso para realizar esta operación" |
 | Otro servicio caído | `ServicioNoDisponibleException` | 503 | `SERVICIO_NO_DISPONIBLE` | "ms-socios no responde" (la causa, solo en el log) |
 | Datos inválidos | `MethodArgumentNotValidException`, `HandlerMethodValidationException`, `ConstraintViolationException` | 400 | `VALIDACION`, con `errores` | "Hay datos inválidos en el pedido" |
-| Franja inválida | `FranjaHorariaInvalidaException` | 400 | `VALIDACION` | "El inicio de la franja (...) tiene que ser anterior al fin (...)" |
-| JSON mal formado, parámetro faltante o mal tipado | Excepciones de Spring | 400 | `VALIDACION` | El de Spring ("Failed to read request") |
+| Franja inválida | `FranjaHorariaInvalidaException` | 400 | `VALIDACION`, con `errores: []` | "El inicio de la franja (...) tiene que ser anterior al fin (...)" |
+| JSON mal formado, cuerpo vacío o con un tipo inválido | `HttpMessageNotReadableException` | 400 | `VALIDACION`, con `errores: []` | "El cuerpo del pedido no se puede leer" (desde 1.1.1; antes, el de Spring en inglés) |
+| Parámetro faltante | `MissingServletRequestParameterException` | 400 | `VALIDACION`, con `errores: [{campo: "<parámetro>", mensaje: "Es obligatorio"}]` | "Hay datos inválidos en el pedido" |
+| Parámetro de tipo incorrecto | `TypeMismatchException` | 400 | `VALIDACION`, con `errores: [{campo: "<parámetro>", mensaje: "No tiene el tipo esperado"}]` | "Hay datos inválidos en el pedido" |
+| Otro 400 del framework | Excepciones de Spring | 400 | `VALIDACION`, con `errores: []` | "Hay datos inválidos en el pedido" |
 | Ruta inexistente | `NoResourceFoundException` (o `NoHandlerFoundException`) | 404 | `RUTA_NO_ENCONTRADA` | El de Spring |
 | Método no permitido | `HttpRequestMethodNotSupportedException` | 405 | `METODO_NO_PERMITIDO` | El de Spring; se conserva el header `Allow` |
 | `Content-Type` no soportado | `HttpMediaTypeNotSupportedException` | 415 | `TIPO_NO_SOPORTADO` | El de Spring |
@@ -237,7 +240,7 @@ El 422 del ejemplo queda exactamente como el JSON del Anexo A.4 (lo verifica `Pr
 ## 13. Pruebas
 
 ```bash
-cd club-commons && ./mvnw clean install    # 67 tests; si alguno falla, no se instala
+cd club-commons && ./mvnw clean install    # 65 tests en 1.1.1; si alguno falla, no se instala
 ```
 
 | Test | Qué prueba |
@@ -245,7 +248,7 @@ cd club-commons && ./mvnw clean install    # 67 tests; si alguno falla, no se in
 | `FranjaHorariaTest` (25) | Validación (sin inicio, sin fin, inicio igual al fin, invertida, un minuto); superposición (contiguas en los dos sentidos, iguales, una dentro de otra, mismo inicio, un minuto en común, separadas); `contiene` en los dos bordes por un nanosegundo; `muestras`: 90 min = 4, 30 min = 2, duración no múltiplo, paso mayor que la franja, cruce de la medianoche UTC, paso inválido, lista no modificable; igualdad por valor |
 | `ExcepcionesTest` (7) | Estado y `codigo` de cada excepción, causa del 503, unchecked, `codigo` y `regla` obligatorios |
 | `ProblemasTest` (9) | JSON estricto contra el ejemplo del Anexo A.4; sin `regla` fuera del 422; `errores` ordenados; `type` y `title` por estado, incluido otro 4xx y otro 5xx; con `new ObjectMapper()` las propiedades quedan anidadas |
-| `ManejadorGlobalErroresTest` (18) | MockMvc standalone con `ControladorPrueba`: las cinco excepciones, franja inválida → 400, `AccessDeniedException` → 403, 500 sin el mensaje interno y con el mensaje en el log, 400 por cuerpo, por parámetro de ruta y por `ConstraintViolationException`, JSON mal formado, parámetro faltante y mal tipado, 404 de ruta, 405 con `Allow`, 415, códigos genéricos, prioridad del advice de un servicio |
+| `ManejadorGlobalErroresTest` (20) | MockMvc standalone con `ControladorPrueba`: las cinco excepciones, franja inválida → 400 con `errores` vacío, `AccessDeniedException` → 403, 500 sin el mensaje interno y con el mensaje en el log, 400 por cuerpo, por parámetro de ruta y por `ConstraintViolationException`, JSON mal formado y cuerpo vacío → `detail` en español y `errores` vacío, parámetro faltante y parámetro mal tipado → `errores` con el nombre del parámetro (desde 1.1.1), 404 de ruta, 405 con `Allow`, 415, códigos genéricos, prioridad del advice de un servicio |
 | `ErroresAutoConfigurationTest` (4) | La clase está en `.imports`; se registra en una app web; no se registra fuera de la web; no se duplica si el servicio declara el suyo |
 | `ManejadorEnWebMvcTest` (4, desde 1.0.1) | Un `@WebMvcTest` escrito como el de un servicio, **sin** `@ImportAutoConfiguration`: el archivo `AutoConfigureWebMvc.imports` lista la autoconfiguración (leído con `ImportCandidates`, como lo hace Spring Boot), el manejador está en el contexto del slice, una `ReglaNegocioException` sale como el 422 de A.4 y `AccessDeniedException` como 403 `PROHIBIDO`. La aplicación de prueba está en un paquete propio (`servicioprueba`) para que su escaneo no encuentre el manejador: solo puede llegar por la autoconfiguración, como en un servicio real. Comprobado al revés: sin el archivo, los cuatro fallan |
 
@@ -353,3 +356,5 @@ Si C arma el cuerpo con el `ProblemDetail` de Spring en vez de escribirlo como t
 - **Dependencia de los starters.** Si un servicio no declarara `spring-boot-starter-oauth2-resource-server`, el manejador no cargaría (usa `AccessDeniedException`). Los tres lo declaran por el plan 2.1.
 - **Versión.** Cualquier cambio en una firma pública obliga a subir la versión de commons (1.0.0 → 1.1.0) y a actualizar los tres `pom.xml`.
 - **Resuelto en 1.0.1: el manejador no llegaba a los `@WebMvcTest`.** En 1.0.0, `ErroresAutoConfiguration` estaba registrada solo en `AutoConfiguration.imports`. `@WebMvcTest` no carga todas las autoconfiguraciones sino una lista fija, y la de commons no estaba en ella: en los tests de controller de los servicios, los 400, 403 y 404 salían con el formato de Spring y no con el de A.4, y cada test tenía que importarla a mano con `@ImportAutoConfiguration`. Desde 1.0.1 commons también la registra en `AutoConfigureWebMvc.imports` y llega sola (decisión 0004; prueba: `ManejadorEnWebMvcTest`).
+- **Resuelto en 1.1.1: había 400 sin `errores`.** Lo encontró una revisión de integración. El 400 de un cuerpo que no se puede leer, el de un parámetro faltante o mal tipado y el de una franja inválida salían sin `errores`, y los de Spring tenían el `detail` en inglés. A.4 pide `errores` en el 400. Ahora `handleExceptionInternal` arma todo 400 del framework con `Problemas.validacion` (decisión 0022, punto 4; prueba: `ManejadorGlobalErroresTest`). Es un *patch* porque no cambia ninguna firma pública (0004).
+- **Los otros 4xx del framework** (404 de ruta, 405, 415) siguen con el `detail` de Spring, en inglés. No lo pide ninguna fuente; queda anotado por si el equipo lo quiere uniforme.

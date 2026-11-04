@@ -85,7 +85,8 @@ class ManejadorGlobalErroresTest {
         mvc.perform(get("/prueba/franja"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.codigo").value("VALIDACION"))
-                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("anterior al fin")));
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("anterior al fin")))
+                .andExpect(jsonPath("$.errores", hasSize(0)));
     }
 
     @Test
@@ -142,23 +143,46 @@ class ManejadorGlobalErroresTest {
                 .andExpect(jsonPath("$.errores[1].campo").value("nombre"));
     }
 
+    /** Decisión 0022: todo 400 lleva errores (A.4), vacío si no hay campo, y el detail en español. */
     @Test
-    void jsonMalFormadoEs400Validacion() throws Exception {
+    void jsonMalFormadoEs400ValidacionConErroresVaciosYDetalleEnEspanol() throws Exception {
         mvc.perform(post("/prueba/cuerpo").contentType(MediaType.APPLICATION_JSON).content("{ \"equipoId\": "))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.type").value(TIPO + "validacion"))
                 .andExpect(jsonPath("$.codigo").value("VALIDACION"))
-                .andExpect(jsonPath("$.instance").value("/prueba/cuerpo"));
+                .andExpect(jsonPath("$.instance").value("/prueba/cuerpo"))
+                .andExpect(jsonPath("$.detail").value(ManejadorGlobalErrores.DETALLE_CUERPO_ILEGIBLE))
+                .andExpect(jsonPath("$.errores", hasSize(0)));
     }
 
     @Test
-    void parametroFaltanteODeTipoIncorrectoEs400Validacion() throws Exception {
+    void cuerpoVacioEs400ConElMismoDetalle() throws Exception {
+        mvc.perform(post("/prueba/cuerpo").contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(ManejadorGlobalErrores.DETALLE_CUERPO_ILEGIBLE))
+                .andExpect(jsonPath("$.errores", hasSize(0)));
+    }
+
+    @Test
+    void parametroFaltanteEs400ConElParametroEnErrores() throws Exception {
         mvc.perform(get("/prueba/tipo"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.codigo").value("VALIDACION"));
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.detail").value(ManejadorGlobalErrores.DETALLE_VALIDACION))
+                .andExpect(jsonPath("$.errores", hasSize(1)))
+                .andExpect(jsonPath("$.errores[0].campo").value("numero"))
+                .andExpect(jsonPath("$.errores[0].mensaje").value(ManejadorGlobalErrores.MENSAJE_PARAMETRO_FALTANTE));
+    }
+
+    @Test
+    void parametroDeTipoIncorrectoEs400ConElParametroEnErrores() throws Exception {
         mvc.perform(get("/prueba/tipo").param("numero", "abc"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.codigo").value("VALIDACION"));
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.detail").value(ManejadorGlobalErrores.DETALLE_VALIDACION))
+                .andExpect(jsonPath("$.errores", hasSize(1)))
+                .andExpect(jsonPath("$.errores[0].campo").value("numero"))
+                .andExpect(jsonPath("$.errores[0].mensaje").value(ManejadorGlobalErrores.MENSAJE_TIPO_INCORRECTO));
     }
 
     @Test

@@ -224,8 +224,19 @@ La tabla de la sección 4.2 dice qué lanza el cliente. Qué hace cada llamadora
 - **M9 es una mutación del test, no del código:** muestra por qué el test usa el builder de Spring Boot (sección 4.4).
 - **En la corrida de la M4 falló además `TimeoutTest.siElServicioNoContestaLaLlamadaFallaALosTresSegundos`** (de B): tardó 5,14 s, y el test admite entre 2,5 y 4,5 s. Mide tiempo real, así que depende de la carga de la máquina. No tiene relación con la mutación. Es la misma inestabilidad que anota el documento 06.
 
+**Prueba de punta a punta (04/11/2026).** Con el compose y el perfil `demo`, **sin** el perfil `fake`, y la colección de Bruno de D (`docs/pruebas/proceso-a/`), por el Gateway, con Keycloak y ms-socios reales:
+
+| Carpeta | Resultado |
+|---|---|
+| `00-preparacion` | Todo en verde |
+| `01-hito-1` | Los cuatro en verde: CONFIRMADA, CONDICIONAL (R12), 422 `R8_ALTURA_MINIMA` y 409 `SOLAPAMIENTO` |
+| `02-manual` | Con ms-socios detenido: 503 `SERVICIO_NO_DISPONIBLE` |
+| `03-limpieza` | En verde. La cancelación de la reserva de R8 da 404 `RESERVA_NO_ENCONTRADA`: es lo esperado sin el perfil `fake`, porque R8 no crea la reserva |
+
+Es la primera corrida con CONDICIONAL, 422 R8 y 503 en verde: con el perfil `fake` no se podían verificar (README, "Verificar sin el `SociosClient` real").
+
 **No probado:**
-- **El compose de punta a punta** con ms-socios y Keycloak reales. Los tests usan un ms-socios simulado; el contrato lo comparten el test de cliente de este documento y el de proveedor de ms-socios (documentos 04 y 05), con los mismos ejemplos.
+- **`registrarInasistencia` y el 404 de punta a punta.** La colección solo consulta la elegibilidad de socios que existen, y sus cancelaciones no generan inasistencia porque los turnos están lejos (`03-limpieza`, R15). Los dos casos se prueban contra el ms-socios simulado; el contrato lo comparten este test de cliente y el de proveedor de ms-socios (documentos 04 y 05), con los mismos ejemplos.
 - **Un 2xx con un JSON que no se puede leer** (sección 11).
 - **Qué responde ms-socios a `?habilitacion` vacío** (sección 4.3).
 
@@ -250,7 +261,7 @@ Sin parámetros, dependencias ni variables nuevas. Usa lo que dejó B en `client
 ## 17. Limitaciones y pendientes
 
 - **La decisión 0021 está propuesta:** se acepta con el MR, con B y D como revisoras.
-- **El README general y el documento 07 de D (`docs/integrantes/d/07-readme-general.md`) quedan desactualizados con este MR.** Dicen que, sin el `SociosClient` real, `POST /api/reservas` responde 500, y que el 503 de la colección E2E está pendiente de este cliente, junto con la CONDICIONAL y el 422 R8. Quién los actualiza se acuerda con D (pregunta en el MR !37).
+- **El README general y el documento 07 de D (`docs/integrantes/d/07-readme-general.md`) quedan desactualizados con este MR.** Dicen que, sin el `SociosClient` real, `POST /api/reservas` responde 500, y que el 503 de la colección E2E está pendiente de este cliente, junto con la CONDICIONAL y el 422 R8. **Los cinco resultados (CONFIRMADA, CONDICIONAL, 422 R8, 409 y 503) ya se verificaron con el `SociosClient` real el 04/11/2026, sin el perfil `fake` (sección 13)**, así que D puede actualizar las tablas "Estado" y "Verificar sin el `SociosClient` real" del README. También quedó vieja la nota "Pendiente: necesita el SociosClient real de A. Hoy da 500" en `02-manual/01-socios-detenido-503.yml`. Quién los actualiza se acuerda con D (pregunta en el MR !37).
 - **Keycloak caído abre el circuito `socios`** aunque ms-socios esté bien (sección 11). Igual en `equipamiento`. Cambiarlo es cambiar `clientes.yml` o la decisión 0006, de B.
 - **Un `cupoSemanal` ausente se lee como 0, sin error.** Es un `int`, y Spring Boot no falla cuando falta un primitivo. Con cupo 0, R2 rechazaría todas las reservas de ese socio. Hoy ms-socios lo manda siempre (documento 04). Con B pasa lo mismo con los `double` de `Equipo`.
 - **El 404 no mira el `codigo` del ProblemDetail.** Si ms-socios respondiera 404 por otro motivo (una ruta mal escrita), se leería como socio inexistente. Igual en B.

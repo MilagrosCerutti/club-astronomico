@@ -1,0 +1,41 @@
+info:
+  name: Otorgar BASICA al socio nuevo → 201
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/habilitaciones"
+  body:
+    type: json
+    data: |-
+      {
+        "socioId": "{{socioNuevo}}",
+        "tipo": "BASICA"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("habilitacionId", res.getBody().id);
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => expect(res.getStatus()).to.equal(201));
+        test("del socio nuevo", () => expect(cuerpo.socioId).to.equal(bru.getVar("socioNuevo")));
+        test("BASICA", () => expect(cuerpo.tipo).to.equal("BASICA"));
+        test("con fecha", () => expect(cuerpo.fecha).to.be.a("string"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Decisión 0023, punto 7. Después de este pedido, paso a mano D: con ?habilitacion=BASICA, habilitado es true (R3).

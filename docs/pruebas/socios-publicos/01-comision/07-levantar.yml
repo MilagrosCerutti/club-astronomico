@@ -1,0 +1,25 @@
+info:
+  name: Levantar la suspensión → 204
+  type: http
+  seq: 7
+
+http:
+  method: DELETE
+  url: "{{gateway}}/api/socios/{{socioNuevo}}/suspensiones/{{suspensionId}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("204 No Content", () => expect(res.getStatus()).to.equal(204));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Decisión 0023, punto 6: la levanta (levantadaEn = ahora), no la borra.

@@ -1,0 +1,53 @@
+info:
+  name: Alta de un socio → 201 con Location relativo
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/socios"
+  body:
+    type: json
+    data: |-
+      {
+        "id": "{{socioNuevo}}",
+        "nombre": "Socio E2E",
+        "categoria": "INICIAL",
+        "cuotaAlDia": true
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Un sub nuevo en cada corrida: UUID v4 en minúsculas, como los de Keycloak (decisión 0023, punto 2).
+        // crypto.randomUUID si el entorno de scripts de Bruno lo tiene; si no, el mismo formato armado a mano.
+        const uuid = (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function")
+            ? crypto.randomUUID()
+            : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+                const r = Math.floor(Math.random() * 16);
+                return (c === "x" ? r : (r % 4) + 8).toString(16);
+              });
+        bru.setVar("socioNuevo", uuid.toLowerCase());
+    - type: tests
+      code: |-
+        const id = bru.getVar("socioNuevo");
+        const cuerpo = res.getBody();
+        test("201 Created", () => expect(res.getStatus()).to.equal(201));
+        test("Location relativo, sin el host interno", () =>
+            expect(res.getHeader("location")).to.equal("/api/socios/" + id));
+        test("con el id pedido", () => expect(cuerpo.id).to.equal(id));
+        test("nace ACTIVO", () => expect(cuerpo.estado).to.equal("ACTIVO"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Decisión 0023, puntos 4 y 8. El Location tiene que llegar por el Gateway exactamente como
+  /api/socios/<id>: si ms-socios lo armara con la URL del pedido, mostraría http://ms-socios:8081.
+  El socio no tiene usuario en Keycloak (0023, punto 3): para esta prueba no hace falta.

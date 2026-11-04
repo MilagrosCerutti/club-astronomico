@@ -1,0 +1,30 @@
+info:
+  name: Sus suspensiones → la manual ya no está vigente
+  type: http
+  seq: 8
+
+http:
+  method: GET
+  url: "{{gateway}}/api/socios/{{socioNuevo}}/suspensiones"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const lista = res.getBody();
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("sigue estando (no se borró)", () => expect(lista).to.have.lengthOf(1));
+        test("ya no está vigente", () => expect(lista[0].vigente).to.equal(false));
+        test("tiene levantadaEn", () => expect(lista[0].levantadaEn).to.be.a("string"));
+        test("hasta no cambió", () => expect(lista[0].hasta).to.equal(bru.getVar("suspensionHasta")));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Después de este pedido, paso a mano B: la elegibilidad del socio nuevo muestra suspendidoHasta null.

@@ -1,0 +1,50 @@
+info:
+  name: Suspensión manual → 201
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{gateway}}/api/socios/{{socioNuevo}}/suspensiones"
+  body:
+    type: json
+    data: |-
+      {
+        "desde": "{{suspensionDesde}}",
+        "hasta": "{{suspensionHasta}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // ms-socios usa el reloj real (el demo solo desfasa ms-observaciones): desde hace 1 h hasta dentro de 10 días
+        const HORA = 60 * 60 * 1000;
+        const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+        bru.setVar("suspensionDesde", iso(Date.now() - HORA));
+        bru.setVar("suspensionHasta", iso(Date.now() + 10 * 24 * HORA));
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("suspensionId", res.getBody().id);
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => expect(res.getStatus()).to.equal(201));
+        test("sin Location (no hay GET de una suspensión sola)", () =>
+            expect(res.getHeader("location")).to.be.undefined);
+        test("vigente", () => expect(cuerpo.vigente).to.equal(true));
+        test("sin levantar", () => expect(cuerpo.levantadaEn).to.equal(null));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Decisión 0023, puntos 4 y 8. Después de este pedido, paso a mano A: la elegibilidad del socio nuevo
+  muestra suspendidoHasta igual a este hasta.

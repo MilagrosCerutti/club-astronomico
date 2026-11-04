@@ -415,7 +415,7 @@ No cambian ninguna firma de A.6. Están registradas en `docs/decisiones/0020-res
 
 ## Adiciones (decisión 0021)
 
-No cambian ninguna firma de A.6. Están registradas en `docs/decisiones/0021-socios-client-fake.md` (estado: propuesta).
+No cambian ninguna firma de A.6. Están registradas en `docs/decisiones/0021-socios-client-fake.md` (estado: aceptada, MR !38).
 
 ### SociosClient (punto 1)
 

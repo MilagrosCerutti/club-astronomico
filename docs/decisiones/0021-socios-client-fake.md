@@ -1,6 +1,6 @@
 # 0021 · SociosClient real: el fake se mantiene
 
-Propone: Trinidad Sivoff (A) · Fecha: 03/11/2026 · Estado: propuesta (se acepta con el MR del SociosClient real; B y D revisan) · Modifica: 0005, punto 6 y Consecuencias (solo para SociosClient)
+Propone: Trinidad Sivoff (A) · Fecha: 03/11/2026 · Estado: aceptada (MR !38) · Modifica: 0005, punto 6 y Consecuencias (solo para SociosClient)
 
 ## Contexto
 

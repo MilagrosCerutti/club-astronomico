@@ -9,8 +9,10 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.dto.DanioDTO;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.dto.EquipoRespuesta;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.dto.HorasDTO;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.retry.annotation.Retry;
@@ -37,26 +39,38 @@ public class EquipamientoHttp {
         this.cliente = clienteEquipamiento;
     }
 
-    /** El JSON de EquipoDTO se lee directo en Equipo: A.6 lo define con los mismos campos. */
+    /**
+     * El JSON de EquipoDTO se lee en EquipoRespuesta y se pasa a Equipo: un campo faltante falla adentro del
+     * @Retry, igual que un JSON mal formado (decisión 0022).
+     */
     @Retry(name = INSTANCIA)
     @CircuitBreaker(name = INSTANCIA)
     public Equipo obtenerEquipo(Long id) {
-        return cliente.get().uri("/internal/equipos/{id}", id).retrieve().body(Equipo.class);
+        EquipoRespuesta respuesta = cliente.get().uri("/internal/equipos/{id}", id).retrieve()
+                .body(EquipoRespuesta.class);
+        if (respuesta == null) {
+            throw new RestClientException("ms-equipamiento respondió sin cuerpo para el equipo " + id);
+        }
+        return respuesta.aEquipo();
     }
 
     /** Un parámetro null no viaja (en el endpoint son opcionales). La lista llega ordenada por id y con los AMBAS. */
     @Retry(name = INSTANCIA)
     @CircuitBreaker(name = INSTANCIA)
     public List<Equipo> buscarOperativos(TipoEquipo tipo, Aptitud aptitud) {
-        return cliente.get()
+        List<EquipoRespuesta> equipos = cliente.get()
                 .uri(uri -> uri.path("/internal/equipos")
                         .queryParamIfPresent("tipo", Optional.ofNullable(tipo))
                         .queryParamIfPresent("aptitud", Optional.ofNullable(aptitud))
                         .queryParam("estado", EstadoEquipo.OPERATIVO)
                         .build())
                 .retrieve()
-                .body(new ParameterizedTypeReference<List<Equipo>>() {
+                .body(new ParameterizedTypeReference<List<EquipoRespuesta>>() {
                 });
+        if (equipos == null) {
+            throw new RestClientException("ms-equipamiento respondió sin cuerpo la búsqueda de equipos");
+        }
+        return equipos.stream().map(EquipoRespuesta::aEquipo).toList();
     }
 
     @Retry(name = INSTANCIA)

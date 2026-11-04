@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
@@ -12,10 +13,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.lang.Nullable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.method.ParameterErrors;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
@@ -42,6 +45,9 @@ public class ManejadorGlobalErrores extends ResponseEntityExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(ManejadorGlobalErrores.class);
 
     static final String DETALLE_VALIDACION = "Hay datos inválidos en el pedido";
+    static final String DETALLE_CUERPO_ILEGIBLE = "El cuerpo del pedido no se puede leer";
+    static final String MENSAJE_PARAMETRO_FALTANTE = "Es obligatorio";
+    static final String MENSAJE_TIPO_INCORRECTO = "No tiene el tipo esperado";
     static final String DETALLE_PROHIBIDO = "No tiene permiso para realizar esta operación";
     static final String DETALLE_INTERNO = "Ocurrió un error inesperado";
 
@@ -55,8 +61,7 @@ public class ManejadorGlobalErrores extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(FranjaHorariaInvalidaException.class)
     public ResponseEntity<ProblemDetail> manejarFranja(FranjaHorariaInvalidaException ex, HttpServletRequest pedido) {
-        return responder(Problemas.crear(HttpStatus.BAD_REQUEST, CodigosError.VALIDACION,
-                ex.getMessage(), pedido.getRequestURI()));
+        return responder(Problemas.validacion(ex.getMessage(), List.of(), pedido.getRequestURI()));
     }
 
     /** @Validated en una clase: las restricciones de los parámetros se informan por campo. */
@@ -122,11 +127,15 @@ public class ManejadorGlobalErrores extends ResponseEntityExceptionHandler {
     /**
      * Por acá pasan todas las respuestas de ResponseEntityExceptionHandler. Si el cuerpo todavía no es
      * un ProblemDetail de commons (no tiene codigo), se arma uno con el codigo genérico del estado.
+     * Un 400 siempre sale con errores (A.4), vacío si no hay un campo que nombrar, y con el detail en
+     * español (decisión 0022): el de Spring está en inglés.
      */
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(Exception ex, @Nullable Object body,
             HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
-        if (!esDeCommons(body)) {
+        if (!esDeCommons(body) && statusCode.value() == HttpStatus.BAD_REQUEST.value()) {
+            body = Problemas.validacion(detalleDe400(ex), erroresDe400(ex), ruta(request));
+        } else if (!esDeCommons(body)) {
             String detalle = statusCode.is5xxServerError() ? DETALLE_INTERNO : detalleDe(body, ex);
             if (statusCode.is5xxServerError()) {
                 log.error("{} en {}", statusCode.value(), ruta(request), ex);
@@ -150,6 +159,21 @@ public class ManejadorGlobalErrores extends ResponseEntityExceptionHandler {
         return body instanceof ProblemDetail problema
                 && problema.getProperties() != null
                 && problema.getProperties().containsKey("codigo");
+    }
+
+    private static String detalleDe400(Exception ex) {
+        return ex instanceof HttpMessageNotReadableException ? DETALLE_CUERPO_ILEGIBLE : DETALLE_VALIDACION;
+    }
+
+    /** Solo el parámetro faltante y el de tipo incorrecto nombran un campo; el resto va con la lista vacía. */
+    private static List<ErrorCampo> erroresDe400(Exception ex) {
+        if (ex instanceof MissingServletRequestParameterException faltante) {
+            return List.of(new ErrorCampo(faltante.getParameterName(), MENSAJE_PARAMETRO_FALTANTE));
+        }
+        if (ex instanceof TypeMismatchException tipo && tipo.getPropertyName() != null) {
+            return List.of(new ErrorCampo(tipo.getPropertyName(), MENSAJE_TIPO_INCORRECTO));
+        }
+        return List.of();
     }
 
     private static String detalleDe(@Nullable Object body, Exception ex) {

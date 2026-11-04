@@ -1,5 +1,6 @@
 package ar.edu.utn.frc.club.socios.socio;
 
+import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
@@ -405,16 +406,16 @@ class SocioControllerTest {
     }
 
     /**
-     * Un enum que no existe no se puede leer: 400 sin errores. Es el comportamiento de commons con un cuerpo ilegible
-     * (contrato de socios, "el 400"), no algo de este endpoint.
+     * Un enum que no existe no se puede leer: 400 con errores vacío, porque no hay un campo que nombrar (commons
+     * 1.1.1, decisión 0022; contrato de socios, "el 400"). Es el comportamiento de commons, no algo de este endpoint.
      */
     @Test
-    void altaConCategoriaDesconocidaResponde400SinErrores() throws Exception {
+    void altaConCategoriaDesconocidaResponde400ConErroresVacio() throws Exception {
         String cuerpo = """
                 { "id": "%s", "nombre": "Socio Nuevo", "categoria": "EXPERTO", "cuotaAlDia": true }""".formatted(NUEVO);
 
         esperar400(mvc.perform(alta(cuerpo).with(Tokens.comision())), "/api/socios")
-                .andExpect(jsonPath("$.errores").doesNotExist());
+                .andExpect(jsonPath("$.errores", hasSize(0)));
         verifyNoInteractions(servicio);
     }
 
@@ -559,11 +560,12 @@ class SocioControllerTest {
         verifyNoInteractions(servicio);
     }
 
+    /** Igual que en el alta: el enum no se puede leer y errores va vacío (commons 1.1.1, decisión 0022). */
     @Test
-    void cambiarCategoriaDesconocidaResponde400SinErrores() throws Exception {
+    void cambiarCategoriaDesconocidaResponde400ConErroresVacio() throws Exception {
         esperar400(mvc.perform(categoria(PLENO, "{ \"categoria\": \"EXPERTO\" }").with(Tokens.comision())),
                 "/api/socios/" + PLENO + "/categoria")
-                .andExpect(jsonPath("$.errores").doesNotExist());
+                .andExpect(jsonPath("$.errores", hasSize(0)));
         verifyNoInteractions(servicio);
     }
 

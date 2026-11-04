@@ -31,12 +31,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
 import ar.edu.utn.frc.club.socios.Tokens;
 import ar.edu.utn.frc.club.socios.config.SeguridadConfig;
 import ar.edu.utn.frc.club.socios.inasistencia.InasistenciaService.Resultado;
 import ar.edu.utn.frc.club.socios.inasistencia.dto.InasistenciaPedido;
 import ar.edu.utn.frc.club.socios.inasistencia.dto.InasistenciaRespuestaDTO;
+import ar.edu.utn.frc.club.socios.socio.SocioNoEncontradoException;
 
 /**
  * Test de proveedor (contrato de socios, "Cómo se verifica"): POST /internal/socios/{sub}/inasistencias con el
@@ -267,8 +267,7 @@ class InasistenciaInternoControllerTest {
     /** error-inasistencia-no-socio: con el token de servicio, el sub que no es socio da 404. */
     @Test
     void errorInasistenciaNoSocio() throws Exception {
-        given(servicio.registrar(NO_SOCIO, PEDIDO_42)).willThrow(
-                new RecursoNoEncontradoException("SOCIO_NO_ENCONTRADO", "No existe el socio " + NO_SOCIO));
+        given(servicio.registrar(NO_SOCIO, PEDIDO_42)).willThrow(new SocioNoEncontradoException(NO_SOCIO));
 
         esperarError(mvc.perform(inasistencias(NO_SOCIO, PEDIDO).with(Tokens.servicio())),
                 404, "no-encontrado", "Recurso no encontrado", "SOCIO_NO_ENCONTRADO", NO_SOCIO);

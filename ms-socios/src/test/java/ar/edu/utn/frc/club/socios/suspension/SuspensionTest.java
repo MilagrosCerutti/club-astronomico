@@ -109,4 +109,82 @@ class SuspensionTest {
         assertThatThrownBy(() -> Suspension.porInasistencias(SUSPENDIDO, FECHA, FECHA.plusSeconds(1), Duration.ZERO))
                 .isInstanceOf(FranjaHorariaInvalidaException.class);
     }
+
+    // Levantar (decisión 0023, punto 6; 0012, punto 5 completado por la 0023)
+
+    @Test
+    void unaSuspensionNuevaNoEstaLevantada() {
+        assertThat(suspension.getLevantadaEn()).isNull();
+    }
+
+    /** Valor límite: en el mismo instante en que se levanta ya no está vigente. */
+    @Test
+    void levantarUnaVigenteLaCortaEnEseMismoInstante() {
+        Instant ahora = DESDE.plus(Duration.ofDays(5));
+
+        suspension.levantar(ahora);
+
+        assertThat(suspension.getLevantadaEn()).isEqualTo(ahora);
+        assertThat(suspension.estaVigente(ahora.minusNanos(1))).isTrue();
+        assertThat(suspension.estaVigente(ahora)).isFalse();
+        assertThat(suspension.estaVigente(HASTA.minusNanos(1))).isFalse();
+        assertThat(suspension.getDesde()).isEqualTo(DESDE);
+        assertThat(suspension.getHasta()).isEqualTo(HASTA);
+    }
+
+    /** El caso que llevó a usar levantadaEn: acortar hasta a desde sería una franja vacía, que FranjaHoraria rechaza. */
+    @Test
+    void levantarEnElMismoInstanteDelDesdeFunciona() {
+        suspension.levantar(DESDE);
+
+        assertThat(suspension.getLevantadaEn()).isEqualTo(DESDE);
+        assertThat(suspension.estaVigente(DESDE)).isFalse();
+    }
+
+    @Test
+    void levantarUnaQueTodaviaNoEmpezoHaceQueNuncaEsteVigente() {
+        Instant antes = DESDE.minus(Duration.ofDays(2));
+
+        suspension.levantar(antes);
+
+        assertThat(suspension.getLevantadaEn()).isEqualTo(antes);
+        assertThat(suspension.estaVigente(DESDE)).isFalse();
+        assertThat(suspension.estaVigente(DESDE.plus(Duration.ofDays(10)))).isFalse();
+    }
+
+    /** Valor límite: en el instante hasta ya venció, así que no cambia nada. */
+    @Test
+    void levantarEnElInstanteHastaNoCambiaNada() {
+        suspension.levantar(HASTA);
+
+        assertThat(suspension.getLevantadaEn()).isNull();
+    }
+
+    @Test
+    void levantarUnaVencidaNoCambiaNada() {
+        suspension.levantar(HASTA.plus(Duration.ofDays(1)));
+
+        assertThat(suspension.getLevantadaEn()).isNull();
+    }
+
+    /** Un segundo DELETE no la mueve: se conserva el primer instante. */
+    @Test
+    void levantarDosVecesConservaElPrimerInstante() {
+        Instant primera = DESDE.plus(Duration.ofDays(1));
+
+        suspension.levantar(primera);
+        suspension.levantar(primera.plus(Duration.ofDays(1)));
+
+        assertThat(suspension.getLevantadaEn()).isEqualTo(primera);
+    }
+
+    /** Si se consulta un instante anterior al levantamiento, en ese instante sí estaba vigente. */
+    @Test
+    void antesDelInstanteEnQueSeLevantoEstabaVigente() {
+        Instant levantada = DESDE.plus(Duration.ofDays(5));
+        suspension.levantar(levantada);
+
+        assertThat(suspension.estaVigente(DESDE)).isTrue();
+        assertThat(suspension.estaVigente(levantada.minusSeconds(1))).isTrue();
+    }
 }

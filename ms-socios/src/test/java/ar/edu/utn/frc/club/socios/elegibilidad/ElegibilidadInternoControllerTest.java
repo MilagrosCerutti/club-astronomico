@@ -26,12 +26,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
 import ar.edu.utn.frc.club.socios.Tokens;
 import ar.edu.utn.frc.club.socios.config.SeguridadConfig;
 import ar.edu.utn.frc.club.socios.elegibilidad.dto.ElegibilidadDTO;
 import ar.edu.utn.frc.club.socios.habilitacion.TipoHabilitacion;
 import ar.edu.utn.frc.club.socios.socio.CategoriaSocio;
+import ar.edu.utn.frc.club.socios.socio.SocioNoEncontradoException;
 
 /**
  * Test de proveedor (contrato de socios, "Cómo se verifica"): GET /internal/socios/{sub}/elegibilidad con el
@@ -282,8 +282,7 @@ class ElegibilidadInternoControllerTest {
     /** error-elegibilidad-no-socio: con un rol que alcanza, el sub que no es socio da 404. */
     @Test
     void unSubQueNoEsSocioResponde404() throws Exception {
-        given(servicio.consultar(NO_SOCIO, null)).willThrow(
-                new RecursoNoEncontradoException("SOCIO_NO_ENCONTRADO", "No existe el socio " + NO_SOCIO));
+        given(servicio.consultar(NO_SOCIO, null)).willThrow(new SocioNoEncontradoException(NO_SOCIO));
 
         esperarError(mvc.perform(elegibilidad(NO_SOCIO).with(Tokens.servicio())),
                 404, "no-encontrado", "Recurso no encontrado", "SOCIO_NO_ENCONTRADO", NO_SOCIO);

@@ -5,12 +5,12 @@ import java.time.Clock;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
 import ar.edu.utn.frc.club.socios.elegibilidad.dto.ElegibilidadDTO;
 import ar.edu.utn.frc.club.socios.habilitacion.HabilitacionRepository;
 import ar.edu.utn.frc.club.socios.habilitacion.TipoHabilitacion;
 import ar.edu.utn.frc.club.socios.socio.CupoProperties;
 import ar.edu.utn.frc.club.socios.socio.Socio;
+import ar.edu.utn.frc.club.socios.socio.SocioNoEncontradoException;
 import ar.edu.utn.frc.club.socios.socio.SocioRepository;
 import ar.edu.utn.frc.club.socios.suspension.VigenciaSuspensiones;
 
@@ -22,8 +22,6 @@ import ar.edu.utn.frc.club.socios.suspension.VigenciaSuspensiones;
  */
 @Service
 public class ElegibilidadService {
-
-    static final String SOCIO_NO_ENCONTRADO = "SOCIO_NO_ENCONTRADO";
 
     private final SocioRepository socios;
     private final HabilitacionRepository habilitaciones;
@@ -46,8 +44,7 @@ public class ElegibilidadService {
      */
     @Transactional(readOnly = true)
     public ElegibilidadDTO consultar(String sub, TipoHabilitacion habilitacion) {
-        Socio socio = socios.findById(sub).orElseThrow(() ->
-                new RecursoNoEncontradoException(SOCIO_NO_ENCONTRADO, "No existe el socio " + sub));
+        Socio socio = socios.findById(sub).orElseThrow(() -> new SocioNoEncontradoException(sub));
         return new ElegibilidadDTO(socio.getId(), socio.estaActivo(), socio.isCuotaAlDia(),
                 vigencia.suspendidoHasta(sub, clock.instant()), habilitado(sub, habilitacion), socio.getCategoria(),
                 cupos.cupoDe(socio.getCategoria()));

@@ -1,5 +1,5 @@
 # 05 Evaluación de factibilidad
-Autora: María Trinidad Iglesias · Estado: implementación integrada en `develop`; esta rama agrega comprobaciones explícitas de la caché de Open-Meteo. La decisión interna 0010 sigue sujeta a revisión del equipo.
+Autora: María Trinidad Iglesias · MR: !45 · Estado: implementación integrada en `develop`; este MR agrega comprobaciones explícitas del vencimiento y la clave de caché de Open-Meteo.
 
 ## 1. Objetivo funcional
 Antes de aceptar una observación, evaluar si el objeto se ve desde el sitio elegido y si el cielo y el clima son adecuados durante el turno.
@@ -11,7 +11,7 @@ La evaluación aplica R8 (altura del objeto), R9 (Sol), R10 (Luna), R11 (clima) 
 `ms-observaciones` coordina catálogo, fuentes externas y reglas porque ahí vive la factibilidad. La reserva o noche consume el resultado; la Strategy no cambia por sí misma el estado de esos procesos.
 
 ## 4. Decisiones de diseño
-`EvaluadorFactibilidadImpl` reúne los datos una vez y los pasa a reglas pequeñas. `ContextoRegla` lleva muestras ya consultadas; `EvaluacionRegla` conserva el estado y agrega regla, código y motivo. La integrante C aprobó esta interfaz, documentada en la decisión 0010; queda la revisión del equipo. Las claves de configuración siguen literalmente A.7.
+`EvaluadorFactibilidadImpl` reúne los datos una vez y los pasa a reglas pequeñas. `ContextoRegla` lleva muestras ya consultadas; `EvaluacionRegla` conserva el estado y agrega regla, código y motivo. La decisión 0010 está aceptada y fue confirmada por A y D. Las claves de configuración siguen literalmente A.7.
 
 ## 5. Estructura de archivos
 | Archivo | Estado | Responsabilidad |
@@ -59,7 +59,7 @@ Formato astronómico inválido y circuito abierto producen `CIELO_SIN_VERIFICAR`
 Los endpoints públicos del catálogo requieren JWT y roles definidos en el plan. El evaluador no cambia los permisos ni publica endpoints internos; recibe contextos desde sus servicios consumidores.
 
 ## 13. Pruebas
-Corrida completa local de `ms-observaciones` (`mvnw.cmd test`, 04/11/2026): 973 pruebas, 0 fallos, 0 errores y 0 omitidas. Incluye reglas y límites, fallas de APIs, circuitos abiertos, filas horarias faltantes, turnos que cruzan medianoche, cálculo contrastado con Horizons y caché de Open-Meteo: TTL de 60 minutos y separación por coordenadas.
+Corrida completa local de `ms-observaciones` (`mvnw.cmd clean test`, 04/11/2026): 973 pruebas, 0 fallos, 0 errores y 0 omitidas. Incluye reglas y límites, fallas de APIs, circuitos abiertos, filas horarias faltantes, turnos que cruzan medianoche, cálculo contrastado con Horizons y caché de Open-Meteo. El TTL configurado en producción es de 60 minutos; una prueba con reloj controlado verifica que la entrada deja de reutilizarse al vencer el tiempo configurado. También se comprueba que cambiar solo latitud o solo longitud produce una entrada distinta.
 
 ## 14. Configuración
 `FactibilidadProperties` enlaza las claves exactas del Anexo A.7: `factibilidad.sol.max-cielo-profundo`, `.max-brillante`, `factibilidad.luna.max-iluminacion`, `factibilidad.clima.max-nubosidad`, `.humedad-advertencia` y `factibilidad.pronostico-alcance-dias`. Los umbrales de muestreo, elevación, horizonte lunar, caché y URLs externas se documentan en `factibilidad.yml`.
@@ -71,4 +71,4 @@ El evaluador ofrece `EvaluadorFactibilidad` a las consumidoras de reservas y noc
 Implementa la evaluación astronómica y climática de C con Strategy, Adapter, caché y manejo explícito de datos no verificados.
 
 ## 17. Limitaciones y pendientes
-El perfil WireMock usa fechas fijas y requiere alinear el reloj demo con el turno del fixture. `NocheConsultas` y el endpoint de reserva ya están en `develop`, y el compose se reconstruyó saludable el 03/11/2026. Aún falta ejecutar la solicitud E2E autenticada: requiere un bearer de socio desde Postman; sin token el Gateway responde 401. La decisión 0010 ya fue aceptada por C y D y confirmada por las consumidoras A y D.
+El perfil WireMock usa fechas fijas y requiere alinear el reloj demo con el turno del fixture. `NocheConsultas` y el endpoint de reserva ya están en `develop`, y el compose se reconstruyó saludable el 03/11/2026. Aún falta completar la solicitud E2E autenticada desde Postman. La decisión 0010 está aceptada y confirmada por C, A y D.

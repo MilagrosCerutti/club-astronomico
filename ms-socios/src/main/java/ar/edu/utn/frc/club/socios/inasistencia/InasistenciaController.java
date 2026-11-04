@@ -13,7 +13,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
- * Inasistencias de un socio (Anexo A.5; decisión 0022, punto 1: también INSTRUCTOR, como dice el dominio, §9).
+ * Inasistencias de un socio (Anexo A.5; decisión 0023, punto 1: también INSTRUCTOR, como dice el dominio, §9).
  * Orden de los controles: 401 → 400 (@IdSocio) → 403 (@PreAuthorize, sin tocar la base) → 404.
  */
 @RestController

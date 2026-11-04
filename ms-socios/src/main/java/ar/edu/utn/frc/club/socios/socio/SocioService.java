@@ -16,7 +16,7 @@ import ar.edu.utn.frc.club.socios.socio.dto.SocioDTO;
 import ar.edu.utn.frc.club.socios.socio.dto.SocioModificacionPedido;
 
 /**
- * Consulta y gestión de socios (Anexo A.5; decisión 0022, punto 4). El permiso ya lo controló el @PreAuthorize del
+ * Consulta y gestión de socios (Anexo A.5; decisión 0023, punto 4). El permiso ya lo controló el @PreAuthorize del
  * controller.
  */
 @Service
@@ -33,7 +33,7 @@ public class SocioService {
         this.lecturas.setReadOnly(true);
     }
 
-    /** Todos, ordenados por id, sin filtros ni paginación (decisión 0022, punto 4). */
+    /** Todos, ordenados por id, sin filtros ni paginación (decisión 0023, punto 4). */
     @Transactional(readOnly = true)
     public List<SocioDTO> listar() {
         return socios.findAll(Sort.by("id")).stream().map(SocioDTO::de).toList();
@@ -46,7 +46,7 @@ public class SocioService {
     }
 
     /**
-     * Decisión 0022, punto 5. No es @Transactional a propósito, como InasistenciaService (documento 05, 4.3): el INSERT
+     * Decisión 0023, punto 5. No es @Transactional a propósito, como InasistenciaService (documento 05, 4.3): el INSERT
      * sale en el saveAndFlush, dentro de su transacción; si la clave primaria lo rechaza, esa transacción se deshace y
      * la sesión de Hibernate ya no sirve, así que la pregunta de si el socio existe va en otra transacción, de solo
      * lectura. Si no existe, el choque no era por el id y se deja pasar (500).

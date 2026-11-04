@@ -30,7 +30,7 @@ import ar.edu.utn.frc.club.socios.socio.SocioNoEncontradoException;
 import ar.edu.utn.frc.club.socios.suspension.dto.SuspensionDTO;
 
 /**
- * GET /api/socios/{id}/suspensiones (Anexo A.5; decisión 0022, punto 1: INSTRUCTOR, COMISION, o SOCIO si es él) con
+ * GET /api/socios/{id}/suspensiones (Anexo A.5; decisión 0023, punto 1: INSTRUCTOR, COMISION, o SOCIO si es él) con
  * el servicio simulado. En los errores se comparan solo las partes que son contrato. Orden: 401 → 400 → 403 → 404.
  */
 @WebMvcTest(SuspensionController.class)
@@ -110,7 +110,7 @@ class SuspensionControllerTest {
         esperarJson(mvc.perform(suspensiones(PLENO).with(Tokens.comision())), JSON_DE_PLENO);
     }
 
-    /** Decisión 0022, punto 1: A.5 no lo nombraba, pero el dominio (§9) le da a INSTRUCTOR "Todos". */
+    /** Decisión 0023, punto 1: A.5 no lo nombraba, pero el dominio (§9) le da a INSTRUCTOR "Todos". */
     @Test
     void conInstructorResponde200() throws Exception {
         given(servicio.listarDe(PLENO)).willReturn(DE_PLENO);

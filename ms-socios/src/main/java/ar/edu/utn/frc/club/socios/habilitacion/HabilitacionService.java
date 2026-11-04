@@ -10,7 +10,7 @@ import ar.edu.utn.frc.club.socios.socio.SocioNoEncontradoException;
 import ar.edu.utn.frc.club.socios.socio.SocioRepository;
 
 /**
- * Habilitaciones de un socio (Anexo A.5; decisión 0022). El permiso (rol, o el sub propio) ya lo controló el
+ * Habilitaciones de un socio (Anexo A.5; decisión 0023). El permiso (rol, o el sub propio) ya lo controló el
  * @PreAuthorize del controller.
  */
 @Service
@@ -25,7 +25,7 @@ public class HabilitacionService {
     }
 
     /**
-     * Ordenadas por id (decisión 0022, punto 4). Un socio que no existe es 404, aunque no tuviera habilitaciones: sin
+     * Ordenadas por id (decisión 0023, punto 4). Un socio que no existe es 404, aunque no tuviera habilitaciones: sin
      * la pregunta, respondería una lista vacía.
      */
     @Transactional(readOnly = true)

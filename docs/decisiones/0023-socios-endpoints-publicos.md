@@ -1,4 +1,4 @@
-# 0022 · ms-socios: endpoints públicos, lo que el plan no define
+# 0023 · ms-socios: endpoints públicos, lo que el plan no define
 
 Propone: Trinidad Sivoff (A) · Fecha: 04/11/2026 · Estado: propuesta (se acepta con el MR de los endpoints públicos de ms-socios; B y D revisan) · Modifica: plan v2, Anexo A.5 (fila de inasistencias y suspensiones) y Anexo A.4 (filas del 404 y del 409); completa la decisión 0012, punto 5
 

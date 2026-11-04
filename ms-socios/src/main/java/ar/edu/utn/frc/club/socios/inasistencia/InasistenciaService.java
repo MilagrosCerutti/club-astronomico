@@ -84,7 +84,7 @@ public class InasistenciaService {
     }
 
     /**
-     * GET /api/socios/{id}/inasistencias (decisión 0022, punto 4): ordenadas por id. Usa la transacción de solo lectura
+     * GET /api/socios/{id}/inasistencias (decisión 0023, punto 4): ordenadas por id. Usa la transacción de solo lectura
      * que ya tiene la clase, en lugar de @Transactional, para que InasistenciaService siga sin proxy (ver arriba). Un
      * socio que no existe es 404, aunque no tuviera inasistencias: sin la pregunta, respondería una lista vacía.
      */

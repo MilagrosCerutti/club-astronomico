@@ -27,7 +27,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 /**
- * Endpoints públicos de socios (Anexo A.5; decisión 0022). Orden de los controles, sin código extra (0022, punto 9):
+ * Endpoints públicos de socios (Anexo A.5; decisión 0023). Orden de los controles, sin código extra (0023, punto 9):
  * 401 (filtro de seguridad) → 400 (Spring valida @IdSocio y el cuerpo antes de llamar al método) → 403
  * (@PreAuthorize, al llamarlo) → 404 (el servicio no encuentra al socio) → 409 (alta repetida). Sin @Validated en la
  * clase: Spring 6.1 valida los parámetros solo, y un proxy más haría que el orden entre el 400 y el 403 dependiera de

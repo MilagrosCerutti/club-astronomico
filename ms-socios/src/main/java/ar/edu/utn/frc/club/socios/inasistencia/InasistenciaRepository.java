@@ -17,6 +17,6 @@ public interface InasistenciaRepository extends JpaRepository<Inasistencia, Long
     /** Spring Data arma la consulta por el nombre: socio.id = ?. */
     List<Inasistencia> findBySocioId(String socioId);
 
-    /** GET /api/socios/{id}/inasistencias: las listas van ordenadas por id (decisión 0022, punto 4). */
+    /** GET /api/socios/{id}/inasistencias: las listas van ordenadas por id (decisión 0023, punto 4). */
     List<Inasistencia> findBySocioIdOrderByIdAsc(String socioId);
 }

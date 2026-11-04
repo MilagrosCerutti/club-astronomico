@@ -28,7 +28,7 @@ import ar.edu.utn.frc.club.socios.PostgresDePrueba;
 import ar.edu.utn.frc.club.socios.Tokens;
 
 /**
- * Alta y cambios de socios de punta a punta dentro del servicio, contra PostgreSQL (decisión 0022, puntos 4 y 5):
+ * Alta y cambios de socios de punta a punta dentro del servicio, contra PostgreSQL (decisión 0023, puntos 4 y 5):
  * seguridad, validación, servicio, transacciones y base reales. Misma configuración que ArranqueTest, así comparten
  * el contexto y el contenedor; por eso el @AfterEach borra solo los socios que crea este test, por id: ArranqueTest
  * espera la tabla socio vacía, y otras filas podrían tener habilitaciones, suspensiones o inasistencias que apuntan
@@ -82,7 +82,7 @@ class SocioIntegracionTest {
     }
 
     /**
-     * El test que demuestra Persistable (decisión 0022, punto 5): con save() haciendo merge, la segunda alta
+     * El test que demuestra Persistable (decisión 0023, punto 5): con save() haciendo merge, la segunda alta
      * respondería 201 y pisaría al socio. Con persist, la clave primaria la rechaza y la fila queda como estaba.
      */
     @Test

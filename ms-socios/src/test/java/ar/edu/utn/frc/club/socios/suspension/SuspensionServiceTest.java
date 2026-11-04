@@ -25,7 +25,7 @@ import ar.edu.utn.frc.club.socios.socio.SocioNoEncontradoException;
 import ar.edu.utn.frc.club.socios.socio.SocioRepository;
 import ar.edu.utn.frc.club.socios.suspension.dto.SuspensionDTO;
 
-/** SuspensionService con los repositorios simulados y un Clock fijo (decisión 0022, punto 4; 0012, punto 5). */
+/** SuspensionService con los repositorios simulados y un Clock fijo (decisión 0023, punto 4; 0012, punto 5). */
 @ExtendWith(MockitoExtension.class)
 class SuspensionServiceTest {
 

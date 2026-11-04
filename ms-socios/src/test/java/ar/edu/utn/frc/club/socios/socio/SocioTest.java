@@ -27,7 +27,7 @@ class SocioTest {
         assertThat(inactivo.estaActivo()).isFalse();
     }
 
-    // Persistable (decisión 0022, punto 5)
+    // Persistable (decisión 0023, punto 5)
 
     /** Recién creado con el constructor: save() lo guarda con persist, un INSERT. */
     @Test
@@ -45,7 +45,7 @@ class SocioTest {
         assertThat(socio.isNew()).isFalse();
     }
 
-    // Alta y cambios (decisión 0022, punto 4)
+    // Alta y cambios (decisión 0023, punto 4)
 
     @Test
     void elAltaLoCreaActivoYNuevo() {

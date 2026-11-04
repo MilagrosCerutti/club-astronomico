@@ -6,7 +6,7 @@ import ar.edu.utn.frc.club.socios.inasistencia.Inasistencia;
 import ar.edu.utn.frc.club.socios.inasistencia.MotivoInasistencia;
 
 /**
- * Una inasistencia en GET /api/socios/{id}/inasistencias (decisión 0022, punto 4). inasistenciasEnVentana es el número
+ * Una inasistencia en GET /api/socios/{id}/inasistencias (decisión 0023, punto 4). inasistenciasEnVentana es el número
  * con el que entró, el que guarda la inasistencia, no un conteo de ahora. suspensionId es la suspensión que generó, o
  * null si todavía cuenta para R4 (decisión 0012, punto 4).
  */

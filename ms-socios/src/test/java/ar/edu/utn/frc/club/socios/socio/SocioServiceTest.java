@@ -29,7 +29,7 @@ import ar.edu.utn.frc.club.socios.socio.dto.SocioDTO;
 import ar.edu.utn.frc.club.socios.socio.dto.SocioModificacionPedido;
 
 /**
- * SocioService con el repositorio simulado (decisión 0022, puntos 4 y 5). El TransactionTemplate usa un
+ * SocioService con el repositorio simulado (decisión 0023, puntos 4 y 5). El TransactionTemplate usa un
  * PlatformTransactionManager simulado, como InasistenciaServiceTest: acá no se prueban las transacciones (eso lo hace
  * SocioIntegracionTest contra PostgreSQL), sino qué hace el servicio con cada respuesta del repositorio.
  */
@@ -104,7 +104,7 @@ class SocioServiceTest {
         assertThat(error.getMessage()).isEqualTo("No existe el socio " + NO_SOCIO);
     }
 
-    // Alta (decisión 0022, punto 5)
+    // Alta (decisión 0023, punto 5)
 
     /** Guarda un socio nuevo (save hará persist) y ACTIVO, con los datos del pedido. */
     @Test

@@ -15,8 +15,8 @@ import jakarta.persistence.Transient;
 
 /**
  * Un socio del club (dominio, sección 4). Cambia solo por sus métodos, que usan los endpoints de COMISION (A.5;
- * decisión 0022, punto 4). Sus habilitaciones y suspensiones apuntan a él con @ManyToOne.
- * Implementa Persistable (decisión 0022, punto 5): el id lo asignamos nosotros (el sub), así que Spring Data no puede
+ * decisión 0023, punto 4). Sus habilitaciones y suspensiones apuntan a él con @ManyToOne.
+ * Implementa Persistable (decisión 0023, punto 5): el id lo asignamos nosotros (el sub), así que Spring Data no puede
  * saber por el id si es nuevo, y save() haría merge, que pisa a un socio existente sin error. Con isNew() un socio
  * creado con el constructor se guarda con persist (un INSERT), y la clave primaria rechaza un id repetido.
  */
@@ -57,7 +57,7 @@ public class Socio implements Persistable<String> {
         this.cuotaAlDia = cuotaAlDia;
     }
 
-    /** POST /api/socios: el socio nace ACTIVO (decisión 0022, punto 4). */
+    /** POST /api/socios: el socio nace ACTIVO (decisión 0023, punto 4). */
     public static Socio alta(String id, String nombre, CategoriaSocio categoria, boolean cuotaAlDia) {
         return new Socio(id, nombre, categoria, EstadoSocio.ACTIVO, cuotaAlDia);
     }

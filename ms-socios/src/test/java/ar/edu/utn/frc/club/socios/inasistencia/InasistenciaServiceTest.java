@@ -454,7 +454,7 @@ class InasistenciaServiceTest {
         assertThatThrownBy(() -> registrarPedido(CIERRE, PLENO)).isSameAs(choque);
     }
 
-    // GET /api/socios/{id}/inasistencias (decisión 0022, punto 4)
+    // GET /api/socios/{id}/inasistencias (decisión 0023, punto 4)
 
     /**
      * Devuelve lo que trae el repositorio, en su orden (el ORDER BY id lo prueba ConsultasDeSocioIntegracionTest),

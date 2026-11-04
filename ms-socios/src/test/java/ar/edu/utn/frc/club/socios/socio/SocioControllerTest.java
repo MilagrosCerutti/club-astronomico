@@ -42,7 +42,7 @@ import ar.edu.utn.frc.club.socios.socio.dto.SocioDTO;
 import ar.edu.utn.frc.club.socios.socio.dto.SocioModificacionPedido;
 
 /**
- * Endpoints públicos de socios (Anexo A.5; decisión 0022) con el servicio simulado.
+ * Endpoints públicos de socios (Anexo A.5; decisión 0023) con el servicio simulado.
  * Los 200 y 201 se comparan enteros; en los errores, solo las partes que son contrato (status, type, title, codigo,
  * instance y el campo de errores): el detail es texto para personas. Orden de los controles: 401 → 400 → 403 → 404
  * → 409.
@@ -238,7 +238,7 @@ class SocioControllerTest {
         verifyNoInteractions(servicio);
     }
 
-    /** Valores límite del patrón de @IdSocio (decisión 0022, punto 2). Ninguno llega al servicio. */
+    /** Valores límite del patrón de @IdSocio (decisión 0023, punto 2). Ninguno llega al servicio. */
     @ParameterizedTest
     @ValueSource(strings = {
             "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA",   // mayúsculas: nunca coincidiría con un sub de Keycloak
@@ -283,7 +283,7 @@ class SocioControllerTest {
         esperarJson(mvc.perform(get("/api/socios/yo").with(Tokens.socio(PLENO))), JSON_PLENO);
     }
 
-    /** Un usuario con rol SOCIO en Keycloak que COMISION todavía no dio de alta (decisión 0022, punto 3). */
+    /** Un usuario con rol SOCIO en Keycloak que COMISION todavía no dio de alta (decisión 0023, punto 3). */
     @Test
     void yoConSocioSinFilaResponde404() throws Exception {
         given(servicio.obtener(NO_SOCIO)).willThrow(new SocioNoEncontradoException(NO_SOCIO));
@@ -312,7 +312,7 @@ class SocioControllerTest {
     // POST /api/socios
 
     /**
-     * 201 con el socio y un Location relativo (decisión 0022, punto 8). Si se armara con la URL del pedido, acá
+     * 201 con el socio y un Location relativo (decisión 0023, punto 8). Si se armara con la URL del pedido, acá
      * saldría "http://localhost/api/socios/..." y, por el Gateway, el host interno de ms-socios.
      */
     @Test

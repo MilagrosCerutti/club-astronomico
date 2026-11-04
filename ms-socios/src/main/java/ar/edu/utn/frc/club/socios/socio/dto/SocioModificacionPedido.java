@@ -6,7 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * Cuerpo de PUT /api/socios/{id} (decisión 0022, punto 4): solo nombre y estado; la cuota y la categoría cambian por
+ * Cuerpo de PUT /api/socios/{id} (decisión 0023, punto 4): solo nombre y estado; la cuota y la categoría cambian por
  * sus PATCH. La baja es estado INACTIVO (A.5), y ACTIVO lo reactiva.
  */
 public record SocioModificacionPedido(

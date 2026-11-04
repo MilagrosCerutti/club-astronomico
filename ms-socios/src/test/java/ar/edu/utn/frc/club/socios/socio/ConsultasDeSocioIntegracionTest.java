@@ -28,9 +28,9 @@ import ar.edu.utn.frc.club.socios.suspension.Suspension;
 import ar.edu.utn.frc.club.socios.suspension.SuspensionRepository;
 
 /**
- * Inasistencias, suspensiones y habilitaciones de un socio, por HTTP y contra PostgreSQL (decisión 0022, puntos 1 y
+ * Inasistencias, suspensiones y habilitaciones de un socio, por HTTP y contra PostgreSQL (decisión 0023, puntos 1 y
  * 4). Prueba lo que no ve el test con el repositorio simulado: el ORDER BY id de la base y que suspensionId sale de la
- * relación LAZY dentro de la transacción. Se consulta con INSTRUCTOR, el rol que suma la 0022.
+ * relación LAZY dentro de la transacción. Se consulta con INSTRUCTOR, el rol que suma la 0023.
  * Para que el ORDER BY se note, a la primera fila de cada tabla se le hace un UPDATE: PostgreSQL escribe una versión
  * nueva de la fila al final de la tabla, así que sin ORDER BY esa fila normalmente saldría última.
  * Misma configuración que ArranqueTest, así comparten el contexto y el contenedor; el @AfterEach borra solo las filas

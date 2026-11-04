@@ -24,7 +24,7 @@ import ar.edu.utn.frc.club.socios.socio.Socio;
 import ar.edu.utn.frc.club.socios.socio.SocioNoEncontradoException;
 import ar.edu.utn.frc.club.socios.socio.SocioRepository;
 
-/** HabilitacionService con los repositorios simulados (decisión 0022, punto 4). */
+/** HabilitacionService con los repositorios simulados (decisión 0023, punto 4). */
 @ExtendWith(MockitoExtension.class)
 class HabilitacionServiceTest {
 
@@ -63,7 +63,7 @@ class HabilitacionServiceTest {
                 new HabilitacionDTO(7L, INVESTIGADOR, TipoHabilitacion.AVANZADA, JUNIO));
     }
 
-    /** Un socio recién dado de alta todavía no tiene habilitaciones (decisión 0022, punto 4). */
+    /** Un socio recién dado de alta todavía no tiene habilitaciones (decisión 0023, punto 4). */
     @Test
     void listarDeUnSocioSinHabilitacionesDevuelveUnaListaVacia() {
         given(socios.existsById(INVESTIGADOR)).willReturn(true);

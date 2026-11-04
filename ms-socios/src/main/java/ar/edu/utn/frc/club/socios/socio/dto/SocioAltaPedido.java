@@ -7,8 +7,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * Cuerpo de POST /api/socios (decisión 0022, punto 4): todos obligatorios. El id es el sub del usuario que el
- * administrador ya creó en Keycloak (0022, punto 3). El socio nace ACTIVO, así que el estado no viene.
+ * Cuerpo de POST /api/socios (decisión 0023, punto 4): todos obligatorios. El id es el sub del usuario que el
+ * administrador ya creó en Keycloak (0023, punto 3). El socio nace ACTIVO, así que el estado no viene.
  * - id: @NotNull y no @NotBlank, porque @IdSocio ya rechaza el texto vacío; así cada caso da un solo error.
  * - cuotaAlDia: Boolean y no boolean, para que si falta responda 400 en lugar de llegar como false.
  * - nombre: como máximo 255, el largo de la columna que crea Hibernate; si no, la base respondería 500.

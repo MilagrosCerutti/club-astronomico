@@ -12,7 +12,7 @@ import jakarta.validation.ReportAsSingleViolation;
 import jakarta.validation.constraints.Pattern;
 
 /**
- * El id de un socio (decisión 0022, punto 2): el sub de Keycloak, un UUID en minúsculas. Junta el @Pattern con su
+ * El id de un socio (decisión 0023, punto 2): el sub de Keycloak, un UUID en minúsculas. Junta el @Pattern con su
  * mensaje para no copiarlos en cada ruta y cada cuerpo. Se usa sobre un String, no un UUID, para que
  * "#id == authentication.name" compare dos textos. No exige la versión del UUID: los sub de prueba (plan 2.8) no
  * son versión 4. Como @Pattern, deja pasar null: en un cuerpo va junto con @NotBlank.

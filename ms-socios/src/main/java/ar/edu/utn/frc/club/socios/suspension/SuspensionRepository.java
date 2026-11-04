@@ -12,4 +12,7 @@ public interface SuspensionRepository extends JpaRepository<Suspension, Long> {
 
     /** Spring Data arma la consulta por el nombre: socio.id = ?. */
     List<Suspension> findBySocioId(String socioId);
+
+    /** GET /api/socios/{id}/suspensiones: las listas van ordenadas por id (decisión 0022, punto 4). */
+    List<Suspension> findBySocioIdOrderByIdAsc(String socioId);
 }

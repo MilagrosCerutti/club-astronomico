@@ -1,0 +1,112 @@
+package ar.edu.utn.frc.club.socios.suspension;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import ar.edu.utn.frc.club.socios.socio.CategoriaSocio;
+import ar.edu.utn.frc.club.socios.socio.EstadoSocio;
+import ar.edu.utn.frc.club.socios.socio.Socio;
+import ar.edu.utn.frc.club.socios.socio.SocioNoEncontradoException;
+import ar.edu.utn.frc.club.socios.socio.SocioRepository;
+import ar.edu.utn.frc.club.socios.suspension.dto.SuspensionDTO;
+
+/** SuspensionService con los repositorios simulados y un Clock fijo (decisión 0022, punto 4; 0012, punto 5). */
+@ExtendWith(MockitoExtension.class)
+class SuspensionServiceTest {
+
+    private static final String PLENO = "22222222-2222-2222-2222-222222222222";
+    private static final String NO_SOCIO = "66666666-6666-6666-6666-666666666666";
+    private static final Socio SOCIO = new Socio(PLENO, "Socio Pleno", CategoriaSocio.PLENO, EstadoSocio.ACTIVO, true);
+
+    private static final Instant DESDE = Instant.parse("2026-11-15T02:00:00Z");
+    private static final Instant HASTA = Instant.parse("2026-12-15T02:00:00Z");
+
+    @Mock
+    private SocioRepository socios;
+
+    @Mock
+    private SuspensionRepository suspensiones;
+
+    private SuspensionService servicioCon(Instant reloj) {
+        return new SuspensionService(socios, suspensiones, Clock.fixed(reloj, ZoneOffset.UTC));
+    }
+
+    private static Suspension suspension(long id, Instant desde, Instant hasta) {
+        Suspension suspension = new Suspension(SOCIO, desde, hasta);
+        ReflectionTestUtils.setField(suspension, "id", id);
+        return suspension;
+    }
+
+    private void tiene(Suspension... lista) {
+        given(socios.existsById(PLENO)).willReturn(true);
+        given(suspensiones.findBySocioIdOrderByIdAsc(PLENO)).willReturn(List.of(lista));
+    }
+
+    /** Devuelve lo que trae el repositorio, en su orden (el ORDER BY id lo prueba ConsultasDeSocioIntegracionTest). */
+    @Test
+    void listarDeMapeaCadaSuspensionConSuVigencia() {
+        Instant pasada = Instant.parse("2026-08-01T00:00:00Z");
+        tiene(suspension(1, pasada, pasada.plusSeconds(86_400)), suspension(2, DESDE, HASTA));
+
+        assertThat(servicioCon(Instant.parse("2026-11-20T00:00:00Z")).listarDe(PLENO)).containsExactly(
+                new SuspensionDTO(1L, pasada, pasada.plusSeconds(86_400), false),
+                new SuspensionDTO(2L, DESDE, HASTA, true));
+    }
+
+    /** Valor límite (0012, punto 5): [desde, hasta) incluye el desde. */
+    @Test
+    void enElInstanteDelDesdeYaEstaVigente() {
+        tiene(suspension(1, DESDE, HASTA));
+
+        assertThat(servicioCon(DESDE).listarDe(PLENO)).extracting(SuspensionDTO::vigente).containsExactly(true);
+    }
+
+    /** Valor límite (0012, punto 5): [desde, hasta) no incluye el hasta. */
+    @Test
+    void enElInstanteDelHastaYaNoEstaVigente() {
+        tiene(suspension(1, DESDE, HASTA));
+
+        assertThat(servicioCon(HASTA).listarDe(PLENO)).extracting(SuspensionDTO::vigente).containsExactly(false);
+    }
+
+    @Test
+    void unaQueTodaviaNoEmpezoNoEstaVigente() {
+        tiene(suspension(1, DESDE, HASTA));
+
+        assertThat(servicioCon(DESDE.minusNanos(1)).listarDe(PLENO))
+                .extracting(SuspensionDTO::vigente).containsExactly(false);
+    }
+
+    @Test
+    void listarDeUnSocioSinSuspensionesDevuelveUnaListaVacia() {
+        tiene();
+
+        assertThat(servicioCon(DESDE).listarDe(PLENO)).isEmpty();
+    }
+
+    /** Sin la pregunta por el socio, un sub que no es socio respondería una lista vacía en lugar de 404. */
+    @Test
+    void listarDeUnoQueNoEsSocioLanza404SinBuscarSusSuspensiones() {
+        given(socios.existsById(NO_SOCIO)).willReturn(false);
+
+        assertThatThrownBy(() -> servicioCon(DESDE).listarDe(NO_SOCIO))
+                .isInstanceOf(SocioNoEncontradoException.class)
+                .hasMessage("No existe el socio " + NO_SOCIO);
+        verify(suspensiones, never()).findBySocioIdOrderByIdAsc(any());
+    }
+}

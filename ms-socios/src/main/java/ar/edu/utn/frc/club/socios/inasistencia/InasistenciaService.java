@@ -13,9 +13,11 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
+import ar.edu.utn.frc.club.socios.inasistencia.dto.InasistenciaDTO;
 import ar.edu.utn.frc.club.socios.inasistencia.dto.InasistenciaPedido;
 import ar.edu.utn.frc.club.socios.inasistencia.dto.InasistenciaRespuestaDTO;
 import ar.edu.utn.frc.club.socios.socio.Socio;
+import ar.edu.utn.frc.club.socios.socio.SocioNoEncontradoException;
 import ar.edu.utn.frc.club.socios.socio.SocioRepository;
 import ar.edu.utn.frc.club.socios.suspension.Suspension;
 import ar.edu.utn.frc.club.socios.suspension.SuspensionProperties;
@@ -79,6 +81,20 @@ public class InasistenciaService {
                             .map(guardada -> repeticion(sub, guardada, ahora)))
                     .orElseThrow(() -> choque);
         }
+    }
+
+    /**
+     * GET /api/socios/{id}/inasistencias (decisión 0022, punto 4): ordenadas por id. Usa la transacción de solo lectura
+     * que ya tiene la clase, en lugar de @Transactional, para que InasistenciaService siga sin proxy (ver arriba). Un
+     * socio que no existe es 404, aunque no tuviera inasistencias: sin la pregunta, respondería una lista vacía.
+     */
+    public List<InasistenciaDTO> listarDe(String socioId) {
+        return lecturas.execute(estado -> {
+            if (!socios.existsById(socioId)) {
+                throw new SocioNoEncontradoException(socioId);
+            }
+            return inasistencias.findBySocioIdOrderByIdAsc(socioId).stream().map(InasistenciaDTO::de).toList();
+        });
     }
 
     /**

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
@@ -33,15 +34,18 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
 import ar.edu.utn.frc.club.socios.inasistencia.InasistenciaService.Resultado;
+import ar.edu.utn.frc.club.socios.inasistencia.dto.InasistenciaDTO;
 import ar.edu.utn.frc.club.socios.inasistencia.dto.InasistenciaPedido;
 import ar.edu.utn.frc.club.socios.inasistencia.dto.InasistenciaRespuestaDTO;
 import ar.edu.utn.frc.club.socios.socio.CategoriaSocio;
 import ar.edu.utn.frc.club.socios.socio.EstadoSocio;
 import ar.edu.utn.frc.club.socios.socio.Socio;
+import ar.edu.utn.frc.club.socios.socio.SocioNoEncontradoException;
 import ar.edu.utn.frc.club.socios.socio.SocioRepository;
 import ar.edu.utn.frc.club.socios.suspension.Suspension;
 import ar.edu.utn.frc.club.socios.suspension.SuspensionProperties;
@@ -448,5 +452,48 @@ class InasistenciaServiceTest {
         doThrow(choque).when(inasistencias).saveAndFlush(any(Inasistencia.class));
 
         assertThatThrownBy(() -> registrarPedido(CIERRE, PLENO)).isSameAs(choque);
+    }
+
+    // GET /api/socios/{id}/inasistencias (decisión 0022, punto 4)
+
+    /**
+     * Devuelve lo que trae el repositorio, en su orden (el ORDER BY id lo prueba ConsultasDeSocioIntegracionTest),
+     * con el número guardado y la suspensión que generó cada una, o null si todavía cuenta.
+     */
+    @Test
+    void listarDeMapeaCadaInasistenciaConSuSuspensionONull() {
+        Socio pleno = existePleno();
+        Suspension suspension = new Suspension(pleno, FECHA, FIN_DE_LA_SUSPENSION);
+        ReflectionTestUtils.setField(suspension, "id", 9L);
+        Inasistencia consumida = new Inasistencia(pleno, 40L, FECHA, NO_ASISTIO, 3);
+        ReflectionTestUtils.setField(consumida, "id", 1L);
+        consumida.consumirPor(suspension);
+        Inasistencia sinConsumir = new Inasistencia(pleno, 41L, CIERRE, CANCELACION_TARDIA, 1);
+        ReflectionTestUtils.setField(sinConsumir, "id", 2L);
+        given(socios.existsById(PLENO)).willReturn(true);
+        given(inasistencias.findBySocioIdOrderByIdAsc(PLENO)).willReturn(List.of(consumida, sinConsumir));
+
+        assertThat(servicioCon(CIERRE).listarDe(PLENO)).containsExactly(
+                new InasistenciaDTO(1L, 40L, FECHA, NO_ASISTIO, 3, 9L),
+                new InasistenciaDTO(2L, 41L, CIERRE, CANCELACION_TARDIA, 1, null));
+    }
+
+    @Test
+    void listarDeUnSocioSinInasistenciasDevuelveUnaListaVacia() {
+        given(socios.existsById(PLENO)).willReturn(true);
+        given(inasistencias.findBySocioIdOrderByIdAsc(PLENO)).willReturn(List.of());
+
+        assertThat(servicioCon(CIERRE).listarDe(PLENO)).isEmpty();
+    }
+
+    /** Sin la pregunta por el socio, un sub que no es socio respondería una lista vacía en lugar de 404. */
+    @Test
+    void listarDeUnoQueNoEsSocioLanza404SinBuscarSusInasistencias() {
+        given(socios.existsById(NO_SOCIO)).willReturn(false);
+
+        assertThatThrownBy(() -> servicioCon(CIERRE).listarDe(NO_SOCIO))
+                .isInstanceOf(SocioNoEncontradoException.class)
+                .hasMessage("No existe el socio " + NO_SOCIO);
+        verify(inasistencias, never()).findBySocioIdOrderByIdAsc(any());
     }
 }

@@ -1,6 +1,6 @@
 # 0011 · club-commons 1.1.0: paquete `seguridad/`
 
-Propone: Trinidad Sivoff (A) · Fecha: 31/10/2026 · Estado: propuesta (se acepta con el MR de club-commons 1.1.0; B y D revisan el punto 7 y los avisos que les tocan)
+Propone: Trinidad Sivoff (A) · Fecha: 31/10/2026 · Estado: aceptada (MR !15)
 
 ## Contexto
 

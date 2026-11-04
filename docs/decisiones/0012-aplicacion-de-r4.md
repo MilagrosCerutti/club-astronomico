@@ -1,6 +1,6 @@
 # 0012 · Cómo se aplica R4 en ms-socios
 
-Propone: Trinidad Sivoff (A) · Fecha: 01/11/2026 · Estado: propuesta (se acepta con el MR del contrato de socios; B y D revisan)
+Propone: Trinidad Sivoff (A) · Fecha: 01/11/2026 · Estado: aceptada (MR !17)
 
 Puntos 1 y 2 modificados y punto 4 completado por la 0016.
 

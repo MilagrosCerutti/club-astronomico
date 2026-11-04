@@ -6,7 +6,9 @@ import java.util.Optional;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
+import ar.edu.utn.frc.club.observaciones.cliente.socios.dto.ElegibilidadRespuesta;
 import ar.edu.utn.frc.club.observaciones.cliente.socios.dto.InasistenciaDTO;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.retry.annotation.Retry;
@@ -32,16 +34,24 @@ public class SociosHttp {
         this.cliente = clienteSocios;
     }
 
-    /** El JSON de ElegibilidadDTO se lee directo en Elegibilidad: A.6 la define con los mismos campos. Sin habilitación, el parámetro no viaja. */
+    /**
+     * Sin habilitación, el parámetro no viaja. El JSON se lee en ElegibilidadRespuesta y se pasa a Elegibilidad acá,
+     * dentro del @Retry: una respuesta sin cuerpo o con un campo obligatorio ausente se reintenta y cuenta en el
+     * circuito como cualquier otra falla de ms-socios (decisión 0022, punto 2).
+     */
     @Retry(name = INSTANCIA)
     @CircuitBreaker(name = INSTANCIA)
     public Elegibilidad consultarElegibilidad(String socioId, TipoHabilitacion habilitacion) {
-        return cliente.get()
+        ElegibilidadRespuesta respuesta = cliente.get()
                 .uri(uri -> uri.path("/internal/socios/{sub}/elegibilidad")
                         .queryParamIfPresent("habilitacion", Optional.ofNullable(habilitacion))
                         .build(socioId))
                 .retrieve()
-                .body(Elegibilidad.class);
+                .body(ElegibilidadRespuesta.class);
+        if (respuesta == null) {
+            throw new RestClientException("ms-socios respondió sin cuerpo la elegibilidad");
+        }
+        return respuesta.aElegibilidad();
     }
 
     /** Responde 201 o 200 (A.3). La respuesta es informativa y se descarta: la interfaz devuelve void (A.6). */

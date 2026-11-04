@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,8 +53,24 @@ class OpenMeteoClientTest {
 
         assertThat(primera).isEqualTo(segunda).hasSize(1);
         verify(http, times(1)).consultar(SITIO);
-        assertThat(((CaffeineCache) cacheManager.getCache("pronostico")).getNativeCache()
-                .policy().expireAfterWrite()).isPresent();
+        var vencimiento = ((CaffeineCache) cacheManager.getCache("pronostico")).getNativeCache()
+                .policy().expireAfterWrite().orElseThrow();
+        assertThat(vencimiento.getExpiresAfter(TimeUnit.MILLISECONDS)).isBetween(3_599_000L, 3_600_000L);
+    }
+
+    @Test
+    void conservaEntradasSeparadasParaSitiosConCoordenadasDistintas() {
+        CoordenadasSitio otroSitio = new CoordenadasSitio(-31.4167, -64.1833, 400);
+        when(http.consultar(SITIO)).thenReturn(JSON);
+        when(http.consultar(otroSitio)).thenReturn(JSON);
+
+        cliente.pronostico(SITIO);
+        cliente.pronostico(otroSitio);
+
+        verify(http).consultar(SITIO);
+        verify(http).consultar(otroSitio);
+        assertThat(((CaffeineCache) cacheManager.getCache("pronostico")).getNativeCache().estimatedSize())
+                .isEqualTo(2);
     }
 
     @Configuration

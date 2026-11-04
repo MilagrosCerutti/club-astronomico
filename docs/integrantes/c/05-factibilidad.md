@@ -1,5 +1,5 @@
 # 05 Evaluación de factibilidad
-Autora: María Trinidad Iglesias · MR: en revisión en GitLab · Estado: implementado y probado; decisión interna 0010 pendiente de revisión del equipo
+Autora: María Trinidad Iglesias · Estado: implementación integrada en `develop`; esta rama agrega comprobaciones explícitas de la caché de Open-Meteo. La decisión interna 0010 sigue sujeta a revisión del equipo.
 
 ## 1. Objetivo funcional
 Antes de aceptar una observación, evaluar si el objeto se ve desde el sitio elegido y si el cielo y el clima son adecuados durante el turno.
@@ -11,7 +11,7 @@ La evaluación aplica R8 (altura del objeto), R9 (Sol), R10 (Luna), R11 (clima) 
 `ms-observaciones` coordina catálogo, fuentes externas y reglas porque ahí vive la factibilidad. La reserva o noche consume el resultado; la Strategy no cambia por sí misma el estado de esos procesos.
 
 ## 4. Decisiones de diseño
-`EvaluadorFactibilidadImpl` reúne los datos una vez y los pasa a reglas pequeñas. `ContextoRegla` lleva muestras ya consultadas; `EvaluacionRegla` conserva el estado y agrega regla, código y motivo. Esta propuesta está en la decisión 0010 y requiere revisión del equipo. Las claves de configuración siguen literalmente A.7.
+`EvaluadorFactibilidadImpl` reúne los datos una vez y los pasa a reglas pequeñas. `ContextoRegla` lleva muestras ya consultadas; `EvaluacionRegla` conserva el estado y agrega regla, código y motivo. La integrante C aprobó esta interfaz, documentada en la decisión 0010; queda la revisión del equipo. Las claves de configuración siguen literalmente A.7.
 
 ## 5. Estructura de archivos
 | Archivo | Estado | Responsabilidad |
@@ -59,16 +59,16 @@ Formato astronómico inválido y circuito abierto producen `CIELO_SIN_VERIFICAR`
 Los endpoints públicos del catálogo requieren JWT y roles definidos en el plan. El evaluador no cambia los permisos ni publica endpoints internos; recibe contextos desde sus servicios consumidores.
 
 ## 13. Pruebas
-Última corrida local de `ms-observaciones` (`mvnw.cmd clean test`, 01/11/2026): 283 pruebas, 0 fallos, 0 errores. Incluye umbrales, categorías, fallas de APIs, circuitos abiertos, horas faltantes, medianoche y consultas innecesarias. La prueba E2E por Gateway se registra aparte porque depende de todos los servicios.
+Corrida completa local de `ms-observaciones` (`mvnw.cmd test`, 04/11/2026): 973 pruebas, 0 fallos, 0 errores y 0 omitidas. Incluye reglas y límites, fallas de APIs, circuitos abiertos, filas horarias faltantes, turnos que cruzan medianoche, cálculo contrastado con Horizons y caché de Open-Meteo: TTL de 60 minutos y separación por coordenadas.
 
 ## 14. Configuración
 `FactibilidadProperties` enlaza las claves exactas del Anexo A.7: `factibilidad.sol.max-cielo-profundo`, `.max-brillante`, `factibilidad.luna.max-iluminacion`, `factibilidad.clima.max-nubosidad`, `.humedad-advertencia` y `factibilidad.pronostico-alcance-dias`. Los umbrales de muestreo, elevación, horizonte lunar, caché y URLs externas se documentan en `factibilidad.yml`.
 
 ## 15. Integración con el resto
-El evaluador ofrece `EvaluadorFactibilidad` a las consumidoras de reservas y noches. Usa los repositorios de catálogo y los contratos propios `ProveedorEfemerides` y `OpenMeteoClient`. Las decisiones 0009 y 0010 deben revisarse por sus consumidoras antes de cerrarse.
+El evaluador ofrece `EvaluadorFactibilidad` a las consumidoras de reservas y noches. Usa los repositorios de catálogo y los contratos propios `ProveedorEfemerides` y `OpenMeteoClient`. La decisión 0010 quedó aceptada y confirmada por A y D; la 0009 sigue propuesta y se actualiza en la tarea separada de Horizons/caché.
 
 ## 16. Relación con el enunciado
 Implementa la evaluación astronómica y climática de C con Strategy, Adapter, caché y manejo explícito de datos no verificados.
 
 ## 17. Limitaciones y pendientes
-El perfil WireMock usa fechas fijas y debe alinearse el reloj demo con el turno del fixture. En esta rama no hay aún un endpoint HTTP de reserva que invoque el evaluador, y `ms-socios` no tiene Dockerfile; por eso falta verificar FACTIBLE por Gateway cuando se integren esos componentes. El MR también requiere que D revise el cambio de `ArranqueTest`, que pertenece a su área.
+El perfil WireMock usa fechas fijas y requiere alinear el reloj demo con el turno del fixture. `NocheConsultas` y el endpoint de reserva ya están en `develop`, y el compose se reconstruyó saludable el 03/11/2026. Aún falta ejecutar la solicitud E2E autenticada: requiere un bearer de socio desde Postman; sin token el Gateway responde 401. La decisión 0010 ya fue aceptada por C y D y confirmada por las consumidoras A y D.

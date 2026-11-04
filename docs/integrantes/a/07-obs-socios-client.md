@@ -1,5 +1,5 @@
 # 07 · SociosClient real en ms-observaciones
-Autora: Trinidad Sivoff (A) · MR: (pendiente) · Estado: implementado y probado (967 tests de ms-observaciones en verde) · Decisiones que usa: 0005, 0006, 0013, 0014, 0015, 0018 y 0021 · Menciona: 0019
+Autora: Trinidad Sivoff (A) · MR: !38 · Estado: implementado y probado (967 tests de ms-observaciones en verde) · Decisiones que usa: 0005, 0006, 0013, 0014, 0015, 0018 y 0021 · Menciona: 0019
 
 ## 1. Objetivo funcional
 

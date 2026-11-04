@@ -45,6 +45,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
 import ar.edu.utn.frc.club.commons.error.ServicioNoDisponibleException;
@@ -234,6 +235,60 @@ class EquipamientoClientImplTest {
                 .andRespond(withSuccess(DOBSON_A, MediaType.APPLICATION_JSON));
 
         assertThat(cliente.obtenerEquipo(3L).id()).isEqualTo(3L);
+    }
+
+    // --- Respuesta incompleta (decisión 0022): como cualquier otra falla, 4 intentos y 503 ---
+
+    @Test
+    void unNumeroQueFaltaNoSeLeeComoCeroSinoComoServicioNoDisponible() {
+        servidor.expect(times(4), requestTo(URL + "/internal/equipos/3"))
+                .andRespond(withSuccess(DOBSON_A.replace("\"umbralVientoKmh\": 20.0,", ""),
+                        MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> cliente.obtenerEquipo(3L))
+                .isInstanceOf(ServicioNoDisponibleException.class)
+                .cause().isInstanceOf(RestClientException.class).hasMessageContaining("umbralVientoKmh");
+    }
+
+    @Test
+    void unNumeroEnNullTambienEsServicioNoDisponible() {
+        servidor.expect(times(4), requestTo(URL + "/internal/equipos/3"))
+                .andRespond(withSuccess(DOBSON_A.replace("\"horasUso\": 12.5", "\"horasUso\": null"),
+                        MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> cliente.obtenerEquipo(3L))
+                .isInstanceOf(ServicioNoDisponibleException.class)
+                .cause().hasMessageContaining("horasUso");
+    }
+
+    @Test
+    void unCampoQueNoEsNumeroTambienEsObligatorio() {
+        servidor.expect(times(4), requestTo(URL + "/internal/equipos/3"))
+                .andRespond(withSuccess(DOBSON_A.replace("\"estado\": \"OPERATIVO\",", ""),
+                        MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> cliente.obtenerEquipo(3L))
+                .isInstanceOf(ServicioNoDisponibleException.class)
+                .cause().hasMessageContaining("estado");
+    }
+
+    @Test
+    void unEquipoIncompletoEnLaListaHaceFallarLaBusqueda() {
+        servidor.expect(times(4), requestTo(URL + "/internal/equipos?estado=OPERATIVO"))
+                .andRespond(withSuccess("[" + PRINCIPAL.replace("\"horasMantenimiento\": 40.0", "\"x\": 1") + ","
+                        + DOBSON_A + "]", MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> cliente.buscarOperativos(null, null))
+                .isInstanceOf(ServicioNoDisponibleException.class)
+                .cause().hasMessageContaining("horasMantenimiento");
+    }
+
+    @Test
+    void unCeroQueLlegaEnElJsonSeRespeta() {
+        servidor.expect(once(), requestTo(URL + "/internal/equipos/1"))
+                .andRespond(withSuccess(PRINCIPAL, MediaType.APPLICATION_JSON));
+
+        assertThat(cliente.obtenerEquipo(1L).horasUso()).isZero();
     }
 
     /** Keycloak caído: no se puede obtener el token de servicio. También es un 503, no un 500. */

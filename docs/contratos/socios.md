@@ -28,7 +28,7 @@ Los tests de proveedor (ms-socios) y de cliente (ms-observaciones) usan los ejem
 
 **Adición: qué partes del ProblemDetail son contrato.** `status`, `type`, `title`, `codigo`, `instance` y el `campo` de cada elemento de `errores`. `detail` y `mensaje` son texto para personas: pueden cambiar y los tests no los comparan. Ninguna consumidora distingue casos por el texto (decisión 0002). `instance` es la ruta del pedido, sin la query.
 
-**Adición: el 400 (aclaración respecto de A.4).** A.4 dice que el 400 lleva `errores: [{campo, mensaje}]`. En este contrato, todo 400 tiene `codigo` `VALIDACION`; `errores` está cuando falla la validación de un campo, y puede faltar cuando el pedido no se puede leer (JSON mal formado, o un enum o una fecha con formato inválido).
+**Adición: el 400 (aclaración respecto de A.4).** A.4 dice que el 400 lleva `errores: [{campo, mensaje}]`. En este contrato, todo 400 tiene `codigo` `VALIDACION` y siempre lleva `errores` (club-commons 1.1.1, decisión 0022): un elemento por cada campo o parámetro que no pasa la validación o que no tiene el tipo esperado, o la lista vacía (`[]`) cuando el pedido no se puede leer (JSON mal formado, o un enum o una fecha con formato inválido en el cuerpo), porque no hay un campo que nombrar.
 
 **Adición: orden de los controles.** Los dos endpoints controlan en este orden, que es el natural de Spring, y el primero que falla define la respuesta:
 
@@ -184,16 +184,19 @@ ms-observaciones deduce R1 (`activo && cuotaAlDia && suspendidoHasta == null`), 
 }
 ```
 
-**`error-elegibilidad-habilitacion-invalida`**: `GET /internal/socios/22222222-2222-2222-2222-222222222222/elegibilidad?habilitacion=EXPERTA`, con cualquier token, también uno de solo VISITANTE: el 400 se controla antes que el rol. El valor no se puede leer como `TipoHabilitacion`, así que no lleva `errores`.
+**`error-elegibilidad-habilitacion-invalida`**: `GET /internal/socios/22222222-2222-2222-2222-222222222222/elegibilidad?habilitacion=EXPERTA`, con cualquier token, también uno de solo VISITANTE: el 400 se controla antes que el rol. El valor no se puede convertir a `TipoHabilitacion`: es un parámetro de tipo incorrecto, y `errores` lo nombra.
 
 ```json
 {
   "type": "https://club-astronomico.local/errores/validacion",
   "title": "Datos de entrada inválidos",
   "status": 400,
-  "detail": "El parámetro habilitacion tiene un valor inválido",
+  "detail": "Hay datos inválidos en el pedido",
   "instance": "/internal/socios/22222222-2222-2222-2222-222222222222/elegibilidad",
-  "codigo": "VALIDACION"
+  "codigo": "VALIDACION",
+  "errores": [
+    { "campo": "habilitacion", "mensaje": "No tiene el tipo esperado" }
+  ]
 }
 ```
 
@@ -412,7 +415,7 @@ El 401 es `error-sin-token`, con `instance` `/internal/socios/{sub}/inasistencia
 }
 ```
 
-**`error-inasistencia-motivo-desconocido`**: cuerpo `{ "reservaId": 42, "fecha": "2026-11-15T02:00:00Z", "motivo": "OTRO" }`. El cuerpo no se puede leer (enum inválido), así que no lleva `errores`:
+**`error-inasistencia-motivo-desconocido`**: cuerpo `{ "reservaId": 42, "fecha": "2026-11-15T02:00:00Z", "motivo": "OTRO" }`. El cuerpo no se puede leer (enum inválido), así que `errores` va vacío:
 
 ```json
 {
@@ -421,7 +424,8 @@ El 401 es `error-sin-token`, con `instance` `/internal/socios/{sub}/inasistencia
   "status": 400,
   "detail": "El cuerpo del pedido no se puede leer",
   "instance": "/internal/socios/22222222-2222-2222-2222-222222222222/inasistencias",
-  "codigo": "VALIDACION"
+  "codigo": "VALIDACION",
+  "errores": []
 }
 ```
 

@@ -1,6 +1,6 @@
 # 0007 · Realm de Keycloak: semilla con ids fijos y lo que el plan no define
 
-Propone: Trinidad Sivoff (A) · Fecha: 27/10/2026 · Estado: propuesta (se acepta con el MR del realm)
+Propone: Trinidad Sivoff (A) · Fecha: 27/10/2026 · Estado: aceptada (MR !12)
 
 > Numeración: en `docs/decisiones/` hay dos archivos 0006 (`0006-clientes-http-observaciones.md`, de B, y `0006-contrato-catalogo.md`, de C). Esta es la siguiente libre.
 

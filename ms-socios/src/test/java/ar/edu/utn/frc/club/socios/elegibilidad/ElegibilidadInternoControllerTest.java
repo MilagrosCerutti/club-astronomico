@@ -1,5 +1,6 @@
 package ar.edu.utn.frc.club.socios.elegibilidad;
 
+import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -245,13 +246,15 @@ class ElegibilidadInternoControllerTest {
 
     /**
      * error-elegibilidad-habilitacion-invalida: con un token de solo VISITANTE, que daría 403, sale 400; el 400 va
-     * antes que el rol. El valor no se puede leer como TipoHabilitacion, así que no lleva errores.
+     * antes que el rol. El valor no se puede convertir a TipoHabilitacion: es un parámetro de tipo incorrecto, y
+     * errores lo nombra (commons 1.1.1, decisión 0022 de B). Se compara solo el campo: el mensaje es texto para personas.
      */
     @Test
     void habilitacionInvalidaResponde400AntesQueElRol() throws Exception {
         esperarError(mvc.perform(elegibilidad(PLENO).param("habilitacion", "EXPERTA").with(Tokens.visitante())),
                 400, "validacion", "Datos de entrada inválidos", "VALIDACION", PLENO)
-                .andExpect(jsonPath("$.errores").doesNotExist());
+                .andExpect(jsonPath("$.errores", hasSize(1)))
+                .andExpect(jsonPath("$.errores[0].campo").value("habilitacion"));
         verifyNoInteractions(servicio);
     }
 

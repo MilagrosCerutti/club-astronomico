@@ -46,6 +46,12 @@ class TimeoutTest {
     private static final String TOKEN_COLGADO = "/colgado/protocol/openid-connect/token";
     private static final String TOKEN_OK = "/realms/club/protocol/openid-connect/token";
 
+    /**
+     * Decisión 0022: el mínimo prueba que se esperó el timeout entero; el máximo deja margen para una máquina lenta
+     * (una corrida tardó 5,14 s) y sigue por debajo de los 10 s en que el servidor de prueba se libera.
+     */
+    private static final Duration MAXIMO = Duration.ofSeconds(9);
+
     private HttpServer servidor;
     private ExecutorService hilos;
     private final CountDownLatch liberar = new CountDownLatch(1);
@@ -83,7 +89,7 @@ class TimeoutTest {
                 .isInstanceOf(ResourceAccessException.class)
                 .hasCauseInstanceOf(SocketTimeoutException.class);
 
-        assertThat(desde(inicio)).isBetween(Duration.ofMillis(2_500), Duration.ofMillis(4_500));
+        assertThat(desde(inicio)).isGreaterThanOrEqualTo(ClientesHttpConfig.TIMEOUT).isLessThan(MAXIMO);
     }
 
     /**
@@ -99,7 +105,7 @@ class TimeoutTest {
                 .isInstanceOf(OAuth2AuthorizationException.class)
                 .hasRootCauseInstanceOf(SocketTimeoutException.class);
 
-        assertThat(desde(inicio)).isBetween(Duration.ofMillis(2_500), Duration.ofMillis(4_500));
+        assertThat(desde(inicio)).isGreaterThanOrEqualTo(ClientesHttpConfig.TIMEOUT).isLessThan(MAXIMO);
     }
 
     /** El cliente propio sigue leyendo bien la respuesta de Keycloak y manda el pedido de client credentials. */

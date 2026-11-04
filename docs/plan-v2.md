@@ -1179,8 +1179,8 @@ Todos los errores son ProblemDetail (`type`, `title`, `status`, `detail`, `insta
 | 400 | Validación de entrada (más `errores: [{campo, mensaje}]`) | `VALIDACION` |
 | 401 | Sin token o token inválido | `NO_AUTENTICADO` |
 | 403 | Rol insuficiente, o reserva o inscripción ajena | `PROHIBIDO` |
-| 404 | Recurso inexistente | `SOCIO_NO_ENCONTRADO`, `EQUIPO_NO_ENCONTRADO`, `RESERVA_NO_ENCONTRADA`, `OBJETO_NO_ENCONTRADO`, `SITIO_NO_ENCONTRADO`, `NOCHE_NO_ENCONTRADA`, `INSCRIPCION_NO_ENCONTRADA` |
-| 409 | Superposición de un equipo o de un instructor (R17, R18), transición de estado inválida, inscripción repetida; dos pedidos que cambian el mismo equipo a la vez en ms-equipamiento (decisión 0003, punto 7) o la misma reserva en ms-observaciones (decisión 0020, punto 2), que se pueden reintentar | `SOLAPAMIENTO`, `TRANSICION_INVALIDA`, `INSCRIPCION_DUPLICADA`, `MODIFICACION_CONCURRENTE` |
+| 404 | Recurso inexistente; en ms-socios, también una suspensión de otro socio (decisión 0023, punto 6) | `SOCIO_NO_ENCONTRADO`, `EQUIPO_NO_ENCONTRADO`, `RESERVA_NO_ENCONTRADA`, `OBJETO_NO_ENCONTRADO`, `SITIO_NO_ENCONTRADO`, `NOCHE_NO_ENCONTRADA`, `INSCRIPCION_NO_ENCONTRADA`, `SUSPENSION_NO_ENCONTRADA` |
+| 409 | Superposición de un equipo o de un instructor (R17, R18), transición de estado inválida, inscripción repetida; dos pedidos que cambian el mismo equipo a la vez en ms-equipamiento (decisión 0003, punto 7) o la misma reserva en ms-observaciones (decisión 0020, punto 2), que se pueden reintentar; el alta de un socio que ya existe (decisión 0023, punto 5) | `SOLAPAMIENTO`, `TRANSICION_INVALIDA`, `INSCRIPCION_DUPLICADA`, `MODIFICACION_CONCURRENTE`, `SOCIO_DUPLICADO` |
 | 422 | Regla de negocio | `R1_SOCIO_NO_HABILITADO`, `R2_CUPO_AGOTADO`, `R3_SIN_HABILITACION`, `R5_EQUIPO_NO_OPERATIVO`, `R5_EQUIPO_NO_APTO`, `R8_ALTURA_MINIMA`, `R9_SOL_ALTO`, `R10_LUNA_DESFAVORABLE`, `R11_CLIMA_DESFAVORABLE`, `R13_ANTICIPACION`, `R13_DURACION`, `R15_FUERA_DE_PLAZO` (cancelar o modificar una reserva empezada, cerrar fuera de la ventana), `R18_NOCHE_INVALIDA` (menos de 48 h, equipo no operativo, instructor con dos equipos), `R18_NOCHE_INICIADA` (inscribirse o cancelar después del inicio) |
 | 503 | ms-socios o ms-equipamiento no responden | `SERVICIO_NO_DISPONIBLE` |
 
@@ -1195,7 +1195,7 @@ Se listan para que no haya rutas repetidas ni nombres distintos. Los cuerpos se 
 | ms-socios | `GET /api/socios`, `GET /api/socios/{id}` | COMISION, INSTRUCTOR | A |
 | ms-socios | `GET /api/socios/yo` | SOCIO | A |
 | ms-socios | `POST /api/socios`, `PUT /api/socios/{id}`, `PATCH /api/socios/{id}/cuota`, `PATCH /api/socios/{id}/categoria` | COMISION | A |
-| ms-socios | `GET /api/socios/{id}/inasistencias`, `GET /api/socios/{id}/suspensiones` | COMISION, o SOCIO si es él | A |
+| ms-socios | `GET /api/socios/{id}/inasistencias`, `GET /api/socios/{id}/suspensiones` | INSTRUCTOR, COMISION, o SOCIO si es él (decisión 0023, punto 1) | A |
 | ms-socios | `POST /api/socios/{id}/suspensiones`, `DELETE /api/socios/{id}/suspensiones/{sid}` | COMISION | A |
 | ms-socios | `POST /api/habilitaciones` | INSTRUCTOR | A |
 | ms-socios | `GET /api/socios/{id}/habilitaciones` | INSTRUCTOR, COMISION, o SOCIO si es él | A |

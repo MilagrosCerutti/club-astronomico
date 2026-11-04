@@ -1,0 +1,37 @@
+info:
+  name: La misma alta otra vez → 409
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{gateway}}/api/socios"
+  body:
+    type: json
+    data: |-
+      {
+        "id": "{{socioNuevo}}",
+        "nombre": "Otro nombre",
+        "categoria": "INVESTIGADOR",
+        "cuotaAlDia": false
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("409 Conflict", () => expect(res.getStatus()).to.equal(409));
+        test("codigo SOCIO_DUPLICADO", () => expect(res.getBody().codigo).to.equal("SOCIO_DUPLICADO"));
+        test("instance /api/socios", () => expect(res.getBody().instance).to.equal("/api/socios"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Decisión 0023, punto 5: Persistable hace que el alta sea un INSERT, y la clave primaria la rechaza.
+  Con otros datos a propósito: el pedido siguiente comprueba que el socio no se pisó.

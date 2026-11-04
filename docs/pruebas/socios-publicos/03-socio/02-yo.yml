@@ -1,0 +1,25 @@
+info:
+  name: GET /api/socios/yo → el socio de su token
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{gateway}}/api/socios/yo"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("es socio.pleno", () => expect(cuerpo.id).to.equal(bru.getEnvVar("socioPlenoSub")));
+        test("PLENO", () => expect(cuerpo.categoria).to.equal("PLENO"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,0 +1,26 @@
+info:
+  name: GET /api/socios/{su propio id} → 403
+  type: http
+  seq: 7
+
+http:
+  method: GET
+  url: "{{gateway}}/api/socios/{{socioPlenoSub}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("403 Forbidden", () => expect(res.getStatus()).to.equal(403));
+        test("codigo PROHIBIDO", () => expect(res.getBody().codigo).to.equal("PROHIBIDO"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  A.5 da GET /api/socios/{id} solo a COMISION e INSTRUCTOR: el SOCIO usa /yo, ni siquiera ve su propio id por esta ruta.

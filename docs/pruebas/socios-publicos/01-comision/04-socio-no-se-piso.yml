@@ -1,0 +1,30 @@
+info:
+  name: El socio nuevo no se pisó
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{gateway}}/api/socios/{{socioNuevo}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("sigue Socio E2E", () => expect(cuerpo.nombre).to.equal("Socio E2E"));
+        test("sigue INICIAL", () => expect(cuerpo.categoria).to.equal("INICIAL"));
+        test("sigue con la cuota al día", () => expect(cuerpo.cuotaAlDia).to.equal(true));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Decisión 0023, punto 5, de punta a punta: con save() haciendo merge, el alta repetida habría respondido
+  201 y el socio tendría "Otro nombre" e INVESTIGADOR.

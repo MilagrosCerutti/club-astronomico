@@ -1,0 +1,23 @@
+info:
+  name: Sus suspensiones → 200
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{gateway}}/api/socios/{{socioPlenoSub}}/suspensiones"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("una lista", () => expect(res.getBody()).to.be.an("array"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

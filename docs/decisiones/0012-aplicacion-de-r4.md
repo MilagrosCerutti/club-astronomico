@@ -2,7 +2,7 @@
 
 Propone: Trinidad Sivoff (A) · Fecha: 01/11/2026 · Estado: aceptada (MR !17)
 
-Puntos 1 y 2 modificados y punto 4 completado por la 0016.
+Puntos 1 y 2 modificados y punto 4 completado por la 0016; punto 5 completado por la 0023.
 
 ## Contexto
 

@@ -1,5 +1,5 @@
 # 08 · Endpoints públicos de ms-socios y Swagger
-Autora: Trinidad Sivoff (A) · MR: !42 · Estado: implementado y probado (378 tests de ms-socios en verde; prueba de punta a punta por el Gateway el 04/11/2026) · Decisiones que usa: 0002, 0004, 0011, 0012, 0016, 0022 (de B: club-commons 1.1.1) y 0023 · Menciona: 0003, 0005, 0006 y 0020
+Autora: Trinidad Sivoff (A) · MR: !42 (fusionado hasta el commit 8) y !47 · Estado: implementado y probado (378 tests de ms-socios en verde; prueba de punta a punta por el Gateway el 04/11/2026) · Decisiones que usa: 0002, 0004, 0011, 0012, 0016, 0022 (de B: club-commons 1.1.1) y 0023 · Menciona: 0003, 0005, 0006 y 0020
 
 ## 1. Objetivo funcional
 

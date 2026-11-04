@@ -37,7 +37,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 
-import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
 import ar.edu.utn.frc.club.socios.inasistencia.InasistenciaService.Resultado;
 import ar.edu.utn.frc.club.socios.inasistencia.dto.InasistenciaDTO;
 import ar.edu.utn.frc.club.socios.inasistencia.dto.InasistenciaPedido;
@@ -404,7 +403,7 @@ class InasistenciaServiceTest {
     @Test
     void unSubQueNoEsSocioDa404SocioNoEncontrado() {
         assertThatThrownBy(() -> registrarPedido(CIERRE, NO_SOCIO))
-                .isInstanceOfSatisfying(RecursoNoEncontradoException.class, e -> {
+                .isInstanceOfSatisfying(SocioNoEncontradoException.class, e -> {
                     assertThat(e.getCodigo()).isEqualTo("SOCIO_NO_ENCONTRADO");
                     assertThat(e.getMessage()).isEqualTo("No existe el socio " + NO_SOCIO);
                 });
@@ -418,7 +417,7 @@ class InasistenciaServiceTest {
         registrarPedido(CIERRE, PLENO);
         clearInvocations(inasistencias);
 
-        assertThatThrownBy(() -> registrarPedido(CIERRE, NO_SOCIO)).isInstanceOf(RecursoNoEncontradoException.class);
+        assertThatThrownBy(() -> registrarPedido(CIERRE, NO_SOCIO)).isInstanceOf(SocioNoEncontradoException.class);
 
         verify(inasistencias, never()).findByReservaId(anyLong());
     }

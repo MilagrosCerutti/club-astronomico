@@ -35,7 +35,8 @@ public class InasistenciaInternoController {
 
     /**
      * Plan 2.2: registrar una inasistencia es una acción del sistema, solo con el token de servicio. 201 si es nueva,
-     * 200 si esa reservaId ya estaba registrada (A.3). Sin Location: los GET públicos de A.5 no existen todavía.
+     * 200 si esa reservaId ya estaba registrada (A.3). Sin Location: no hay un GET de una inasistencia sola, y
+     * SociosClient.registrarInasistencia devuelve void (decisión 0023, punto 8).
      */
     @PostMapping("/{sub}/inasistencias")
     @PreAuthorize("hasRole('SERVICIO')")

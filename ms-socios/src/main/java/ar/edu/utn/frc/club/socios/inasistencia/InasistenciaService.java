@@ -12,7 +12,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
 import ar.edu.utn.frc.club.socios.inasistencia.dto.InasistenciaDTO;
 import ar.edu.utn.frc.club.socios.inasistencia.dto.InasistenciaPedido;
 import ar.edu.utn.frc.club.socios.inasistencia.dto.InasistenciaRespuestaDTO;
@@ -32,8 +31,6 @@ import ar.edu.utn.frc.club.socios.suspension.VigenciaSuspensiones;
  */
 @Service
 public class InasistenciaService {
-
-    static final String SOCIO_NO_ENCONTRADO = "SOCIO_NO_ENCONTRADO";
 
     private static final Logger log = LoggerFactory.getLogger(InasistenciaService.class);
 
@@ -102,8 +99,7 @@ public class InasistenciaService {
      * y por último R4. saveAndFlush hace que un choque con la restricción salga acá, antes de crear la suspensión.
      */
     private Resultado registrarEnTransaccion(String sub, InasistenciaPedido pedido, Instant ahora) {
-        Socio socio = socios.buscarParaActualizar(sub).orElseThrow(() ->
-                new RecursoNoEncontradoException(SOCIO_NO_ENCONTRADO, "No existe el socio " + sub));
+        Socio socio = socios.buscarParaActualizar(sub).orElseThrow(() -> new SocioNoEncontradoException(sub));
 
         Optional<Inasistencia> guardada = inasistencias.findByReservaId(pedido.reservaId());
         if (guardada.isPresent()) {

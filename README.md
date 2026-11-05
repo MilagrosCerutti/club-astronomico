@@ -353,9 +353,22 @@ Las respuestas guardadas de WireMock son del 20/10/2026, de 08:30 a 09:30 UTC (v
      ```
    - El pedido no sale si falta esa línea, así el *Runner* no lo manda por error con ms-socios andando.
 
+### Verificar con el `SociosClient` real
+
+Es el camino por defecto. `docker-compose.demo.yml` activa solo el perfil `demo`, así que los pasos de "Cómo correrla" ya usan el `SociosClient` real, ms-socios y Keycloak. No hace falta ningún archivo más.
+
+Corrida de A del 04/11/2026, sin el perfil `fake` ([documento 07 de A](docs/integrantes/a/07-obs-socios-client.md), sección 13):
+
+| Carpeta | Resultado |
+|---|---|
+| `00-preparacion` | Todo en verde |
+| `01-hito-1` | Los cuatro en verde: CONFIRMADA, CONDICIONAL, 422 `R8_ALTURA_MINIMA` y 409 `SOLAPAMIENTO` |
+| `02-manual` | Con ms-socios detenido: 503 `SERVICIO_NO_DISPONIBLE` |
+| `03-limpieza` | En verde. Cancelar la reserva de R8 da 404 `RESERVA_NO_ENCONTRADA`, que es lo esperado: el 422 no crea la reserva |
+
 ### Verificar sin el `SociosClient` real: perfil `fake`
 
-Mientras A no integre `SociosClient`, todo `POST /api/reservas` termina en 500 (ver "Estado"). Para probar lo que no depende de él, se puede sumar el perfil `fake` a ms-observaciones, con un archivo **fuera del repositorio**. Así nunca se carga solo ni se puede commitear por error.
+Sirve para probar ms-observaciones sin ms-socios ni ms-equipamiento. Hasta el MR !38 era el único camino, porque sin el `SociosClient` real todo `POST /api/reservas` terminaba en 500. El perfil `fake` se suma a ms-observaciones con un archivo **fuera del repositorio**: así nunca se carga solo ni se puede commitear por error.
 
 ```yaml
 # ..\demo-fake.yml (en la carpeta que contiene el repositorio)
@@ -380,7 +393,7 @@ Con `fake` se activan `FakeSociosClient`, `FakeEquipamientoClient`, `FakeEvaluad
 | 422 R8 | Falla a propósito: queda CONFIRMADA, y `03-limpieza` la cancela | Falló como se esperaba |
 | 503 | No se puede verificar: el cliente falso nunca falla | No se corrió |
 
-Estado: **CONFIRMADA y 409 verificados con `FakeSociosClient`; los cinco, pendientes de verificar con el `SociosClient` real de A.**
+Con el perfil `fake` se verifican solo la CONFIRMADA y el 409. Los cinco resultados se verificaron con el `SociosClient` real (ver arriba).
 
 ## Problemas frecuentes
 

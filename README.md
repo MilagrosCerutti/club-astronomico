@@ -183,12 +183,13 @@ docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d
 # bash o Git Bash (en macOS: date -j -u -f '%Y-%m-%dT%H:%M:%SZ' 2026-10-18T08:30:00Z +%s)
 segundos=$(( $(date -u -d '2026-10-18T08:30:00Z' +%s) - $(date -u +%s) ))
 export DEMO_DESFASERELOJ="PT${segundos}S"
-echo "DESFASE_SEGUNDOS=$segundos" > docs/pruebas/proceso-a/.env
+echo "DESFASE_SEGUNDOS=$segundos" >| docs/pruebas/proceso-a/.env
 docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d
 ```
 
 - El desfase es negativo (por ejemplo `PT-1426289S`), y Java lo acepta en ese formato.
 - El mismo número de segundos queda en `docs/pruebas/proceso-a/.env` para la colección E2E (ver "Pruebas de punta a punta"). Ese archivo no se sube: lo ignora el `.gitignore` de la colección.
+- El bloque de bash escribe con `>|` y no con `>`. Si la terminal tiene `noclobber` activado (`set -o noclobber`), `>` no pisa un `.env` que ya existe; `>|` lo pisa igual, con `noclobber` o sin él.
 - Se calcula en el momento del `up`. Desde ahí, el reloj del servicio avanza al ritmo real.
 - Para volver a `PT25H`, cerrá la terminal o borrá la variable (`Remove-Item Env:DEMO_DESFASERELOJ` en PowerShell, `unset DEMO_DESFASERELOJ` en bash) y repetí el `up`.
 
@@ -409,9 +410,10 @@ Con el perfil `fake` se verifican solo la CONFIRMADA y el 409. Los cinco resulta
 | `port is already allocated` en 8080 u 8180 | Están levantados el stack normal y el demo, u otro programa usa el puerto | `down` del otro stack |
 | `POST /api/reservas` responde 500 `ERROR_INTERNO` | Puede ser que la imagen de ms-observaciones sea de antes del MR !38, sin el `SociosClient` real: con esa versión, todo `POST /api/reservas` terminaba en 500. Otra causa es que ms-socios le haya respondido 400, 401 o 403 a ms-observaciones: es un error nuestro y no se reintenta ([documento 07 de A](docs/integrantes/a/07-obs-socios-client.md), 4.2) | En `docker compose logs ms-observaciones`, buscar la línea `500 en POST /api/reservas` y la excepción que sigue. Si es una `HttpClientErrorException`, la causa es la respuesta de ms-socios. Si la excepción menciona `SociosClient`, la imagen puede ser vieja: compilar otra vez (paso 3) y `docker compose up --build -d` |
 | `socio.suspendido` ya no está suspendido | Su suspensión dura 30 días desde la primera carga del volumen | `docker compose down -v` |
-| Dos `WARN` por hora en el log de ms-observaciones con `UnsupportedOperationException` | Las noches públicas (R19 y el cierre de noches) todavía no existen | Es esperado (decisión 0019) |
+| Dos `WARN` con `UnsupportedOperationException` en el log de ms-observaciones en cada corrida de la reevaluación: por hora en el stack normal, por minuto en el perfil `demo` | Las noches públicas (R19 y el cierre de noches) todavía no existen. En el demo la reevaluación corre cada minuto | Es esperado (decisión 0019) |
 | Bruno no manda ningún pedido: "No se pudo leer DESFASE_SEGUNDOS" | Falta `docs/pruebas/proceso-a/.env`, o se escribió a mano con otro nombre | Levantar el demo con el bloque que calcula `DEMO_DESFASERELOJ`: también escribe ese archivo |
 | Falla el test "el desfase de la colección coincide con DEMO_DESFASERELOJ" | El demo se volvió a levantar con otro desfase y el `.env` quedó viejo, o al revés | Repetir el bloque del desfase completo, con el `up` |
+| `cannot overwrite existing file` al correr el bloque del desfase en bash | La terminal tiene `noclobber` activado y el bloque se copió con `>`, que no pisa el `.env`. Los comandos que siguen corren igual, así que el demo se levanta con el desfase nuevo y el `.env` queda con el viejo | Usar `>|`, como en el bloque actual, y repetirlo completo, con el `up` |
 | En Bruno, una URL con `?param=valor` escrita a mano desaparece al guardar | Bruno 4.3 guarda los parámetros en la tabla *Params*, no en la URL | Cargarlos en *Params*. La colección del proceso A no usa ninguno |
 | `git diff` o `git log` no vuelve a la terminal | Abrió el paginador | Apretar `q`. Para no usarlo: `git --no-pager diff` |
 

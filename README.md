@@ -12,7 +12,7 @@ Esta sección se actualiza en cada hito. La mantiene D, dueña del README.
 |---|---|
 | Infraestructura: compose, PostgreSQL, Keycloak, Gateway | Funciona; los seis contenedores quedan healthy |
 | ms-equipamiento | Implementado: ABM, mantenimiento, daños, endpoints internos y aviso de eventos |
-| ms-socios | Implementados el ping y los endpoints internos de elegibilidad e inasistencias. **Pendiente (A):** los endpoints públicos de socios y habilitaciones |
+| ms-socios | Implementados el ping, los endpoints internos de elegibilidad e inasistencias, y los públicos de socios, habilitaciones, inasistencias y suspensiones, con Swagger (A, MR !42 y !47, decisión 0023). A los probó por el Gateway el 04/11/2026 con la colección [`docs/pruebas/socios-publicos/`](docs/pruebas/socios-publicos/) |
 | ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación | Implementados, con sus tests |
 | ms-observaciones: cliente real de ms-socios (`SociosClient`) | Integrado (A, MR !38): llama a los endpoints internos de ms-socios con reintentos y circuit breaker. `FakeSociosClient` se mantiene para el perfil `fake` (decisión 0021) |
 | Noches públicas (proceso D) | **Pendiente (A).** Solo existen las consultas que usan las reservas (decisión 0019) |
@@ -246,6 +246,11 @@ Contraseña de todos, **solo para desarrollo:** `club123`. Además de su rol pro
 | `comision` | `77777777-7777-7777-7777-777777777777` | COMISION | No es socio | ABM de socios |
 | `visitante` | `99999999-9999-9999-9999-999999999999` | VISITANTE | No es socio | Noches públicas |
 
+**Dar de alta un socio nuevo lleva dos pasos** (decisión 0023, punto 3), porque ms-socios no habla con Keycloak:
+
+1. El administrador del realm crea el usuario en la consola de Keycloak (http://localhost:8180), con el rol SOCIO, y copia su `sub`.
+2. `comision` hace `POST /api/socios` por el Gateway con ese `sub` como `id`. Tiene que ir tal cual, en minúsculas: si no tiene formato de UUID en minúsculas, responde 400 `VALIDACION` (decisión 0023, punto 2).
+
 **Equipos** (`ms-equipamiento`, `data.sql`):
 
 | id | Nombre | Tipo | Aptitud | Habilitación |
@@ -402,7 +407,7 @@ Con el perfil `fake` se verifican solo la CONFIRMADA y el 409. Los cinco resulta
 
 | Síntoma | Causa | Qué hacer |
 |---|---|---|
-| `Could not find artifact ar.edu.utn.frc.club:club-commons:jar:1.1.0` | `club-commons` no está en tu `.m2`, o cambió de versión al traer `develop` | Correr el paso 3 (`build-all.sh`) |
+| `Could not find artifact ar.edu.utn.frc.club:club-commons:jar:1.1.1` | `club-commons` no está en tu `.m2`, o cambió de versión al traer `develop` | Correr el paso 3 (`build-all.sh`) |
 | `required variable POSTGRES_PASSWORD is missing a value: definir en .env` | Falta el `.env` | Paso 2 |
 | `/usr/bin/env: 'bash\r'` o `$'\r': command not found` | Un `.sh` o un `mvnw` quedó con finales de línea de Windows (CRLF) | `.gitattributes` los fuerza a LF al hacer checkout. Borrá el archivo y restauralo: `rm scripts/build-all.sh && git checkout -- scripts/build-all.sh`, o en PowerShell `Remove-Item scripts/build-all.sh; git checkout -- scripts/build-all.sh`. No lo guardes con CRLF desde el editor |
 | `./mvnw: Permission denied` en `api-gateway`, en Linux o Mac | `api-gateway/mvnw` está en el repositorio sin permiso de ejecución. **Pendiente (C)** | Mientras tanto, `chmod +x api-gateway/mvnw` en tu máquina, sin commitearlo. En Git Bash de Windows no pasa |
@@ -468,6 +473,8 @@ Una decisión por archivo, con contexto, decisión, alternativas y consecuencias
 | [0019](docs/decisiones/0019-noche-consultas-y-quitar-equipo-acotado.md) | `NocheConsultas` real y `NochePublicaService` acotado | A |
 | [0020](docs/decisiones/0020-reserva-version.md) | Bloqueo optimista en la reserva | D |
 | [0021](docs/decisiones/0021-socios-client-fake.md) | `SociosClient` real: el fake se mantiene | A |
+| [0022](docs/decisiones/0022-revision-integracion-b.md) | Revisión de integración: equipo incompleto, tiempos de los tests y club-commons 1.1.1 | B |
+| [0023](docs/decisiones/0023-socios-endpoints-publicos.md) | ms-socios: endpoints públicos, lo que el plan no define | A |
 
 Hay dos archivos con el número 0006, uno de B y otro de C. La 0007 lo aclara y sigue con la numeración siguiente.
 
@@ -503,6 +510,7 @@ Colecciones por proceso en `docs/pruebas/`, contra el stack levantado y por el G
 | Proceso C | Hito 2 | B | Pendiente |
 | Proceso B | Hito 3a | D | Pendiente |
 | Proceso D | Hito 3b | A | Pendiente |
+| [Socios públicos](docs/pruebas/socios-publicos/) | Fuera de los hitos | A | Corrida por A el 04/11/2026 ([documento 08 de A](docs/integrantes/a/08-socios-publicos.md), sección 13) |
 
 ### Documentación de cada integrante
 
@@ -516,6 +524,7 @@ Un documento por tarea, con la plantilla de 17 secciones del plan (7.2). Cada un
 - [05 · Inasistencias y suspensión automática (R4)](docs/integrantes/a/05-socios-inasistencias.md)
 - [06 · `NocheConsultas` real y `NochePublicaService` acotado](docs/integrantes/a/06-noche-consultas.md)
 - [07 · `SociosClient` real en ms-observaciones](docs/integrantes/a/07-obs-socios-client.md)
+- [08 · Endpoints públicos de ms-socios y Swagger](docs/integrantes/a/08-socios-publicos.md)
 
 **B · Milagros Cerutti** (equipamiento, base común y proceso C)
 - [01 · Estructura inicial del repositorio](docs/integrantes/b/01-estructura-inicial.md)

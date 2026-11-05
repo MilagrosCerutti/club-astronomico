@@ -48,4 +48,6 @@ docs: |-
   Después: docker compose -f docker-compose.yml -f docker-compose.demo.yml start ms-socios
           y borrar SOCIOS_DETENIDO del .env
 
-  Pendiente: necesita el SociosClient real de A. Hoy da 500, y con el perfil fake no se puede probar.
+  Verificado por A el 04/11/2026 con el SociosClient real, sin el perfil fake
+  (docs/integrantes/a/07-obs-socios-client.md, sección 13). Con el perfil fake no se puede probar: el
+  cliente falso nunca falla.

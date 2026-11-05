@@ -463,6 +463,7 @@ Una decisión por archivo, con contexto, decisión, alternativas y consecuencias
 | [0018](docs/decisiones/0018-reasignacion.md) | Reasignación de reservas (R16) | B |
 | [0019](docs/decisiones/0019-noche-consultas-y-quitar-equipo-acotado.md) | `NocheConsultas` real y `NochePublicaService` acotado | A |
 | [0020](docs/decisiones/0020-reserva-version.md) | Bloqueo optimista en la reserva | D |
+| [0021](docs/decisiones/0021-socios-client-fake.md) | `SociosClient` real: el fake se mantiene | A |
 
 Hay dos archivos con el número 0006, uno de B y otro de C. La 0007 lo aclara y sigue con la numeración siguiente.
 
@@ -510,6 +511,7 @@ Un documento por tarea, con la plantilla de 17 secciones del plan (7.2). Cada un
 - [04 · Elegibilidad de los socios](docs/integrantes/a/04-socios-elegibilidad.md)
 - [05 · Inasistencias y suspensión automática (R4)](docs/integrantes/a/05-socios-inasistencias.md)
 - [06 · `NocheConsultas` real y `NochePublicaService` acotado](docs/integrantes/a/06-noche-consultas.md)
+- [07 · `SociosClient` real en ms-observaciones](docs/integrantes/a/07-obs-socios-client.md)
 
 **B · Milagros Cerutti** (equipamiento, base común y proceso C)
 - [01 · Estructura inicial del repositorio](docs/integrantes/b/01-estructura-inicial.md)

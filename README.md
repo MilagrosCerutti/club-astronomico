@@ -4,7 +4,7 @@ Backend de un club astronómico (Backend de Aplicaciones, UTN FRC). Coordina los
 
 Las reglas del negocio están en [`docs/dominio-v4.md`](docs/dominio-v4.md) y las decisiones técnicas en [`docs/plan-v2.md`](docs/plan-v2.md). El índice de toda la documentación está al final, en [Documentación](#documentación).
 
-## Estado al 03/11/2026
+## Estado al 05/11/2026
 
 Esta sección se actualiza en cada hito. La mantiene D, dueña del README.
 
@@ -14,9 +14,9 @@ Esta sección se actualiza en cada hito. La mantiene D, dueña del README.
 | ms-equipamiento | Implementado: ABM, mantenimiento, daños, endpoints internos y aviso de eventos |
 | ms-socios | Implementados el ping y los endpoints internos de elegibilidad e inasistencias. **Pendiente (A):** los endpoints públicos de socios y habilitaciones |
 | ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación | Implementados, con sus tests |
-| ms-observaciones: cliente real de ms-socios (`SociosClient`) | **Pendiente (A).** Sin él, un `POST /api/reservas` que pasa los primeros controles responde 500 (decisión 0013, punto 1). También fallan el cierre con `asistio: false` y la elección de un equipo equivalente |
+| ms-observaciones: cliente real de ms-socios (`SociosClient`) | Integrado (A, MR !38): llama a los endpoints internos de ms-socios con reintentos y circuit breaker. `FakeSociosClient` se mantiene para el perfil `fake` (decisión 0021) |
 | Noches públicas (proceso D) | **Pendiente (A).** Solo existen las consultas que usan las reservas (decisión 0019) |
-| Colección E2E del proceso A (Hito 1) | Escrita. CONFIRMADA y 409 verificados el 03/11/2026 con el perfil `fake`; CONDICIONAL, 422 R8 y 503, pendientes del `SociosClient` real (A). Ver "Pruebas de punta a punta" |
+| Colección E2E del proceso A (Hito 1) | Verificada con los cinco resultados: A la corrió el 04/11/2026 con el `SociosClient` real, sin el perfil `fake` ([documento 07 de A](docs/integrantes/a/07-obs-socios-client.md), sección 13). Ver "Pruebas de punta a punta" |
 
 ## Arquitectura
 

@@ -1,5 +1,5 @@
 # 07 · README general, índice de la documentación y colección E2E del proceso A
-Autora: Valentina Bolaño (D) · MR: !37 · Estado: README e índice escritos; colección escrita y verificada en parte (CONFIRMADA y 409 con el perfil `fake`, 03/11/2026) · Decisiones: pasan a aceptadas la 0005 (MR !8), la 0008 (MR !13) y la 0020 (MR !35); no hay una decisión nueva · Rama: `docs/d-readme-general`
+Autora: Valentina Bolaño (D) · MR: !37, actualizado en el MR !49 · Estado: README e índice escritos; colección escrita y verificada: los cinco resultados los verificó A con el `SociosClient` real, sin el perfil `fake`, el 04/11/2026 (antes, CONFIRMADA y 409 con el perfil `fake`, 03/11/2026); `registrarInasistencia` y el 404 de un socio inexistente no se probaron de punta a punta · Decisiones: pasan a aceptadas la 0005 (MR !8), la 0008 (MR !13) y la 0020 (MR !35); no hay una decisión nueva · Rama: `docs/d-readme-general`
 
 ## 1. Objetivo funcional
 

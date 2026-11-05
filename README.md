@@ -367,6 +367,8 @@ Corrida de A del 04/11/2026, sin el perfil `fake` ([documento 07 de A](docs/inte
 | `02-manual` | Con ms-socios detenido: 503 `SERVICIO_NO_DISPONIBLE` |
 | `03-limpieza` | En verde. Cancelar la reserva de R8 da 404 `RESERVA_NO_ENCONTRADA`, que es lo esperado: el 422 no crea la reserva |
 
+La colección no prueba todo el `SociosClient` de punta a punta. Solo consulta la elegibilidad de un socio que existe, y sus cancelaciones están lejos del turno, así que no generan inasistencias (R15). `registrarInasistencia` y el 404 de un socio inexistente están cubiertos solo contra un ms-socios simulado, en los tests de ms-observaciones.
+
 ### Verificar sin el `SociosClient` real: perfil `fake`
 
 Sirve para probar ms-observaciones sin ms-socios ni ms-equipamiento. Hasta el MR !38 era el único camino, porque sin el `SociosClient` real todo `POST /api/reservas` terminaba en 500. El perfil `fake` se suma a ms-observaciones con un archivo **fuera del repositorio**: así nunca se carga solo ni se puede commitear por error.

@@ -18,6 +18,9 @@ variables:
   - name: objetoM31
     value: "5"
     description: M31, fuente CATALOGO, CIELO_PROFUNDO; desde el club nunca supera unos 14° de elevación
+  - name: equipoPrincipal
+    value: "1"
+    description: Telescopio principal 300 mm, AMBAS, AVANZADA (data.sql de ms-equipamiento); R3 con socio.pleno
   - name: equipoRefractor
     value: "2"
     description: Refractor 80 mm, PLANETARIA, BASICA, viento máximo 30 km/h (data.sql de ms-equipamiento)

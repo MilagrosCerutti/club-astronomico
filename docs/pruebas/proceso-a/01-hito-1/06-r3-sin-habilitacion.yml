@@ -1,0 +1,53 @@
+info:
+  name: 422 R3 · socio.pleno (BASICA) con el telescopio principal (AVANZADA)
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoPrincipal}},
+        "objetoId": {{objetoMarte}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoR3Inicio}}",
+        "fin": "{{turnoR3Fin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("422 regla de negocio", () => expect(res.getStatus()).to.equal(422));
+        test("codigo R3_SIN_HABILITACION", () => expect(cuerpo.codigo).to.equal("R3_SIN_HABILITACION"));
+        test("regla R3", () => expect(cuerpo.regla).to.equal("R3"));
+        test("no creó ninguna reserva: la respuesta no tiene id", () => expect(cuerpo.id).to.be.undefined);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Marte con el telescopio principal (equipo 1), a 7 días, con el token de socio.pleno que hereda de la colección
+  (PLENO, ACTIVO, cuota al día, habilitación BASICA; plan 2.8).
+
+  Pasa todos los controles anteriores a R3 (Anexo C.2 y decisión 0013, punto 2):
+  - R13: el turno dura 1 h, empieza en punto y está entre 2 h y 30 días del "ahora" del servidor;
+  - R17: ningún pedido de la colección usa el telescopio principal;
+  - objeto 2 y sitio 1 existen;
+  - R5: el principal está OPERATIVO y es AMBAS, así que sirve para Marte (BRILLANTE);
+  - R1: socio.pleno es socio activo, con la cuota al día y sin suspensión.
+
+  El principal pide AVANZADA, y en ms-socios BASICA solo alcanza para un equipo BASICA (TipoHabilitacion.incluye):
+  la elegibilidad responde habilitado: false y ReservaService.controlarSocio lanza R3 antes de mirar R2. Por eso no
+  importa que socio.pleno ya tenga la CONFIRMADA y la CONDICIONAL de esta carpeta.
+  00-preparacion/03-equipos comprueba antes que el equipo 1 está OPERATIVO, es AMBAS y pide AVANZADA: si no, este
+  pedido daría otro error (R5) y no probaría R3.

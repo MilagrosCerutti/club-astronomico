@@ -60,6 +60,7 @@ request:
         turno(4, "turnoSociosCaido");
         // Rechazos por el socio (documento 09): un día distinto cada uno, así ninguno choca con otro turno en R17
         turno(6, "turnoR1");
+        turno(7, "turnoR3");
 
 docs:
   content: |-
@@ -77,6 +78,9 @@ docs:
     |---|---|---|
     | La colección (`tokenConfig.id: socio`) | `socio.pleno` (PLENO, BASICA, cupo 2) | Todos los pedidos que heredan, salvo `04-sin-token` |
     | `01-hito-1/05-r1-socio-moroso` (`moroso`) | `socio.moroso` (cuota atrasada) | R1 |
+
+    R3 (`01-hito-1/06-r3-sin-habilitacion`) usa el token de `socio.pleno` de la colección: tiene BASICA y
+    pide el telescopio principal, que exige AVANZADA.
 
     - Cada configuración lleva `prompt=login` y `login_hint=<usuario>` en la URL de autorización: Keycloak
       pide la contraseña aunque haya otra sesión abierta, con el usuario de esa carpeta ya escrito.
@@ -116,7 +120,7 @@ docs:
     - la CONDICIONAL da 409 si se corre en la misma hora (el turno es el mismo). En otra hora se crea
       una segunda CONDICIONAL en la misma semana (`socio.pleno` tiene cupo 2), y a la tercera corrida da
       422 `R2_CUPO_AGOTADO`;
-    - los 422 (R8 y R1) no cambian: no crean nada.
+    - los 422 (R8, R1 y R3) no cambian: no crean nada.
 
     Arreglo: correr `03-limpieza` en la misma sesión de Bruno, que guarda los ids en variables de ejecución.
     Si Bruno se cerró, los ids se perdieron: cancelar las reservas a mano (`GET /api/reservas` muestra

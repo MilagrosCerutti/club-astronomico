@@ -1,0 +1,36 @@
+info:
+  name: Ping con el token de socio.moroso
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas/ping"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("el token es de socio.moroso", () => {
+          expect(res.getBody().usuario,
+              "El token no es de socio.moroso: cerrá la sesión de Keycloak y volvé a pedir el token de esta carpeta "
+              + "(Auth de 05-r1-socio-moroso), entrando como socio.moroso / club123")
+              .to.equal(bru.getEnvVar("socioMorosoSub"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Comprueba que el token de esta carpeta es de socio.moroso antes de pedir la reserva. Si falla, el 422 que sigue
+  no probaría R1: Keycloak entregó el token de otro usuario.
+  La carpeta pide su propio token (tokenConfig.id: moroso), con prompt=login y login_hint=socio.moroso en la URL de
+  autorización: Keycloak pide la contraseña aunque haya otra sesión abierta, con el usuario ya escrito.
+  Si Bruno no respeta esos parámetros y entra con el usuario anterior, cerrá la sesión de Keycloak (README, "Tokens")
+  y volvé a pedir el token desde la pestaña Auth de la carpeta.

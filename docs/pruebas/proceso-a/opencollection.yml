@@ -18,7 +18,7 @@ request:
   auth:
     type: oauth2
     flow: authorization_code
-    authorizationUrl: http://localhost:8180/realms/club/protocol/openid-connect/auth
+    authorizationUrl: http://localhost:8180/realms/club/protocol/openid-connect/auth?prompt=login&login_hint=socio.pleno
     accessTokenUrl: http://localhost:8180/realms/club/protocol/openid-connect/token
     callbackUrl: https://oauth.usebruno.com/callback
     credentials:
@@ -58,20 +58,33 @@ request:
         turno(20, "turnoCondicional");
         turno(3, "turnoR8");
         turno(4, "turnoSociosCaido");
+        // Rechazos por el socio (documento 09): un día distinto cada uno, así ninguno choca con otro turno en R17
+        turno(6, "turnoR1");
 
 docs:
   content: |-
     # Proceso A · Hito 1 (plan 8.2, etapa 5)
 
-    Los cinco resultados de crear una reserva, por el Gateway y con un token real de Keycloak.
-    Se corre contra el perfil `demo`. Los pasos completos están en el README, sección
-    "Pruebas de punta a punta (proceso A)".
+    Los cinco resultados de crear una reserva, por el Gateway y con un token real de Keycloak, y los
+    rechazos por el socio (R1, R3 y R2, documento 09 de D). Se corre contra el perfil `demo`. Los pasos
+    completos están en el README, sección "Pruebas de punta a punta (proceso A)".
 
-    ## Usuario
+    ## Usuarios y carpetas
 
-    `socio.pleno` / `club123` (PLENO, BASICA, cupo de 2 por semana). El token se pide desde la
-    configuración de la colección (Auth: OAuth 2.0 con PKCE contra `club-web`) y lo heredan todos
-    los pedidos, salvo `04-sin-token`.
+    Todos con contraseña `club123`. Cada token se pide con OAuth 2.0 y PKCE contra `club-web`:
+
+    | Dónde se configura la Auth | Usuario | Lo usan |
+    |---|---|---|
+    | La colección (`tokenConfig.id: socio`) | `socio.pleno` (PLENO, BASICA, cupo 2) | Todos los pedidos que heredan, salvo `04-sin-token` |
+    | `01-hito-1/05-r1-socio-moroso` (`moroso`) | `socio.moroso` (cuota atrasada) | R1 |
+
+    - Cada configuración lleva `prompt=login` y `login_hint=<usuario>` en la URL de autorización: Keycloak
+      pide la contraseña aunque haya otra sesión abierta, con el usuario de esa carpeta ya escrito.
+    - **Plan B, si Bruno entra igual con el usuario anterior:** cerrar la sesión de Keycloak (README,
+      "Tokens") y volver a pedir el token desde la pestaña Auth de esa carpeta.
+    - El primer pedido de cada carpeta con otro usuario es un ping que comprueba el `sub` del token. Si
+      falla, el mensaje del test dice qué hacer.
+    - El token dura 5 minutos.
 
     ## Fechas
 
@@ -93,6 +106,21 @@ docs:
 
     1. `00-preparacion`, `01-hito-1` y `03-limpieza`, con el Runner.
     2. `02-manual` (503), a mano: con ms-socios detenido y `SOCIOS_DETENIDO=si` en el `.env`.
+
+    ## Volver a correrla
+
+    `03-limpieza` cancela lo que se creó, así la colección se puede correr otra vez sin `down -v`.
+    **Si se vuelve a correr sin la limpieza**, las reservas de la corrida anterior siguen activas:
+
+    - la CONFIRMADA (turno fijo) da 409 `SOLAPAMIENTO` en lugar de 201;
+    - la CONDICIONAL da 409 si se corre en la misma hora (el turno es el mismo). En otra hora se crea
+      una segunda CONDICIONAL en la misma semana (`socio.pleno` tiene cupo 2), y a la tercera corrida da
+      422 `R2_CUPO_AGOTADO`;
+    - los 422 (R8 y R1) no cambian: no crean nada.
+
+    Arreglo: correr `03-limpieza` en la misma sesión de Bruno, que guarda los ids en variables de ejecución.
+    Si Bruno se cerró, los ids se perdieron: cancelar las reservas a mano (`GET /api/reservas` muestra
+    las de cada socio) o levantar el demo de nuevo con `down -v`.
 
     ## Perfil fake
 

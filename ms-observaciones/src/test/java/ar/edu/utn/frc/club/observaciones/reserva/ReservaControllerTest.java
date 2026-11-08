@@ -8,6 +8,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -44,8 +45,10 @@ import ar.edu.utn.frc.club.observaciones.reserva.dto.ReservaDTO;
 import ar.edu.utn.frc.club.observaciones.reserva.dto.ReservaPedido;
 
 /**
- * Rutas, roles, validación y formato de los errores (Anexo A.4 y A.5), con el servicio simulado. El 401 se verifica
- * solo por el estado: su ProblemDetail depende del cambio de SeguridadConfig de la decisión 0011, que va en otro MR.
+ * Rutas, roles, validación y formato de los errores (Anexo A.4 y A.5), con el servicio simulado. El 401 lo responde
+ * RespuestasSeguridad de commons desde el filtro (decisión 0011): acá se verifica su codigo; el cuerpo completo lo
+ * verifica PingControllerTest. El 403 por rol lo responde el manejador global de commons, porque @PreAuthorize falla
+ * dentro del controller (decisión 0011, punto 6).
  */
 @WebMvcTest(ReservaController.class)
 @Import(SeguridadConfig.class)
@@ -161,6 +164,7 @@ class ReservaControllerTest {
     void conOtroRolCrearEs403(String rol) throws Exception {
         mvc.perform(post("/api/reservas").with(conRol(rol)).contentType(MediaType.APPLICATION_JSON).content(PEDIDO))
                 .andExpect(status().isForbidden())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.codigo").value("PROHIBIDO"))
                 .andExpect(jsonPath("$.instance").value("/api/reservas"));
         verifyNoInteractions(servicio);
@@ -169,7 +173,8 @@ class ReservaControllerTest {
     @Test
     void sinTokenCrearEs401() throws Exception {
         mvc.perform(post("/api/reservas").contentType(MediaType.APPLICATION_JSON).content(PEDIDO))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("NO_AUTENTICADO"));
         verifyNoInteractions(servicio);
     }
 
@@ -318,7 +323,9 @@ class ReservaControllerTest {
 
     @Test
     void sinTokenListarEs401() throws Exception {
-        mvc.perform(get("/api/reservas")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/reservas"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("NO_AUTENTICADO"));
         verifyNoInteractions(servicio);
     }
 
@@ -380,7 +387,9 @@ class ReservaControllerTest {
 
     @Test
     void sinTokenConsultarEs401() throws Exception {
-        mvc.perform(get("/api/reservas/42")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/reservas/42"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("NO_AUTENTICADO"));
         verifyNoInteractions(servicio);
     }
 
@@ -438,7 +447,8 @@ class ReservaControllerTest {
     @Test
     void sinTokenModificarEs401() throws Exception {
         mvc.perform(put("/api/reservas/42").contentType(MediaType.APPLICATION_JSON).content(PEDIDO))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("NO_AUTENTICADO"));
         verifyNoInteractions(servicio);
     }
 
@@ -547,7 +557,9 @@ class ReservaControllerTest {
 
     @Test
     void sinTokenCancelarEs401() throws Exception {
-        mvc.perform(post(CANCELACION)).andExpect(status().isUnauthorized());
+        mvc.perform(post(CANCELACION))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("NO_AUTENTICADO"));
         verifyNoInteractions(servicio);
     }
 

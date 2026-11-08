@@ -85,6 +85,7 @@ class SociosClientImplTest {
 
     private static final String URL = "http://ms-socios:8081";
     private static final String PLENO = "22222222-2222-2222-2222-222222222222";
+    private static final String MOROSO = "44444444-4444-4444-4444-444444444444";
     private static final String SUSPENDIDO = "55555555-5555-5555-5555-555555555555";
     private static final String INACTIVO = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
     private static final String NO_SOCIO = "66666666-6666-6666-6666-666666666666";
@@ -97,6 +98,10 @@ class SociosClientImplTest {
     private static final String ELEGIBILIDAD_PLENO_AVANZADA = """
             { "socioId": "22222222-2222-2222-2222-222222222222", "activo": true, "cuotaAlDia": true,
               "suspendidoHasta": null, "habilitado": false, "categoria": "PLENO", "cupoSemanal": 2 }""";
+
+    private static final String ELEGIBILIDAD_MOROSO = """
+            { "socioId": "44444444-4444-4444-4444-444444444444", "activo": true, "cuotaAlDia": false,
+              "suspendidoHasta": null, "habilitado": true, "categoria": "PLENO", "cupoSemanal": 2 }""";
 
     private static final String ELEGIBILIDAD_SUSPENDIDO = """
             { "socioId": "55555555-5555-5555-5555-555555555555", "activo": true, "cuotaAlDia": true,
@@ -225,6 +230,16 @@ class SociosClientImplTest {
                 .andRespond(withSuccess(ELEGIBILIDAD_INACTIVO, MediaType.APPLICATION_JSON));
 
         assertThat(cliente.consultarElegibilidad(INACTIVO, null).activo()).isFalse();
+    }
+
+    /** elegibilidad-moroso: cuotaAlDia llega en false (R1). Compara el objeto entero porque el mapeo es a mano. */
+    @Test
+    void unSocioMorosoLlegaConCuotaAlDiaFalse() {
+        servidor.expect(once(), requestTo(URL + "/internal/socios/" + MOROSO + "/elegibilidad"))
+                .andRespond(withSuccess(ELEGIBILIDAD_MOROSO, MediaType.APPLICATION_JSON));
+
+        assertThat(cliente.consultarElegibilidad(MOROSO, null))
+                .isEqualTo(new Elegibilidad(MOROSO, true, false, null, true, CategoriaSocio.PLENO, 2));
     }
 
     // --- Respuesta incompleta (decisión 0022, punto 2): como cualquier otra falla, 4 intentos y 503 ---

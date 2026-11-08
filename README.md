@@ -4,7 +4,7 @@ Backend de un club astronómico (Backend de Aplicaciones, UTN FRC). Coordina los
 
 Las reglas del negocio están en [`docs/dominio-v4.md`](docs/dominio-v4.md) y las decisiones técnicas en [`docs/plan-v2.md`](docs/plan-v2.md). El índice de toda la documentación está al final, en [Documentación](#documentación).
 
-## Estado al 03/11/2026
+## Estado al 05/11/2026
 
 Esta sección se actualiza en cada hito. La mantiene D, dueña del README.
 
@@ -12,11 +12,11 @@ Esta sección se actualiza en cada hito. La mantiene D, dueña del README.
 |---|---|
 | Infraestructura: compose, PostgreSQL, Keycloak, Gateway | Funciona; los seis contenedores quedan healthy |
 | ms-equipamiento | Implementado: ABM, mantenimiento, daños, endpoints internos y aviso de eventos |
-| ms-socios | Implementados el ping y los endpoints internos de elegibilidad e inasistencias. **Pendiente (A):** los endpoints públicos de socios y habilitaciones |
+| ms-socios | Implementados el ping, los endpoints internos de elegibilidad e inasistencias, y los públicos de socios, habilitaciones, inasistencias y suspensiones, con Swagger (A, MR !42 y !47, decisión 0023). A los probó por el Gateway el 04/11/2026 con la colección [`docs/pruebas/socios-publicos/`](docs/pruebas/socios-publicos/) |
 | ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación | Implementados, con sus tests |
-| ms-observaciones: cliente real de ms-socios (`SociosClient`) | **Pendiente (A).** Sin él, un `POST /api/reservas` que pasa los primeros controles responde 500 (decisión 0013, punto 1). También fallan el cierre con `asistio: false` y la elección de un equipo equivalente |
+| ms-observaciones: cliente real de ms-socios (`SociosClient`) | Integrado (A, MR !38): llama a los endpoints internos de ms-socios con reintentos y circuit breaker. `FakeSociosClient` se mantiene para el perfil `fake` (decisión 0021) |
 | Noches públicas (proceso D) | **Pendiente (A).** Solo existen las consultas que usan las reservas (decisión 0019) |
-| Colección E2E del proceso A (Hito 1) | Escrita. CONFIRMADA y 409 verificados el 03/11/2026 con el perfil `fake`; CONDICIONAL, 422 R8 y 503, pendientes del `SociosClient` real (A). Ver "Pruebas de punta a punta" |
+| Colección E2E del proceso A (Hito 1) | Verificada con los cinco resultados: A la corrió el 04/11/2026 con el `SociosClient` real, sin el perfil `fake` ([documento 07 de A](docs/integrantes/a/07-obs-socios-client.md), sección 13). Ver "Pruebas de punta a punta" |
 
 ## Arquitectura
 
@@ -183,12 +183,13 @@ docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d
 # bash o Git Bash (en macOS: date -j -u -f '%Y-%m-%dT%H:%M:%SZ' 2026-10-18T08:30:00Z +%s)
 segundos=$(( $(date -u -d '2026-10-18T08:30:00Z' +%s) - $(date -u +%s) ))
 export DEMO_DESFASERELOJ="PT${segundos}S"
-echo "DESFASE_SEGUNDOS=$segundos" > docs/pruebas/proceso-a/.env
+echo "DESFASE_SEGUNDOS=$segundos" >| docs/pruebas/proceso-a/.env
 docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d
 ```
 
 - El desfase es negativo (por ejemplo `PT-1426289S`), y Java lo acepta en ese formato.
 - El mismo número de segundos queda en `docs/pruebas/proceso-a/.env` para la colección E2E (ver "Pruebas de punta a punta"). Ese archivo no se sube: lo ignora el `.gitignore` de la colección.
+- El bloque de bash escribe con `>|` y no con `>`. Si la terminal tiene `noclobber` activado (`set -o noclobber`), `>` no pisa un `.env` que ya existe; `>|` lo pisa igual, con `noclobber` o sin él.
 - Se calcula en el momento del `up`. Desde ahí, el reloj del servicio avanza al ritmo real.
 - Para volver a `PT25H`, cerrá la terminal o borrá la variable (`Remove-Item Env:DEMO_DESFASERELOJ` en PowerShell, `unset DEMO_DESFASERELOJ` en bash) y repetí el `up`.
 
@@ -244,6 +245,11 @@ Contraseña de todos, **solo para desarrollo:** `club123`. Además de su rol pro
 | `instructor2` | `88888888-8888-8888-8888-888888888888` | INSTRUCTOR | No es socio | Instructor superpuesto (R18) |
 | `comision` | `77777777-7777-7777-7777-777777777777` | COMISION | No es socio | ABM de socios |
 | `visitante` | `99999999-9999-9999-9999-999999999999` | VISITANTE | No es socio | Noches públicas |
+
+**Dar de alta un socio nuevo lleva dos pasos** (decisión 0023, punto 3), porque ms-socios no habla con Keycloak:
+
+1. El administrador del realm crea el usuario en la consola de Keycloak (http://localhost:8180), con el rol SOCIO, y copia su `sub`.
+2. `comision` hace `POST /api/socios` por el Gateway con ese `sub` como `id`. Tiene que ir tal cual, en minúsculas: si no tiene formato de UUID en minúsculas, responde 400 `VALIDACION` (decisión 0023, punto 2).
 
 **Equipos** (`ms-equipamiento`, `data.sql`):
 
@@ -353,9 +359,24 @@ Las respuestas guardadas de WireMock son del 20/10/2026, de 08:30 a 09:30 UTC (v
      ```
    - El pedido no sale si falta esa línea, así el *Runner* no lo manda por error con ms-socios andando.
 
+### Verificar con el `SociosClient` real
+
+Es el camino por defecto. `docker-compose.demo.yml` activa solo el perfil `demo`, así que los pasos de "Cómo correrla" ya usan el `SociosClient` real, ms-socios y Keycloak. No hace falta ningún archivo más.
+
+Corrida de A del 04/11/2026, sin el perfil `fake` ([documento 07 de A](docs/integrantes/a/07-obs-socios-client.md), sección 13):
+
+| Carpeta | Resultado |
+|---|---|
+| `00-preparacion` | Todo en verde |
+| `01-hito-1` | Los cuatro en verde: CONFIRMADA, CONDICIONAL, 422 `R8_ALTURA_MINIMA` y 409 `SOLAPAMIENTO` |
+| `02-manual` | Con ms-socios detenido: 503 `SERVICIO_NO_DISPONIBLE` |
+| `03-limpieza` | En verde. Cancelar la reserva de R8 da 404 `RESERVA_NO_ENCONTRADA`, que es lo esperado: el 422 no crea la reserva |
+
+La colección no prueba todo el `SociosClient` de punta a punta. Solo consulta la elegibilidad de un socio que existe, y sus cancelaciones están lejos del turno, así que no generan inasistencias (R15). `registrarInasistencia` y el 404 de un socio inexistente están cubiertos solo contra un ms-socios simulado, en los tests de ms-observaciones.
+
 ### Verificar sin el `SociosClient` real: perfil `fake`
 
-Mientras A no integre `SociosClient`, todo `POST /api/reservas` termina en 500 (ver "Estado"). Para probar lo que no depende de él, se puede sumar el perfil `fake` a ms-observaciones, con un archivo **fuera del repositorio**. Así nunca se carga solo ni se puede commitear por error.
+Sirve para probar ms-observaciones sin ms-socios ni ms-equipamiento. Hasta el MR !38 era el único camino, porque sin el `SociosClient` real todo `POST /api/reservas` terminaba en 500. El perfil `fake` se suma a ms-observaciones con un archivo **fuera del repositorio**: así nunca se carga solo ni se puede commitear por error.
 
 ```yaml
 # ..\demo-fake.yml (en la carpeta que contiene el repositorio)
@@ -380,13 +401,13 @@ Con `fake` se activan `FakeSociosClient`, `FakeEquipamientoClient`, `FakeEvaluad
 | 422 R8 | Falla a propósito: queda CONFIRMADA, y `03-limpieza` la cancela | Falló como se esperaba |
 | 503 | No se puede verificar: el cliente falso nunca falla | No se corrió |
 
-Estado: **CONFIRMADA y 409 verificados con `FakeSociosClient`; los cinco, pendientes de verificar con el `SociosClient` real de A.**
+Con el perfil `fake` se verifican solo la CONFIRMADA y el 409. Los cinco resultados se verificaron con el `SociosClient` real (ver arriba).
 
 ## Problemas frecuentes
 
 | Síntoma | Causa | Qué hacer |
 |---|---|---|
-| `Could not find artifact ar.edu.utn.frc.club:club-commons:jar:1.1.0` | `club-commons` no está en tu `.m2`, o cambió de versión al traer `develop` | Correr el paso 3 (`build-all.sh`) |
+| `Could not find artifact ar.edu.utn.frc.club:club-commons:jar:1.1.1` | `club-commons` no está en tu `.m2`, o cambió de versión al traer `develop` | Correr el paso 3 (`build-all.sh`) |
 | `required variable POSTGRES_PASSWORD is missing a value: definir en .env` | Falta el `.env` | Paso 2 |
 | `/usr/bin/env: 'bash\r'` o `$'\r': command not found` | Un `.sh` o un `mvnw` quedó con finales de línea de Windows (CRLF) | `.gitattributes` los fuerza a LF al hacer checkout. Borrá el archivo y restauralo: `rm scripts/build-all.sh && git checkout -- scripts/build-all.sh`, o en PowerShell `Remove-Item scripts/build-all.sh; git checkout -- scripts/build-all.sh`. No lo guardes con CRLF desde el editor |
 | `./mvnw: Permission denied` en `api-gateway`, en Linux o Mac | `api-gateway/mvnw` está en el repositorio sin permiso de ejecución. **Pendiente (C)** | Mientras tanto, `chmod +x api-gateway/mvnw` en tu máquina, sin commitearlo. En Git Bash de Windows no pasa |
@@ -394,11 +415,12 @@ Estado: **CONFIRMADA y 409 verificados con `FakeSociosClient`; los cinco, pendie
 | Después de cambiar una contraseña del `.env`, un servicio no conecta a la base | El script de PostgreSQL solo corre con el volumen vacío | `docker compose down -v` y volver a levantar |
 | 401 con un token que antes andaba | Venció (5 min) o hubo un `down -v` y Keycloak cambió las claves | Pedir un token nuevo |
 | `port is already allocated` en 8080 u 8180 | Están levantados el stack normal y el demo, u otro programa usa el puerto | `down` del otro stack |
-| `POST /api/reservas` responde 500 `ERROR_INTERNO` | Falta el `SociosClient` real. **Pendiente (A)** | Ver "Estado" |
+| `POST /api/reservas` responde 500 `ERROR_INTERNO` | Puede ser que la imagen de ms-observaciones sea de antes del MR !38, sin el `SociosClient` real: con esa versión, todo `POST /api/reservas` terminaba en 500. Otra causa es que ms-socios le haya respondido 400, 401 o 403 a ms-observaciones: es un error nuestro y no se reintenta ([documento 07 de A](docs/integrantes/a/07-obs-socios-client.md), 4.2) | En `docker compose logs ms-observaciones`, buscar la línea `500 en POST /api/reservas` y la excepción que sigue. Si es una `HttpClientErrorException`, la causa es la respuesta de ms-socios. Si la excepción menciona `SociosClient`, la imagen puede ser vieja: compilar otra vez (paso 3) y `docker compose up --build -d` |
 | `socio.suspendido` ya no está suspendido | Su suspensión dura 30 días desde la primera carga del volumen | `docker compose down -v` |
-| Dos `WARN` por hora en el log de ms-observaciones con `UnsupportedOperationException` | Las noches públicas (R19 y el cierre de noches) todavía no existen | Es esperado (decisión 0019) |
+| Dos `WARN` con `UnsupportedOperationException` en el log de ms-observaciones en cada corrida de la reevaluación: por hora en el stack normal, por minuto en el perfil `demo` | Las noches públicas (R19 y el cierre de noches) todavía no existen. En el demo la reevaluación corre cada minuto | Es esperado (decisión 0019) |
 | Bruno no manda ningún pedido: "No se pudo leer DESFASE_SEGUNDOS" | Falta `docs/pruebas/proceso-a/.env`, o se escribió a mano con otro nombre | Levantar el demo con el bloque que calcula `DEMO_DESFASERELOJ`: también escribe ese archivo |
 | Falla el test "el desfase de la colección coincide con DEMO_DESFASERELOJ" | El demo se volvió a levantar con otro desfase y el `.env` quedó viejo, o al revés | Repetir el bloque del desfase completo, con el `up` |
+| `cannot overwrite existing file` al correr el bloque del desfase en bash | La terminal tiene `noclobber` activado y el bloque se copió con `>`, que no pisa el `.env`. Los comandos que siguen corren igual, así que el demo se levanta con el desfase nuevo y el `.env` queda con el viejo | Usar `>|`, como en el bloque actual, y repetirlo completo, con el `up` |
 | En Bruno, una URL con `?param=valor` escrita a mano desaparece al guardar | Bruno 4.3 guarda los parámetros en la tabla *Params*, no en la URL | Cargarlos en *Params*. La colección del proceso A no usa ninguno |
 | `git diff` o `git log` no vuelve a la terminal | Abrió el paginador | Apretar `q`. Para no usarlo: `git --no-pager diff` |
 
@@ -450,6 +472,9 @@ Una decisión por archivo, con contexto, decisión, alternativas y consecuencias
 | [0018](docs/decisiones/0018-reasignacion.md) | Reasignación de reservas (R16) | B |
 | [0019](docs/decisiones/0019-noche-consultas-y-quitar-equipo-acotado.md) | `NocheConsultas` real y `NochePublicaService` acotado | A |
 | [0020](docs/decisiones/0020-reserva-version.md) | Bloqueo optimista en la reserva | D |
+| [0021](docs/decisiones/0021-socios-client-fake.md) | `SociosClient` real: el fake se mantiene | A |
+| [0022](docs/decisiones/0022-revision-integracion-b.md) | Revisión de integración: equipo incompleto, tiempos de los tests y club-commons 1.1.1 | B |
+| [0023](docs/decisiones/0023-socios-endpoints-publicos.md) | ms-socios: endpoints públicos, lo que el plan no define | A |
 
 Hay dos archivos con el número 0006, uno de B y otro de C. La 0007 lo aclara y sigue con la numeración siguiente.
 
@@ -485,6 +510,7 @@ Colecciones por proceso en `docs/pruebas/`, contra el stack levantado y por el G
 | Proceso C | Hito 2 | B | Pendiente |
 | Proceso B | Hito 3a | D | Pendiente |
 | Proceso D | Hito 3b | A | Pendiente |
+| [Socios públicos](docs/pruebas/socios-publicos/) | Fuera de los hitos | A | Corrida por A el 04/11/2026 ([documento 08 de A](docs/integrantes/a/08-socios-publicos.md), sección 13) |
 
 ### Documentación de cada integrante
 
@@ -497,6 +523,8 @@ Un documento por tarea, con la plantilla de 17 secciones del plan (7.2). Cada un
 - [04 · Elegibilidad de los socios](docs/integrantes/a/04-socios-elegibilidad.md)
 - [05 · Inasistencias y suspensión automática (R4)](docs/integrantes/a/05-socios-inasistencias.md)
 - [06 · `NocheConsultas` real y `NochePublicaService` acotado](docs/integrantes/a/06-noche-consultas.md)
+- [07 · `SociosClient` real en ms-observaciones](docs/integrantes/a/07-obs-socios-client.md)
+- [08 · Endpoints públicos de ms-socios y Swagger](docs/integrantes/a/08-socios-publicos.md)
 
 **B · Milagros Cerutti** (equipamiento, base común y proceso C)
 - [01 · Estructura inicial del repositorio](docs/integrantes/b/01-estructura-inicial.md)

@@ -150,9 +150,12 @@ class ArranqueTest {
         mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
     }
 
+    /** Con la aplicación completa, no solo con un @WebMvcTest: el 401 sale con el ProblemDetail de commons (0011). */
     @Test
     void pingSinTokenEs401() throws Exception {
-        mvc.perform(get("/api/reservas/ping")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/reservas/ping"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("NO_AUTENTICADO"));
     }
 
     /** Plan 2.5: los fakes solo existen con el perfil fake (PerfilFakeTest prueba el otro lado). */

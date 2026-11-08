@@ -1,5 +1,5 @@
 # 07 · README general, índice de la documentación y colección E2E del proceso A
-Autora: Valentina Bolaño (D) · MR: !37 · Estado: README e índice escritos; colección escrita y verificada en parte (CONFIRMADA y 409 con el perfil `fake`, 03/11/2026) · Decisiones: pasan a aceptadas la 0005 (MR !8), la 0008 (MR !13) y la 0020 (MR !35); no hay una decisión nueva · Rama: `docs/d-readme-general`
+Autora: Valentina Bolaño (D) · MR: !37, actualizado en el MR !49 · Estado: README e índice escritos; colección escrita y verificada: los cinco resultados los verificó A con el `SociosClient` real, sin el perfil `fake`, el 04/11/2026 (antes, CONFIRMADA y 409 con el perfil `fake`, 03/11/2026); `registrarInasistencia` y el 404 de un socio inexistente no se probaron de punta a punta · Decisiones: pasan a aceptadas la 0005 (MR !8), la 0008 (MR !13) y la 0020 (MR !35); no hay una decisión nueva · Rama: `docs/d-readme-general`
 
 ## 1. Objetivo funcional
 
@@ -43,7 +43,7 @@ Que cualquier persona del equipo, o de la cátedra, pueda clonar el repositorio,
 | 503 | a) En el *Runner*; b) A mano, con un seguro | **b).** Hay que detener ms-socios. El seguro (`SOCIOS_DETENIDO=si` en el `.env`) evita que el *Runner* cree una reserva por error |
 | Limpieza | a) `down -v`; b) Cancelar lo creado; c) `skipRequest` | **b).** Si no hay nada que cancelar, se cancela la reserva `0`, que da 404 (la ruta no valida el id). c) no se pudo comprobar en Bruno 4.3 |
 | Índice | a) `docs/README.md`; b) Sección del README | **b).** El plan 7.4 pide que el README tenga los enlaces, y un archivo nuevo no tendría dueña. No copia el estado de cada decisión, para no mantenerlo en dos lugares |
-| Verificación sin `SociosClient` | a) Esperar a A; b) Perfil `fake` con un archivo fuera del repositorio | **b).** `..\demo-fake.yml` nunca se carga solo ni se puede commitear. No se usa el override porque `docker compose up` lo carga solo y cambiaría el stack normal sin que nadie lo note |
+| Verificación sin `SociosClient` | a) Esperar a A; b) Perfil `fake` con un archivo fuera del repositorio | **b).** `..\demo-fake.yml` nunca se carga solo ni se puede commitear. No se usa el override porque `docker compose up` lo carga solo y cambiaría el stack normal sin que nadie lo note. Desde el MR !38, el camino por defecto es el `SociosClient` real, y el perfil `fake` queda como alternativa |
 
 Se descartó crear una decisión nueva: no cambia ningún contrato ni ninguna regla. Son decisiones sobre cómo probar y cómo documentar.
 
@@ -109,7 +109,7 @@ Con el perfil `fake`, las flechas a ms-equipamiento, ms-socios y WireMock no sal
 - **ms-observaciones:**
   - lo llaman `/api/reservas`, `/api/reservas/{id}/cancelacion`, `/api/catalogo/objetos` y `/api/reservas/ping`;
   - `/api/equipos` va a ms-equipamiento.
-- **ms-socios:** sin el perfil `fake`, hoy la elegibilidad termina en 500 porque falta el `SociosClient` real (decisión 0013, punto 1).
+- **ms-socios:** sin el perfil `fake`, la elegibilidad la consulta el `SociosClient` real (A, MR !38). Si ms-socios no responde, la reserva termina en 503 (`02-manual`).
 
 ## 9. Persistencia
 
@@ -124,7 +124,7 @@ No agrega tablas ni consultas. La colección crea y cancela reservas en la base 
 | R5 | `03-equipos` comprueba que los equipos usados están operativos y son aptos | `ReservaService.controlarEquipo` |
 | R8 | `03-r8-altura-minima` → 422 `R8_ALTURA_MINIMA` | `AlturaMinima` (C) |
 | R12 | `02-condicional` → CONDICIONAL | `EvaluadorFactibilidadImpl` (C) y `ReservaService.aplicar` |
-| §8 | `01-socios-detenido-503` → 503 | `SociosClient` real (A, pendiente) |
+| §8 | `01-socios-detenido-503` → 503 | `SociosClientImpl` (A, MR !38) |
 | R15 | La limpieza cancela a más de 3 h, sin inasistencia | `ValidadorTurno.esCancelacionTardia` |
 
 ## 11. Manejo de errores
@@ -196,13 +196,27 @@ Qué queda probado con esa corrida:
 
 Es el caso de la decisión 0020: el guardado de la reevaluación falló por versión y no pisó la cancelación.
 
+**Los cinco resultados con el `SociosClient` real (04/11/2026).** Esta corrida no es mía: la hizo A con el demo, **sin** el perfil `fake`, con Keycloak y ms-socios reales ([documento 07 de A](../a/07-obs-socios-client.md), sección 13), y me confirmó los resultados:
+
+| Pedido | Resultado |
+|---|---|
+| `01/01-confirmada` | 201, CONFIRMADA, FACTIBLE |
+| `01/02-condicional` | 201, CONDICIONAL (R12) |
+| `01/03-r8-altura-minima` | 422 `R8_ALTURA_MINIMA` |
+| `01/04-solapamiento` | 409 `SOLAPAMIENTO` |
+| `02/01-socios-detenido-503` | 503 `SERVICIO_NO_DISPONIBLE` |
+| `03/03-cancelar-r8` | 404 `RESERVA_NO_ENCONTRADA`: es lo esperado, porque el 422 no crea la reserva |
+
+Sin `fake`, la CONFIRMADA también pasa por el evaluador real con los fixtures de WireMock, así que esa corrida confirma que el turno fijo da FACTIBLE.
+
 **Comprobaciones del README:**
 - los 58 enlaces relativos existen y están en git;
 - las anclas `#documentación` y `#pruebas-de-punta-a-punta-proceso-a` apuntan a títulos que existen;
 - `docs/pruebas/proceso-a/.env` aparece ignorado en `git check-ignore -v`.
 
 **No se probó:**
-- **CONDICIONAL, 422 R8 y 503** con el `SociosClient` real (no existe todavía), ni la CONFIRMADA con el evaluador real **por el Gateway**. Que el turno fijo da FACTIBLE se comprobó leyendo los fixtures y el código de las reglas, no corriéndolo.
+- **Los cinco resultados con el `SociosClient` real, en mi máquina.** Los verificó A el 04/11/2026 (ver arriba). Yo no repetí esa corrida.
+- **`registrarInasistencia` y el 404 de un socio inexistente, de punta a punta.** La colección solo consulta la elegibilidad de `socio.pleno`, que existe, y sus cancelaciones están a más de 3 h del turno, así que no generan inasistencias (R15). Según A, los dos casos están cubiertos solo contra un ms-socios simulado (`SociosClientImplTest`).
 - **El stack normal** (`docker compose up --build -d` sin el demo) en esta tarea.
 - **El README desde un clon limpio en otra máquina:** le toca a otra integrante (plan 3: en el Hito 1, A).
 - **El bloque del desfase en bash y en macOS,** y el equivalente de `build-all` en PowerShell.
@@ -245,11 +259,8 @@ Comandos: los del README ("Perfil demo" y "Pruebas de punta a punta"). No agrega
 
 ## 17. Limitaciones y pendientes
 
-- **Mostrar los cinco resultados con el `SociosClient` real (A).**
-  - Hoy la CONFIRMADA y el 409 están verificados solo con el perfil `fake`.
-  - La CONDICIONAL, 422 R8 y el 503 están pendientes.
-  - Cuando A integre el cliente, se corre la colección sin `..\demo-fake.yml` y se actualizan "Estado" y la tabla del README.
-- **El 503:** depende del mismo cliente. Hoy daría 500.
+- **Los cinco resultados con el `SociosClient` real: resuelto.** A integró el cliente en el MR !38 y verificó los cinco el 04/11/2026, sin el perfil `fake` (sección 13). "Estado" y "Pruebas de punta a punta" del README ya lo dicen.
+- **`registrarInasistencia` y el 404 de un socio inexistente no se prueban de punta a punta:** la colección del proceso A no llega a esos casos (sección 13). Solo los cubre `SociosClientImplTest`, contra un ms-socios simulado.
 - **Fixtures con plantillas (C):** que las respuestas de WireMock sigan la fecha del pedido, así la CONFIRMADA no necesita el turno fijo ni el desfase negativo.
 - **El Sol del fixture no es real (C):** marca entre −25° y −27°, pero el 20/10/2026 el Sol sale en Buenos Aires cerca de las 09:10 UTC (cálculo aproximado, no de Horizons). Con datos reales, R9 rechazaría el turno fijo. El demo prueba el recorrido, no que el turno sea observable.
 - **`docs/procesos/proceso-c.md`:** me toca a mí (plan 7.4: lo escribe D y lo revisa B).

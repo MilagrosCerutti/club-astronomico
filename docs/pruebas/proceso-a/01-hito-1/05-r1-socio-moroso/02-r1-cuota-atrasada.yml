@@ -1,0 +1,49 @@
+info:
+  name: 422 R1 · socio.moroso tiene la cuota atrasada
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoRefractor}},
+        "objetoId": {{objetoMarte}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoR1Inicio}}",
+        "fin": "{{turnoR1Fin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("422 regla de negocio", () => expect(res.getStatus()).to.equal(422));
+        test("codigo R1_SOCIO_NO_HABILITADO", () => expect(cuerpo.codigo).to.equal("R1_SOCIO_NO_HABILITADO"));
+        test("regla R1", () => expect(cuerpo.regla).to.equal("R1"));
+        test("no creó ninguna reserva: la respuesta no tiene id", () => expect(cuerpo.id).to.be.undefined);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Marte con el Refractor, a 6 días, con el token de socio.moroso (PLENO, ACTIVO, cuota no al día, BASICA; plan 2.8).
+
+  Pasa todos los controles anteriores a R1 (Anexo C.2 y decisión 0013, punto 2):
+  - R13: el turno dura 1 h, empieza en punto y está entre 2 h y 30 días del "ahora" del servidor;
+  - R17: ningún otro pedido de la colección usa el Refractor ese día (+6 días);
+  - objeto 2 y sitio 1 existen;
+  - R5: el Refractor está OPERATIVO y es PLANETARIA, y Marte es BRILLANTE.
+
+  ms-socios responde cuotaAlDia: false, y ReservaService.controlarSocio lanza R1 antes de mirar R3 (que pasaría:
+  BASICA con un equipo BASICA) y R2. El error de un 422 no guarda nada: el último test comprueba que la respuesta es
+  el ProblemDetail y no una reserva (no tiene id), así que no hace falta limpieza.

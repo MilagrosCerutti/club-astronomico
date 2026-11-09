@@ -1,0 +1,59 @@
+info:
+  name: Cancelar la primera reserva de socio.inicial (R2)
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas/{{idCancelarPrimeraR2}}/cancelacion"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Si 02-primera-reserva no creó nada, se cancela la reserva 0, que no existe (404).
+        bru.setVar("idCancelarPrimeraR2", bru.getVar("idPrimeraR2") || 0);
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          bru.setVar("idPrimeraR2", "");
+        }
+    - type: tests
+      code: |-
+        const estado = res.getStatus();
+        const pista = estado === 403
+            ? "403 PROHIBIDO: el token no es de socio.inicial, y solo el dueño cancela su reserva (R15). En la Auth "
+              + "de 03-limpieza/04-socio-inicial borrá el token, pedilo de nuevo y en el login tocá ↻ (Restart login) "
+              + "para entrar como socio.inicial / club123"
+            : "Respondió " + estado;
+        if (Number(bru.getVar("idCancelarPrimeraR2")) === 0) {
+          test("no había reserva de socio.inicial: 404 RESERVA_NO_ENCONTRADA", () => {
+            expect(estado, pista).to.equal(404);
+            expect(res.getBody().codigo).to.equal("RESERVA_NO_ENCONTRADA");
+          });
+        } else {
+          test("200 cancelada", () => expect(estado, pista).to.equal(200));
+          test("estado CANCELADA, motivo SOCIO", () => {
+            expect(res.getBody().estado).to.equal("CANCELADA");
+            expect(res.getBody().motivoCancelacion).to.equal("SOCIO");
+          });
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Cancela la reserva que 01-hito-1/07-r2-socio-inicial/02-primera-reserva creó para llenar el cupo de socio.inicial,
+  así la colección se puede volver a correr. Va en una carpeta aparte porque solo el socio dueño puede cancelar
+  (R15): con el token de socio.pleno, que heredan las otras cancelaciones, daría 403.
+  Usa el mismo tokenConfig.id (inicial) que la carpeta de R2, y Bruno comparte el token (comprobado con Bruno 4.3.0):
+  si sigue vigente (dura 5 minutos), no vuelve a pedir el login. Si venció, lo pide: con otra sesión abierta, tocá ↻
+  (Restart login) y entrá como socio.inicial.
+  El Runner de 03-limpieza no entra a esta subcarpeta: se corre aparte, después.
+  El turno está a 9 días: no genera inasistencia (R15).
+  Si no hay id guardado, cancela la reserva 0, que responde 404 RESERVA_NO_ENCONTRADA (ver 01-cancelar-confirmada).

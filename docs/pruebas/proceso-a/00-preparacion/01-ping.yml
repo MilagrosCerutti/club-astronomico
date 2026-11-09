@@ -14,7 +14,12 @@ runtime:
       code: |-
         test("200 OK", () => expect(res.getStatus()).to.equal(200));
         test("responde ms-observaciones", () => expect(res.getBody().servicio).to.equal("ms-observaciones"));
-        test("el token es de socio.pleno", () => expect(res.getBody().usuario).to.equal(bru.getEnvVar("socioPlenoSub")));
+        test("el token es de socio.pleno", () => {
+          expect(res.getBody().usuario,
+              "El token de la colección no es de socio.pleno: en la Auth de la colección borrá el token, pedilo de "
+              + "nuevo y en el login tocá ↻ (Restart login) para entrar como socio.pleno / club123")
+              .to.equal(bru.getEnvVar("socioPlenoSub"));
+        });
 
 settings:
   encodeUrl: true
@@ -25,4 +30,6 @@ settings:
 
 docs: |-
   Comprueba que el token llega por el Gateway hasta ms-observaciones y que es de socio.pleno.
-  Si el último test falla, se inició sesión con otro usuario: cerrá la sesión de Keycloak y pedí el token de nuevo.
+  Si el último test falla, el token de la colección es de otro usuario: borralo en la Auth de la colección, pedilo de
+  nuevo y en el login de Keycloak tocá ↻ (Restart login) para entrar como socio.pleno. Pasó una vez después de pedir
+  los tokens de las subcarpetas (opencollection, "Si un ping detecta el token de otro usuario").

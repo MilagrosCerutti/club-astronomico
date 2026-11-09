@@ -1,9 +1,12 @@
 package ar.edu.utn.frc.club.observaciones.noche;
 
 import java.net.URI;
+import java.util.List;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -29,6 +32,21 @@ public class NocheController {
 
     public NocheController(NocheService servicio) {
         this.servicio = servicio;
+    }
+
+    @GetMapping
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Listar las noches públicas",
+            description = "Todas, en cualquier estado, ordenadas por id. Cualquier usuario autenticado")
+    public List<NocheDTO> listar() {
+        return servicio.listar();
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Consultar una noche pública", description = "Cualquier usuario autenticado")
+    public NocheDTO consultar(@PathVariable Long id) {
+        return servicio.consultar(id);
     }
 
     @PostMapping

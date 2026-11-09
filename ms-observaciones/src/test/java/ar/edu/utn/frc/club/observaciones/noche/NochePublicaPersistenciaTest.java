@@ -21,6 +21,7 @@ import org.springframework.context.annotation.Import;
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHorariaInvalidaException;
 import ar.edu.utn.frc.club.observaciones.PostgresDePrueba;
+import jakarta.persistence.PersistenceUnitUtil;
 
 /**
  * El mapeo JPA de NochePublica contra PostgreSQL real (plan 2.1: Testcontainers, no H2). Cada test guarda,
@@ -71,6 +72,26 @@ class NochePublicaPersistenciaTest {
         NochePublica noche = NochesDePrueba.enEstado(estado, FRANJA, List.of(new EquipoAsignado(1L, INSTRUCTOR, NOMBRE)), VISITANTES);
 
         assertThat(releida(noche).getEstado()).isEqualTo(estado);
+    }
+
+    /**
+     * Decisión 0024, punto 9. El EntityGraph hace un join: la noche de dos equipos no tiene que aparecer dos veces. Los
+     * equipos se comprueban con isLoaded, porque tocar la colección la cargaría y el test pasaría sin el EntityGraph.
+     */
+    @Test
+    void listarOrdenaPorIdYTraeLosEquipos() {
+        Long primera = repositorio.saveAndFlush(new NochePublica(FRANJA, List.of(new EquipoAsignado(1L, INSTRUCTOR, NOMBRE),
+                new EquipoAsignado(2L, OTRO_INSTRUCTOR, NOMBRE)), VISITANTES)).getId();
+        Long segunda = repositorio.saveAndFlush(new NochePublica(FRANJA,
+                List.of(new EquipoAsignado(3L, INSTRUCTOR, NOMBRE)), VISITANTES)).getId();
+        em.clear();
+
+        List<NochePublica> noches = repositorio.findAllByOrderByIdAsc();
+
+        assertThat(noches).extracting(NochePublica::getId).containsExactly(primera, segunda);
+        PersistenceUnitUtil unidad = em.getEntityManager().getEntityManagerFactory().getPersistenceUnitUtil();
+        assertThat(noches).allSatisfy(noche -> assertThat(unidad.isLoaded(noche, "equipos")).isTrue());
+        assertThat(noches.get(0).getEquipos()).hasSize(2);
     }
 
     @Test

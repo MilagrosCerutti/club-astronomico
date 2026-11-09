@@ -6,8 +6,10 @@ import java.time.Instant;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.utn.frc.club.commons.error.ConflictoException;
+import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
 import ar.edu.utn.frc.club.commons.error.ReglaNegocioException;
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
@@ -26,6 +28,7 @@ public class NocheService {
     private static final String REGLA = "R18";
     private static final String NOCHE_INVALIDA = "R18_NOCHE_INVALIDA";
     private static final String SOLAPAMIENTO = "SOLAPAMIENTO";
+    private static final String NOCHE_NO_ENCONTRADA = "NOCHE_NO_ENCONTRADA";
 
     private final NochePublicaRepository repositorio;
     private final EquipamientoClient equipamiento;
@@ -61,6 +64,22 @@ public class NocheService {
         equipos.forEach(equipo -> controlarInstructorLibre(equipo.instructorSub(), franja));
 
         return aDTO(repositorio.save(new NochePublica(franja, equipos, parametros.visitantesPorEquipo())));
+    }
+
+    /** Con transacción porque los equipos son LAZY y open-in-view está apagado: el DTO se arma acá adentro. */
+    @Transactional(readOnly = true)
+    public List<NocheDTO> listar() {
+        return repositorio.findAllByOrderByIdAsc().stream().map(NocheService::aDTO).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public NocheDTO consultar(Long id) {
+        return aDTO(buscar(id));
+    }
+
+    private NochePublica buscar(Long id) {
+        return repositorio.findById(id).orElseThrow(
+                () -> new RecursoNoEncontradoException(NOCHE_NO_ENCONTRADA, "No existe la noche " + id));
     }
 
     /** R18: 48 h exactas pasan; un instante menos, no. */

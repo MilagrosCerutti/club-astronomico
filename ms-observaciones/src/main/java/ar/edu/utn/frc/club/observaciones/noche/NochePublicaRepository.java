@@ -4,12 +4,17 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /** Acceso a la tabla de noches públicas (dueña A). Lo usan NocheConsultasImpl y NochePublicaServiceImpl. */
 public interface NochePublicaRepository extends JpaRepository<NochePublica, Long> {
+
+    /** Todas, por id (decisión 0024, punto 9). El EntityGraph trae los equipos en la misma consulta: sin él, serían una más por noche. */
+    @EntityGraph(attributePaths = "equipos")
+    List<NochePublica> findAllByOrderByIdAsc();
 
     /**
      * Las noches que usan el equipo, en esos estados. No filtra por franja: la superposición la decide

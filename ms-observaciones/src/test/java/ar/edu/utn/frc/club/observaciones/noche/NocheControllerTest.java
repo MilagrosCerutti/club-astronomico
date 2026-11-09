@@ -5,6 +5,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -254,5 +255,90 @@ class NocheControllerTest {
         crear(PEDIDO)
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.codigo").value("SERVICIO_NO_DISPONIBLE"));
+    }
+
+    // --- GET: la lista -----------------------------------------------------------------------------
+
+    @Test
+    void listarResponde200ConElJsonDelAnexoA5() throws Exception {
+        when(servicio.listar()).thenReturn(List.of(NOCHE));
+
+        mvc.perform(get("/api/noches").with(conRol("VISITANTE")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(7))
+                .andExpect(jsonPath("$[0].inicio").value("2026-11-20T00:00:00Z"))
+                .andExpect(jsonPath("$[0].fin").value("2026-11-20T03:00:00Z"))
+                .andExpect(jsonPath("$[0].estado").value("PROGRAMADA"))
+                .andExpect(jsonPath("$[0].cupo").value(16))
+                .andExpect(jsonPath("$[0].confirmadas").value(0))
+                .andExpect(jsonPath("$[0].enEspera").value(0))
+                .andExpect(jsonPath("$[0].equipos[1].equipoId").value(4))
+                .andExpect(jsonPath("$[0].equipos[1].instructorSub").value(INSTRUCTOR_DOS))
+                .andExpect(jsonPath("$[0].equipos[1].instructorNombre").value("Instructor Dos"));
+    }
+
+    /** Anexo A.5: autenticado, cualquier rol. */
+    @ParameterizedTest
+    @ValueSource(strings = { "SOCIO", "INSTRUCTOR", "COMISION", "VISITANTE", "SERVICIO" })
+    void cualquierRolPuedeListar(String rol) throws Exception {
+        when(servicio.listar()).thenReturn(List.of(NOCHE));
+
+        mvc.perform(get("/api/noches").with(conRol(rol))).andExpect(status().isOk());
+    }
+
+    @Test
+    void sinTokenListarEs401() throws Exception {
+        mvc.perform(get("/api/noches"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("NO_AUTENTICADO"));
+        verifyNoInteractions(servicio);
+    }
+
+    // --- GET: una noche ----------------------------------------------------------------------------
+
+    @Test
+    void consultarResponde200() throws Exception {
+        when(servicio.consultar(7L)).thenReturn(NOCHE);
+
+        mvc.perform(get("/api/noches/7").with(conRol("VISITANTE")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(7))
+                .andExpect(jsonPath("$.estado").value("PROGRAMADA"))
+                .andExpect(jsonPath("$.cupo").value(16));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "SOCIO", "INSTRUCTOR", "COMISION", "VISITANTE", "SERVICIO" })
+    void cualquierRolPuedeConsultar(String rol) throws Exception {
+        when(servicio.consultar(7L)).thenReturn(NOCHE);
+
+        mvc.perform(get("/api/noches/7").with(conRol(rol))).andExpect(status().isOk());
+    }
+
+    @Test
+    void sinTokenConsultarEs401() throws Exception {
+        mvc.perform(get("/api/noches/7"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("NO_AUTENTICADO"));
+        verifyNoInteractions(servicio);
+    }
+
+    @Test
+    void consultarUnaNocheInexistenteEs404() throws Exception {
+        when(servicio.consultar(7L)).thenThrow(new RecursoNoEncontradoException("NOCHE_NO_ENCONTRADA", "No existe la noche 7"));
+
+        mvc.perform(get("/api/noches/7").with(conRol("VISITANTE")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("NOCHE_NO_ENCONTRADA"))
+                .andExpect(jsonPath("$.instance").value("/api/noches/7"));
+    }
+
+    @Test
+    void unIdQueNoEsNumeroEs400() throws Exception {
+        mvc.perform(get("/api/noches/abc").with(conRol("VISITANTE")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"));
+        verifyNoInteractions(servicio);
     }
 }

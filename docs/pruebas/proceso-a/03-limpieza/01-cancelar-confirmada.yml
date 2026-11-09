@@ -1,0 +1,48 @@
+info:
+  name: Cancelar la CONFIRMADA
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas/{{idCancelarConfirmada}}/cancelacion"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Si 01-confirmada no creó nada, se cancela la reserva 0, que no existe (404).
+        bru.setVar("idCancelarConfirmada", bru.getVar("idConfirmada") || 0);
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          bru.setVar("idConfirmada", "");
+        }
+    - type: tests
+      code: |-
+        if (Number(bru.getVar("idCancelarConfirmada")) === 0) {
+          test("no había CONFIRMADA: 404 RESERVA_NO_ENCONTRADA", () => {
+            expect(res.getStatus()).to.equal(404);
+            expect(res.getBody().codigo).to.equal("RESERVA_NO_ENCONTRADA");
+          });
+        } else {
+          test("200 cancelada", () => expect(res.getStatus()).to.equal(200));
+          test("estado CANCELADA, motivo SOCIO", () => {
+            expect(res.getBody().estado).to.equal("CANCELADA");
+            expect(res.getBody().motivoCancelacion).to.equal("SOCIO");
+          });
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Cancela la reserva de 01-confirmada para poder volver a correr la colección. Falta más de 3 h para el
+  turno, así que no genera inasistencia (R15).
+  Si no hay id guardado, cancela la reserva 0: los ids empiezan en 1 y la ruta no valida el id, así que
+  responde 404 RESERVA_NO_ENCONTRADA, y el test lo acepta como "no había nada que cancelar".

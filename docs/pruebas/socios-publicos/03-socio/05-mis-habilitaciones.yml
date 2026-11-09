@@ -1,0 +1,24 @@
+info:
+  name: Sus habilitaciones → BASICA
+  type: http
+  seq: 5
+
+http:
+  method: GET
+  url: "{{gateway}}/api/socios/{{socioPlenoSub}}/habilitaciones"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const lista = res.getBody();
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("tiene BASICA (data.sql)", () => expect(lista.map((h) => h.tipo)).to.include("BASICA"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

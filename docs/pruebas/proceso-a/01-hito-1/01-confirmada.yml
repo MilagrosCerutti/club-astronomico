@@ -1,0 +1,62 @@
+info:
+  name: CONFIRMADA · Marte en el turno fijo del fixture
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoRefractor}},
+        "objetoId": {{objetoMarte}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoFijoInicio}}",
+        "fin": "{{turnoFijoFin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("idConfirmada", res.getBody().id);
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => expect(res.getStatus()).to.equal(201));
+        test("estado CONFIRMADA", () => expect(cuerpo.estado).to.equal("CONFIRMADA"));
+        test("veredicto FACTIBLE", () => expect(cuerpo.ultimaEvaluacion.veredicto).to.equal("FACTIBLE"));
+        test("es de socio.pleno", () => expect(cuerpo.socioId).to.equal(bru.getEnvVar("socioPlenoSub")));
+        test("el desfase de la colección coincide con DEMO_DESFASERELOJ", () => {
+          const diferencia = Math.abs(Date.parse(cuerpo.creadaEn) - Date.parse(bru.getVar("ahoraServidor")));
+          expect(diferencia).to.be.below(15 * 60 * 1000);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Turno fijo: 20/10/2026 de 08:30 a 09:30 UTC. Es el único que el demo puede confirmar, porque las
+  respuestas guardadas de WireMock son de ese horario y el evaluador exige las muestras exactas del turno.
+
+  Con los fixtures da FACTIBLE: Marte entre 26,18° y 31,2° (R8), el Sol entre −25° y −27° (R9),
+  nubosidad 15 %, viento 10 km/h y humedad 60 % (R11). La Luna no se evalúa para un objeto BRILLANTE.
+
+  Ojo: el Sol del fixture no es real. Ese día el Sol sale en Buenos Aires cerca de las 09:10 UTC, y con
+  datos reales R9 rechazaría este turno. El demo prueba el recorrido con datos controlados, no que el
+  turno sea observable.
+
+  El demo se levanta con DEMO_DESFASERELOJ calculado para que el servidor crea que es el 18/10/2026
+  08:30 UTC (README, "Perfil demo"), así el turno queda a 2 días. El último test compara creadaEn
+  (reloj del servidor) con el "ahora" que calculó la colección: si falla, el .env quedó desactualizado.
+
+  Pendiente (C): fixtures que sigan la fecha del pedido, para que este turno también sea relativo.

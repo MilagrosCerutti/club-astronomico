@@ -12,10 +12,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
+import ar.edu.utn.frc.club.socios.inasistencia.dto.InasistenciaDTO;
 import ar.edu.utn.frc.club.socios.inasistencia.dto.InasistenciaPedido;
 import ar.edu.utn.frc.club.socios.inasistencia.dto.InasistenciaRespuestaDTO;
 import ar.edu.utn.frc.club.socios.socio.Socio;
+import ar.edu.utn.frc.club.socios.socio.SocioNoEncontradoException;
 import ar.edu.utn.frc.club.socios.socio.SocioRepository;
 import ar.edu.utn.frc.club.socios.suspension.Suspension;
 import ar.edu.utn.frc.club.socios.suspension.SuspensionProperties;
@@ -30,8 +31,6 @@ import ar.edu.utn.frc.club.socios.suspension.VigenciaSuspensiones;
  */
 @Service
 public class InasistenciaService {
-
-    static final String SOCIO_NO_ENCONTRADO = "SOCIO_NO_ENCONTRADO";
 
     private static final Logger log = LoggerFactory.getLogger(InasistenciaService.class);
 
@@ -82,12 +81,25 @@ public class InasistenciaService {
     }
 
     /**
+     * GET /api/socios/{id}/inasistencias (decisión 0023, punto 4): ordenadas por id. Usa la transacción de solo lectura
+     * que ya tiene la clase, en lugar de @Transactional, para que InasistenciaService siga sin proxy (ver arriba). Un
+     * socio que no existe es 404, aunque no tuviera inasistencias: sin la pregunta, respondería una lista vacía.
+     */
+    public List<InasistenciaDTO> listarDe(String socioId) {
+        return lecturas.execute(estado -> {
+            if (!socios.existsById(socioId)) {
+                throw new SocioNoEncontradoException(socioId);
+            }
+            return inasistencias.findBySocioIdOrderByIdAsc(socioId).stream().map(InasistenciaDTO::de).toList();
+        });
+    }
+
+    /**
      * Primero el bloqueo del socio (404 antes de mirar la reservaId, como pide el contrato), después la idempotencia
      * y por último R4. saveAndFlush hace que un choque con la restricción salga acá, antes de crear la suspensión.
      */
     private Resultado registrarEnTransaccion(String sub, InasistenciaPedido pedido, Instant ahora) {
-        Socio socio = socios.buscarParaActualizar(sub).orElseThrow(() ->
-                new RecursoNoEncontradoException(SOCIO_NO_ENCONTRADO, "No existe el socio " + sub));
+        Socio socio = socios.buscarParaActualizar(sub).orElseThrow(() -> new SocioNoEncontradoException(sub));
 
         Optional<Inasistencia> guardada = inasistencias.findByReservaId(pedido.reservaId());
         if (guardada.isPresent()) {

@@ -1,0 +1,78 @@
+opencollection: 1.0.0
+
+info:
+  name: ms-socios · Endpoints públicos (A.5, decisión 0023)
+config:
+  proxy:
+    inherit: true
+    config:
+      protocol: http
+      hostname: ""
+      port: ""
+      auth:
+        username: ""
+        password: ""
+      bypassProxy: ""
+
+docs:
+  content: |-
+    # ms-socios · Endpoints públicos por el Gateway
+
+    Prueba de punta a punta del documento 08 de A (MR !42): los endpoints públicos de ms-socios
+    (Anexo A.5, decisión 0023) por el Gateway, con tokens reales de Keycloak. Se corre contra el
+    perfil `demo` (`docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d`),
+    que no cambia nada de ms-socios.
+
+    ## Usuarios y carpetas
+
+    Cada carpeta pide su propio token (OAuth 2.0 con PKCE contra `club-web`, contraseña `club123`):
+
+    | Carpeta | Usuario | Qué prueba |
+    |---|---|---|
+    | `00-preparacion` | Sin token | 401 por el Gateway |
+    | `01-comision` | `comision` | Alta (201 con `Location` relativo), alta repetida (409) sin pisar al socio, suspensión manual y levantarla, y `/internal` por el Gateway (404) |
+    | `02-instructor` | `instructor` | Otorgar BASICA (201), otra vez (200), una sola habilitación |
+    | `03-socio` | `socio.pleno` | `/yo` y sus subrecursos (200); los de otro socio y `/{id}` propio (403) |
+
+    **Entre una carpeta y la siguiente hay que cerrar la sesión de Keycloak** (README, "Tokens"): si no,
+    Bruno entra con el usuario anterior. El primer pedido de cada carpeta (el ping) lo detecta. El token
+    dura 5 minutos.
+
+    ## Orden
+
+    Correr las carpetas en orden, con el Runner, sin cerrar Bruno: `01-comision` guarda el socio nuevo en
+    la variable de ejecución `socioNuevo`, y las carpetas siguientes la usan. Cada corrida crea un socio
+    nuevo (id aleatorio), así no hace falta `down -v` entre corridas.
+
+    ## Pasos a mano (la elegibilidad y Swagger no pasan por el Gateway)
+
+    `/internal/**` no tiene ruta en el Gateway (plan 2.2), y Swagger de ms-socios no está publicado.
+    Se consultan dentro del contenedor, con el token de servicio. Desde la raíz del repositorio, en
+    Git Bash; el secreto se lee del `.env` y no se imprime:
+
+    ```bash
+    SECRETO=$(grep '^CLUB_SERVICIO_CLIENT_SECRET=' .env | cut -d= -f2- | tr -d '\r')
+    TOKEN=$(curl -s -u "club-servicio:$SECRETO" -d grant_type=client_credentials \
+      http://localhost:8180/realms/club/protocol/openid-connect/token | sed -E 's/.*"access_token":"([^"]+)".*/\1/')
+    unset SECRETO
+    docker compose -f docker-compose.yml -f docker-compose.demo.yml exec -T ms-socios \
+      curl -s -H "Authorization: Bearer $TOKEN" "http://localhost:8081/internal/socios/<socioNuevo>/elegibilidad?habilitacion=BASICA"
+    ```
+
+    El token se pide a `localhost:8180` desde la máquina y sirve dentro del contenedor: Keycloak firma
+    con el emisor `http://localhost:8180/realms/club` (`KC_HOSTNAME`), que es el que valida ms-socios.
+
+    - **A** (después de `01-comision/05`): `suspendidoHasta` es el `hasta` de la suspensión.
+    - **B** (después de `01-comision/08`): `suspendidoHasta` es `null`.
+    - **C** (antes de `02-instructor/02`): `habilitado` es `false`.
+    - **D** (después de `02-instructor/02`): `habilitado` es `true`.
+    - **E** (Swagger): `docker compose -f docker-compose.yml -f docker-compose.demo.yml exec -T ms-socios
+      curl -s http://localhost:8081/v3/api-docs`: las 16 operaciones, cada descripción con sus roles
+      ("Roles: ...", "Permiso: ...", "Cualquier usuario autenticado").
+  type: text/markdown
+bundled: false
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git

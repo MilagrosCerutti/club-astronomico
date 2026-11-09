@@ -1,0 +1,41 @@
+info:
+  name: Objetos del catálogo que usa la colección
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{gateway}}/api/catalogo/objetos"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const objetos = res.getBody();
+        const buscar = (id) => objetos.find((o) => o.id === Number(bru.getEnvVar(id)));
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("objetoMarte es Marte, de Horizons (499), BRILLANTE", () => {
+          const marte = buscar("objetoMarte");
+          expect(marte.nombre).to.equal("Marte");
+          expect(marte.fuente).to.equal("HORIZONS");
+          expect(marte.categoria).to.equal("BRILLANTE");
+          expect(marte.horizonsId).to.equal("499");
+        });
+        test("objetoM31 es de catálogo, CIELO_PROFUNDO, con declinación mayor a 40°", () => {
+          const m31 = buscar("objetoM31");
+          expect(m31.fuente).to.equal("CATALOGO");
+          expect(m31.categoria).to.equal("CIELO_PROFUNDO");
+          expect(m31.declinacionGrados).to.be.above(40);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Comprueba que los ids del entorno coinciden con data-catalogo.sql (plan 8.4).
+  M31 sirve para R8 cualquier día: con declinación +41,3° y la latitud del club (−34,6°), nunca sube más de unos 14°.

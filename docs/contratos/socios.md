@@ -28,7 +28,7 @@ Los tests de proveedor (ms-socios) y de cliente (ms-observaciones) usan los ejem
 
 **Adición: qué partes del ProblemDetail son contrato.** `status`, `type`, `title`, `codigo`, `instance` y el `campo` de cada elemento de `errores`. `detail` y `mensaje` son texto para personas: pueden cambiar y los tests no los comparan. Ninguna consumidora distingue casos por el texto (decisión 0002). `instance` es la ruta del pedido, sin la query.
 
-**Adición: el 400 (aclaración respecto de A.4).** A.4 dice que el 400 lleva `errores: [{campo, mensaje}]`. En este contrato, todo 400 tiene `codigo` `VALIDACION`; `errores` está cuando falla la validación de un campo, y puede faltar cuando el pedido no se puede leer (JSON mal formado, o un enum o una fecha con formato inválido).
+**Adición: el 400 (aclaración respecto de A.4).** A.4 dice que el 400 lleva `errores: [{campo, mensaje}]`. En este contrato, todo 400 tiene `codigo` `VALIDACION` y siempre lleva `errores` (club-commons 1.1.1, decisión 0022): un elemento por cada campo o parámetro que no pasa la validación o que no tiene el tipo esperado, o la lista vacía (`[]`) cuando el pedido no se puede leer (JSON mal formado, o un enum o una fecha con formato inválido en el cuerpo), porque no hay un campo que nombrar.
 
 **Adición: orden de los controles.** Los dos endpoints controlan en este orden, que es el natural de Spring, y el primero que falla define la respuesta:
 
@@ -184,16 +184,19 @@ ms-observaciones deduce R1 (`activo && cuotaAlDia && suspendidoHasta == null`), 
 }
 ```
 
-**`error-elegibilidad-habilitacion-invalida`**: `GET /internal/socios/22222222-2222-2222-2222-222222222222/elegibilidad?habilitacion=EXPERTA`, con cualquier token, también uno de solo VISITANTE: el 400 se controla antes que el rol. El valor no se puede leer como `TipoHabilitacion`, así que no lleva `errores`.
+**`error-elegibilidad-habilitacion-invalida`**: `GET /internal/socios/22222222-2222-2222-2222-222222222222/elegibilidad?habilitacion=EXPERTA`, con cualquier token, también uno de solo VISITANTE: el 400 se controla antes que el rol. El valor no se puede convertir a `TipoHabilitacion`: es un parámetro de tipo incorrecto, y `errores` lo nombra.
 
 ```json
 {
   "type": "https://club-astronomico.local/errores/validacion",
   "title": "Datos de entrada inválidos",
   "status": 400,
-  "detail": "El parámetro habilitacion tiene un valor inválido",
+  "detail": "Hay datos inválidos en el pedido",
   "instance": "/internal/socios/22222222-2222-2222-2222-222222222222/elegibilidad",
-  "codigo": "VALIDACION"
+  "codigo": "VALIDACION",
+  "errores": [
+    { "campo": "habilitacion", "mensaje": "No tiene el tipo esperado" }
+  ]
 }
 ```
 
@@ -412,7 +415,7 @@ El 401 es `error-sin-token`, con `instance` `/internal/socios/{sub}/inasistencia
 }
 ```
 
-**`error-inasistencia-motivo-desconocido`**: cuerpo `{ "reservaId": 42, "fecha": "2026-11-15T02:00:00Z", "motivo": "OTRO" }`. El cuerpo no se puede leer (enum inválido), así que no lleva `errores`:
+**`error-inasistencia-motivo-desconocido`**: cuerpo `{ "reservaId": 42, "fecha": "2026-11-15T02:00:00Z", "motivo": "OTRO" }`. El cuerpo no se puede leer (enum inválido), así que `errores` va vacío:
 
 ```json
 {
@@ -421,7 +424,8 @@ El 401 es `error-sin-token`, con `instance` `/internal/socios/{sub}/inasistencia
   "status": 400,
   "detail": "El cuerpo del pedido no se puede leer",
   "instance": "/internal/socios/22222222-2222-2222-2222-222222222222/inasistencias",
-  "codigo": "VALIDACION"
+  "codigo": "VALIDACION",
+  "errores": []
 }
 ```
 
@@ -451,12 +455,23 @@ El 401 es `error-sin-token`, con `instance` `/internal/socios/{sub}/inasistencia
 }
 ```
 
+**Adición: qué hace cada consumidora ante un 404 (decisiones 0013, 0014, 0015 y 0018).** En los dos endpoints, el `SociosClient` real lanza `SocioNoEncontradoException` (`codigo` `SOCIO_NO_ENCONTRADO`), en un solo intento y sin traducir. Lo traduce, o no, quien lo llama:
+
+| Consumidora | Endpoint | Resultado en ms-observaciones | Decisión |
+|---|---|---|---|
+| D, al crear o modificar una reserva | elegibilidad | 422 `R1_SOCIO_NO_HABILITADO` (A.4) | 0013, punto 5 |
+| D, al cancelar con cancelación tardía | inasistencias | 404 `SOCIO_NO_ENCONTRADO`; la reserva no se cancela | 0014, punto 5 |
+| B, al cerrar una sesión con `asistio: false` | inasistencias | 404 `SOCIO_NO_ENCONTRADO`; no se guarda nada | 0015, punto 7 |
+| B, en la reasignación | elegibilidad | La reserva queda en REACOMODO_PENDIENTE, como ante cualquier falla de consulta | 0018, punto 4 |
+
+La traducción a 422 vale solo al reservar y al modificar (decisiones 0014, punto 5, y 0015, punto 7).
+
 ---
 
 ## Qué NO hace ms-socios
 
 - **No cuenta reservas para R2.** Solo informa `cupoSemanal`; las reservas activas de la semana las cuenta ms-observaciones (dominio, R2).
-- **No responde 422.** Informa los datos y ms-observaciones decide: deduce R1 y R3 de la elegibilidad, y traduce el 404 según A.4 (un 404 para el `sub` de un token con rol SOCIO termina en 422 `R1_SOCIO_NO_HABILITADO`). Si lo traduce el cliente o quien lo llama se decide en la tarea del `SociosClient`.
+- **No responde 422.** Informa los datos y ms-observaciones decide: deduce R1 y R3 de la elegibilidad, y traduce el 404 según A.4 (un 404 para el `sub` de un token con rol SOCIO termina en 422 `R1_SOCIO_NO_HABILITADO`). Lo traduce quien llama, no el cliente: ver "qué hace cada consumidora ante un 404", después de `error-inasistencia-no-socio`.
 - **No conoce reservas ni equipos.** `reservaId` es solo la clave de idempotencia: ms-socios no comprueba que la reserva exista ni de quién es. La `habilitacion` que se pide la elige ms-observaciones con la `habilitacionRequerida` del equipo.
 
 ---

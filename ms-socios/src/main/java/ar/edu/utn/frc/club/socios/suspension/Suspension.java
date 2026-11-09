@@ -18,6 +18,8 @@ import jakarta.persistence.ManyToOne;
  * Una suspensión de un socio (dominio, sección 4): manual de COMISION o automática por R4.
  * Guarda desde y hasta como columnas y expone el intervalo como FranjaHoraria de commons (plan 2.1;
  * dominio, sección 10: una suspensión y un turno son rangos de tiempo con las mismas operaciones).
+ * Nunca se borra: el DELETE de COMISION la levanta (decisión 0023, punto 6), así sus inasistencias siguen consumidas
+ * y queda el historial.
  */
 @Entity
 public class Suspension {
@@ -36,6 +38,13 @@ public class Suspension {
 
     @Column(nullable = false)
     private Instant hasta;
+
+    /**
+     * Cuándo la levantó COMISION, o null (decisión 0023, punto 6). Desde ese instante deja de estar vigente; desde y
+     * hasta no cambian. Acortar hasta no sirve: si desde fuera justo ahora, FranjaHoraria rechazaría desde == hasta.
+     */
+    @Column(name = "levantada_en")
+    private Instant levantadaEn;
 
     /** Para JPA. */
     protected Suspension() {
@@ -63,9 +72,24 @@ public class Suspension {
         return new FranjaHoraria(desde, hasta);
     }
 
-    /** Decisión 0012, punto 5: vigente si desde <= ahora < hasta. El hasta ya no cuenta. */
+    /**
+     * Decisión 0012, punto 5, completado por la 0023 (punto 6): vigente si desde <= ahora < hasta y, además, no está
+     * levantada antes de ahora. El hasta ya no cuenta, y el instante en que se levantó tampoco.
+     */
     public boolean estaVigente(Instant ahora) {
-        return getFranja().contiene(ahora);
+        return getFranja().contiene(ahora) && (levantadaEn == null || ahora.isBefore(levantadaEn));
+    }
+
+    /**
+     * DELETE /api/socios/{id}/suspensiones/{sid} (decisión 0023, punto 6). Si está vigente o todavía no empezó, queda
+     * levantada desde ahora: la que no empezó nunca llega a estar vigente. Si ya venció o ya estaba levantada, no cambia
+     * nada (el primer instante se conserva).
+     */
+    public void levantar(Instant ahora) {
+        if (levantadaEn != null || !ahora.isBefore(hasta)) {
+            return;
+        }
+        this.levantadaEn = ahora;
     }
 
     public Long getId() {
@@ -82,5 +106,9 @@ public class Suspension {
 
     public Instant getHasta() {
         return hasta;
+    }
+
+    public Instant getLevantadaEn() {
+        return levantadaEn;
     }
 }

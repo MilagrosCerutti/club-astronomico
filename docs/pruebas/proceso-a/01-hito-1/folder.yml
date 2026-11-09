@@ -1,0 +1,7 @@
+info:
+  name: 01-hito-1
+  type: folder
+  seq: 2
+
+request:
+  auth: inherit

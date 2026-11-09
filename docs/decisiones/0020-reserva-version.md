@@ -1,6 +1,6 @@
 # 0020 · Bloqueo optimista en la reserva y llamadas remotas fuera de la transacción
 
-Propone: Valentina Bolaño (D) · Fecha: 03/11/2026 · Estado: propuesta (se acepta con el MR; B acordó los puntos 2 y 6 el 03/11/2026 por el canal del equipo y los revisa en el MR) · Modifica: 0014, punto 12, y 0017, punto 1 · Precisa: 0013, punto 9
+Propone: Valentina Bolaño (D) · Fecha: 03/11/2026 · Estado: aceptada (MR !35) · Modifica: 0014, punto 12, y 0017, punto 1 · Precisa: 0013, punto 9
 
 ## Contexto
 

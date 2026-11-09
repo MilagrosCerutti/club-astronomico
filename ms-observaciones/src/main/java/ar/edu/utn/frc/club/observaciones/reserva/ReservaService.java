@@ -4,7 +4,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -63,9 +62,7 @@ public class ReservaService {
                           ReservasProperties parametros, CatalogoService catalogo,
                           EquipamientoClient equipamiento, EvaluadorFactibilidad evaluador,
                           AvisoService avisos, Clock reloj,
-                          // TODO Hito 1: quitar @Lazy cuando A integre la real (decisión 0013, punto 1). Hoy solo
-                          // tiene fake, y sin ese perfil una dependencia normal no dejaría arrancar el servicio.
-                          @Lazy SociosClient socios, NocheConsultas noches, TransactionTemplate transaccion) {
+                          SociosClient socios, NocheConsultas noches, TransactionTemplate transaccion) {
         this.repositorio = repositorio;
         this.consultas = consultas;
         this.validador = validador;

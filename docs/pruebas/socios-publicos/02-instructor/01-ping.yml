@@ -1,0 +1,27 @@
+info:
+  name: Ping con el token de instructor
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{gateway}}/api/socios/ping"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("el token es de instructor", () => expect(res.getBody().usuario).to.equal(bru.getEnvVar("instructorSub")));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Si el último test falla, Keycloak reusó la sesión de comision: cerrá la sesión y pedí el token de nuevo.
+  Antes del pedido siguiente, paso a mano C: con ?habilitacion=BASICA, habilitado es false.

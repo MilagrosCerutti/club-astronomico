@@ -1,0 +1,26 @@
+info:
+  name: Sus suspensiones → la manual está vigente
+  type: http
+  seq: 6
+
+http:
+  method: GET
+  url: "{{gateway}}/api/socios/{{socioNuevo}}/suspensiones"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const lista = res.getBody();
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("una sola", () => expect(lista).to.have.lengthOf(1));
+        test("es la que se creó", () => expect(lista[0].id).to.equal(bru.getVar("suspensionId")));
+        test("vigente", () => expect(lista[0].vigente).to.equal(true));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

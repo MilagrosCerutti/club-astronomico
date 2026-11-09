@@ -1,6 +1,10 @@
 # 0005 · Esqueleto de ms-observaciones: lo que el plan no define
 
-Propone: D · Fecha: 25/10/2026 · Estado: propuesta (se acepta con el MR del esqueleto de ms-observaciones; los puntos 5 y 6 los tiene que aceptar A, los puntos 1 y 4 afectan a C y el punto 9 a B)
+Propone: D · Fecha: 25/10/2026 · Estado: aceptada (MR !8)
+
+Punto 6 y Consecuencias modificados por la 0006 (punto 7), la 0008 (punto 2), la 0019 y la 0021.
+
+Punto 2 resuelto con la tarea D.1 (rama `fix/d-obs-seguridad-commons`; documento `docs/integrantes/d/08-obs-seguridad-commons.md`): ms-observaciones usa el conversor y las respuestas 401 y 403 de commons (0011, punto 5), y `config/RolesRealmConverter` ya no existe.
 
 ## Contexto
 

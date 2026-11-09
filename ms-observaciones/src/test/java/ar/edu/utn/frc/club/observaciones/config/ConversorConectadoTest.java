@@ -24,10 +24,11 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Prueba que SeguridadConfig usa de verdad el conversor de roles. Los demás tests arman el usuario con
- * jwt().authorities(...) y pasan por encima del conversor: si no estuviera conectado, nadie lo notaría.
- * Acá el token pasa por el camino real: JwtDecoder (simulado, para no depender de Keycloak) → conversor →
- * @PreAuthorize. Tiene que seguir pasando cuando el conversor temporal se reemplace por el de A (decisión 0005).
+ * Prueba que SeguridadConfig usa de verdad el conversor de roles de commons (RolesRealmConverter, decisión 0011).
+ * Los demás tests arman el usuario con jwt().authorities(...) y pasan por encima del conversor: si no estuviera
+ * conectado, nadie lo notaría. Acá el token pasa por el camino real: JwtDecoder (simulado, para no depender de
+ * Keycloak) → conversor → @PreAuthorize. Es la prueba de que el reemplazo del conversor temporal quedó bien
+ * (decisión 0005, punto 2): pasó sin cambios en su código antes y después de borrarlo.
  */
 @WebMvcTest(controllers = ConversorConectadoTest.SoloSocioController.class)
 @Import({ SeguridadConfig.class, ConversorConectadoTest.SoloSocioController.class })

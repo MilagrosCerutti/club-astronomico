@@ -1,0 +1,49 @@
+info:
+  name: CONDICIONAL · Marte a 20 días
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoRefractor}},
+        "objetoId": {{objetoMarte}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoCondicionalInicio}}",
+        "fin": "{{turnoCondicionalFin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("idCondicional", res.getBody().id);
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => expect(res.getStatus()).to.equal(201));
+        test("estado CONDICIONAL", () => expect(cuerpo.estado).to.equal("CONDICIONAL"));
+        test("veredicto sin verificar o fuera de alcance", () => {
+          expect(["CIELO_SIN_VERIFICAR", "CLIMA_FUERA_DE_ALCANCE", "CLIMA_SIN_VERIFICAR"])
+              .to.include(cuerpo.ultimaEvaluacion.veredicto);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Turno a 20 días del "ahora" del servidor. Queda CONDICIONAL (R12, A.6).
+  En el demo, el veredicto es CIELO_SIN_VERIFICAR: las respuestas guardadas no tienen las muestras de esa fecha.
+  Contra las APIs reales sería CLIMA_FUERA_DE_ALCANCE: 20 días supera los 16 del pronóstico.
+  Con el perfil fake falla a propósito: el evaluador falso siempre confirma.

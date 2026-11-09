@@ -1,5 +1,6 @@
 package ar.edu.utn.frc.club.socios.inasistencia;
 
+import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -30,12 +31,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
 import ar.edu.utn.frc.club.socios.Tokens;
 import ar.edu.utn.frc.club.socios.config.SeguridadConfig;
 import ar.edu.utn.frc.club.socios.inasistencia.InasistenciaService.Resultado;
 import ar.edu.utn.frc.club.socios.inasistencia.dto.InasistenciaPedido;
 import ar.edu.utn.frc.club.socios.inasistencia.dto.InasistenciaRespuestaDTO;
+import ar.edu.utn.frc.club.socios.socio.SocioNoEncontradoException;
 
 /**
  * Test de proveedor (contrato de socios, "Cómo se verifica"): POST /internal/socios/{sub}/inasistencias con el
@@ -214,23 +215,26 @@ class InasistenciaInternoControllerTest {
         verifyNoInteractions(servicio);
     }
 
-    /** error-inasistencia-motivo-desconocido: el cuerpo no se puede leer, así que no lleva errores. */
+    /**
+     * error-inasistencia-motivo-desconocido: el cuerpo no se puede leer, así que errores va vacío: no hay un campo que
+     * nombrar (commons 1.1.1, decisión 0022 de B).
+     */
     @Test
     void errorInasistenciaMotivoDesconocido() throws Exception {
         esperar400(mvc.perform(inasistencias(PLENO, """
                 { "reservaId": 42, "fecha": "2026-11-15T02:00:00Z", "motivo": "OTRO" }
                 """).with(Tokens.servicio())), PLENO)
-                .andExpect(jsonPath("$.errores").doesNotExist());
+                .andExpect(jsonPath("$.errores", hasSize(0)));
         verifyNoInteractions(servicio);
     }
 
-    /** Contrato, aclaración del 400: una fecha con formato inválido tampoco se puede leer, y no lleva errores. */
+    /** Contrato, aclaración del 400: una fecha con formato inválido tampoco se puede leer, y errores va vacío. */
     @Test
-    void unaFechaConFormatoInvalidoResponde400SinErrores() throws Exception {
+    void unaFechaConFormatoInvalidoResponde400ConErroresVacio() throws Exception {
         esperar400(mvc.perform(inasistencias(PLENO, """
                 { "reservaId": 42, "fecha": "ayer", "motivo": "NO_ASISTIO" }
                 """).with(Tokens.servicio())), PLENO)
-                .andExpect(jsonPath("$.errores").doesNotExist());
+                .andExpect(jsonPath("$.errores", hasSize(0)));
         verifyNoInteractions(servicio);
     }
 
@@ -263,8 +267,7 @@ class InasistenciaInternoControllerTest {
     /** error-inasistencia-no-socio: con el token de servicio, el sub que no es socio da 404. */
     @Test
     void errorInasistenciaNoSocio() throws Exception {
-        given(servicio.registrar(NO_SOCIO, PEDIDO_42)).willThrow(
-                new RecursoNoEncontradoException("SOCIO_NO_ENCONTRADO", "No existe el socio " + NO_SOCIO));
+        given(servicio.registrar(NO_SOCIO, PEDIDO_42)).willThrow(new SocioNoEncontradoException(NO_SOCIO));
 
         esperarError(mvc.perform(inasistencias(NO_SOCIO, PEDIDO).with(Tokens.servicio())),
                 404, "no-encontrado", "Recurso no encontrado", "SOCIO_NO_ENCONTRADO", NO_SOCIO);

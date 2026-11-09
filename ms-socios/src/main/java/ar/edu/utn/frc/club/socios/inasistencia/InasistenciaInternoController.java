@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import ar.edu.utn.frc.club.socios.inasistencia.InasistenciaService.Resultado;
 import ar.edu.utn.frc.club.socios.inasistencia.dto.InasistenciaPedido;
 import ar.edu.utn.frc.club.socios.inasistencia.dto.InasistenciaRespuestaDTO;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
@@ -34,10 +35,13 @@ public class InasistenciaInternoController {
 
     /**
      * Plan 2.2: registrar una inasistencia es una acción del sistema, solo con el token de servicio. 201 si es nueva,
-     * 200 si esa reservaId ya estaba registrada (A.3). Sin Location: los GET públicos de A.5 no existen todavía.
+     * 200 si esa reservaId ya estaba registrada (A.3). Sin Location: no hay un GET de una inasistencia sola, y
+     * SociosClient.registrarInasistencia devuelve void (decisión 0023, punto 8).
      */
     @PostMapping("/{sub}/inasistencias")
     @PreAuthorize("hasRole('SERVICIO')")
+    @ApiResponse(responseCode = "201", description = "Inasistencia nueva, con R4 aplicada")
+    @ApiResponse(responseCode = "200", description = "Esa reservaId ya estaba registrada: no se crea nada (idempotencia)")
     public ResponseEntity<InasistenciaRespuestaDTO> registrar(@PathVariable String sub,
                                                               @Valid @RequestBody InasistenciaPedido pedido) {
         Resultado resultado = servicio.registrar(sub, pedido);

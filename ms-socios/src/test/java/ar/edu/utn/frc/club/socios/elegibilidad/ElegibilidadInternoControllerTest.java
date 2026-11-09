@@ -1,5 +1,6 @@
 package ar.edu.utn.frc.club.socios.elegibilidad;
 
+import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -25,12 +26,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
 import ar.edu.utn.frc.club.socios.Tokens;
 import ar.edu.utn.frc.club.socios.config.SeguridadConfig;
 import ar.edu.utn.frc.club.socios.elegibilidad.dto.ElegibilidadDTO;
 import ar.edu.utn.frc.club.socios.habilitacion.TipoHabilitacion;
 import ar.edu.utn.frc.club.socios.socio.CategoriaSocio;
+import ar.edu.utn.frc.club.socios.socio.SocioNoEncontradoException;
 
 /**
  * Test de proveedor (contrato de socios, "Cómo se verifica"): GET /internal/socios/{sub}/elegibilidad con el
@@ -245,13 +246,15 @@ class ElegibilidadInternoControllerTest {
 
     /**
      * error-elegibilidad-habilitacion-invalida: con un token de solo VISITANTE, que daría 403, sale 400; el 400 va
-     * antes que el rol. El valor no se puede leer como TipoHabilitacion, así que no lleva errores.
+     * antes que el rol. El valor no se puede convertir a TipoHabilitacion: es un parámetro de tipo incorrecto, y
+     * errores lo nombra (commons 1.1.1, decisión 0022 de B). Se compara solo el campo: el mensaje es texto para personas.
      */
     @Test
     void habilitacionInvalidaResponde400AntesQueElRol() throws Exception {
         esperarError(mvc.perform(elegibilidad(PLENO).param("habilitacion", "EXPERTA").with(Tokens.visitante())),
                 400, "validacion", "Datos de entrada inválidos", "VALIDACION", PLENO)
-                .andExpect(jsonPath("$.errores").doesNotExist());
+                .andExpect(jsonPath("$.errores", hasSize(1)))
+                .andExpect(jsonPath("$.errores[0].campo").value("habilitacion"));
         verifyNoInteractions(servicio);
     }
 
@@ -279,8 +282,7 @@ class ElegibilidadInternoControllerTest {
     /** error-elegibilidad-no-socio: con un rol que alcanza, el sub que no es socio da 404. */
     @Test
     void unSubQueNoEsSocioResponde404() throws Exception {
-        given(servicio.consultar(NO_SOCIO, null)).willThrow(
-                new RecursoNoEncontradoException("SOCIO_NO_ENCONTRADO", "No existe el socio " + NO_SOCIO));
+        given(servicio.consultar(NO_SOCIO, null)).willThrow(new SocioNoEncontradoException(NO_SOCIO));
 
         esperarError(mvc.perform(elegibilidad(NO_SOCIO).with(Tokens.servicio())),
                 404, "no-encontrado", "Recurso no encontrado", "SOCIO_NO_ENCONTRADO", NO_SOCIO);

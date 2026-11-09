@@ -21,7 +21,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 
-import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
 import ar.edu.utn.frc.club.socios.elegibilidad.dto.ElegibilidadDTO;
 import ar.edu.utn.frc.club.socios.habilitacion.Habilitacion;
 import ar.edu.utn.frc.club.socios.habilitacion.HabilitacionRepository;
@@ -30,6 +29,7 @@ import ar.edu.utn.frc.club.socios.socio.CategoriaSocio;
 import ar.edu.utn.frc.club.socios.socio.CupoProperties;
 import ar.edu.utn.frc.club.socios.socio.EstadoSocio;
 import ar.edu.utn.frc.club.socios.socio.Socio;
+import ar.edu.utn.frc.club.socios.socio.SocioNoEncontradoException;
 import ar.edu.utn.frc.club.socios.socio.SocioRepository;
 import ar.edu.utn.frc.club.socios.suspension.Suspension;
 import ar.edu.utn.frc.club.socios.suspension.SuspensionRepository;
@@ -254,7 +254,7 @@ class ElegibilidadServiceTest {
         when(socios.findById(NO_SOCIO)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> servicio.consultar(NO_SOCIO, TipoHabilitacion.BASICA))
-                .isInstanceOfSatisfying(RecursoNoEncontradoException.class, e -> {
+                .isInstanceOfSatisfying(SocioNoEncontradoException.class, e -> {
                     assertThat(e.getEstado()).isEqualTo(HttpStatus.NOT_FOUND);
                     assertThat(e.getCodigo()).isEqualTo("SOCIO_NO_ENCONTRADO");
                     assertThat(e.getMessage()).isEqualTo("No existe el socio " + NO_SOCIO);

@@ -1,0 +1,54 @@
+info:
+  name: Equipos que usa la colección
+  type: http
+  seq: 3
+
+http:
+  method: GET
+  url: "{{gateway}}/api/equipos"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const equipos = res.getBody();
+        const buscar = (id) => equipos.find((e) => e.id === Number(bru.getEnvVar(id)));
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("equipoRefractor es PLANETARIA, OPERATIVO y BASICA", () => {
+          const refractor = buscar("equipoRefractor");
+          expect(refractor.aptitud).to.equal("PLANETARIA");
+          expect(refractor.estado).to.equal("OPERATIVO");
+          expect(refractor.habilitacionRequerida).to.equal("BASICA");
+        });
+        test("equipoDobsonA es CIELO_PROFUNDO, OPERATIVO y BASICA", () => {
+          const dobson = buscar("equipoDobsonA");
+          expect(dobson.aptitud).to.equal("CIELO_PROFUNDO");
+          expect(dobson.estado).to.equal("OPERATIVO");
+          expect(dobson.habilitacionRequerida).to.equal("BASICA");
+        });
+        test("equipoPrincipal es AMBAS, AVANZADA y OPERATIVO (para R3)", () => {
+          const principal = buscar("equipoPrincipal");
+          expect(principal.estado,
+              "El telescopio principal no está OPERATIVO: R3 va a dar R5_EQUIPO_NO_OPERATIVO")
+              .to.equal("OPERATIVO");
+          expect(principal.aptitud,
+              "El telescopio principal no es AMBAS: con Marte, R3 va a dar R5_EQUIPO_NO_APTO")
+              .to.equal("AMBAS");
+          expect(principal.habilitacionRequerida,
+              "El telescopio principal no pide AVANZADA: socio.pleno (BASICA) pasaría R3 y el pedido no daría 422")
+              .to.equal("AVANZADA");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Comprueba que los ids del entorno coinciden con el data.sql de ms-equipamiento (plan 8.4)
+  y que socio.pleno (BASICA) puede usar los dos equipos (R3).
+  También comprueba el telescopio principal (equipo 1), que usa 01-hito-1/06-r3-sin-habilitacion: tiene que estar
+  OPERATIVO, ser AMBAS y pedir AVANZADA, así el pedido de R3 pasa R5 y falla justo en R3.

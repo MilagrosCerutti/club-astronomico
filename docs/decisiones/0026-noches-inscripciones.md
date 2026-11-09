@@ -53,6 +53,7 @@ El documento `docs/integrantes/a/10-noches-crear.md`, sección 17, dejó para es
 
 8. **Promoción y avisos.**
    - Al cancelar una CONFIRMADA, la EN_ESPERA de menor `orden` pasa a CONFIRMADA y se le avisa (proceso D, paso 3). Cancelar una EN_ESPERA no promueve a nadie ni cambia los números.
+   - **La promoción no compara con el cupo.** Depende de esta regla: si hay alguien EN_ESPERA, las CONFIRMADA son exactamente el cupo. Así, una CONFIRMADA que cancela siempre deja un lugar para la primera de la lista.
    - Se avisa también al inscribirse, con el resultado: confirmada o en lista de espera.
    - Quien cancela no recibe aviso, como en las reservas (`0014-consulta-y-cancelacion-reservas.md`, punto 6). Su inscripción conserva el `ultimoAviso` anterior, y el estado que vale es el del campo `estado`.
    - **Modifica `0005-esqueleto-ms-observaciones.md`, punto 5 (guardar antes de avisar).** Su sección Consecuencias, punto de A, decía que A guarda después de avisar. Primero se guarda, así el log puede llevar el id, y después se avisa sobre la entidad administrada, en la misma transacción. Es el mismo ajuste que hizo D en `0013-proceso-a-reservas.md`, punto 9. Si algo falla, el rollback deshace los dos.
@@ -113,7 +114,9 @@ El documento `docs/integrantes/a/10-noches-crear.md`, sección 17, dejó para es
 
 - **Anexos A.2, A.4, A.5 y A.6:** no cambian. Todos los códigos ya existen, y `ConcurrenciaAdvice` no interviene.
 - **`docs/dominio-v4.md`:** no se edita. La ampliación del punto 9 queda en esta decisión.
-- **A, en la tarea A.3:** R19, R20 y finalizar toman el bloqueo del punto 1 (punto 2), sin llamadas remotas mientras lo tienen. Los confirmados que R20 devuelve a la lista conservan su `orden`.
+- **A, en la tarea A.3, tiene dos obligaciones:**
+  - R19, R20 y finalizar toman el bloqueo del punto 1 (punto 2), sin llamadas remotas mientras lo tienen;
+  - R20 devuelve a la lista de espera a las confirmadas que queden afuera del cupo nuevo, para que se siga cumpliendo la regla del punto 8. Conservan su `orden`.
 - **D:**
   - tres líneas de `AvisoServiceImplTest` cambian, porque `Inscripcion` ya no tiene un constructor público sin argumentos. D revisa el MR;
   - la línea del log de `AvisoServiceImpl` ya se puede completar con `getId()` y `getVisitanteSub()` (`0005-esqueleto-ms-observaciones.md`, Consecuencias, punto de D);

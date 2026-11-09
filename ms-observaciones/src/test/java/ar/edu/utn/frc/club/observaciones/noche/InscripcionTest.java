@@ -96,6 +96,26 @@ class InscripcionTest {
         esTransicionInvalida(inscripcion::cancelar);
     }
 
+    /** Decisión 0026, punto 5: el servicio pregunta antes de mirar la hora, sin cambiar nada. */
+    @Test
+    void verificarCancelableNoCambiaElEstado() {
+        Inscripcion confirmada = Inscripcion.confirmada(NOCHE, VISITANTE, 1);
+        Inscripcion enEspera = Inscripcion.enEspera(NOCHE, VISITANTE, 2);
+
+        confirmada.verificarCancelable();
+        enEspera.verificarCancelable();
+
+        assertThat(confirmada.getEstado()).isEqualTo(EstadoInscripcion.CONFIRMADA);
+        assertThat(enEspera.getEstado()).isEqualTo(EstadoInscripcion.EN_ESPERA);
+    }
+
+    @Test
+    void unaCanceladaNoEsCancelable() {
+        Inscripcion inscripcion = cancelada();
+
+        esTransicionInvalida(inscripcion::verificarCancelable);
+    }
+
     // promover
 
     /** Anexo C.7: el orden no cambia, y por eso R20 no necesita renumerar la lista. */

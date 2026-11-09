@@ -81,11 +81,19 @@ public class Inscripcion {
         return new Inscripcion(nocheId, visitanteSub, EstadoInscripcion.EN_ESPERA, orden);
     }
 
-    /** Desde CONFIRMADA o EN_ESPERA. Una ya cancelada es 409 (decisión 0026, punto 5). */
-    public void cancelar() {
+    /**
+     * Una ya cancelada es 409 (decisión 0026, punto 5). Pregunta lo mismo que cancelar(), sin cambiar nada: el servicio
+     * la llama antes de mirar la hora, porque el estado va primero.
+     */
+    public void verificarCancelable() {
         if (estado == EstadoInscripcion.CANCELADA) {
             throw transicionInvalida("cancelar");
         }
+    }
+
+    /** Desde CONFIRMADA o EN_ESPERA. El orden se conserva: el nuevo número lo recibe la fila de la reinscripción. */
+    public void cancelar() {
+        verificarCancelable();
         estado = EstadoInscripcion.CANCELADA;
     }
 

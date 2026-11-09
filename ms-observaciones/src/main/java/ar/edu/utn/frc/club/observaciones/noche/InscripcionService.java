@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ar.edu.utn.frc.club.commons.error.ConflictoException;
+import ar.edu.utn.frc.club.commons.error.ProhibidoException;
 import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
 import ar.edu.utn.frc.club.commons.error.ReglaNegocioException;
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
@@ -25,6 +26,7 @@ public class InscripcionService {
     private static final String NOCHE_INICIADA = "R18_NOCHE_INICIADA";
     private static final String NOCHE_NO_ENCONTRADA = "NOCHE_NO_ENCONTRADA";
     private static final String INSCRIPCION_DUPLICADA = "INSCRIPCION_DUPLICADA";
+    private static final String INSCRIPCION_NO_ENCONTRADA = "INSCRIPCION_NO_ENCONTRADA";
 
     private final InscripcionRepository inscripciones;
     private final NochePublicaRepository noches;
@@ -62,6 +64,40 @@ public class InscripcionService {
                 ? "Tu inscripción quedó confirmada"
                 : "No hay lugar: quedaste en la lista de espera con el número " + orden);
         return InscripcionDTO.desde(guardada);
+    }
+
+    /**
+     * Proceso D, paso 3, en el orden de la decisión 0026, punto 5. La inscripción se lee después del bloqueo: de dos
+     * cancelaciones simultáneas, la segunda ya la ve cancelada y no promueve a otra persona. Sin save: las entidades
+     * están administradas y Hibernate guarda los cambios al confirmar. Quien cancela no recibe aviso (punto 8).
+     */
+    @Transactional
+    public InscripcionDTO cancelar(Long nocheId, Long inscripcionId, String visitanteSub) {
+        NochePublica noche = buscarBloqueada(nocheId);
+        Inscripcion inscripcion = inscripciones.findByIdAndNocheId(inscripcionId, nocheId).orElseThrow(
+                () -> new RecursoNoEncontradoException(INSCRIPCION_NO_ENCONTRADA, "No existe la inscripción " + inscripcionId
+                        + " en la noche " + nocheId));
+        if (!inscripcion.getVisitanteSub().equals(visitanteSub)) {
+            throw new ProhibidoException("Solo podés cancelar tus propias inscripciones");
+        }
+        inscripcion.verificarCancelable();
+        controlarQueNoEmpezo(noche);
+
+        boolean liberaLugar = inscripcion.getEstado() == EstadoInscripcion.CONFIRMADA;
+        inscripcion.cancelar();
+        if (liberaLugar) {
+            promoverPrimeraEnEspera(nocheId);
+        }
+        return InscripcionDTO.desde(inscripcion);
+    }
+
+    /** Si no hay nadie en la lista, el lugar queda libre para la próxima inscripción. */
+    private void promoverPrimeraEnEspera(Long nocheId) {
+        inscripciones.findFirstByNocheIdAndEstadoOrderByOrdenAsc(nocheId, EstadoInscripcion.EN_ESPERA)
+                .ifPresent(promovida -> {
+                    promovida.promover();
+                    avisos.avisarVisitante(promovida, "Se liberó un lugar: tu inscripción quedó confirmada");
+                });
     }
 
     private NochePublica buscarBloqueada(Long nocheId) {

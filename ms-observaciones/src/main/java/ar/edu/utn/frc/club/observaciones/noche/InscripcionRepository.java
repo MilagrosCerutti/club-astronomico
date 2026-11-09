@@ -1,5 +1,7 @@
 package ar.edu.utn.frc.club.observaciones.noche;
 
+import java.util.Optional;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,4 +17,10 @@ public interface InscripcionRepository extends JpaRepository<Inscripcion, Long> 
     /** El mayor orden de la noche, contando las CANCELADA (decisión 0026, punto 3), o 0 si no tiene inscripciones. */
     @Query("select coalesce(max(i.orden), 0) from Inscripcion i where i.nocheId = :nocheId")
     int ultimoOrden(@Param("nocheId") Long nocheId);
+
+    /** Por los dos campos: un id de otra noche no se encuentra (decisión 0026, punto 5). */
+    Optional<Inscripcion> findByIdAndNocheId(Long id, Long nocheId);
+
+    /** La primera de la lista de espera es la de menor orden (Anexo C.7). */
+    Optional<Inscripcion> findFirstByNocheIdAndEstadoOrderByOrdenAsc(Long nocheId, EstadoInscripcion estado);
 }

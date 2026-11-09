@@ -14,6 +14,7 @@ import ar.edu.utn.frc.club.commons.error.ConflictoException;
 import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
 import ar.edu.utn.frc.club.commons.error.ReglaNegocioException;
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
+import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EstadoEquipo;
 import ar.edu.utn.frc.club.observaciones.noche.dto.NocheDTO;
@@ -35,17 +36,19 @@ public class NocheService {
 
     private final NochePublicaRepository repositorio;
     private final InscripcionRepository inscripciones;
+    private final AvisoService avisos;
     private final EquipamientoClient equipamiento;
     private final ReservaConsultas reservas;
     private final NocheConsultas noches;
     private final NochesProperties parametros;
     private final Clock reloj;
 
-    public NocheService(NochePublicaRepository repositorio, InscripcionRepository inscripciones,
+    public NocheService(NochePublicaRepository repositorio, InscripcionRepository inscripciones, AvisoService avisos,
                         EquipamientoClient equipamiento, ReservaConsultas reservas, NocheConsultas noches,
                         NochesProperties parametros, Clock reloj) {
         this.repositorio = repositorio;
         this.inscripciones = inscripciones;
+        this.avisos = avisos;
         this.equipamiento = equipamiento;
         this.reservas = reservas;
         this.noches = noches;
@@ -97,22 +100,34 @@ public class NocheService {
 
     /**
      * Proceso D, paso 4, en el orden de la decisión 0024, punto 7: primero el estado y después la hora. La hora se mira
-     * solo si está PROGRAMADA; si no, pasarACharla responde el 409, también en una noche que ya empezó. Sin llamadas
-     * remotas, así que la transacción es corta y no hace falta save: la entidad está administrada.
+     * solo si está PROGRAMADA; si no, pasarACharla responde el 409, también en una noche que ya empezó. Toma el bloqueo
+     * de la noche (decisión 0026, punto 1): quien se inscribe en ese momento recibe el aviso o ve la noche ya en CHARLA.
+     * Sin llamadas remotas, así que la transacción es corta y no hace falta save: las entidades están administradas.
      */
     @Transactional
     public NocheDTO pasarACharla(Long id) {
-        NochePublica noche = buscar(id);
+        NochePublica noche = repositorio.buscarBloqueada(id).orElseThrow(() -> nocheNoEncontrada(id));
         if (noche.getEstado() == EstadoNoche.PROGRAMADA && !reloj.instant().isBefore(noche.getFranja().inicio())) {
             throw new ReglaNegocioException(REGLA, NOCHE_INICIADA, "La noche ya empezó: no se puede pasar a charla");
         }
         noche.pasarACharla();
+        avisarInscriptos(id);
         return aDTO(noche);
     }
 
+    /** Decisión 0026, punto 9: amplía el dominio, que pide este aviso solo para R19. Las CANCELADA no se enteran. */
+    private void avisarInscriptos(Long nocheId) {
+        inscripciones.findByNocheIdOrderByOrdenAsc(nocheId).stream()
+                .filter(inscripcion -> inscripcion.getEstado() != EstadoInscripcion.CANCELADA)
+                .forEach(inscripcion -> avisos.avisarVisitante(inscripcion, "La noche pasó a charla en el salón"));
+    }
+
     private NochePublica buscar(Long id) {
-        return repositorio.findById(id).orElseThrow(
-                () -> new RecursoNoEncontradoException(NOCHE_NO_ENCONTRADA, "No existe la noche " + id));
+        return repositorio.findById(id).orElseThrow(() -> nocheNoEncontrada(id));
+    }
+
+    private static RecursoNoEncontradoException nocheNoEncontrada(Long id) {
+        return new RecursoNoEncontradoException(NOCHE_NO_ENCONTRADA, "No existe la noche " + id);
     }
 
     /** R18: 48 h exactas pasan; un instante menos, no. */

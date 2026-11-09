@@ -22,6 +22,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
+import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
 import ar.edu.utn.frc.club.observaciones.noche.dto.NocheDTO;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
@@ -41,6 +42,9 @@ class NocheServiceConsultasTest {
     private InscripcionRepository inscripciones;
 
     @Mock
+    private AvisoService avisos;
+
+    @Mock
     private EquipamientoClient equipamiento;
 
     @Mock
@@ -53,7 +57,7 @@ class NocheServiceConsultasTest {
 
     @BeforeEach
     void crearServicio() {
-        servicio = new NocheService(repositorio, inscripciones, equipamiento, reservas, noches, new NochesProperties(48, 8, 24),
+        servicio = new NocheService(repositorio, inscripciones, avisos, equipamiento, reservas, noches, new NochesProperties(48, 8, 24),
                 Clock.fixed(AHORA, ZoneOffset.UTC));
     }
 

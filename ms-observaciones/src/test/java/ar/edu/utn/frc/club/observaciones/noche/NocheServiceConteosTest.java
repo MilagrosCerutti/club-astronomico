@@ -19,6 +19,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.observaciones.PostgresDePrueba;
+import ar.edu.utn.frc.club.observaciones.aviso.AvisoServiceImpl;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
 import ar.edu.utn.frc.club.observaciones.noche.dto.NocheDTO;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
@@ -28,7 +29,7 @@ import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
  * lo que NocheServiceConsultasTest no puede probar, porque ahí los conteos son valores escritos a mano.
  */
 @DataJpaTest
-@Import({ PostgresDePrueba.class, NocheService.class, NocheConsultasImpl.class, NocheServiceConteosTest.Configuracion.class })
+@Import({ PostgresDePrueba.class, NocheService.class, NocheConsultasImpl.class, AvisoServiceImpl.class, NocheServiceConteosTest.Configuracion.class })
 class NocheServiceConteosTest {
 
     private static final Instant AHORA = Instant.parse("2026-11-20T12:00:00Z");

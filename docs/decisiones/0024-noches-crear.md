@@ -1,6 +1,6 @@
 # 0024 · Noches públicas: crear y consultar, lo que el plan no define
 
-Propone: Trinidad Sivoff (A) · Fecha: 08/11/2026 · Estado: propuesta (MR pendiente) · Modifica: plan v2, Anexo A.4 (fila del 422)
+Propone: Trinidad Sivoff (A) · Fecha: 08/11/2026 · Estado: aceptada (MR !58) · Modifica: plan v2, Anexo A.4 (fila del 422)
 
 ## Contexto
 

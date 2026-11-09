@@ -1,5 +1,5 @@
 # 04 · ms-equipamiento
-Autora: Milagros Cerutti (B) · MR: pendiente · Estado: implementado y probado (sin integrar: falta el realm de A y el endpoint de eventos de ms-observaciones) · Decisiones: `docs/decisiones/0003-equipamiento.md`
+Autora: Milagros Cerutti (B) · MR: !5 y !7 · Estado: implementado y probado (sin integrar: falta el realm de A y el endpoint de eventos de ms-observaciones) · Decisiones: `docs/decisiones/0003-equipamiento.md`
 
 ## 1. Objetivo funcional
 

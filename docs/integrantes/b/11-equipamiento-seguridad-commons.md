@@ -1,5 +1,5 @@
 # 11 · Seguridad de ms-equipamiento con club-commons
-Autora: Milagros Cerutti (B) · MR: pendiente (revisora: A, por el anillo; se menciona a D porque se basa en su D.1 y toca dos tests de ms-observaciones) · Estado: implementado, probado con tests y verificado con el stack normal · Rama: `fix/b-equipamiento-seguridad-commons` · Decisiones: aplica la `docs/decisiones/0011-commons-seguridad.md` (punto 5) y resuelve la `docs/decisiones/0003-equipamiento.md` (punto 6) · Modelo: `docs/integrantes/d/08-obs-seguridad-commons.md` (D.1) · No hay una decisión nueva
+Autora: Milagros Cerutti (B) · MR: !55 (revisora: A, por el anillo; se menciona a D porque se basa en su D.1 y toca dos tests de ms-observaciones) · Estado: implementado, probado con tests y verificado con el stack normal · Rama: `fix/b-equipamiento-seguridad-commons` · Decisiones: aplica la `docs/decisiones/0011-commons-seguridad.md` (punto 5) y resuelve la `docs/decisiones/0003-equipamiento.md` (punto 6) · Modelo: `docs/integrantes/d/08-obs-seguridad-commons.md` (D.1) · No hay una decisión nueva
 
 ## 1. Objetivo funcional
 

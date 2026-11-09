@@ -152,8 +152,8 @@ Aviso getUltimoAviso();
 
 - `Aviso` es el `ultimoAviso: { mensaje, fecha }` de `ReservaDTO` e `InscripcionDTO` (A.5).
 - `AvisoService` **registra el último aviso en la entidad y en el log, y no guarda en la base**: quien llama guarda la entidad en su propia transacción. Depende solo del `Clock` (la `fecha` es la de ese reloj).
-- `Reserva` ya es la entidad completa (tarea 2 de D) y conserva estos dos métodos sin cambios; el aviso se guarda en las columnas `aviso_mensaje` y `aviso_fecha` de la tabla `reserva`. `Inscripcion` sigue **provisoria**, con solo lo del aviso, hasta que A la complete en su tarea de noches sin cambiar estos dos métodos.
-- La línea del log de `avisarSocio` dice el socio y el id de la reserva: `Aviso al socio <sub> sobre la reserva <id>: <mensaje>` (el id es `null` si se avisa antes de guardar una reserva nueva).
+- `Reserva` ya es la entidad completa (tarea 2 de D) y conserva estos dos métodos sin cambios; el aviso se guarda en las columnas `aviso_mensaje` y `aviso_fecha` de la tabla `reserva`. `Inscripcion` también es una entidad completa (tarea A.2 de A), con `id`, `nocheId`, `visitanteSub`, `estado`, `orden` y `ultimoAviso`, y conserva estos dos métodos sin cambios; el aviso se guarda en las columnas `aviso_mensaje` y `aviso_fecha` de la tabla `inscripcion`. Se crea con `Inscripcion.confirmada(...)` o `Inscripcion.enEspera(...)`.
+- La línea del log de `avisarSocio` dice el socio y el id de la reserva: `Aviso al socio <sub> sobre la reserva <id>: <mensaje>` (el id es `null` si se avisa antes de guardar una reserva nueva). La de `avisarVisitante` dice el visitante, el id de la inscripción y la noche: `Aviso al visitante <sub> sobre la inscripción <id> de la noche <nocheId>: <mensaje>`.
 
 ### Perfiles y fakes (puntos 6 y 10)
 

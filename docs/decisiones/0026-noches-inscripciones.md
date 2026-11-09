@@ -117,9 +117,9 @@ El documento `docs/integrantes/a/10-noches-crear.md`, sección 17, dejó para es
 - **A, en la tarea A.3, tiene dos obligaciones:**
   - R19, R20 y finalizar toman el bloqueo del punto 1 (punto 2), sin llamadas remotas mientras lo tienen;
   - R20 devuelve a la lista de espera a las confirmadas que queden afuera del cupo nuevo, para que se siga cumpliendo la regla del punto 8. Conservan su `orden`.
-- **D:**
-  - tres líneas de `AvisoServiceImplTest` cambian, porque `Inscripcion` ya no tiene un constructor público sin argumentos. D revisa el MR;
-  - la línea del log de `AvisoServiceImpl` ya se puede completar con `getId()` y `getVisitanteSub()` (`0005-esqueleto-ms-observaciones.md`, Consecuencias, punto de D);
-  - `docs/contratos/interfaces-observaciones.md` todavía dice que `Inscripcion` es provisoria.
+- **D revisa el MR, que cambia archivos suyos:**
+  - tres líneas de `AvisoServiceImplTest`, porque `Inscripcion` ya no tiene un constructor público sin argumentos;
+  - a pedido de D, la línea del log de `AvisoServiceImpl.avisarVisitante`, con su test, que `0005-esqueleto-ms-observaciones.md` (Consecuencias, punto de D) le había asignado;
+  - a pedido de D, `docs/contratos/interfaces-observaciones.md`, que decía que `Inscripcion` era provisoria.
 - **B y C:** nada que cambiar.
 - **En el grafo del plan (sección 1) no hay flechas nuevas entre integrantes:** `N --> AV` ya existe.

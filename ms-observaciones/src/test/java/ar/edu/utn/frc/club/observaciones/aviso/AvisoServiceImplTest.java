@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.observaciones.cliente.socios.CategoriaSocio;
@@ -75,11 +76,16 @@ class AvisoServiceImplTest {
                 .contains("Tu reserva quedó confirmada");
     }
 
+    /** Plan 8.4: la línea dice a qué visitante se avisó, sobre qué inscripción y de qué noche, y el mensaje. */
     @Test
-    void elAvisoAlVisitanteQuedaEnElLog(CapturedOutput salida) {
-        avisos.avisarVisitante(Inscripcion.confirmada(1L, "visitante-1", 1), "Pasaste de la lista de espera a confirmada");
+    void elAvisoAlVisitanteQuedaEnElLogConLaInscripcionLaNocheYElVisitante(CapturedOutput salida) {
+        Inscripcion inscripcion = Inscripcion.confirmada(7L, "visitante-1", 1);
+        ReflectionTestUtils.setField(inscripcion, "id", 11L);
 
-        assertThat(salida).contains("Aviso al visitante: Pasaste de la lista de espera a confirmada");
+        avisos.avisarVisitante(inscripcion, "Pasaste de la lista de espera a confirmada");
+
+        assertThat(salida).contains(
+                "Aviso al visitante visitante-1 sobre la inscripción 11 de la noche 7: Pasaste de la lista de espera a confirmada");
     }
 
     /** Nadie puede borrar el último aviso pasando null. */

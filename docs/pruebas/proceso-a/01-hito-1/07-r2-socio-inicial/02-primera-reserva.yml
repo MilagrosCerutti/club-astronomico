@@ -1,0 +1,68 @@
+info:
+  name: 201 · Primera reserva de socio.inicial (llena su cupo de 1)
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoRefractor}},
+        "objetoId": {{objetoMarte}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoPrimeraR2Inicio}}",
+        "fin": "{{turnoPrimeraR2Fin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        // primeraR2Creada dice si ESTA corrida la creó; 03-r2-cupo-agotado lo mira.
+        // idPrimeraR2 se pisa solo con un 201: si quedó el de una corrida anterior sin limpiar, la limpieza lo necesita.
+        const creada = res.getStatus() === 201;
+        bru.setVar("primeraR2Creada", creada ? "si" : "");
+        if (creada) {
+          bru.setVar("idPrimeraR2", res.getBody().id);
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        const estado = res.getStatus();
+        test("201 Created", () => {
+          const pista = (estado === 409 || estado === 422)
+              ? "Respondió " + estado + " " + cuerpo.codigo + ": probablemente quedó una reserva de socio.inicial de una "
+                + "corrida anterior. Corré 03-limpieza/04-socio-inicial, o levantá el demo de nuevo con docker compose "
+                + "-f docker-compose.yml -f docker-compose.demo.yml down -v"
+              : "Respondió " + estado + (cuerpo && cuerpo.codigo ? " " + cuerpo.codigo : "");
+          expect(estado, pista).to.equal(201);
+        });
+        test("estado CONFIRMADA o CONDICIONAL (las dos cuentan para R2)", () => {
+          expect(["CONFIRMADA", "CONDICIONAL"]).to.include(cuerpo.estado);
+        });
+        test("es de socio.inicial", () => expect(cuerpo.socioId).to.equal(bru.getEnvVar("socioInicialSub")));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Marte con el Refractor, a 9 días, con el token de socio.inicial (INICIAL, cupo semanal 1, BASICA; plan 2.8).
+  Crea la reserva que llena su cupo de esa semana, para que el pedido siguiente falle por R2.
+
+  Pasa todos los controles (Anexo C.2): R13 (1 h en punto, entre 2 h y 30 días), R17 (ningún otro pedido usa el
+  Refractor ese día), objeto y sitio, R5 (Refractor OPERATIVO y PLANETARIA, Marte BRILLANTE), R1 (activo y al día),
+  R3 (BASICA con un equipo BASICA) y R2 (0 reservas activas en la semana, cupo 1).
+  Con las respuestas de WireMock de fecha fija queda CONDICIONAL (CIELO_SIN_VERIFICAR), y R2 la cuenta igual que una
+  CONFIRMADA: son activas CONFIRMADA, CONDICIONAL y REACOMODO_PENDIENTE.
+
+  Guarda el id en idPrimeraR2; 03-limpieza/04-socio-inicial la cancela.
+  Si responde 409 SOLAPAMIENTO o 422 R2_CUPO_AGOTADO, quedó una reserva de una corrida anterior sin cancelar
+  (opencollection, "Volver a correrla").

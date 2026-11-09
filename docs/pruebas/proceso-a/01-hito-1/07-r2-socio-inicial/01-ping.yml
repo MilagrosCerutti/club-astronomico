@@ -1,0 +1,34 @@
+info:
+  name: Ping con el token de socio.inicial
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas/ping"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("el token es de socio.inicial", () => {
+          expect(res.getBody().usuario,
+              "El token no es de socio.inicial: cerrá la sesión de Keycloak y volvé a pedir el token de esta carpeta "
+              + "(Auth de 07-r2-socio-inicial), entrando como socio.inicial / club123")
+              .to.equal(bru.getEnvVar("socioInicialSub"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Comprueba que el token de esta carpeta es de socio.inicial antes de crear la reserva que llena su cupo.
+  La carpeta pide su propio token (tokenConfig.id: inicial), con prompt=login y login_hint=socio.inicial.
+  Si Bruno entra con el usuario anterior, cerrá la sesión de Keycloak (README, "Tokens") y volvé a pedir el token
+  desde la pestaña Auth de la carpeta.

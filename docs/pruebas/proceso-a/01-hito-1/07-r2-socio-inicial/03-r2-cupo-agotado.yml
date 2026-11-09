@@ -1,0 +1,59 @@
+info:
+  name: 422 R2 · socio.inicial pide otra reserva en la misma semana
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoRefractor}},
+        "objetoId": {{objetoMarte}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoSegundaR2Inicio}}",
+        "fin": "{{turnoSegundaR2Fin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("la primera reserva se creó en esta corrida", () => {
+          expect(bru.getVar("primeraR2Creada"), "La primera reserva no se creó, así que este 422 no prueba R2")
+              .to.equal("si");
+        });
+        test("422 regla de negocio", () => expect(res.getStatus()).to.equal(422));
+        test("codigo R2_CUPO_AGOTADO", () => expect(cuerpo.codigo).to.equal("R2_CUPO_AGOTADO"));
+        test("regla R2", () => expect(cuerpo.regla).to.equal("R2"));
+        test("no creó ninguna reserva: la respuesta no tiene id", () => expect(cuerpo.id).to.be.undefined);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Marte con el Refractor en el turno contiguo al de 02-primera-reserva, con el token de socio.inicial.
+
+  Pasa todos los controles anteriores a R2:
+  - R13: igual que la primera;
+  - R17: es el turno de al lado con el mismo equipo, y la superposición es semiabierta ([inicio, fin)): dos turnos
+    contiguos no chocan;
+  - objeto, sitio, R5, R1 y R3: igual que la primera.
+
+  R2: las dos caen en la misma semana de lunes a domingo en hora argentina. El script de la colección usa el turno de
+  una hora después; si ese cae el lunes (la primera empieza el domingo a las 23:00), usa el de una hora antes.
+  ReservaService encuentra 1 reserva activa en la semana con cupo 1, y responde 422 R2_CUPO_AGOTADO.
+
+  El primer test exige que 02-primera-reserva haya creado la reserva en esta corrida (variable primeraR2Creada). Si no
+  se creó, el cupo podría estar lleno por una reserva vieja, o no estar lleno y fallar por otro motivo: en los dos
+  casos el resultado no prueba R2.
+  Si este pedido respondiera 201, R2 no se aplicó y quedó una reserva de socio.inicial sin limpieza: cancelala a mano
+  (GET /api/reservas con el token de socio.inicial muestra su id).

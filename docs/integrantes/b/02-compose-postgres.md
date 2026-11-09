@@ -1,5 +1,5 @@
 # 02 · Docker Compose, PostgreSQL y build-all
-Autora: Milagros Cerutti (B) · MR: pendiente · Estado: implementado (servicios pendientes de sus Dockerfiles)
+Autora: Milagros Cerutti (B) · MR: !2 · Estado: implementado (servicios pendientes de sus Dockerfiles)
 
 ## 1. Objetivo funcional
 

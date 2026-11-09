@@ -46,3 +46,7 @@ management:
     web:
       exposure:
         include: health
+  # Decisión 0025: se trazan todos los pedidos, así el traceId sale siempre en el log (por defecto es 0.1)
+  tracing:
+    sampling:
+      probability: 1.0

@@ -1,5 +1,5 @@
 # 05 · ms-observaciones: clientes HTTP y EquipamientoClient
-Autora: Milagros Cerutti (B) · MR: pendiente (revisoras: A por `SociosClient`, D por `ArranqueTest`) · Estado: implementado y probado (sin integrar: falta el realm de A para el token real) · Decisiones: `docs/decisiones/0003-equipamiento.md` (punto 7), `docs/decisiones/0006-clientes-http-observaciones.md`, `docs/decisiones/0022-revision-integracion-b.md` (equipo incompleto y tiempos de `TimeoutTest`)
+Autora: Milagros Cerutti (B) · MR: !10 (revisoras: A por `SociosClient`, D por `ArranqueTest`) · Estado: implementado y probado (sin integrar: falta el realm de A para el token real) · Decisiones: `docs/decisiones/0003-equipamiento.md` (punto 7), `docs/decisiones/0006-clientes-http-observaciones.md`, `docs/decisiones/0022-revision-integracion-b.md` (equipo incompleto y tiempos de `TimeoutTest`)
 
 ## 1. Objetivo funcional
 

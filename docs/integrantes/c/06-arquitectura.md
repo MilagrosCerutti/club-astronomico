@@ -1,0 +1,98 @@
+# 06 · Arquitectura C1/C2
+
+Autora: Trinidad (C) · Revisora prevista: A · MR: pendiente · Estado: documentación preparada para revisión; sin cambios de código
+
+## 1. Objetivo funcional
+
+Explicar, con el contexto C1 y los contenedores C2, cómo se conectan las personas, los microservicios, Keycloak, PostgreSQL y las APIs astronómicas externas.
+
+## 2. Relación con el dominio
+
+Presenta la arquitectura de los procesos A–D del dominio v4. No agrega reglas de negocio ni modifica contratos.
+
+## 3. Responsabilidad arquitectónica
+
+El plan asigna a C `docs/arquitectura.md`, con los diagramas C1 y C2, la zona de confianza y la estrategia de persistencia. A es la revisora prevista.
+
+## 4. Decisiones de diseño
+
+Se reutiliza C1 y se completa C2 con una vista actual del despliegue. El documento contrasta ambas vistas con el compose y las configuraciones actuales, distingue las bases `club` y `keycloak`, y aclara que el compose local publica HTTP aunque C1 represente la interfaz lógica de uso. Se incorpora V9: `traceparent` y `traceId` en los logs, sin exportador.
+
+## 5. Estructura de archivos
+
+| Archivo | Estado | Responsabilidad |
+|---|---|---|
+| `docs/arquitectura.md` | Nuevo | Contexto, contenedores, rutas, zona de confianza y persistencia. |
+| `docs/C1_contexto.png` | Referenciado | Vista de actores y sistemas externos. |
+| `docs/C2_contenedores.png` | Referenciado | Vista de contenedores y comunicaciones. |
+
+## 6. Explicación del documento
+
+La sección C1 presenta los actores y sistemas externos. C2 enumera los contenedores y las seis rutas públicas. Las secciones posteriores explican seguridad y persistencia con referencias a los archivos que las configuran.
+
+## 7. Flujo de ejecución
+
+```mermaid
+flowchart LR
+  U[Persona] -->|OIDC login| K["Keycloak: 8080 interno / 8180 host"]
+  K -->|emite JWT| U
+  U -->|JWT| G["API Gateway: 8080 host"]
+  G -->|JWKS| K
+  G -->|rutas + traceparent| S["ms-socios: 8081 interno"]
+  G -->|rutas + traceparent| E["ms-equipamiento: 8082 interno"]
+  G -->|rutas + traceparent| O["ms-observaciones: 8083 interno"]
+  O -->|REST + traceparent| S
+  O -->|REST + traceparent| E
+  E -->|aviso REST + traceparent| O
+  S -->|esquema socios| DB["PostgreSQL: club (3 esquemas), keycloak (base aparte)"]
+  E -->|esquema equipamiento| DB
+  O -->|esquema observaciones| DB
+  S -. valida JWT .-> K
+  E -. valida JWT .-> K
+  O -. valida JWT .-> K
+  O --> H[JPL Horizons]
+  O --> M[Open-Meteo]
+```
+
+## 8. Interacciones
+
+Las personas obtienen tokens OIDC de Keycloak y llaman al Gateway. Los servicios se comunican por REST/JSON dentro de Compose; Micrometer propaga `traceparent` entre ellos. Las tareas programadas inician su propio traceId por ejecución. `ms-observaciones` consulta las APIs externas. Dentro de Docker, el `issuer-uri` público se usa para validar `iss`, y la URL JWKS interna permite obtener las claves de Keycloak.
+
+## 9. Persistencia
+
+La base `club` contiene los esquemas `socios`, `equipamiento` y `observaciones`, con un usuario propietario por esquema. Keycloak usa la base separada `keycloak`. No hay claves foráneas entre esquemas; cada servicio consulta los datos ajenos por API.
+
+## 10. Validaciones y reglas
+
+El documento no implementa reglas. Resume que el Gateway autentica y enruta, mientras que cada servicio aplica autorización por rol y, cuando corresponde, por propiedad.
+
+## 11. Manejo de errores
+
+No agrega manejo de errores. El Gateway no enruta `/internal/**` (404); las respuestas de autenticación y las reglas de negocio se resuelven en los componentes responsables descritos por el plan.
+
+## 12. Seguridad
+
+Solo el Gateway y Keycloak publican puertos en el compose. Los microservicios vuelven a validar el JWT y autorizan cada operación. La red interna limita la exposición, pero no sustituye la autenticación.
+
+## 13. Pruebas
+
+No se ejecutaron pruebas de código porque el cambio es documental. Se contrastaron rutas, puertos, URLs de Keycloak, esquemas y tracing con las configuraciones actuales. La colección manual V9 está en `docs/pruebas/proceso-a/02-manual/02-v9-traceid.yml`; la verificación del stack demo está registrada por B en `docs/integrantes/b/10-trazabilidad.md`, no se repitió en esta tarea.
+
+## 14. Configuración
+
+El compose publica 8080 para el Gateway y 8180 para Keycloak. PostgreSQL escucha dentro de la red; los microservicios y la base no publican puertos al host. La configuración usa PostgreSQL 17, `ddl-auto: update` y carga SQL idempotente. Los poms de los cuatro proyectos incluyen `micrometer-tracing-bridge-brave`; todos configuran `management.tracing.sampling.probability: 1.0`, y el Gateway además `spring.reactor.context-propagation: auto`. El DEBUG de enrutamiento y DispatcherServlet solo está en `docker-compose.demo.yml`.
+
+## 15. Integración con el resto
+
+El documento ofrece una vista compartida para las cuatro integrantes. Resume componentes de A, B y D sin cambiar su código; la revisión de A es necesaria antes de considerar aceptada la descripción común. V9 usa el header estándar `traceparent` y no cambia contratos ni lógica de negocio.
+
+## 16. Relación con el enunciado
+
+Cubre el entregable `docs/arquitectura.md` del plan, sección 7.4: C1 y C2, zona de confianza y estrategia de persistencia. También ayuda a explicar el modelo C4 pedido por la cátedra.
+
+## 17. Limitaciones y pendientes
+
+- Falta la revisión de A y cualquier ajuste que surja de ella.
+- El compose local usa HTTP; no configura terminación TLS.
+- No hay exportador de spans; V9 se consulta en logs. El DEBUG que muestra cada pedido solo se activa con el compose demo.
+- No se verificó desde un clon limpio en esta tarea; esa comprobación corresponde a la integración del equipo.

@@ -7,12 +7,29 @@ services:
     networks:
       - club-net
 
+  # Decisión 0025 (V9): una línea de log por pedido en cada servicio, con su traceId, para seguir un pedido con
+  # docker compose logs | grep <traceId>. Solo en el demo: en la configuración base, los healthchecks llenarían el log.
+  # Por SPRING_APPLICATION_JSON y no por LOGGING_LEVEL_...: en una variable de entorno, Spring Boot pasa el nombre
+  # del logger a minúsculas y no encuentra la clase.
+  api-gateway:
+    environment:
+      SPRING_APPLICATION_JSON: '{"logging.level.org.springframework.cloud.gateway.handler.RoutePredicateHandlerMapping":"DEBUG"}'
+
+  ms-socios:
+    environment:
+      SPRING_APPLICATION_JSON: '{"logging.level.org.springframework.web.servlet.DispatcherServlet":"DEBUG"}'
+
+  ms-equipamiento:
+    environment:
+      SPRING_APPLICATION_JSON: '{"logging.level.org.springframework.web.servlet.DispatcherServlet":"DEBUG"}'
+
   ms-observaciones:
     environment:
       SPRING_PROFILES_ACTIVE: demo
       DEMO_DESFASERELOJ: ${DEMO_DESFASERELOJ:-PT25H}
       HORIZONS_URL: ${DEMO_HORIZONS_URL:-http://wiremock:8080/horizons/despejado}
       OPENMETEO_URL: ${DEMO_OPENMETEO_URL:-http://wiremock:8080/open-meteo/despejado}
+      SPRING_APPLICATION_JSON: '{"logging.level.org.springframework.web.servlet.DispatcherServlet":"DEBUG"}'
     depends_on:
       wiremock:
         condition: service_started

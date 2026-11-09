@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: api-gateway
+  # Decisión 0025: en WebFlux el pedido salta de hilo, y sin esto el traceId no llega al MDC del log
+  # (la línea sale con la correlación vacía). Con auto, Reactor lo copia en cada operador
+  reactor:
+    context-propagation: auto
   security:
     oauth2:
       resourceserver:
@@ -47,3 +51,7 @@ management:
     web:
       exposure:
         include: health
+  # Decisión 0025: se trazan todos los pedidos, así el traceId sale siempre en el log (por defecto es 0.1)
+  tracing:
+    sampling:
+      probability: 1.0

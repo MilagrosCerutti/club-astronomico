@@ -1,5 +1,5 @@
 # 06 · ms-observaciones: cierre de sesión y cierre automático
-Autora: Milagros Cerutti (B) · MR: pendiente (revisoras: D por `ReservaConsultas`, `ArranqueTest`, `PerfilFakeTest` y el contrato; A por el `@Lazy` de `SociosClient`) · Estado: implementado y probado dentro del servicio (sin integrar: falta el `SociosClient` real de A y la tarea de reevaluación de D) · Decisiones: `docs/decisiones/0015-cierre-sesion.md`; usa `0003-equipamiento.md`, `0005-esqueleto-ms-observaciones.md`, `0006-clientes-http-observaciones.md`, `0008-reserva-state.md`, `0013-proceso-a-reservas.md` y `0014-consulta-y-cancelacion-reservas.md`
+Autora: Milagros Cerutti (B) · MR: !24 (revisoras: D por `ReservaConsultas`, `ArranqueTest`, `PerfilFakeTest` y el contrato; A por el `@Lazy` de `SociosClient`) · Estado: implementado y probado dentro del servicio (sin integrar: falta el `SociosClient` real de A y la tarea de reevaluación de D) · Decisiones: `docs/decisiones/0015-cierre-sesion.md`; usa `0003-equipamiento.md`, `0005-esqueleto-ms-observaciones.md`, `0006-clientes-http-observaciones.md`, `0008-reserva-state.md`, `0013-proceso-a-reservas.md` y `0014-consulta-y-cancelacion-reservas.md`
 
 ## 1. Objetivo funcional
 

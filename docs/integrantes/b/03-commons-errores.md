@@ -1,5 +1,5 @@
 # 03 · club-commons 1.0.0: errores y FranjaHoraria
-Autora: Milagros Cerutti (B) · MR: pendiente · Estado: implementado y probado (sin integrar: los servicios todavía no existen) · Decisiones: `docs/decisiones/0002-errores-de-commons.md`; actualizado en 1.1.1 por `docs/decisiones/0022-revision-integracion-b.md` (todo 400 con `errores`)
+Autora: Milagros Cerutti (B) · MR: !3, !4 y !43 · Estado: implementado y probado (sin integrar: los servicios todavía no existen) · Decisiones: `docs/decisiones/0002-errores-de-commons.md`; actualizado en 1.1.1 por `docs/decisiones/0022-revision-integracion-b.md` (todo 400 con `errores`)
 
 ## 1. Objetivo funcional
 

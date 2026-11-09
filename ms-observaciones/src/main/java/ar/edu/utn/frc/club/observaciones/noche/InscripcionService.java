@@ -1,6 +1,7 @@
 package ar.edu.utn.frc.club.observaciones.noche;
 
 import java.time.Clock;
+import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -100,9 +101,27 @@ public class InscripcionService {
                 });
     }
 
+    /** Decisión 0026, punto 11. Solo lee, así que no toma el bloqueo de la noche. */
+    @Transactional(readOnly = true)
+    public List<InscripcionDTO> listarDeNoche(Long nocheId) {
+        if (!noches.existsById(nocheId)) {
+            throw nocheNoEncontrada(nocheId);
+        }
+        return inscripciones.findByNocheIdOrderByOrdenAsc(nocheId).stream().map(InscripcionDTO::desde).toList();
+    }
+
+    /** Decisión 0026, punto 11. La persona es la del token, y no se mira si la noche existe: no se pide ninguna. */
+    @Transactional(readOnly = true)
+    public List<InscripcionDTO> listarPropias(String visitanteSub) {
+        return inscripciones.findByVisitanteSubOrderByIdAsc(visitanteSub).stream().map(InscripcionDTO::desde).toList();
+    }
+
     private NochePublica buscarBloqueada(Long nocheId) {
-        return noches.buscarBloqueada(nocheId).orElseThrow(
-                () -> new RecursoNoEncontradoException(NOCHE_NO_ENCONTRADA, "No existe la noche " + nocheId));
+        return noches.buscarBloqueada(nocheId).orElseThrow(() -> nocheNoEncontrada(nocheId));
+    }
+
+    private static RecursoNoEncontradoException nocheNoEncontrada(Long nocheId) {
+        return new RecursoNoEncontradoException(NOCHE_NO_ENCONTRADA, "No existe la noche " + nocheId);
     }
 
     /** R18 y decisión 0026, punto 6: a la hora exacta del inicio ya empezó, y una FINALIZADA siempre se rechaza. */

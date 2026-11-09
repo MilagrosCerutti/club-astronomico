@@ -4,6 +4,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -12,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -45,6 +47,7 @@ class InscripcionControllerTest {
     private static final String VISITANTE = "99999999-9999-9999-9999-999999999999";
     private static final String INSCRIBIR = "/api/noches/7/inscripciones";
     private static final String CANCELAR = "/api/noches/7/inscripciones/11/cancelacion";
+    private static final String MIAS = "/api/noches/inscripciones/mias";
     private static final Instant FECHA = Instant.parse("2026-11-20T00:00:00Z");
     private static final InscripcionDTO CONFIRMADA = new InscripcionDTO(11L, 7L, VISITANTE, EstadoInscripcion.CONFIRMADA, 3,
             new Aviso("Tu inscripción quedó confirmada", FECHA));
@@ -270,5 +273,115 @@ class InscripcionControllerTest {
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.codigo").value("R18_NOCHE_INICIADA"))
                 .andExpect(jsonPath("$.regla").value("R18"));
+    }
+
+    // --- Inscriptos de una noche -------------------------------------------------------------------
+
+    /** Dominio §9: INSTRUCTOR y COMISION. El orden de la lista es el que devuelve el servicio. */
+    @ParameterizedTest
+    @ValueSource(strings = { "INSTRUCTOR", "COMISION" })
+    void losInscriptosDeUnaNocheResponden200(String rol) throws Exception {
+        when(servicio.listarDeNoche(7L)).thenReturn(List.of(CONFIRMADA, CANCELADA));
+
+        mvc.perform(get(INSCRIBIR).with(conRoles(rol)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(11))
+                .andExpect(jsonPath("$[0].nocheId").value(7))
+                .andExpect(jsonPath("$[0].visitanteSub").value(VISITANTE))
+                .andExpect(jsonPath("$[0].estado").value("CONFIRMADA"))
+                .andExpect(jsonPath("$[0].orden").value(3))
+                .andExpect(jsonPath("$[0].ultimoAviso.mensaje").value("Tu inscripción quedó confirmada"))
+                .andExpect(jsonPath("$[1].estado").value("CANCELADA"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "SOCIO", "VISITANTE", "SERVICIO" })
+    void conOtroRolLosInscriptosSon403(String rol) throws Exception {
+        mvc.perform(get(INSCRIBIR).with(conRoles(rol)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.codigo").value("PROHIBIDO"))
+                .andExpect(jsonPath("$.instance").value(INSCRIBIR));
+        verifyNoInteractions(servicio);
+    }
+
+    @Test
+    void sinTokenLosInscriptosSon401() throws Exception {
+        mvc.perform(get(INSCRIBIR))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("NO_AUTENTICADO"));
+        verifyNoInteractions(servicio);
+    }
+
+    @Test
+    void losInscriptosConUnIdNoNumericoSon400() throws Exception {
+        mvc.perform(get("/api/noches/abc/inscripciones").with(conRoles("INSTRUCTOR")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"));
+        verifyNoInteractions(servicio);
+    }
+
+    @Test
+    void losInscriptosDeUnaNocheInexistenteSon404() throws Exception {
+        when(servicio.listarDeNoche(7L))
+                .thenThrow(new RecursoNoEncontradoException("NOCHE_NO_ENCONTRADA", "No existe la noche 7"));
+
+        mvc.perform(get(INSCRIBIR).with(conRoles("COMISION")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("NOCHE_NO_ENCONTRADA"));
+    }
+
+    // --- Mis inscripciones -------------------------------------------------------------------------
+
+    /** La persona sale del token. La ruta no cae en /{id}/inscripciones ni en /api/noches/{id}. */
+    @Test
+    void misInscripcionesResponden200ConLasDelToken() throws Exception {
+        when(servicio.listarPropias(VISITANTE)).thenReturn(List.of(CONFIRMADA, CANCELADA));
+
+        mvc.perform(get(MIAS).with(visitante()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].visitanteSub").value(VISITANTE))
+                .andExpect(jsonPath("$[1].estado").value("CANCELADA"));
+
+        verify(servicio).listarPropias(VISITANTE);
+    }
+
+    @Test
+    void sinInscripcionesLaListaEstaVacia() throws Exception {
+        when(servicio.listarPropias(VISITANTE)).thenReturn(List.of());
+
+        mvc.perform(get(MIAS).with(visitante()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    /** Dominio §9: un socio tiene también el rol VISITANTE. */
+    @Test
+    void unSocioConElRolVisitanteVeSusInscripciones() throws Exception {
+        when(servicio.listarPropias(VISITANTE)).thenReturn(List.of(CONFIRMADA));
+
+        mvc.perform(get(MIAS).with(conRoles("SOCIO", "VISITANTE")))
+                .andExpect(status().isOk());
+
+        verify(servicio).listarPropias(VISITANTE);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "SOCIO", "INSTRUCTOR", "COMISION", "SERVICIO" })
+    void sinElRolVisitanteMisInscripcionesSon403(String rol) throws Exception {
+        mvc.perform(get(MIAS).with(conRoles(rol)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.codigo").value("PROHIBIDO"))
+                .andExpect(jsonPath("$.instance").value(MIAS));
+        verifyNoInteractions(servicio);
+    }
+
+    @Test
+    void sinTokenMisInscripcionesSon401() throws Exception {
+        mvc.perform(get(MIAS))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("NO_AUTENTICADO"));
+        verifyNoInteractions(servicio);
     }
 }

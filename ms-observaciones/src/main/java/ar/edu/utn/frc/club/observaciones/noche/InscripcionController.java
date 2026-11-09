@@ -1,9 +1,12 @@
 package ar.edu.utn.frc.club.observaciones.noche;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -20,13 +23,31 @@ import io.swagger.v3.oas.annotations.tags.Tag;
  */
 @RestController
 @RequestMapping("/api/noches")
-@Tag(name = "Inscripciones", description = "Inscribirse en una noche pública y cancelar la inscripción (proceso D)")
+@Tag(name = "Inscripciones", description = "Inscribirse en una noche pública, cancelar y consultar las inscripciones (proceso D)")
 public class InscripcionController {
 
     private final InscripcionService servicio;
 
     public InscripcionController(InscripcionService servicio) {
         this.servicio = servicio;
+    }
+
+    /** Decisión 0026, punto 11. Sin colisión con /{id}/inscripciones: acá el segundo tramo es "mias". */
+    @GetMapping("/inscripciones/mias")
+    @PreAuthorize("hasRole('VISITANTE')")
+    @Operation(summary = "Listar mis inscripciones",
+            description = "Todas las propias, también las canceladas, ordenadas por id. Roles: VISITANTE")
+    public List<InscripcionDTO> listarPropias(@AuthenticationPrincipal Jwt jwt) {
+        return servicio.listarPropias(jwt.getSubject());
+    }
+
+    /** Dominio §9: consultar los inscriptos de una noche es de INSTRUCTOR y COMISION. */
+    @GetMapping("/{id}/inscripciones")
+    @PreAuthorize("hasAnyRole('INSTRUCTOR', 'COMISION')")
+    @Operation(summary = "Listar los inscriptos de una noche",
+            description = "Todas las inscripciones, también las canceladas, ordenadas por orden. Roles: INSTRUCTOR, COMISION")
+    public List<InscripcionDTO> listarDeNoche(@PathVariable Long id) {
+        return servicio.listarDeNoche(id);
     }
 
     /** 201 sin Location: el Anexo A.5 no tiene un GET de una inscripción (decisión 0026, punto 10). */

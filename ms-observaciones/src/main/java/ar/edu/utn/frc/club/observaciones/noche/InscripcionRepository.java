@@ -1,5 +1,6 @@
 package ar.edu.utn.frc.club.observaciones.noche;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -23,4 +24,10 @@ public interface InscripcionRepository extends JpaRepository<Inscripcion, Long> 
 
     /** La primera de la lista de espera es la de menor orden (Anexo C.7). */
     Optional<Inscripcion> findFirstByNocheIdAndEstadoOrderByOrdenAsc(Long nocheId, EstadoInscripcion estado);
+
+    /** Todas las de la noche, también las CANCELADA (decisión 0026, punto 11). */
+    List<Inscripcion> findByNocheIdOrderByOrdenAsc(Long nocheId);
+
+    /** Todas las de la persona, también las CANCELADA (decisión 0026, punto 11). */
+    List<Inscripcion> findByVisitanteSubOrderByIdAsc(String visitanteSub);
 }

@@ -1,6 +1,6 @@
 # 0022 · Revisión de integración: equipo incompleto, tiempos de los tests y club-commons 1.1.1
 
-Propone: Milagros Cerutti (B) · Fecha: 04/11/2026 · Estado: propuesta (MR pendiente; revisoras: A y D por la versión de commons en sus `pom.xml`, y A además por los dos ejemplos de `docs/contratos/socios.md`, que actualiza ella en el mismo MR) · Precisa: 0002 (400 `VALIDACION`), 0006 (punto 5) · Aplica: 0004 (criterio de versión)
+Propone: Milagros Cerutti (B) · Fecha: 04/11/2026 · Estado: aceptada (MR !43) · Precisa: 0002 (400 `VALIDACION`), 0006 (punto 5) · Aplica: 0004 (criterio de versión)
 
 ## Contexto
 

@@ -1,6 +1,6 @@
 # 0025 · Trazabilidad: el mismo traceId en el Gateway y en los tres servicios
 
-Propone: Milagros Cerutti (B) · Fecha: 09/11/2026 · Estado: propuesta (MR pendiente; revisoras: las cuatro, porque toca el `pom.xml` y el `application.yml` de cada proyecto (plan 6.4), y C además por `docker-compose.demo.yml` y por la línea de `spring.reactor` del Gateway) · Agrega: plan 2.1 (dependencias principales) · Número: la 0024 la tomó A en `feature/a-noches-crear`
+Propone: Milagros Cerutti (B) · Fecha: 09/11/2026 · Estado: aceptada (MR !54) · Agrega: plan 2.1 (dependencias principales) · Número: la 0024 la tomó A en `feature/a-noches-crear`
 
 ## Contexto
 

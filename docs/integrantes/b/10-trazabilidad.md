@@ -1,5 +1,5 @@
 # 10 · Trazabilidad con traceId en el Gateway y en los tres servicios (V9)
-Autora: Milagros Cerutti (B) · MR: pendiente (revisoras: las cuatro, porque toca el `pom.xml` y el `application.yml` de cada proyecto (plan 6.4); C además por `docker-compose.demo.yml` y la línea de `spring.reactor` del Gateway) · Estado: implementado, probado con tests y verificado con el stack demo · Decisiones: `docs/decisiones/0025-trazabilidad.md`; usa `0003-equipamiento.md` (aviso de eventos) y `0006-clientes-http-observaciones.md`
+Autora: Milagros Cerutti (B) · MR: !54 (revisoras: las cuatro, porque toca el `pom.xml` y el `application.yml` de cada proyecto (plan 6.4); C además por `docker-compose.demo.yml` y la línea de `spring.reactor` del Gateway) · Estado: implementado, probado con tests y verificado con el stack demo · Decisiones: `docs/decisiones/0025-trazabilidad.md`; usa `0003-equipamiento.md` (aviso de eventos) y `0006-clientes-http-observaciones.md`
 
 ## 1. Objetivo funcional
 

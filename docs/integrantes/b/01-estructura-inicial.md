@@ -1,5 +1,5 @@
 # 01 · Estructura inicial del repositorio
-Autora: Milagros Cerutti (B) · MR: pendiente · Estado: implementado
+Autora: Milagros Cerutti (B) · MR: !1 · Estado: implementado
 
 ## 1. Objetivo funcional
 

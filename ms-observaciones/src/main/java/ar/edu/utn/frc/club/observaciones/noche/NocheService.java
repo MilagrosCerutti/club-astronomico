@@ -29,6 +29,7 @@ public class NocheService {
     private static final String NOCHE_INVALIDA = "R18_NOCHE_INVALIDA";
     private static final String SOLAPAMIENTO = "SOLAPAMIENTO";
     private static final String NOCHE_NO_ENCONTRADA = "NOCHE_NO_ENCONTRADA";
+    private static final String NOCHE_INICIADA = "R18_NOCHE_INICIADA";
 
     private final NochePublicaRepository repositorio;
     private final EquipamientoClient equipamiento;
@@ -75,6 +76,21 @@ public class NocheService {
     @Transactional(readOnly = true)
     public NocheDTO consultar(Long id) {
         return aDTO(buscar(id));
+    }
+
+    /**
+     * Proceso D, paso 4, en el orden de la decisión 0024, punto 7: primero el estado y después la hora. La hora se mira
+     * solo si está PROGRAMADA; si no, pasarACharla responde el 409, también en una noche que ya empezó. Sin llamadas
+     * remotas, así que la transacción es corta y no hace falta save: la entidad está administrada.
+     */
+    @Transactional
+    public NocheDTO pasarACharla(Long id) {
+        NochePublica noche = buscar(id);
+        if (noche.getEstado() == EstadoNoche.PROGRAMADA && !reloj.instant().isBefore(noche.getFranja().inicio())) {
+            throw new ReglaNegocioException(REGLA, NOCHE_INICIADA, "La noche ya empezó: no se puede pasar a charla");
+        }
+        noche.pasarACharla();
+        return aDTO(noche);
     }
 
     private NochePublica buscar(Long id) {

@@ -58,4 +58,12 @@ public class NocheController {
         NocheDTO creada = servicio.crear(pedido);
         return ResponseEntity.created(URI.create("/api/noches/" + creada.id())).body(creada);
     }
+
+    @PostMapping("/{id}/charla")
+    @PreAuthorize("hasRole('INSTRUCTOR')")
+    @Operation(summary = "Pasar una noche a charla",
+            description = "Solo una noche PROGRAMADA y antes de que empiece. Roles: INSTRUCTOR")
+    public NocheDTO pasarACharla(@PathVariable Long id) {
+        return servicio.pasarACharla(id);
+    }
 }

@@ -56,6 +56,7 @@ class NocheControllerTest {
     private static final String INSTRUCTOR_DOS = "88888888-8888-8888-8888-888888888888";
     private static final Instant INICIO = Instant.parse("2026-11-20T00:00:00Z");
     private static final Instant FIN = Instant.parse("2026-11-20T03:00:00Z");
+    private static final String CHARLA = "/api/noches/7/charla";
 
     /** El ejemplo del Anexo A.5. */
     private static final String PEDIDO = """
@@ -340,5 +341,71 @@ class NocheControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.codigo").value("VALIDACION"));
         verifyNoInteractions(servicio);
+    }
+
+    // --- POST: pasar a CHARLA ----------------------------------------------------------------------
+
+    private ResultActions pasarACharla() throws Exception {
+        return mvc.perform(post(CHARLA).with(conRol("INSTRUCTOR")));
+    }
+
+    @Test
+    void charlaResponde200ConElDTO() throws Exception {
+        when(servicio.pasarACharla(7L)).thenReturn(new NocheDTO(7L, INICIO, FIN, EstadoNoche.CHARLA, 16, 0, 0, NOCHE.equipos()));
+
+        pasarACharla()
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(7))
+                .andExpect(jsonPath("$.estado").value("CHARLA"));
+    }
+
+    /** Dominio §9: pasar una noche a CHARLA a mano es solo del rol INSTRUCTOR. */
+    @ParameterizedTest
+    @ValueSource(strings = { "SOCIO", "COMISION", "VISITANTE" })
+    void conOtroRolCharlaEs403(String rol) throws Exception {
+        mvc.perform(post(CHARLA).with(conRol(rol)))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.codigo").value("PROHIBIDO"))
+                .andExpect(jsonPath("$.instance").value(CHARLA));
+        verifyNoInteractions(servicio);
+    }
+
+    @Test
+    void sinTokenCharlaEs401() throws Exception {
+        mvc.perform(post(CHARLA))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("NO_AUTENTICADO"));
+        verifyNoInteractions(servicio);
+    }
+
+    @Test
+    void charlaDeUnaNocheInexistenteEs404() throws Exception {
+        when(servicio.pasarACharla(7L)).thenThrow(new RecursoNoEncontradoException("NOCHE_NO_ENCONTRADA", "No existe la noche 7"));
+
+        pasarACharla()
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("NOCHE_NO_ENCONTRADA"));
+    }
+
+    @Test
+    void charlaDeUnaNocheYaEmpezadaEs422() throws Exception {
+        when(servicio.pasarACharla(7L)).thenThrow(
+                new ReglaNegocioException("R18", "R18_NOCHE_INICIADA", "La noche ya empezó: no se puede pasar a charla"));
+
+        pasarACharla()
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.codigo").value("R18_NOCHE_INICIADA"))
+                .andExpect(jsonPath("$.regla").value("R18"));
+    }
+
+    @Test
+    void charlaEnUnEstadoInvalidoEs409() throws Exception {
+        when(servicio.pasarACharla(7L)).thenThrow(
+                new ConflictoException("TRANSICION_INVALIDA", "No se puede pasar a CHARLA: la noche está FINALIZADA"));
+
+        pasarACharla()
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("TRANSICION_INVALIDA"));
     }
 }

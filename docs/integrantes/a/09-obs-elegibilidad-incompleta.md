@@ -1,5 +1,5 @@
 # 09 · Elegibilidad incompleta en ms-observaciones
-Autora: Trinidad Sivoff (A) · MR: pendiente · Estado: implementado y probado (986 tests de ms-observaciones en verde) · Decisiones que usa: `docs/decisiones/0006-clientes-http-observaciones.md` y 0022, punto 2 (de B, en estado propuesta)
+Autora: Trinidad Sivoff (A) · MR: !51 · Estado: implementado y probado (986 tests de ms-observaciones en verde) · Decisiones que usa: `docs/decisiones/0006-clientes-http-observaciones.md` y 0022, punto 2 (de B, en estado propuesta)
 
 ## 1. Objetivo funcional
 

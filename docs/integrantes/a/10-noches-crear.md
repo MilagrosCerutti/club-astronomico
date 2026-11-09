@@ -1,5 +1,5 @@
 # 10 · Crear y consultar noches
-Autora: Trinidad Sivoff (A) · MR: pendiente · Estado: implementado y probado (1101 tests de ms-observaciones en verde) · Decisiones que usa: `0005-esqueleto-ms-observaciones.md` (punto 5), `0006-clientes-http-observaciones.md`, `0019-noche-consultas-y-quitar-equipo-acotado.md`, `0020-reserva-version.md` y `0024-noches-crear.md` (propuesta) · Menciona: `0017-reevaluacion-horaria.md` y `0022-revision-integracion-b.md`
+Autora: Trinidad Sivoff (A) · MR: !58 · Estado: implementado y probado (1101 tests de ms-observaciones en verde) · Decisiones que usa: `0005-esqueleto-ms-observaciones.md` (punto 5), `0006-clientes-http-observaciones.md`, `0019-noche-consultas-y-quitar-equipo-acotado.md`, `0020-reserva-version.md` y `0024-noches-crear.md` (propuesta) · Menciona: `0017-reevaluacion-horaria.md` y `0022-revision-integracion-b.md`
 
 ## 1. Objetivo funcional
 

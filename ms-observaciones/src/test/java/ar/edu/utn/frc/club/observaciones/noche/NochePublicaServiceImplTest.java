@@ -33,6 +33,8 @@ class NochePublicaServiceImplTest {
     private static final Long OTRO_EQUIPO = 2L;
     private static final String INSTRUCTOR = "66666666-6666-6666-6666-666666666666";
     private static final String OTRO_INSTRUCTOR = "77777777-7777-7777-7777-777777777777";
+    private static final String NOMBRE = "Instructor Uno";
+    private static final int VISITANTES = 8;
     private static final FranjaHoraria MANIANA = new FranjaHoraria(Instant.parse("2026-11-21T22:00:00Z"),
             Instant.parse("2026-11-22T01:00:00Z"));
 
@@ -57,7 +59,7 @@ class NochePublicaServiceImplTest {
     }
 
     private void guardada(EstadoNoche estado, FranjaHoraria franja, EquipoAsignado... equipos) {
-        repositorio.saveAndFlush(new NochePublica(franja, List.of(equipos), estado));
+        repositorio.saveAndFlush(new NochePublica(franja, List.of(equipos), VISITANTES, estado));
     }
 
     // Camino 1: no hay ninguna noche que lo use, no hace nada
@@ -70,7 +72,7 @@ class NochePublicaServiceImplTest {
     /** Borde: una noche que termina justo ahora ya terminó. */
     @Test
     void unaNocheQueTerminaJustoAhoraNoCuenta() {
-        guardada(EstadoNoche.PROGRAMADA, franja("20:00", "23:00"), new EquipoAsignado(EQUIPO, INSTRUCTOR));
+        guardada(EstadoNoche.PROGRAMADA, franja("20:00", "23:00"), new EquipoAsignado(EQUIPO, INSTRUCTOR, NOMBRE));
 
         assertThatCode(() -> servicio.quitarEquipo(EQUIPO)).doesNotThrowAnyException();
     }
@@ -79,14 +81,14 @@ class NochePublicaServiceImplTest {
     @ParameterizedTest
     @EnumSource(value = EstadoNoche.class, names = { "CHARLA", "FINALIZADA" })
     void unaNocheQueNoEstaProgramadaNoCuenta(EstadoNoche estado) {
-        guardada(estado, MANIANA, new EquipoAsignado(EQUIPO, INSTRUCTOR));
+        guardada(estado, MANIANA, new EquipoAsignado(EQUIPO, INSTRUCTOR, NOMBRE));
 
         assertThatCode(() -> servicio.quitarEquipo(EQUIPO)).doesNotThrowAnyException();
     }
 
     @Test
     void unaNocheDeOtroEquipoNoCuenta() {
-        guardada(EstadoNoche.PROGRAMADA, MANIANA, new EquipoAsignado(OTRO_EQUIPO, INSTRUCTOR));
+        guardada(EstadoNoche.PROGRAMADA, MANIANA, new EquipoAsignado(OTRO_EQUIPO, INSTRUCTOR, NOMBRE));
 
         assertThatCode(() -> servicio.quitarEquipo(EQUIPO)).doesNotThrowAnyException();
     }
@@ -95,7 +97,7 @@ class NochePublicaServiceImplTest {
 
     @Test
     void unaNocheProgramadaFuturaLanzaPorqueR20NoEstaImplementada() {
-        guardada(EstadoNoche.PROGRAMADA, MANIANA, new EquipoAsignado(EQUIPO, INSTRUCTOR));
+        guardada(EstadoNoche.PROGRAMADA, MANIANA, new EquipoAsignado(EQUIPO, INSTRUCTOR, NOMBRE));
 
         assertThatThrownBy(() -> servicio.quitarEquipo(EQUIPO))
                 .isInstanceOf(UnsupportedOperationException.class)
@@ -106,7 +108,7 @@ class NochePublicaServiceImplTest {
     /** Borde: termina un minuto después de ahora. Ya empezó, pero sigue PROGRAMADA y usa el equipo. */
     @Test
     void unaNocheYaEmpezadaQueNoTerminoCuenta() {
-        guardada(EstadoNoche.PROGRAMADA, franja("20:00", "23:01"), new EquipoAsignado(EQUIPO, INSTRUCTOR));
+        guardada(EstadoNoche.PROGRAMADA, franja("20:00", "23:01"), new EquipoAsignado(EQUIPO, INSTRUCTOR, NOMBRE));
 
         assertThatThrownBy(() -> servicio.quitarEquipo(EQUIPO)).isInstanceOf(UnsupportedOperationException.class);
     }
@@ -114,7 +116,7 @@ class NochePublicaServiceImplTest {
     @Test
     void enUnaNocheDeDosEquiposSoloCuentaParaLosSuyos() {
         guardada(EstadoNoche.PROGRAMADA, MANIANA,
-                new EquipoAsignado(EQUIPO, INSTRUCTOR), new EquipoAsignado(OTRO_EQUIPO, OTRO_INSTRUCTOR));
+                new EquipoAsignado(EQUIPO, INSTRUCTOR, NOMBRE), new EquipoAsignado(OTRO_EQUIPO, OTRO_INSTRUCTOR, NOMBRE));
 
         assertThatThrownBy(() -> servicio.quitarEquipo(OTRO_EQUIPO)).isInstanceOf(UnsupportedOperationException.class);
         assertThatCode(() -> servicio.quitarEquipo(3L)).doesNotThrowAnyException();

@@ -29,6 +29,8 @@ class NocheConsultasImplTest {
     private static final Long OTRO_EQUIPO = 2L;
     private static final String INSTRUCTOR = "66666666-6666-6666-6666-666666666666";
     private static final String OTRO_INSTRUCTOR = "77777777-7777-7777-7777-777777777777";
+    private static final String NOMBRE = "Instructor Uno";
+    private static final int VISITANTES = 8;
     private static final FranjaHoraria NOCHE = franja("20:00", "23:00");
 
     @Autowired
@@ -43,7 +45,7 @@ class NocheConsultasImplTest {
     }
 
     private void guardada(EstadoNoche estado, FranjaHoraria franja, EquipoAsignado... equipos) {
-        repositorio.saveAndFlush(new NochePublica(franja, List.of(equipos), estado));
+        repositorio.saveAndFlush(new NochePublica(franja, List.of(equipos), VISITANTES, estado));
     }
 
     // Equipo (R17)
@@ -59,7 +61,7 @@ class NocheConsultasImplTest {
             "20:00, 23:00, true"     // igual
     })
     void unaNocheProgramadaComprometeAlEquipoSoloSiSeSuperpone(String inicio, String fin, boolean esperado) {
-        guardada(EstadoNoche.PROGRAMADA, NOCHE, new EquipoAsignado(EQUIPO, INSTRUCTOR));
+        guardada(EstadoNoche.PROGRAMADA, NOCHE, new EquipoAsignado(EQUIPO, INSTRUCTOR, NOMBRE));
 
         assertThat(consultas.equipoComprometido(EQUIPO, franja(inicio, fin))).isEqualTo(esperado);
     }
@@ -68,14 +70,14 @@ class NocheConsultasImplTest {
     @ParameterizedTest
     @EnumSource(value = EstadoNoche.class, names = { "CHARLA", "FINALIZADA" })
     void unaNocheQueNoEstaProgramadaNoComprometeAlEquipo(EstadoNoche estado) {
-        guardada(estado, NOCHE, new EquipoAsignado(EQUIPO, INSTRUCTOR));
+        guardada(estado, NOCHE, new EquipoAsignado(EQUIPO, INSTRUCTOR, NOMBRE));
 
         assertThat(consultas.equipoComprometido(EQUIPO, NOCHE)).isFalse();
     }
 
     @Test
     void unaNocheDeOtroEquipoNoLoCompromete() {
-        guardada(EstadoNoche.PROGRAMADA, NOCHE, new EquipoAsignado(OTRO_EQUIPO, INSTRUCTOR));
+        guardada(EstadoNoche.PROGRAMADA, NOCHE, new EquipoAsignado(OTRO_EQUIPO, INSTRUCTOR, NOMBRE));
 
         assertThat(consultas.equipoComprometido(EQUIPO, NOCHE)).isFalse();
     }
@@ -83,7 +85,7 @@ class NocheConsultasImplTest {
     @Test
     void enUnaNocheDeDosEquiposSoloComprometeALosSuyos() {
         guardada(EstadoNoche.PROGRAMADA, NOCHE,
-                new EquipoAsignado(EQUIPO, INSTRUCTOR), new EquipoAsignado(OTRO_EQUIPO, OTRO_INSTRUCTOR));
+                new EquipoAsignado(EQUIPO, INSTRUCTOR, NOMBRE), new EquipoAsignado(OTRO_EQUIPO, OTRO_INSTRUCTOR, NOMBRE));
 
         assertThat(consultas.equipoComprometido(OTRO_EQUIPO, NOCHE)).isTrue();
         assertThat(consultas.equipoComprometido(3L, NOCHE)).isFalse();
@@ -91,8 +93,8 @@ class NocheConsultasImplTest {
 
     @Test
     void alcanzaConQueUnaDeSusNochesSeSuperponga() {
-        guardada(EstadoNoche.PROGRAMADA, franja("01:00", "03:00"), new EquipoAsignado(EQUIPO, INSTRUCTOR));
-        guardada(EstadoNoche.PROGRAMADA, NOCHE, new EquipoAsignado(EQUIPO, INSTRUCTOR));
+        guardada(EstadoNoche.PROGRAMADA, franja("01:00", "03:00"), new EquipoAsignado(EQUIPO, INSTRUCTOR, NOMBRE));
+        guardada(EstadoNoche.PROGRAMADA, NOCHE, new EquipoAsignado(EQUIPO, INSTRUCTOR, NOMBRE));
 
         assertThat(consultas.equipoComprometido(EQUIPO, franja("22:00", "23:30"))).isTrue();
         assertThat(consultas.equipoComprometido(EQUIPO, franja("10:00", "12:00"))).isFalse();
@@ -116,7 +118,7 @@ class NocheConsultasImplTest {
             "20:00, 23:00, true"
     })
     void unaNocheProgramadaComprometeAlInstructorSoloSiSeSuperpone(String inicio, String fin, boolean esperado) {
-        guardada(EstadoNoche.PROGRAMADA, NOCHE, new EquipoAsignado(EQUIPO, INSTRUCTOR));
+        guardada(EstadoNoche.PROGRAMADA, NOCHE, new EquipoAsignado(EQUIPO, INSTRUCTOR, NOMBRE));
 
         assertThat(consultas.instructorComprometido(INSTRUCTOR, franja(inicio, fin))).isEqualTo(esperado);
     }
@@ -124,21 +126,21 @@ class NocheConsultasImplTest {
     /** R18: una noche en CHARLA también cuenta para la superposición de instructores. */
     @Test
     void unaNocheEnCharlaComprometeAlInstructor() {
-        guardada(EstadoNoche.CHARLA, NOCHE, new EquipoAsignado(EQUIPO, INSTRUCTOR));
+        guardada(EstadoNoche.CHARLA, NOCHE, new EquipoAsignado(EQUIPO, INSTRUCTOR, NOMBRE));
 
         assertThat(consultas.instructorComprometido(INSTRUCTOR, NOCHE)).isTrue();
     }
 
     @Test
     void unaNocheFinalizadaNoComprometeAlInstructor() {
-        guardada(EstadoNoche.FINALIZADA, NOCHE, new EquipoAsignado(EQUIPO, INSTRUCTOR));
+        guardada(EstadoNoche.FINALIZADA, NOCHE, new EquipoAsignado(EQUIPO, INSTRUCTOR, NOMBRE));
 
         assertThat(consultas.instructorComprometido(INSTRUCTOR, NOCHE)).isFalse();
     }
 
     @Test
     void unaNocheDeOtroInstructorNoLoCompromete() {
-        guardada(EstadoNoche.PROGRAMADA, NOCHE, new EquipoAsignado(EQUIPO, OTRO_INSTRUCTOR));
+        guardada(EstadoNoche.PROGRAMADA, NOCHE, new EquipoAsignado(EQUIPO, OTRO_INSTRUCTOR, NOMBRE));
 
         assertThat(consultas.instructorComprometido(INSTRUCTOR, NOCHE)).isFalse();
     }
@@ -146,7 +148,7 @@ class NocheConsultasImplTest {
     @Test
     void enUnaNocheDeDosEquiposComprometeAlInstructorDeCualquieraDeEllos() {
         guardada(EstadoNoche.PROGRAMADA, NOCHE,
-                new EquipoAsignado(EQUIPO, INSTRUCTOR), new EquipoAsignado(OTRO_EQUIPO, OTRO_INSTRUCTOR));
+                new EquipoAsignado(EQUIPO, INSTRUCTOR, NOMBRE), new EquipoAsignado(OTRO_EQUIPO, OTRO_INSTRUCTOR, NOMBRE));
 
         assertThat(consultas.instructorComprometido(OTRO_INSTRUCTOR, NOCHE)).isTrue();
         assertThat(consultas.instructorComprometido("88888888-8888-8888-8888-888888888888", NOCHE)).isFalse();

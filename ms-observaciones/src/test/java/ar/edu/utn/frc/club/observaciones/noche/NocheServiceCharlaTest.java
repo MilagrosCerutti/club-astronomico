@@ -2,6 +2,7 @@ package ar.edu.utn.frc.club.observaciones.noche;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -150,8 +151,18 @@ class NocheServiceCharlaTest {
         verify(avisos, never()).avisarVisitante(cancelada, AVISO);
     }
 
+    /**
+     * Con la lista vacía, avisar antes de los controles pasaría desapercibido. Es lenient porque el código correcto
+     * corta antes de leerla: el dato solo se usa si alguien avisa antes de tiempo.
+     */
+    private void hayUnaInscripcionParaAvisar() {
+        lenient().when(inscripciones.findByNocheIdOrderByOrdenAsc(ID)).thenReturn(List.of(Inscripcion.confirmada(ID, "una", 1)));
+    }
+
     @Test
     void siYaEmpezoNoAvisaANadie() {
+        hayUnaInscripcionParaAvisar();
+
         esNocheIniciada(guardada(EstadoNoche.PROGRAMADA), INICIO);
 
         verifyNoInteractions(avisos);
@@ -159,6 +170,7 @@ class NocheServiceCharlaTest {
 
     @Test
     void siNoEstaProgramadaNoAvisaANadie() {
+        hayUnaInscripcionParaAvisar();
         guardada(EstadoNoche.CHARLA);
 
         esTransicionInvalida(ANTES);

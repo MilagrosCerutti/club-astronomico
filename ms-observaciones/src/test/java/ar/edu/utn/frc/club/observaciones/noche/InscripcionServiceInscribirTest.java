@@ -10,6 +10,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -17,6 +18,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
@@ -36,6 +39,7 @@ import jakarta.persistence.LockModeType;
  * rollback al terminar. La carrera entre dos pedidos de verdad se prueba aparte.
  */
 @DataJpaTest
+@ExtendWith(OutputCaptureExtension.class)
 @Import({ PostgresDePrueba.class, InscripcionService.class, AvisoServiceImpl.class, InscripcionServiceInscribirTest.Configuracion.class })
 class InscripcionServiceInscribirTest {
 
@@ -279,6 +283,16 @@ class InscripcionServiceInscribirTest {
 
         assertThat(servicio.inscribir(nocheId, VISITANTE).ultimoAviso())
                 .isEqualTo(new Aviso("No hay lugar: quedaste en la lista de espera con el número 2", AHORA));
+    }
+
+    /** Se guarda antes de avisar (decisión 0026, punto 8): con el aviso primero, el id del log saldría null. */
+    @Test
+    void elLogDelAvisoLlevaElIdDeLaInscripcion(CapturedOutput salida) {
+        Long nocheId = nocheProgramada(2);
+
+        InscripcionDTO resultado = servicio.inscribir(nocheId, VISITANTE);
+
+        assertThat(salida.getOut()).contains("sobre la inscripción " + resultado.id() + " de la noche " + nocheId);
     }
 
     // Bloqueo (decisión 0026, punto 1). La espera real entre dos pedidos se prueba con hilos, aparte.

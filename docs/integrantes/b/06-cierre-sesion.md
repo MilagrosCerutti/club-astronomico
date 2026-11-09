@@ -1,5 +1,5 @@
 # 06 · ms-observaciones: cierre de sesión y cierre automático
-Autora: Milagros Cerutti (B) · MR: !24 (revisoras: D por `ReservaConsultas`, `ArranqueTest`, `PerfilFakeTest` y el contrato; A por el `@Lazy` de `SociosClient`) · Estado: implementado y probado dentro del servicio (sin integrar: falta el `SociosClient` real de A y la tarea de reevaluación de D) · Decisiones: `docs/decisiones/0015-cierre-sesion.md`; usa `0003-equipamiento.md`, `0005-esqueleto-ms-observaciones.md`, `0006-clientes-http-observaciones.md`, `0008-reserva-state.md`, `0013-proceso-a-reservas.md` y `0014-consulta-y-cancelacion-reservas.md`
+Autora: Milagros Cerutti (B) · MR: !24 (revisoras: D por `ReservaConsultas`, `ArranqueTest`, `PerfilFakeTest` y el contrato; A por el `@Lazy` de `SociosClient`) · Estado: implementado, probado dentro del servicio e integrado en develop: `SociosClient` real desde el MR !38 de A y llamado por la reevaluación de D desde el MR !27 (sin probar con `docker compose`) · Decisiones: `docs/decisiones/0015-cierre-sesion.md`; usa `0003-equipamiento.md`, `0005-esqueleto-ms-observaciones.md`, `0006-clientes-http-observaciones.md`, `0008-reserva-state.md`, `0013-proceso-a-reservas.md` y `0014-consulta-y-cancelacion-reservas.md`; lo actualizan `0020-reserva-version.md` (MR !35) y `0021-socios-client-fake.md` (MR !38)
 
 ## 1. Objetivo funcional
 
@@ -52,10 +52,10 @@ Las decisiones nuevas están en la **decisión 0015**, que tiene el detalle y la
 | `ReservaDTO` (D) | Real desde `develop` | La respuesta del cierre es 200 con `ReservaDTO` |
 | Leer una reserva por `id` | **Faltaba** | Se agregó `ReservaConsultas.buscarPorId` en la interfaz y la implementación de D (punto 1) |
 | `EquipamientoClient` real | Real (documento 05) | Se usa tal cual |
-| `SociosClient` real | **No existe:** solo `FakeSociosClient`. El endpoint de inasistencias de ms-socios tampoco | `@Lazy` temporal (punto 4; sección 17) |
+| `SociosClient` real | **No existía:** solo `FakeSociosClient`. El endpoint de inasistencias de ms-socios tampoco | `@Lazy` temporal (punto 4; sección 17). **Resuelto en el MR !38 de A:** `SociosClientImpl`, sin `@Lazy` (decisión 0021) |
 | `SocioNoEncontradoException` | La agregó D durante esta tarea, y la lanza `FakeSociosClient` | Se deja pasar sin traducir (punto 7) |
 
-La reevaluación de D **todavía no existe en ninguna rama**, así que nadie llama a `cerrarAutomaticamente` en producción. Se revisa cuando D abra el MR de la tarea 5.
+Al hacer esta tarea, la reevaluación de D **todavía no existía en ninguna rama**, así que nadie llamaba a `cerrarAutomaticamente` en producción. **Resuelto en el MR !27 de D:** `ReevaluacionService.ejecutar` lo llama en cada pasada, con el `ahora` de la pasada y sin transacción propia, como pide la sección 15.
 
 ### 4.2 Las decisiones principales
 
@@ -63,7 +63,7 @@ La reevaluación de D **todavía no existe en ninguna rama**, así que nadie lla
 |---|---|---|
 | Dónde va cada cierre | Dos clases: `CierreServiceImpl` (automático) y `CierreSesionService` (manual) | La interfaz de A.6 no cambia, y el automático no depende de clientes que no usa (punto 2) |
 | Perfil del automático | Sin `@Profile`, y se borra el fake | Depende solo de beans que existen con y sin `fake`. Con `@Profile("!fake")` no quedaría ningún bean con ese perfil (punto 3) |
-| `SociosClient` sin real | `@Lazy`, como D en la decisión 0013 | El servicio arranca, y el endpoint existe en el compose. A lo quita al integrar el real (punto 4) |
+| `SociosClient` sin real | `@Lazy`, como D en la decisión 0013 | El servicio arranca, y el endpoint existe en el compose. A lo quita al integrar el real (punto 4). **Resuelto en el MR !38 de A:** ya no está |
 | Orden de los controles | 400, rol, 404, propiedad, `asistio false`, tope, estado (409), ventana (422), llamadas remotas, guardar | Sección 4.3 (punto 5) |
 | Cómo responder el 409 antes de llamar afuera | `reserva.finalizar(...)` en memoria, sin `@Transactional` | Si algo falla, el objeto se descarta. Sin transacción, JPA no lo sigue y no se retiene una conexión durante las llamadas (punto 6) |
 | Respuesta | 200 con `ReservaDTO`, sin aviso al socio | Igual que la cancelación (decisión 0014, puntos 2 y 6); el proceso C, paso 1, no pide aviso (punto 9) |
@@ -149,7 +149,7 @@ Con `asistio: false`, en lugar de las horas va `SociosClient.registrarInasistenc
 |---|---|---|---|
 | ms-equipamiento `POST /internal/equipos/{id}/horas` | Horas de uso, si asistió | Siempre servicio (`TokenInterceptor`: es `POST`) | Caída o 409 concurrente agotado: 503. 404: `EQUIPO_NO_ENCONTRADO`. En todos los casos no se guarda |
 | ms-equipamiento `POST /internal/equipos/{id}/danios` | Daño, si el pedido lo trae. `reportadoPor` es el `sub` de quien cierra | Siempre servicio | Igual que horas. Si las horas ya se mandaron, el reintento no las suma de nuevo |
-| ms-socios `POST /internal/socios/{sub}/inasistencias` | Inasistencia, si no asistió | Siempre servicio | Con el cliente real, caída: 503. 404: `SOCIO_NO_ENCONTRADO`, sin traducir. **Hoy, sin perfil `fake`: 500** (sección 17) |
+| ms-socios `POST /internal/socios/{sub}/inasistencias` | Inasistencia, si no asistió | Siempre servicio | Con el cliente real, caída: 503. 404: `SOCIO_NO_ENCONTRADO`, sin traducir. Hasta el MR !38 de A, sin perfil `fake`: 500 (sección 17). Desde ese MR, el real responde así también sin el perfil |
 | PostgreSQL | Lee con `ReservaConsultas` y guarda con `ReservaComandos` | — | Un fallo al guardar el cierre manual: las llamadas remotas ya se hicieron, y el reintento es seguro porque son idempotentes |
 | Keycloak | Nada directo: el token de servicio lo pide `TokenInterceptor` (documento 05) | — | Sin token: 503 |
 
@@ -186,7 +186,7 @@ No hay entidades ni columnas nuevas: se usa `Reserva` de D (`estado`, `asistio`,
 
 | Caso | Excepción | HTTP | `codigo` |
 |---|---|---|---|
-| Sin token o token inválido | Del filtro de seguridad | 401 | — (el ProblemDetail depende de la decisión 0011, en otro MR de D) |
+| Sin token o token inválido | Del filtro de seguridad | 401 | `NO_AUTENTICADO`, desde el MR !50 de D (tarea D.1; decisión 0011, punto 5). Antes salía sin cuerpo |
 | Cuerpo inválido, JSON mal formado, id no numérico | De Spring | 400 | `VALIDACION` |
 | Horas mayores que la duración del turno | `HorasUsoInvalidasException` | 400 | `VALIDACION`, `errores[0].campo` = `horasUso` |
 | COMISION, VISITANTE, reserva ajena, `asistio: false` de un SOCIO | `AccessDeniedException`, `ProhibidoException` | 403 | `PROHIBIDO` |
@@ -195,8 +195,9 @@ No hay entidades ni columnas nuevas: se usa `Reserva` de D (`estado`, `asistio`,
 | El socio no existe en ms-socios | `SocioNoEncontradoException` | 404 | `SOCIO_NO_ENCONTRADO` |
 | REACOMODO_PENDIENTE, CANCELADA, FINALIZADA | `ConflictoException` (del State) | 409 | `TRANSICION_INVALIDA` |
 | Fuera de la ventana | `ReglaNegocioException` | 422 | `R15_FUERA_DE_PLAZO`, `regla` = `R15` |
+| Otro pedido guardó la reserva mientras se cerraba (desde el MR !35 de D) | `OptimisticLockingFailureException`, que traduce `ConcurrenciaAdvice` de D | 409 | `MODIFICACION_CONCURRENTE` |
 | ms-equipamiento o ms-socios no responden | `ServicioNoDisponibleException` | 503 | `SERVICIO_NO_DISPONIBLE` |
-| Sin perfil `fake`, `asistio: false` (temporal) | `NoSuchBeanDefinitionException` | 500 | `ERROR_INTERNO` |
+| Sin perfil `fake`, `asistio: false` (temporal: **ya no ocurre desde el MR !38 de A**) | `NoSuchBeanDefinitionException` | 500 | `ERROR_INTERNO` |
 
 Ejemplo del 400 del tope:
 
@@ -238,19 +239,19 @@ En el cierre automático ninguna excepción sale hacia la tarea de D por una res
 
 ## 13. Pruebas
 
-Comando: `cd ms-observaciones && ./mvnw test` (con Docker corriendo, por Testcontainers). Resultado al cerrar la tarea: **680 tests, 0 fallos**. Eran 562 en `develop` antes de sumar los de esta tarea, así que son **118 nuevos**.
+Comando: `cd ms-observaciones && ./mvnw test` (con Docker corriendo, por Testcontainers). Resultado al cerrar la tarea: **680 tests, 0 fallos**. Eran 562 en `develop` antes de sumar los de esta tarea, así que son **118 nuevos**. Con develop al 09/11/2026, después de los MR !27, !35, !38 y !58: **1101 tests, 0 fallos**.
 
 | Test | Cantidad | Tipo | Qué prueba |
 |---|---|---|---|
 | `CierreSesionServiceTest` | 34 | Unitario, `Clock` fijo | Quién cierra; tope exacto, 2,01 h y fracciones; cada estado; la ventana en `inicio - 1 s`, `inicio`, `fin + 24 h` y `fin + 24 h + 1 s`; el orden de los controles; datos y orden de las llamadas; 503 y 404 sin guardar, con `SocioNoEncontradoException` |
-| `CierreControllerTest` | 28 | `@WebMvcTest` | Roles, varios roles, 401, 400 por campo, y el ProblemDetail de cada error |
+| `CierreControllerTest` | 28 | `@WebMvcTest` | Roles, varios roles, 401 (con su `codigo` desde mi MR !55), 400 por campo, y el ProblemDetail de cada error |
 | `CierrePedidoTest` | 14 | Bean Validation real | Reglas del cuerpo, con 1000 y 1001 caracteres |
 | `CierreAutomaticoTest` | 11 | PostgreSQL y bean real | 23 h, 24 h exactas, 24 h + 1 s y 25 h; indicador sin horas; estados que no cambian; **la carrera con un cierre manual**; el 24 de `reservas.yml` |
 | `CierreFlujoTest` | 11 | HTTP, fakes y PostgreSQL | El endpoint de punta a punta dentro del servicio, incluido el 404 real de `FakeSociosClient`, el 503 y Swagger |
 | `CierreServiceImplTest` | 9 | Unitario | Relectura, una transacción por reserva, y que una que falla no frena a las demás |
 | `CierreSesionPersistenciaTest` | 6 | PostgreSQL | Que sin `@Transactional` la base no cambia si algo falla, y que el reintento funciona |
 | `CierrePersistenciaTest` | 3 | PostgreSQL | `buscarPorId` |
-| `CierreSinSociosClientTest` | 2 | Sin perfil `fake` | Temporal: `asistio: false` da 500 y no guarda; `asistio: true` funciona |
+| `CierreSinSociosClientTest` | 2 | Sin perfil `fake` | Temporal: `asistio: false` da 500 y no guarda; `asistio: true` funciona. **Lo borró A en el MR !38;** lo reemplaza `CierreConSociosClientRealTest` (3 tests, de A: 404 y 503 con el cliente real sin guardar nada, y `asistio: true`) |
 | `ArranqueTest`, `PerfilFakeTest` | Cambian 3 líneas | Contexto completo | Con y sin el perfil `fake`, el único `CierreService` es `CierreServiceImpl` |
 
 **Comprobación de que los tests detectan errores:** rompí el código a propósito de 16 maneras y restauré cada archivo. Todas las detectó algún test.
@@ -265,17 +266,17 @@ Comando: `cd ms-observaciones && ./mvnw test` (con Docker corriendo, por Testcon
 | Guardar antes de las llamadas | Los 3 de "queda como estaba", contra PostgreSQL |
 | `toHours` en el tope | `elTopeRespetaLasFraccionesDeHora` |
 | Fecha de la inasistencia = ahora | Los 2 de R4 |
-| Sin `@Lazy` | `ArranqueTest`: la aplicación no arranca |
+| Sin `@Lazy` (antes del MR !38 de A, que lo quitó) | `ArranqueTest`: la aplicación no arranca |
 | Traducir el 404 a R1 | Los 2 tests del 404 |
 | Controller: sin `@ExceptionHandler`, con COMISION, sin `@PreAuthorize`, `esInstructor` fijo, sin `@Valid` | `CierreControllerTest` |
 
 **Lo que NO se probó:**
 - **Nada con `docker compose`:** ni por el Gateway ni con un token real de Keycloak. El JWT lo arma `spring-security-test`. Queda para la colección E2E del Hito 2.
-- **`SociosClient` real:** no existe. El endpoint de inasistencias de ms-socios ya existe (MR !25, de A), pero el cierre todavía no llega a él: desde el cierre, la inasistencia se prueba con un mock y con el fake.
+- **`SociosClient` real:** al cerrar la tarea no existía. **Resuelto en el MR !38 de A:** `CierreConSociosClientRealTest` prueba el cierre con `SociosClientImpl`, simulando solo `SociosHttp`. Sigue sin probarse contra ms-socios de verdad, con `docker compose`.
 - **`EquipamientoClient` real dentro de un cierre:** los tests del cierre usan el fake o un mock. El cliente real tiene sus propios tests (documento 05).
-- **Etapa 7 del plan 8.2 completa:** "daño en un cierre → reserva futura reasignada" necesita la tarea siguiente.
-- **La llamada desde la reevaluación:** la tarea de D no existe. `cerrarAutomaticamente` se prueba llamándolo directamente.
-- **Los dos casos de carrera que quedan (sección 17):** requieren dos transacciones concurrentes. Salen de razonar el código.
+- **Etapa 7 del plan 8.2 completa:** "daño en un cierre → reserva futura reasignada" necesitaba la tarea siguiente, que llegó con el MR !28. Sigue sin probarse con `docker compose`.
+- **La llamada desde la reevaluación:** al cerrar la tarea, la de D no existía, y `cerrarAutomaticamente` se prueba llamándolo directamente. **Resuelto en el MR !27 de D:** la llamada la prueban `ReevaluacionServiceTest` y `ReevaluacionTransaccionTest`, de D.
+- **Los dos casos de carrera que quedaban (sección 17):** requieren dos transacciones concurrentes, y salían de razonar el código. Desde el MR !35 de D los cubre `@Version`.
 
 ## 14. Configuración
 
@@ -299,8 +300,8 @@ Comando: `cd ms-observaciones && ./mvnw test` (con Docker corriendo, por Testcon
 
 | Quién | Qué |
 |---|---|
-| A | Al integrar `SociosClient`: quitar el `@Lazy` y el `TODO` de `CierreSesionService`, y borrar `CierreSinSociosClientTest.conAsistioFalseEs500HastaQueAIntegreSociosClientYNoGuardaNada` |
-| D | Revisar `buscarPorId`, las líneas de sus tests y el contrato. Decidir sobre `@Version` en `Reserva` (sección 17). Llamar a `cerrarAutomaticamente` sin una transacción propia |
+| A | **Resuelto en el MR !38:** quitó el `@Lazy` y el `TODO` de `CierreSesionService`, y borró `CierreSinSociosClientTest` |
+| D | **Resuelto:** revisó `buscarPorId`, las líneas de sus tests y el contrato en el MR !24; agregó `@Version` a `Reserva` en el MR !35 (decisión 0020); llama a `cerrarAutomaticamente` sin una transacción propia desde el MR !27 |
 
 ## 16. Relación con el enunciado
 
@@ -313,17 +314,21 @@ Comando: `cd ms-observaciones && ./mvnw test` (con Docker corriendo, por Testcon
 
 ## 17. Limitaciones y pendientes
 
-- **`@Lazy` temporal: 500 hasta que A integre `SociosClient`.** Sin el perfil `fake`, un cierre con `asistio: false` responde **500 `ERROR_INTERNO`**, y no 503, porque no hay ningún bean real. La reserva queda como estaba. Con `asistio: true` funciona. **A tiene que quitar el `@Lazy` de `CierreSesionService` cuando integre su `SociosClient`,** y borrar el test temporal (decisión 0015, punto 4). Al quitarlo, si falta el bean, `ArranqueTest` falla.
-- **El endpoint de inasistencias de ms-socios ya existe (MR !25, de A); solo falta el `SociosClient` real de A.** Hasta que esté, el cierre no llega a ese endpoint: sin el perfil `fake`, da el 500 de arriba.
-- **Carrera entre el cierre automático y el manual: reducida, no eliminada.** La relectura evita pisar un cierre manual guardado antes. Quedan dos casos, sin probar: si el manual se guarda entre la relectura y el commit del automático, se pierden `asistio` y `horasUso`, aunque las horas ya estén en ms-equipamiento; si el manual tarda en las llamadas remotas y se guarda después del automático, gana el manual, con sus datos, y `cierreAutomatico` vuelve a `false`.
-- **Recomendación a D: `@Version` en `Reserva`.** Es la solución completa: el segundo guardado falla en lugar de pisar al primero. `Equipo` ya lo usa en ms-equipamiento. No se hizo porque `Reserva` es de D, y porque hay que decidir qué responde cada llamadora si el guardado falla por versión: ms-observaciones no tiene un manejador para ese error, que hoy daría 500. D todavía no lo vio.
+- **Resuelto en el MR !38 de A: el `@Lazy` temporal y el 500.** Sin el perfil `fake`, `SociosClient` es `SociosClientImpl`, con `@Profile("!fake")`, y `CierreSesionService` lo inyecta sin `@Lazy` (decisión 0021). Un cierre con `asistio: false` responde ahora 503 `SERVICIO_NO_DISPONIBLE` si ms-socios no responde y 404 `SOCIO_NO_ENCONTRADO` si el socio no existe; en los dos casos la reserva queda como estaba. A borró `CierreSinSociosClientTest` y agregó `CierreConSociosClientRealTest`, que prueba el cierre con el cliente real ante un 404 y ante una caída de ms-socios. `ArranqueTest` exige, sin el perfil, un solo `SociosClientImpl`. `FakeSociosClient` se mantiene para el perfil `fake` (decisión 0021). Antes de ese MR, sin el perfil `fake`, ese cierre respondía 500 `ERROR_INTERNO`, porque no había ningún bean real.
+- **Resuelto en el MR !38 de A: el cierre llega al endpoint de inasistencias.** El endpoint de ms-socios existía desde el MR !25; faltaba el cliente real que lo llamara. **Sigue sin probarse con `docker compose`:** `CierreConSociosClientRealTest` simula la red (`SociosHttp`), y no hay colección E2E del proceso C.
+- **Resuelto en el MR !35 de D: la carrera entre el cierre automático y el manual.** `Reserva` tiene `@Version` (decisión 0020), y el segundo guardado falla en lugar de pisar al primero. Los dos casos que quedaban:
+  - si el manual se guarda entre la relectura y el commit del automático, el automático falla al confirmar, lo atrapa su `catch` y la reserva queda como la cerró el manual, con `asistio` y `horasUso`;
+  - si el automático se guarda mientras el manual espera las llamadas remotas, el manual recibe **409 `MODIFICACION_CONCURRENTE`**; al reintentar relee la reserva y recibe 409 `TRANSICION_INVALIDA`.
+  - **Lo que queda:** en el segundo caso, las horas, el daño o la inasistencia ya llegaron a ms-equipamiento o a ms-socios, y la reserva figura con `cierreAutomatico` y sin esos datos. Es el mismo caso de "Falla el guardado después de las llamadas remotas", más abajo.
+- **Resuelto en el MR !35 de D: la recomendación de `@Version` en `Reserva`.** D lo agregó con `config/ConcurrenciaAdvice`, que traduce el conflicto a 409 `MODIFICACION_CONCURRENTE` en lugar del 500 que preocupaba (decisión 0020, puntos 1 y 2). El código del cierre no cambió.
+- **Pendiente opcional (decisión 0020, punto 6): el conflicto de versión en el cierre automático va como WARN.** Cae en el `catch (RuntimeException)` de `CierreServiceImpl`, con stack trace, aunque no es un error: la reserva ya la cerró otro. D sugirió atraparlo con nivel INFO, como `ConflictoException`. No se hizo: es un cambio de código y no entra en esta tarea.
 - **Reintentos con datos distintos.** Las llamadas son idempotentes por `reservaId`: vale lo primero que llegó. Si un cierre registra las horas, falla el daño y se reintenta con otros valores, ms-equipamiento conserva las primeras horas y la reserva guarda las segundas. Si se reintenta con `asistio: false`, quedan las horas y además la inasistencia. ms-equipamiento guarda un solo daño por reserva.
-- **Falla el guardado después de las llamadas remotas.** No hay transacción distribuida: las horas o la inasistencia quedan registradas y la reserva, sin cerrar. El reintento es seguro, pero hasta entonces los datos no coinciden.
-- **Tiempo de espera.** Cada llamada puede tardar hasta 33,5 s en el peor caso antes del 503 (documento 05). Un cierre con daño hace dos llamadas, así que el máximo teórico es de unos 67 s. No se retiene una conexión a la base durante ese tiempo.
+- **Falla el guardado después de las llamadas remotas.** No hay transacción distribuida: las horas o la inasistencia quedan registradas y la reserva, sin cerrar. El reintento es seguro, pero hasta entonces los datos no coinciden. Desde el MR !35 de D, un guardado que choca por versión es uno de estos casos: responde 409 `MODIFICACION_CONCURRENTE` (decisión 0020, punto 6).
+- **Tiempo de espera.** Cada llamada puede tardar hasta 33,5 s en el peor caso antes del 503 (documento 05). Un cierre con daño hace dos llamadas, así que el máximo teórico es de unos 67 s. No se retiene una conexión a la base durante ese tiempo. Desde el MR !38 de A vale también para la inasistencia: `SociosClientImpl` usa la misma configuración de reintentos y circuito (`clientes.yml`).
 - **El tope de horas no cubre un error dentro del rango.** Un "1" en lugar de "2" en un turno de 2 h pasa. Y después de cerrar no se puede corregir: la API no tiene un endpoint para eso.
 - **Sin aviso al cerrar.** La reserva conserva su `ultimoAviso` anterior, por ejemplo "Tu reserva quedó confirmada". El estado que vale es el del campo `estado`.
-- **El 401 sale sin ProblemDetail.** `SeguridadConfig` sigue con el conversor temporal (decisión 0011). Es un MR de D, y los tests del cierre verifican solo el estado.
+- **Resuelto en el MR !50 de D (tarea D.1) y en mi MR !55: el 401 sale con ProblemDetail.** Con D.1, `SeguridadConfig` usa el conversor de roles y las respuestas 401 y 403 de commons (`RespuestasSeguridad`; decisión 0011, punto 5), y el 401 lleva `codigo` `NO_AUTENTICADO`. Mi MR !55 hizo lo mismo en ms-equipamiento y agregó a `CierreControllerTest.sinTokenEs401` la verificación del `codigo`. **Resuelto en este MR (rama `docs/b-pendientes-17`): el comentario de la clase `CierreControllerTest`.** Decía que el 401 se verificaba solo por el estado; ahora dice que se verifica con el estado y el `codigo` `NO_AUTENTICADO`. Es el único cambio de código del MR.
 - **Ids deducibles.** Un socio puede saber qué ids de reserva existen, por la diferencia entre 404 y 403 (decisión 0014, punto 9).
 - **Campo `horasUsoValidas` en los `errores`.** Si faltan las horas o no son positivas, el `campo` del 400 es `horasUsoValidas`, igual que `instantesEnMinutoExacto` en `ReservaPedido`. El tope sí responde `horasUso`.
-- **Tarea siguiente.** La reasignación y `POST /internal/eventos/equipos-no-operativos`. Hasta entonces, un equipo que queda fuera de servicio por un cierre genera el evento en ms-equipamiento, pero no hay quién lo reciba en ms-observaciones.
-- **Plan 10.1, fila 18.** Sigue como "Pendiente": se actualiza al fusionar.
+- **Resuelto en el MR !28: la tarea siguiente.** La reasignación y `POST /internal/eventos/equipos-no-operativos` están en develop (documento 07). Un equipo que queda fuera de servicio por un daño en un cierre genera el evento en ms-equipamiento, y ms-observaciones lo recibe y reasigna las reservas futuras. La etapa 7 del plan 8.2 completa ("daño en un cierre → reserva futura reasignada") sigue sin probarse con `docker compose`.
+- **Plan 10.1, fila 18.** Sigue como "Pendiente" en `docs/plan-v2.md`, aunque el MR !24 está fusionado y el MR !38 completó la integración con ms-socios. Falta actualizarla; no se hace acá porque esta tarea solo toca la sección 17.

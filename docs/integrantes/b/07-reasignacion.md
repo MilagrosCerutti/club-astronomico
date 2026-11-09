@@ -1,5 +1,5 @@
 # 07 · ms-observaciones: reasignación de reservas (R16)
-Autora: Milagros Cerutti (B) · MR: !28 y !33 (revisoras: D por `ArranqueTest`, `PerfilFakeTest`, `ReevaluacionTransaccionTest`, el `@Lazy` quitado de la reevaluación y el contrato; A por los `@Lazy` y `quitarEquipo`) · Estado: implementado y probado dentro del servicio, y llamado por la reevaluación de D (sin integrar: falta `SociosClient` real de A; `NocheConsultas` y `NochePublicaService` reales llegaron con el MR !32) · Decisiones: `docs/decisiones/0018-reasignacion.md`; usa `0003-equipamiento.md`, `0005-esqueleto-ms-observaciones.md`, `0006-clientes-http-observaciones.md`, `0008-reserva-state.md`, `0013-proceso-a-reservas.md`, `0014-consulta-y-cancelacion-reservas.md` y `0015-cierre-sesion.md`
+Autora: Milagros Cerutti (B) · MR: !28 y !33 (revisoras: D por `ArranqueTest`, `PerfilFakeTest`, `ReevaluacionTransaccionTest`, el `@Lazy` quitado de la reevaluación y el contrato; A por los `@Lazy` y `quitarEquipo`) · Estado: implementado, probado dentro del servicio, llamado por la reevaluación de D e integrado en develop: `NocheConsultas` y `NochePublicaService` reales desde el MR !32 y `SociosClient` real desde el MR !38 de A (sin probar con `docker compose`) · Decisiones: `docs/decisiones/0018-reasignacion.md`; usa `0003-equipamiento.md`, `0005-esqueleto-ms-observaciones.md`, `0006-clientes-http-observaciones.md`, `0008-reserva-state.md`, `0013-proceso-a-reservas.md`, `0014-consulta-y-cancelacion-reservas.md` y `0015-cierre-sesion.md`; lo actualizan `0020-reserva-version.md` (MR !35) y `0021-socios-client-fake.md` (MR !38)
 
 ## 1. Objetivo funcional
 
@@ -43,7 +43,7 @@ El detalle y las alternativas están en la **decisión 0018**. Acá va lo necesa
 
 | Qué necesitaba | Resultado | Consecuencia |
 |---|---|---|
-| `SociosClient` | **Solo fake**, sin rama remota con la real | `@Lazy` temporal (punto 3) |
+| `SociosClient` | **Solo fake** al hacer esta tarea, sin rama remota con la real. Real desde el MR !38 de A (decisión 0021) | `@Lazy` temporal (punto 3), que A quitó en ese MR |
 | `NocheConsultas`, `NochePublicaService` | Solo fakes al hacer esta tarea. Reales desde el MR !32 de A (decisión 0019) | `@Lazy` temporal, que A quitó en ese MR |
 | Catálogo, `ReservaConsultas`, `Reserva` (State), `AvisoService` | Reales | Se usan tal cual |
 | `EquipamientoClient` | Real (documento 05) | Se usa tal cual |
@@ -83,7 +83,7 @@ Rutas bajo `ms-observaciones/src/.../observaciones/`.
 | Test `PerfilFakeTest.java` | Modificado (de D) | Dos líneas: el import y la clase esperada |
 | `reevaluacion/ReevaluacionService.java`, `reevaluacion/ReevaluadorReserva.java` | Modificados (de D) | Sin `@Lazy` en `ReasignacionService`: ya tiene la real (decisión 0017 de D, punto 11). El de `NochePublicaService` quedó, y A lo quitó en el MR !32 |
 | Test `ReevaluacionTransaccionTest.java` | Modificado (de D) | Un test le pide a `reintentar` que no haga nada: la real reasignaría al equipo que el fake informa operativo |
-| Test `ArranqueTest.java`, comentario de la reevaluación | Modificado (de D) | Dice que el `@Lazy` que queda es el de `NochePublicaService` |
+| Test `ArranqueTest.java`, comentario de la reevaluación | Modificado (de D) | Dice que el `@Lazy` que queda es el de `NochePublicaService`. A lo quitó en el MR !32, y hoy el comentario dice que se inyectan sin `@Lazy` |
 | Tests `@SpringBootTest` de `cierre/` y `reasignacion/` | Modificados | `reevaluacion.cron=-`: la tarea horaria no toca sus reservas (decisión 0017 de D, punto 12) |
 | Tests `reasignacion/` | Nuevos | Sección 13 |
 | `docs/decisiones/0018-reasignacion.md` | Nuevo | Decisiones de esta tarea |
@@ -142,9 +142,9 @@ No pasa por el Gateway: no enruta `/internal/**` (plan 2.2). Si `elegir` respond
 | ms-equipamiento → este endpoint | Aviso de equipo no operativo | Servicio | — |
 | ms-equipamiento `GET /internal/equipos/{id}` | Estado y tipo del equipo original | Evento: el JWT de servicio del pedido. Reevaluación: el de `club-servicio` | REACOMODO_PENDIENTE |
 | ms-equipamiento `GET /internal/equipos?tipo=&aptitud=&estado=OPERATIVO` | Candidatos (C.4) | Igual | REACOMODO_PENDIENTE |
-| ms-socios `GET /internal/socios/{sub}/elegibilidad` | ¿Habilitado para ese candidato? | Igual. **Por eso no se llama dentro del pedido de un socio:** ms-socios respondería 403 para otro `sub` | REACOMODO_PENDIENTE. **Hoy, sin perfil `fake`, siempre:** no hay bean |
+| ms-socios `GET /internal/socios/{sub}/elegibilidad` | ¿Habilitado para ese candidato? | Igual. **Por eso no se llama dentro del pedido de un socio:** ms-socios respondería 403 para otro `sub` | REACOMODO_PENDIENTE. Hasta el MR !38 de A, sin perfil `fake`, siempre, porque no había bean. Desde ese MR, solo si ms-socios no responde |
 | `NocheConsultas` (A) | ¿El candidato está en una noche? (R17) | — | REACOMODO_PENDIENTE. Desde el MR !32 de A tiene la real, que consulta la base |
-| `NochePublicaService.quitarEquipo` (A) | R20 | — | 5xx, y ms-equipamiento reintenta. Con la versión acotada del MR !32, solo si el equipo está en una noche PROGRAMADA que todavía no terminó (decisión 0019). Hoy no puede pasar: no hay forma de crear noches |
+| `NochePublicaService.quitarEquipo` (A) | R20 | — | 5xx, y ms-equipamiento reintenta. Con la versión acotada del MR !32, solo si el equipo está en una noche PROGRAMADA que todavía no terminó (decisión 0019). Antes del MR !58 de A no podía pasar; desde ese MR se crean noches PROGRAMADAS con `POST /api/noches`, y puede pasar (sección 17) |
 | PostgreSQL | Lee y guarda por las interfaces de D | — | Se deshace esa reserva, siguen las demás, y al final 5xx |
 
 ## 9. Persistencia
@@ -174,12 +174,12 @@ Una transacción por reserva, con `TransactionTemplate`. Dentro de ella la entid
 
 | Caso | Excepción | HTTP | `codigo` |
 |---|---|---|---|
-| Sin token o token inválido | Del filtro de seguridad | 401 | — (depende de la decisión 0011, en otro MR de D) |
+| Sin token o token inválido | Del filtro de seguridad | 401 | `NO_AUTENTICADO`, desde el MR !50 de D (tarea D.1; decisión 0011, punto 5). Antes salía sin cuerpo |
 | Falta un campo, enum inválido, JSON mal formado | De Spring | 400 | `VALIDACION` |
 | Rol que no es SERVICIO | `AccessDeniedException` | 403 | `PROHIBIDO` |
 | Falla una consulta de la elección | La atrapa `decidir` | **202** | La reserva queda en REACOMODO_PENDIENTE |
 | Falla `quitarEquipo` (incluida la "R20 no implementada" de A) | La de A (`UnsupportedOperationException`, decisión 0019, punto 3) | 500 | `ERROR_INTERNO` |
-| Falla el guardado de una reserva | `IllegalStateException`, al final | 500 | `ERROR_INTERNO` |
+| Falla el guardado de una reserva, incluido un conflicto de versión (desde el MR !35 de D) | `IllegalStateException`, al final | 500 | `ERROR_INTERNO` |
 
 Ejemplo del 400:
 
@@ -208,7 +208,7 @@ Un 409 del State dentro de `aplicar` no debería ocurrir, porque se relee y se m
 
 ## 13. Pruebas
 
-Comando: `cd ms-observaciones && ./mvnw test` (con Docker corriendo, por Testcontainers). Resultado al cerrar la tarea: **776 tests, 0 fallos**. Eran 683 antes de esta tarea, así que son **93 nuevos**. Después de traer develop, con la reevaluación de D: **875 tests, 0 fallos**.
+Comando: `cd ms-observaciones && ./mvnw test` (con Docker corriendo, por Testcontainers). Resultado al cerrar la tarea: **776 tests, 0 fallos**. Eran 683 antes de esta tarea, así que son **93 nuevos**. Después de traer develop, con la reevaluación de D: **875 tests, 0 fallos**. Con develop al 09/11/2026, después de los MR !35, !38 y !58: **1101 tests, 0 fallos**.
 
 | Test | Cantidad | Tipo | Qué prueba |
 |---|---|---|---|
@@ -218,7 +218,7 @@ Comando: `cd ms-observaciones && ./mvnw test` (con Docker corriendo, por Testcon
 | `ReasignacionPersistenciaTest` | 10 | PostgreSQL | El pase a reacomodo y la cancelación van juntos; el aviso queda guardado; R17 con una reserva real; repetir el evento; si una falla, la otra queda guardada; una cancelación mientras se consulta no se pisa |
 | `EventoEquipoFlujoTest` | 7 | HTTP y PostgreSQL | El endpoint de punta a punta dentro del servicio, con Swagger |
 | `AptitudDeCategoriaTest` | 4 | Unitario | El mapeo |
-| `EventoSinBeansDeATest` | 1 | Sin perfil `fake` | Temporal: 202 y la reserva en REACOMODO_PENDIENTE. Esperaba 500 hasta que A lo cambió en el MR !32 |
+| `EventoSinBeansDeATest` | 1 | Sin perfil `fake` | Temporal: 202 y la reserva en REACOMODO_PENDIENTE. Esperaba 500 hasta que A lo cambió en el MR !32. **Lo borró A en el MR !38,** con el `SociosClient` real |
 | `ArranqueTest`, `PerfilFakeTest` | Cambian 3 líneas | Contexto completo | Con y sin el perfil `fake`, el único `ReasignacionService` es el real |
 
 Los casos que los fakes no permiten se prueban con mocks: `FakeNocheConsultas` siempre dice que el equipo está libre, y `FakeEquipamientoClient` nunca tiene un equipo roto.
@@ -231,14 +231,16 @@ Los casos que los fakes no permiten se prueban con mocks: `FakeNocheConsultas` s
 | `ReasignacionServiceImpl` (16) | Sin relectura; no comparar equipo, franja o turno empezado; sin transacción; una falla que cancela; no atrapar la falla; pasar siempre a reacomodo; no mirar si el equipo volvió; saltear también las pendientes; `quitarEquipo` antes; ignorar las fallas; sin aviso; guardar antes de avisar; borde del inicio inclusivo; sin `@Lazy` |
 | `EventoEquipoController` (5) | Sin `@PreAuthorize`; permitir SOCIO; sin `@Valid`; responder 200; no procesar |
 
+Las mutaciones de `@Lazy` se hicieron antes de los MR !32 y !38 de A. Hoy no queda ningún `@Lazy` en ms-observaciones.
+
 **Un límite de esas pruebas:** sacar el `TransactionTemplate` solo lo detectan los unitarios, que cuentan las transacciones sobre un mock. Los tests contra PostgreSQL no lo distinguen, porque el `save` final también es atómico.
 
 **Lo que NO se probó:**
 - **Nada con `docker compose`:** ni ms-equipamiento real llamando a este endpoint, ni el token real de `club-servicio`, ni el JSON de punta a punta entre los dos servicios. Los dos lados usan el JSON del contrato, y hasta acá no se hablaron de verdad.
-- **Etapa 7 del plan 8.2 completa:** "daño en un cierre → reserva futura reasignada y avisada" necesita los clientes reales de A. Con el perfil `fake`, `FakeEquipamientoClient` nunca tiene un equipo roto.
-- **`SociosClient` real:** no existe. `NocheConsultas` y `NochePublicaService` reales llegaron después, con el MR !32 de A: las prueba A, y `EventoSinBeansDeATest` pasa con ellas. En mis tests, la versión acotada de `quitarEquipo` se simula con una excepción.
+- **Etapa 7 del plan 8.2 completa:** "daño en un cierre → reserva futura reasignada y avisada" necesitaba los clientes reales de A, que ya están (MR !32 y !38). Sigue sin probarse con `docker compose`. Con el perfil `fake`, `FakeEquipamientoClient` nunca tiene un equipo roto.
+- **`SociosClient` real:** al cerrar la tarea no existía. **Resuelto en el MR !38 de A:** existe `SociosClientImpl`, y lo prueba A (`SociosClientImplTest`); mis tests de la reasignación siguen usando `FakeSociosClient` o mocks. `NocheConsultas` y `NochePublicaService` reales llegaron con el MR !32 de A: las prueba A, y `EventoSinBeansDeATest` pasaba con ellas hasta que A lo borró en el MR !38. En mis tests, la versión acotada de `quitarEquipo` se simula con una excepción.
 - **La llamada desde la reevaluación, con mis tests:** `reintentar` se prueba llamándolo directamente. La llamada desde la reevaluación la prueba `ReevaluacionTransaccionTest` de D, con un spy sobre la real.
-- **Dos corridas concurrentes de verdad.** La relectura se prueba metiendo el cambio en medio de la consulta, en un solo hilo. El caso entre la relectura y el commit sale de razonar el código.
+- **Dos corridas concurrentes de verdad.** La relectura se prueba metiendo el cambio en medio de la consulta, en un solo hilo. El caso entre la relectura y el commit sale de razonar el código; desde el MR !35 de D lo cubre `@Version`.
 
 ## 14. Configuración
 
@@ -261,7 +263,7 @@ Los casos que los fakes no permiten se prueban con mocks: `FakeNocheConsultas` s
 
 | Quién | Qué |
 |---|---|
-| A | Al integrar `SociosClient`: quitar su `@Lazy` y su `TODO` en `SelectorEquivalente`, y borrar `EventoSinBeansDeATest` en ese MR. Los `@Lazy` de `NocheConsultas` y `NochePublicaService`, y la excepción de "R20 no implementada" en `quitarEquipo`, ya están en el MR !32 (decisión 0019) |
+| A | **Resuelto en el MR !38:** al integrar `SociosClient`, quitó su `@Lazy` y su `TODO` en `SelectorEquivalente` y borró `EventoSinBeansDeATest`. Los `@Lazy` de `NocheConsultas` y `NochePublicaService`, y la excepción de "R20 no implementada" en `quitarEquipo`, ya están en el MR !32 (decisión 0019) |
 | D | Revisar las líneas de sus archivos y el contrato. La reevaluación ya llama a `reintentar` para las pendientes, atrapa la excepción de `procesarEquipoNoOperativo` y cancela por R16 las que llegan al turno. Llama a `reintentar` fuera de toda transacción desde el MR !31 (sección 17) |
 | C | Nada: `buscarObjeto` ya existía |
 
@@ -280,15 +282,22 @@ Los casos que los fakes no permiten se prueban con mocks: `FakeNocheConsultas` s
 - **Resuelto en el MR !31 de D: `reintentar` se llama fuera de toda transacción.** La reevaluación lee la reserva sin transacción y, si sigue en REACOMODO_PENDIENTE, llama a `reintentar` ahí mismo; B la relee por su id en su propia transacción (decisiones 0017, punto 4, y 0018, punto 6). El contrato quedó con un solo texto, y `ReevaluacionTransaccionTest` verifica que no hay transacción abierta. Antes, D la llamaba dentro de la transacción de cada reserva, y eso tenía dos problemas:
   - **La conexión a la base quedaba tomada durante las consultas remotas.** No era que se agotaran las conexiones: la reevaluación corre en un solo hilo y usa una sola a la vez. Pero `decidir` consultaba a ms-equipamiento, al catálogo y a ms-socios con la transacción de D abierta, y la conexión a PostgreSQL quedaba retenida mientras esperaba, hasta 33,5 s por llamada (documento 05). El punto 6 pone las consultas afuera de la transacción justamente para evitarlo.
   - **La relectura no protegía.** El `TransactionTemplate` de `aplicar` se sumaba a la transacción de D, y `buscarPorId` devolvía la misma instancia que JPA ya tenía en memoria. `sigueIgual` comparaba la reserva consigo misma, así que no detectaba un cambio guardado mientras se consultaba (por ejemplo, que el socio la canceló), y el guardado final lo pisaba.
-- **Sin el perfil `fake`, las reservas quedan en REACOMODO_PENDIENTE solo porque falta `SociosClient`.** Desde el MR !32 de A, `NocheConsultas` y `quitarEquipo` tienen la real: si el equipo no está en ninguna noche, el evento responde 202. Antes de ese MR no había bean, y todo evento daba 5xx. **Hoy, en el compose, la reasignación no reasigna nada** hasta que A integre `SociosClient`.
-- **`@Lazy` temporal en `SociosClient`.** A lo quita al integrar la real, y borra el test temporal. Al quitarlo, si falta el bean, `ArranqueTest` falla. Los de `NocheConsultas` y `NochePublicaService` los quitó en el MR !32.
-- **Con la versión acotada de `quitarEquipo`, un equipo en una noche PROGRAMADA que todavía no terminó (`fin > ahora`, decisión 0019, punto 4) da 5xx hasta que exista R20.** Las reservas se procesan igual; solo ese evento sigue pendiente. Hoy no puede pasar: todavía no hay forma de crear noches.
-- **Sin `@Version` en `Reserva`.** La relectura achica la ventana, pero no la elimina: si la reserva cambia entre la relectura y el commit, gana el último guardado. Ya se le recomendó a D (decisión 0015).
-- **ms-equipamiento espera la respuesta 3 s como máximo.** Con ms-socios caído, procesar tarda más: corta y reintenta aunque el procesamiento siga, y puede haber dos corridas a la vez sobre el mismo equipo. Es seguro por la relectura, salvo la ventana de arriba.
+- **Resuelto en el MR !38 de A: sin el perfil `fake`, las reservas ya no quedan en REACOMODO_PENDIENTE solo porque falta `SociosClient`.** `SelectorEquivalente` consulta la elegibilidad con `SociosClientImpl` (decisión 0021), así que la reasignación reasigna o cancela; una reserva queda pendiente solo si una consulta falla de verdad (dominio §8). A borró `EventoSinBeansDeATest` en ese MR. Desde el MR !32, `NocheConsultas` y `quitarEquipo` ya tenían la real. Antes del MR !38, en el compose la reasignación no reasignaba nada, y antes del MR !32 todo evento daba 5xx. **Sigue sin probarse con `docker compose`:** no hay colección E2E del proceso C (etapa 7 del plan 8.2).
+- **Resuelto en el MR !38 de A: el `@Lazy` temporal en `SociosClient`.** `SelectorEquivalente` lo inyecta sin `@Lazy`, y `ArranqueTest` exige, sin el perfil, un solo `SociosClientImpl`. Los de `NocheConsultas` y `NochePublicaService` los quitó en el MR !32. Ya no queda ningún `@Lazy` en el código de ms-observaciones.
+- **Con la versión acotada de `quitarEquipo`, un equipo en una noche PROGRAMADA que todavía no terminó (`fin > ahora`, decisión 0019, punto 4) da 5xx hasta que exista R20.** Las reservas se procesan igual; solo ese evento sigue pendiente. **Desde el MR !58 de A esto ya puede pasar:** un INSTRUCTOR crea noches con `POST /api/noches`, y nacen PROGRAMADAS con sus equipos. Si se daña un equipo asignado a una de ellas, ms-equipamiento reintenta el evento en cada vuelta hasta que A implemente R20 o la noche termine.
+- **Resuelto en el MR !35 de D: `@Version` en `Reserva`.** Si la reserva cambia entre la relectura y el commit, el guardado falla por versión en lugar de pisar el otro cambio (decisión 0020, punto 6). Cuenta como una falla al guardar: con el evento, ms-equipamiento lo reintenta; desde la reevaluación, la reserva se reintenta en la pasada siguiente. El código de la reasignación no cambió.
+- **ms-equipamiento espera la respuesta 3 s como máximo.** Con ms-socios caído, procesar tarda más: corta y reintenta aunque el procesamiento siga, y puede haber dos corridas a la vez sobre el mismo equipo. Es seguro por la relectura y, desde el MR !35 de D, también en la ventana entre la relectura y el commit, porque la segunda corrida que guarda falla por versión.
 - **Mientras se consulta, la reserva figura con su estado anterior.** Pasa a REACOMODO_PENDIENTE al final. Un socio que la mire en esos segundos no ve que está en reacomodo. Si la cancela o la modifica, la relectura lo detecta.
 - **Un JSON que este endpoint rechace queda reintentándose para siempre,** porque ms-equipamiento no tiene límite de intentos. Hoy no puede pasar: el JSON sale siempre de `EventoEquipoDTO`.
 - **Dos copias del mapeo de categoría a aptitud:** `AptitudDeCategoria` y `ReservaService.esApto`. Si cambia A.2, hay que cambiar las dos.
 - **El aviso de reasignación nombra al equipo, pero no dice por qué cambió.** El mensaje se reemplaza en cada aviso, igual que en el resto de las reservas.
 - **Un equipo que vuelve a estar operativo no revierte nada:** las reservas ya reasignadas quedan en el equipo nuevo. El dominio no pide otra cosa.
-- **El 401 sale sin ProblemDetail** (decisión 0011, MR de D). Los tests verifican solo el estado.
-- **Plan 10.1, fila 19.** Sigue como "Pendiente": se actualiza al fusionar.
+- **Resuelto en el MR !50 de D (tarea D.1) y en mi MR !55: el 401 sale con ProblemDetail.** Con D.1, `SeguridadConfig` usa las respuestas 401 y 403 de commons (decisión 0011, punto 5), y el 401 lleva `codigo` `NO_AUTENTICADO`. Mi MR !55 hizo lo mismo en ms-equipamiento, que es el otro lado del evento, y agregó a `EventoEquipoControllerTest.sinTokenEs401` la verificación del `codigo`.
+- **Plan 10.1, fila 19.** Sigue como "Pendiente" en `docs/plan-v2.md`, aunque los MR !28 y !33 están fusionados y el MR !38 completó la integración con ms-socios. Falta actualizarla; no se hace acá porque esta tarea solo toca la sección 17.
+- **Datos de prueba coherentes (plan 3): verificado sobre develop el 09/11/2026.** Los ids de los equipos coinciden en todas las fuentes:
+  - `data.sql` de ms-equipamiento: 1 telescopio principal (AMBAS, AVANZADA), 2 refractor (PLANETARIA, BASICA), 3 Dobson A y 4 Dobson B (CIELO_PROFUNDO, BASICA), 5 cámara (CIELO_PROFUNDO, AVANZADA);
+  - plan 2.8: la misma tabla, con los mismos ids y atributos;
+  - Anexo C.4: Dobson A (3), Dobson B (4) y telescopio principal (1, AMBAS), los tres con el mismo id que en `data.sql`;
+  - tabla de equipos del README: los mismos cinco ids y atributos, y en la sección de la colección, refractor (2) y Dobson A (3);
+  - colección E2E `docs/pruebas/proceso-a/`: el entorno `demo.yml` define `equipoPrincipal` = 1, `equipoRefractor` = 2 y `equipoDobsonA` = 3, y `00-preparacion/03-equipos` comprueba aptitud, estado y habilitación de los tres contra `GET /api/equipos`; `02-manual/02-v9-traceid` espera `/internal/equipos/3`. La colección `docs/pruebas/socios-publicos/` no usa equipos.
+  - Los equipos 4 y 5 no los usa ninguna colección. El 4 es el equivalente de la reasignación en el ejemplo de C.4.

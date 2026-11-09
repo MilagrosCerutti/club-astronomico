@@ -67,7 +67,11 @@ public class NocheService {
         return aDTO(repositorio.save(new NochePublica(franja, equipos, parametros.visitantesPorEquipo())));
     }
 
-    /** Con transacción porque los equipos son LAZY y open-in-view está apagado: el DTO se arma acá adentro. */
+    /**
+     * readOnly: Hibernate no hace dirty checking ni flush en una consulta que solo lee, igual que en consultar.
+     * Acá los equipos los trae el @EntityGraph; en consultar son LAZY y, con open-in-view apagado, necesitan la
+     * transacción.
+     */
     @Transactional(readOnly = true)
     public List<NocheDTO> listar() {
         return repositorio.findAllByOrderByIdAsc().stream().map(NocheService::aDTO).toList();

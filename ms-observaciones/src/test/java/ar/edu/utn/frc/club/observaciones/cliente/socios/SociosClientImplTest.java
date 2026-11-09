@@ -17,10 +17,15 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import java.net.SocketTimeoutException;
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.aop.AopAutoConfiguration;
@@ -47,6 +52,10 @@ import org.springframework.test.web.client.ResponseCreator;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ar.edu.utn.frc.club.commons.error.ServicioNoDisponibleException;
 import ar.edu.utn.frc.club.observaciones.config.ClientesHttpConfig;
@@ -76,6 +85,7 @@ class SociosClientImplTest {
 
     private static final String URL = "http://ms-socios:8081";
     private static final String PLENO = "22222222-2222-2222-2222-222222222222";
+    private static final String MOROSO = "44444444-4444-4444-4444-444444444444";
     private static final String SUSPENDIDO = "55555555-5555-5555-5555-555555555555";
     private static final String INACTIVO = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
     private static final String NO_SOCIO = "66666666-6666-6666-6666-666666666666";
@@ -88,6 +98,10 @@ class SociosClientImplTest {
     private static final String ELEGIBILIDAD_PLENO_AVANZADA = """
             { "socioId": "22222222-2222-2222-2222-222222222222", "activo": true, "cuotaAlDia": true,
               "suspendidoHasta": null, "habilitado": false, "categoria": "PLENO", "cupoSemanal": 2 }""";
+
+    private static final String ELEGIBILIDAD_MOROSO = """
+            { "socioId": "44444444-4444-4444-4444-444444444444", "activo": true, "cuotaAlDia": false,
+              "suspendidoHasta": null, "habilitado": true, "categoria": "PLENO", "cupoSemanal": 2 }""";
 
     private static final String ELEGIBILIDAD_SUSPENDIDO = """
             { "socioId": "55555555-5555-5555-5555-555555555555", "activo": true, "cuotaAlDia": true,
@@ -216,6 +230,75 @@ class SociosClientImplTest {
                 .andRespond(withSuccess(ELEGIBILIDAD_INACTIVO, MediaType.APPLICATION_JSON));
 
         assertThat(cliente.consultarElegibilidad(INACTIVO, null).activo()).isFalse();
+    }
+
+    /** elegibilidad-moroso: cuotaAlDia llega en false (R1). Compara el objeto entero porque el mapeo es a mano. */
+    @Test
+    void unSocioMorosoLlegaConCuotaAlDiaFalse() {
+        servidor.expect(once(), requestTo(URL + "/internal/socios/" + MOROSO + "/elegibilidad"))
+                .andRespond(withSuccess(ELEGIBILIDAD_MOROSO, MediaType.APPLICATION_JSON));
+
+        assertThat(cliente.consultarElegibilidad(MOROSO, null))
+                .isEqualTo(new Elegibilidad(MOROSO, true, false, null, true, CategoriaSocio.PLENO, 2));
+    }
+
+    // --- Respuesta incompleta (decisión 0022, punto 2): como cualquier otra falla, 4 intentos y 503 ---
+
+    /** Sin el DTO, un boolean ausente sería false y un int ausente sería 0: un R1, R2 o R3 que no es el real. */
+    @ParameterizedTest(name = "sin {0}")
+    @ValueSource(strings = { "socioId", "activo", "cuotaAlDia", "habilitado", "categoria", "cupoSemanal" })
+    void unCampoObligatorioQueFaltaEsServicioNoDisponible(String campo) {
+        servidor.expect(times(4), requestTo(URL + "/internal/socios/" + PLENO + "/elegibilidad"))
+                .andRespond(withSuccess(elegibilidadPleno(campos -> campos.remove(campo)), MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> cliente.consultarElegibilidad(PLENO, null))
+                .isInstanceOf(ServicioNoDisponibleException.class)
+                .cause().isInstanceOf(RestClientException.class)
+                .hasMessage("ms-socios respondió la elegibilidad sin " + campo);
+    }
+
+    @ParameterizedTest(name = "{0} en null")
+    @ValueSource(strings = { "socioId", "activo", "cuotaAlDia", "habilitado", "categoria", "cupoSemanal" })
+    void unCampoObligatorioEnNullTambienEsServicioNoDisponible(String campo) {
+        servidor.expect(times(4), requestTo(URL + "/internal/socios/" + PLENO + "/elegibilidad"))
+                .andRespond(withSuccess(elegibilidadPleno(campos -> campos.put(campo, null)), MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> cliente.consultarElegibilidad(PLENO, null))
+                .isInstanceOf(ServicioNoDisponibleException.class)
+                .cause().isInstanceOf(RestClientException.class)
+                .hasMessage("ms-socios respondió la elegibilidad sin " + campo);
+    }
+
+    /** suspendidoHasta es el único que puede faltar: sin suspensión vigente es null (elegibilidad-pleno lo trae en null). */
+    @Test
+    void sinSuspendidoHastaEsUnSocioSinSuspension() {
+        servidor.expect(once(), requestTo(URL + "/internal/socios/" + PLENO + "/elegibilidad"))
+                .andRespond(withSuccess(elegibilidadPleno(campos -> campos.remove("suspendidoHasta")),
+                        MediaType.APPLICATION_JSON));
+
+        assertThat(cliente.consultarElegibilidad(PLENO, null))
+                .isEqualTo(new Elegibilidad(PLENO, true, true, null, true, CategoriaSocio.PLENO, 2));
+    }
+
+    /** Valor límite: un 0 escrito en el JSON es un dato, no un campo ausente. Qué hace R2 con él lo decide D. */
+    @Test
+    void unCupoCeroQueLlegaEnElJsonSeRespeta() {
+        servidor.expect(once(), requestTo(URL + "/internal/socios/" + PLENO + "/elegibilidad"))
+                .andRespond(withSuccess(elegibilidadPleno(campos -> campos.put("cupoSemanal", 0)),
+                        MediaType.APPLICATION_JSON));
+
+        assertThat(cliente.consultarElegibilidad(PLENO, null).cupoSemanal()).isZero();
+    }
+
+    @Test
+    void unaRespuestaSinCuerpoEsServicioNoDisponible() {
+        servidor.expect(times(4), requestTo(URL + "/internal/socios/" + PLENO + "/elegibilidad"))
+                .andRespond(withSuccess());
+
+        assertThatThrownBy(() -> cliente.consultarElegibilidad(PLENO, null))
+                .isInstanceOf(ServicioNoDisponibleException.class)
+                .cause().isInstanceOf(RestClientException.class)
+                .hasMessage("ms-socios respondió sin cuerpo la elegibilidad");
     }
 
     // --- Inasistencias: el cuerpo de A.3, con la fecha en ISO-8601 ---
@@ -372,6 +455,42 @@ class SociosClientImplTest {
         }
 
         assertThat(circuitos.circuitBreaker("socios").getState()).isEqualTo(CircuitBreaker.State.OPEN);
+    }
+
+    /** Igual que lasCaidasAbrenElCircuito, pero con un 200 incompleto: la conversión está dentro del @CircuitBreaker. */
+    @Test
+    void lasElegibilidadesIncompletasAbrenElCircuito() {
+        servidor.expect(times(10), requestTo(URL + "/internal/socios/" + PLENO + "/elegibilidad"))
+                .andRespond(withSuccess(elegibilidadPleno(campos -> campos.remove("cupoSemanal")),
+                        MediaType.APPLICATION_JSON));
+
+        for (int i = 0; i < 3; i++) {
+            assertThatThrownBy(() -> cliente.consultarElegibilidad(PLENO, null))
+                    .isInstanceOf(ServicioNoDisponibleException.class);
+        }
+
+        assertThat(circuitos.circuitBreaker("socios").getState()).isEqualTo(CircuitBreaker.State.OPEN);
+    }
+
+    /**
+     * Los campos de elegibilidad-pleno en un mapa, para sacar uno o ponerlo en null sin tocar el texto del JSON (un
+     * replace sobre el texto se rompe con las comas). El orden es el del contrato.
+     */
+    private static String elegibilidadPleno(Consumer<Map<String, Object>> cambio) {
+        Map<String, Object> campos = new LinkedHashMap<>();
+        campos.put("socioId", PLENO);
+        campos.put("activo", true);
+        campos.put("cuotaAlDia", true);
+        campos.put("suspendidoHasta", null);
+        campos.put("habilitado", true);
+        campos.put("categoria", "PLENO");
+        campos.put("cupoSemanal", 2);
+        cambio.accept(campos);
+        try {
+            return new ObjectMapper().writeValueAsString(campos);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static ResponseCreator problema(HttpStatus estado, String cuerpo) {

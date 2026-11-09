@@ -60,8 +60,11 @@ class ArranqueTest {
         mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
     }
 
+    /** Con la aplicación completa, no solo con un @WebMvcTest: el 401 sale con el ProblemDetail de commons. */
     @Test
-    void pingSinTokenEs401() throws Exception {
-        mvc.perform(get("/api/equipos/ping")).andExpect(status().isUnauthorized());
+    void pingSinTokenEs401ConProblemDetail() throws Exception {
+        mvc.perform(get("/api/equipos/ping"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("NO_AUTENTICADO"));
     }
 }

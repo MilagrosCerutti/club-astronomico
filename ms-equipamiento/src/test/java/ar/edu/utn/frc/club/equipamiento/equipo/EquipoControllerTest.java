@@ -59,9 +59,11 @@ class EquipoControllerTest {
         mvc.perform(pedido.with(token)).andExpect(status().is2xxSuccessful());
     }
 
+    /** El 403 de @PreAuthorize lo responde el manejador global de commons, con el ProblemDetail de A.4. */
     private void assertProhibido(MockHttpServletRequestBuilder pedido, JwtRequestPostProcessor token) throws Exception {
         mvc.perform(pedido.with(token))
                 .andExpect(status().isForbidden())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.codigo").value("PROHIBIDO"));
     }
 
@@ -110,7 +112,10 @@ class EquipoControllerTest {
 
     @Test
     void sinTokenEs401() throws Exception {
-        mvc.perform(get("/api/equipos")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/equipos"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("NO_AUTENTICADO"));
+        verify(servicio, never()).listar();
     }
 
     @Test

@@ -1,5 +1,5 @@
 # 09 · Colección E2E del proceso A: rechazos por el socio (R1, R3 y R2)
-Autora: Valentina Bolaño (D) · MR: pendiente · Revisora: C (revisión en anillo, plan 6.5) · Estado: probado (dos corridas completas en verde por el Gateway, con el perfil `demo` y Bruno 4.3.0, 08/11/2026) · Rama: `test/d-proceso-a-reglas-socio` · Decisiones: no hay una decisión nueva; usa la 0013 (puntos 2, 4 y 7) · Continúa: documento 07 (colección del proceso A)
+Autora: Valentina Bolaño (D) · MR: !52 · Revisora: C (revisión en anillo, plan 6.5) · Estado: probado (dos corridas completas en verde por el Gateway, con el perfil `demo` y Bruno 4.3.0, 08/11/2026) · Rama: `test/d-proceso-a-reglas-socio` · Decisiones: no hay una decisión nueva; usa la 0013 (puntos 2, 4 y 7) · Continúa: documento 07 (colección del proceso A)
 
 ## 1. Objetivo funcional
 

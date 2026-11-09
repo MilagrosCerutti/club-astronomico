@@ -23,9 +23,9 @@ runtime:
       code: |-
         const estado = res.getStatus();
         const pista = estado === 403
-            ? "403 PROHIBIDO: el token no es de socio.inicial, y solo el dueño cancela su reserva (R15). Cerrá la "
-              + "sesión de Keycloak y volvé a pedir el token de esta carpeta (Auth de 03-limpieza/04-socio-inicial), "
-              + "entrando como socio.inicial / club123"
+            ? "403 PROHIBIDO: el token no es de socio.inicial, y solo el dueño cancela su reserva (R15). En la Auth "
+              + "de 03-limpieza/04-socio-inicial borrá el token, pedilo de nuevo y en el login tocá ↻ (Restart login) "
+              + "para entrar como socio.inicial / club123"
             : "Respondió " + estado;
         if (Number(bru.getVar("idCancelarPrimeraR2")) === 0) {
           test("no había reserva de socio.inicial: 404 RESERVA_NO_ENCONTRADA", () => {
@@ -51,7 +51,9 @@ docs: |-
   Cancela la reserva que 01-hito-1/07-r2-socio-inicial/02-primera-reserva creó para llenar el cupo de socio.inicial,
   así la colección se puede volver a correr. Va en una carpeta aparte porque solo el socio dueño puede cancelar
   (R15): con el token de socio.pleno, que heredan las otras cancelaciones, daría 403.
-  Usa el mismo tokenConfig.id (inicial) que la carpeta de R2: si el token sigue vigente (dura 5 minutos), Bruno
-  no vuelve a pedir el login; si venció, lo pide con socio.inicial ya escrito.
+  Usa el mismo tokenConfig.id (inicial) que la carpeta de R2, y Bruno comparte el token (comprobado con Bruno 4.3.0):
+  si sigue vigente (dura 5 minutos), no vuelve a pedir el login. Si venció, lo pide: con otra sesión abierta, tocá ↻
+  (Restart login) y entrá como socio.inicial.
+  El Runner de 03-limpieza no entra a esta subcarpeta: se corre aparte, después.
   El turno está a 9 días: no genera inasistencia (R15).
   Si no hay id guardado, cancela la reserva 0, que responde 404 RESERVA_NO_ENCONTRADA (ver 01-cancelar-confirmada).

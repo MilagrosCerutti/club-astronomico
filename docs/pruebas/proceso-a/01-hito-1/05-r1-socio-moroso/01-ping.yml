@@ -15,8 +15,8 @@ runtime:
         test("200 OK", () => expect(res.getStatus()).to.equal(200));
         test("el token es de socio.moroso", () => {
           expect(res.getBody().usuario,
-              "El token no es de socio.moroso: cerrá la sesión de Keycloak y volvé a pedir el token de esta carpeta "
-              + "(Auth de 05-r1-socio-moroso), entrando como socio.moroso / club123")
+              "El token no es de socio.moroso: en la Auth de 05-r1-socio-moroso borrá el token, pedilo de nuevo y en "
+              + "el login tocá ↻ (Restart login) para entrar como socio.moroso / club123")
               .to.equal(bru.getEnvVar("socioMorosoSub"));
         });
 
@@ -31,6 +31,6 @@ docs: |-
   Comprueba que el token de esta carpeta es de socio.moroso antes de pedir la reserva. Si falla, el 422 que sigue
   no probaría R1: Keycloak entregó el token de otro usuario.
   La carpeta pide su propio token (tokenConfig.id: moroso), con prompt=login y login_hint=socio.moroso en la URL de
-  autorización: Keycloak pide la contraseña aunque haya otra sesión abierta, con el usuario ya escrito.
-  Si Bruno no respeta esos parámetros y entra con el usuario anterior, cerrá la sesión de Keycloak (README, "Tokens")
-  y volvé a pedir el token desde la pestaña Auth de la carpeta.
+  autorización. prompt=login hace que Keycloak muestre siempre el formulario. login_hint deja escrito socio.moroso
+  solo si no hay una sesión abierta; si la hay, Keycloak muestra fijo el usuario anterior ("Please re-authenticate to
+  continue"): tocá ↻ (Restart login) y entrá como socio.moroso.

@@ -15,8 +15,8 @@ runtime:
         test("200 OK", () => expect(res.getStatus()).to.equal(200));
         test("el token es de socio.inicial", () => {
           expect(res.getBody().usuario,
-              "El token no es de socio.inicial: cerrá la sesión de Keycloak y volvé a pedir el token de esta carpeta "
-              + "(Auth de 07-r2-socio-inicial), entrando como socio.inicial / club123")
+              "El token no es de socio.inicial: en la Auth de 07-r2-socio-inicial borrá el token, pedilo de nuevo y "
+              + "en el login tocá ↻ (Restart login) para entrar como socio.inicial / club123")
               .to.equal(bru.getEnvVar("socioInicialSub"));
         });
 
@@ -30,5 +30,5 @@ settings:
 docs: |-
   Comprueba que el token de esta carpeta es de socio.inicial antes de crear la reserva que llena su cupo.
   La carpeta pide su propio token (tokenConfig.id: inicial), con prompt=login y login_hint=socio.inicial.
-  Si Bruno entra con el usuario anterior, cerrá la sesión de Keycloak (README, "Tokens") y volvé a pedir el token
-  desde la pestaña Auth de la carpeta.
+  Con una sesión abierta, Keycloak muestra fijo el usuario anterior ("Please re-authenticate to continue") e ignora
+  login_hint: tocá ↻ (Restart login) y entrá como socio.inicial.

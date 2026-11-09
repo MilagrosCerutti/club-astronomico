@@ -105,13 +105,38 @@ docs:
     R3 (`01-hito-1/06-r3-sin-habilitacion`) usa el token de `socio.pleno` de la colección: tiene BASICA y
     pide el telescopio principal, que exige AVANZADA.
 
-    - Cada configuración lleva `prompt=login` y `login_hint=<usuario>` en la URL de autorización: Keycloak
-      pide la contraseña aunque haya otra sesión abierta, con el usuario de esa carpeta ya escrito.
-    - **Plan B, si Bruno entra igual con el usuario anterior:** cerrar la sesión de Keycloak (README,
-      "Tokens") y volver a pedir el token desde la pestaña Auth de esa carpeta.
-    - El primer pedido de cada carpeta con otro usuario es un ping que comprueba el `sub` del token. Si
-      falla, el mensaje del test dice qué hacer.
-    - El token dura 5 minutos.
+    ### Cómo se cambia de usuario (comprobado con Bruno 4.3.0)
+
+    Cada configuración lleva `prompt=login` y `login_hint=<usuario>` en la URL de autorización:
+
+    - **`prompt=login`** obliga a Keycloak a mostrar el formulario siempre, aunque haya una sesión abierta.
+      Sin él, entraría sin preguntar con el último usuario.
+    - **`login_hint`** deja escrito el usuario de la carpeta, **pero solo si no hay una sesión abierta**
+      (en el primer login). Con una sesión abierta, Keycloak muestra fijo el usuario de esa sesión, con el
+      aviso "Please re-authenticate to continue", e ignora `login_hint`.
+    - **Para entrar con otro usuario,** tocar el ícono ↻ que está al lado del usuario ("Restart login"),
+      escribir el usuario de la carpeta y la contraseña `club123`.
+
+    ### Si un ping detecta el token de otro usuario
+
+    El primer pedido de cada carpeta con su propio usuario es un ping que compara el `sub` del token; el de
+    `00-preparacion` controla el token de la colección. Si falla, el mensaje del test dice qué hacer:
+
+    1. En la pestaña Auth de esa carpeta (o de la colección), borrar el token guardado.
+    2. Pedirlo de nuevo con Get Access Token; en el login, ↻ y entrar con el usuario que corresponde.
+    3. Volver a correr esa carpeta.
+
+    En una corrida, después de pedir los tres tokens, el token de la colección quedó con el `sub` de
+    `socio.inicial`, aunque cada carpeta tiene su propio `tokenConfig.id`; los de las subcarpetas estaban
+    bien. En la segunda corrida no pasó. No se sabe la causa: lo detectó el ping de `00-preparacion` y se
+    arregló con los tres pasos de arriba.
+
+    ### Tokens
+
+    - Duran 5 minutos. Si uno venció, Bruno abre el login cuando el Runner llega a esa carpeta; después de
+      entrar, la corrida sigue.
+    - `01-hito-1/07-r2-socio-inicial` y `03-limpieza/04-socio-inicial` tienen el mismo `tokenConfig.id`
+      (`inicial`), y Bruno comparte el token: si sigue vigente, la limpieza no vuelve a pedir el login.
 
     ## Fechas
 
@@ -131,8 +156,23 @@ docs:
 
     ## Orden
 
-    1. `00-preparacion`, `01-hito-1` y `03-limpieza`, con el Runner.
-    2. `02-manual` (503), a mano: con ms-socios detenido y `SOCIOS_DETENIDO=si` en el `.env`.
+    **El Runner de una carpeta no entra a sus subcarpetas** (Bruno 4.3.0): cada subcarpeta se corre aparte.
+    En el árbol, Bruno muestra las subcarpetas arriba de los pedidos sueltos. El orden, con el Runner (clic
+    derecho en la carpeta → Run):
+
+    | # | Carpeta | Usuario |
+    |---|---|---|
+    | 1 | `00-preparacion` | `socio.pleno` (y un pedido sin token) |
+    | 2 | `01-hito-1` (corre los pedidos sueltos 01 a 04 y 06: CONFIRMADA, CONDICIONAL, R8, 409 y R3) | `socio.pleno` |
+    | 3 | `01-hito-1/05-r1-socio-moroso` | `socio.moroso` |
+    | 4 | `01-hito-1/07-r2-socio-inicial` | `socio.inicial` |
+    | 5 | `03-limpieza` (las tres cancelaciones de `socio.pleno`) | `socio.pleno` |
+    | 6 | `03-limpieza/04-socio-inicial` | `socio.inicial` |
+
+    - El 409 (`01-hito-1/04`) necesita la CONFIRMADA de la misma corrida, y R2 (4) necesita que `02-primera-reserva`
+      cree la reserva: por eso el orden importa.
+    - La limpieza de `socio.inicial` (6) cancela la reserva que creó la 4: correrla en la misma sesión de Bruno.
+    - `02-manual` (503) va a mano, aparte: con ms-socios detenido y `SOCIOS_DETENIDO=si` en el `.env`.
 
     ## Volver a correrla
 
@@ -150,8 +190,8 @@ docs:
       422 no prueba R2": el cupo lo llenó la reserva vieja, no la de esta corrida. Si la nueva cae en otra
       semana, se crea y R2 se prueba igual, pero la vieja queda sin cancelar.
 
-    Arreglo: correr `03-limpieza` completa (también `04-socio-inicial`) en la misma sesión de Bruno, que guarda
-    los ids en variables de ejecución.
+    Arreglo: correr `03-limpieza` y también `03-limpieza/04-socio-inicial` (el Runner no la corre sola), en
+    la misma sesión de Bruno, que guarda los ids en variables de ejecución.
     Si Bruno se cerró, los ids se perdieron: cancelar las reservas a mano (`GET /api/reservas` muestra
     las de cada socio) o levantar el demo de nuevo con `down -v`.
 

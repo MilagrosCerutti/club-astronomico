@@ -2,6 +2,9 @@ package ar.edu.utn.frc.club.observaciones.noche;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -35,6 +38,9 @@ class NocheServiceConsultasTest {
     private NochePublicaRepository repositorio;
 
     @Mock
+    private InscripcionRepository inscripciones;
+
+    @Mock
     private EquipamientoClient equipamiento;
 
     @Mock
@@ -47,7 +53,7 @@ class NocheServiceConsultasTest {
 
     @BeforeEach
     void crearServicio() {
-        servicio = new NocheService(repositorio, equipamiento, reservas, noches, new NochesProperties(48, 8, 24),
+        servicio = new NocheService(repositorio, inscripciones, equipamiento, reservas, noches, new NochesProperties(48, 8, 24),
                 Clock.fixed(AHORA, ZoneOffset.UTC));
     }
 
@@ -57,29 +63,36 @@ class NocheServiceConsultasTest {
         return noche;
     }
 
-    /** Todavía no hay inscripciones (tarea A.2): 0 es el valor real. */
+    /** Una sola consulta de conteos, y no dos por cada noche. La noche 2 no tiene inscripciones. */
     @Test
-    void listarDevuelveLasNochesConCeroInscriptos() {
+    void listarArmaLosConteosConUnaSolaConsulta() {
         when(repositorio.findAllByOrderByIdAsc()).thenReturn(List.of(noche(1L), noche(2L)));
+        when(inscripciones.contarPorNocheYEstado()).thenReturn(List.of(
+                new ConteoInscripciones(1L, EstadoInscripcion.CONFIRMADA, 3L),
+                new ConteoInscripciones(1L, EstadoInscripcion.EN_ESPERA, 2L),
+                new ConteoInscripciones(1L, EstadoInscripcion.CANCELADA, 4L)));
 
         List<NocheDTO> lista = servicio.listar();
 
         assertThat(lista).extracting(NocheDTO::id).containsExactly(1L, 2L);
-        assertThat(lista).allSatisfy(noche -> {
-            assertThat(noche.confirmadas()).isZero();
-            assertThat(noche.enEspera()).isZero();
-        });
+        assertThat(lista).extracting(NocheDTO::confirmadas).containsExactly(3, 0);
+        assertThat(lista).extracting(NocheDTO::enEspera).containsExactly(2, 0);
+        verify(inscripciones, never()).countByNocheIdAndEstado(any(), any());
     }
 
     @Test
-    void consultarDevuelveLaNoche() {
+    void consultarDevuelveLaNocheConSusConteos() {
         when(repositorio.findById(7L)).thenReturn(Optional.of(noche(7L)));
+        when(inscripciones.countByNocheIdAndEstado(7L, EstadoInscripcion.CONFIRMADA)).thenReturn(5L);
+        when(inscripciones.countByNocheIdAndEstado(7L, EstadoInscripcion.EN_ESPERA)).thenReturn(1L);
 
         NocheDTO consultada = servicio.consultar(7L);
 
         assertThat(consultada.id()).isEqualTo(7L);
         assertThat(consultada.estado()).isEqualTo(EstadoNoche.PROGRAMADA);
         assertThat(consultada.cupo()).isEqualTo(8);
+        assertThat(consultada.confirmadas()).isEqualTo(5);
+        assertThat(consultada.enEspera()).isEqualTo(1);
     }
 
     @Test

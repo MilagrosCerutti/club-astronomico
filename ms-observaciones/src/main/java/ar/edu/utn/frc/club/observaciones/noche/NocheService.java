@@ -4,6 +4,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,15 +34,18 @@ public class NocheService {
     private static final String NOCHE_INICIADA = "R18_NOCHE_INICIADA";
 
     private final NochePublicaRepository repositorio;
+    private final InscripcionRepository inscripciones;
     private final EquipamientoClient equipamiento;
     private final ReservaConsultas reservas;
     private final NocheConsultas noches;
     private final NochesProperties parametros;
     private final Clock reloj;
 
-    public NocheService(NochePublicaRepository repositorio, EquipamientoClient equipamiento, ReservaConsultas reservas,
-                        NocheConsultas noches, NochesProperties parametros, Clock reloj) {
+    public NocheService(NochePublicaRepository repositorio, InscripcionRepository inscripciones,
+                        EquipamientoClient equipamiento, ReservaConsultas reservas, NocheConsultas noches,
+                        NochesProperties parametros, Clock reloj) {
         this.repositorio = repositorio;
+        this.inscripciones = inscripciones;
         this.equipamiento = equipamiento;
         this.reservas = reservas;
         this.noches = noches;
@@ -64,7 +69,8 @@ public class NocheService {
         equipos.forEach(equipo -> controlarEquipoLibre(equipo.equipoId(), franja));
         equipos.forEach(equipo -> controlarInstructorLibre(equipo.instructorSub(), franja));
 
-        return aDTO(repositorio.save(new NochePublica(franja, equipos, parametros.visitantesPorEquipo())));
+        // Recién creada no tiene inscripciones: 0 es el valor real, sin preguntarle a la base
+        return NocheDTO.desde(repositorio.save(new NochePublica(franja, equipos, parametros.visitantesPorEquipo())), 0, 0);
     }
 
     /**
@@ -74,7 +80,14 @@ public class NocheService {
      */
     @Transactional(readOnly = true)
     public List<NocheDTO> listar() {
-        return repositorio.findAllByOrderByIdAsc().stream().map(NocheService::aDTO).toList();
+        Map<Long, Map<EstadoInscripcion, Long>> conteos = inscripciones.contarPorNocheYEstado().stream()
+                .collect(Collectors.groupingBy(ConteoInscripciones::nocheId,
+                        Collectors.toMap(ConteoInscripciones::estado, ConteoInscripciones::cantidad)));
+        return repositorio.findAllByOrderByIdAsc().stream().map(noche -> {
+            Map<EstadoInscripcion, Long> deLaNoche = conteos.getOrDefault(noche.getId(), Map.of());
+            return NocheDTO.desde(noche, deLaNoche.getOrDefault(EstadoInscripcion.CONFIRMADA, 0L).intValue(),
+                    deLaNoche.getOrDefault(EstadoInscripcion.EN_ESPERA, 0L).intValue());
+        }).toList();
     }
 
     @Transactional(readOnly = true)
@@ -151,8 +164,12 @@ public class NocheService {
         return new ReglaNegocioException(REGLA, NOCHE_INVALIDA, mensaje);
     }
 
-    /** Todavía no hay inscripciones (tarea A.2): 0 es el valor real. */
-    private static NocheDTO aDTO(NochePublica noche) {
-        return NocheDTO.desde(noche, 0, 0);
+    /** Para una sola noche alcanza con dos conteos. Las CANCELADA no cuentan (decisión 0026, punto 11). */
+    private NocheDTO aDTO(NochePublica noche) {
+        return NocheDTO.desde(noche, contar(noche, EstadoInscripcion.CONFIRMADA), contar(noche, EstadoInscripcion.EN_ESPERA));
+    }
+
+    private int contar(NochePublica noche, EstadoInscripcion estado) {
+        return (int) inscripciones.countByNocheIdAndEstado(noche.getId(), estado);
     }
 }

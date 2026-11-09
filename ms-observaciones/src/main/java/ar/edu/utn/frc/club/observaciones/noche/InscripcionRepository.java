@@ -30,4 +30,12 @@ public interface InscripcionRepository extends JpaRepository<Inscripcion, Long> 
 
     /** Todas las de la persona, también las CANCELADA (decisión 0026, punto 11). */
     List<Inscripcion> findByVisitanteSubOrderByIdAsc(String visitanteSub);
+
+    /** Una fila por noche y estado, para el listado de noches: con una sola consulta, y no dos por cada noche. */
+    @Query("""
+            select new ar.edu.utn.frc.club.observaciones.noche.ConteoInscripciones(i.nocheId, i.estado, count(i))
+            from Inscripcion i
+            group by i.nocheId, i.estado
+            """)
+    List<ConteoInscripciones> contarPorNocheYEstado();
 }

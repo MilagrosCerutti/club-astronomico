@@ -40,6 +40,9 @@ class NocheServiceCharlaTest {
     private NochePublicaRepository repositorio;
 
     @Mock
+    private InscripcionRepository inscripciones;
+
+    @Mock
     private EquipamientoClient equipamiento;
 
     @Mock
@@ -49,7 +52,7 @@ class NocheServiceCharlaTest {
     private NocheConsultas noches;
 
     private NocheService servicioA(Instant ahora) {
-        return new NocheService(repositorio, equipamiento, reservas, noches, new NochesProperties(48, 8, 24),
+        return new NocheService(repositorio, inscripciones, equipamiento, reservas, noches, new NochesProperties(48, 8, 24),
                 Clock.fixed(ahora, ZoneOffset.UTC));
     }
 

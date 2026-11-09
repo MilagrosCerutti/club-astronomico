@@ -1,4 +1,20 @@
-# Dueña: A (noches públicas).
-# Lo creó D en el esqueleto de ms-observaciones, vacío, para que application.yml lo pueda importar
-# (decisión 0005, punto 1). A lo completa con sus parámetros del Anexo A.7: noches.anticipacion-min-horas,
-# noches.visitantes-por-equipo (2 en el perfil demo) y noches.evaluacion-clima-horas.
+# Parámetros de las noches públicas (dueña: A). Valores iniciales del Anexo A.7 del plan v2.
+# Se leen con NochesProperties (@ConfigurationProperties).
+
+noches:
+  # R18: una noche se crea con al menos 48 h de anticipación
+  anticipacion-min-horas: 48
+  # R18: cupo = equipos × visitantes por equipo
+  visitantes-por-equipo: 8
+  # R19: el clima se evalúa 24 h antes de la noche
+  evaluacion-clima-horas: 24
+
+---
+# Perfil demo (plan 8.5): cupo chico para probar la lista de espera y R20 con los usuarios de prueba
+spring:
+  config:
+    activate:
+      on-profile: demo
+
+noches:
+  visitantes-por-equipo: 2

@@ -1,6 +1,6 @@
 # 01 · Gateway y rutas
 
-Autora: Trinidad (C) · MR: pendiente · Estado: implementado y probado localmente; integración completa pendiente
+Autora: Trinidad (C) · MR de rutas: !9; corrección 403: integrada en !14; actualización C.4: pendiente de MR · Estado: implementado e integrado en develop; 12 pruebas locales aprobadas el 08/11/2026; Gateway verificado en stack real el 08/11/2026; colección E2E completa del proceso A pendiente
 
 ## 1. Objetivo funcional
 
@@ -76,7 +76,7 @@ Sin token, token vencido o firma inválida: HTTP 401, `Content-Type: application
 {"type":"https://club-astronomico.local/errores/no-autenticado","title":"No autenticado","status":401,"detail":"Se requiere un token válido para acceder a este recurso","instance":"/api/equipos/3","codigo":"NO_AUTENTICADO"}
 ```
 
-Un acceso denegado por Spring Security usa HTTP 403 y `codigo: PROHIBIDO`. Un `/internal/**` con token válido obtiene 404 porque carece de ruta. Los errores del servicio de destino se reenvían sin convertirlos en errores propios del Gateway.
+Un acceso denegado usa HTTP 403 y `codigo: PROHIBIDO`. El detalle del handler del Gateway es `No tiene permiso para realizar esta operación`, alineado con los servicios (corrección integrada en !14). Un `/internal/**` con token válido obtiene 404 porque carece de ruta. Los errores del servicio de destino se reenvían sin convertirlos en errores propios del Gateway.
 
 ## 12. Seguridad
 
@@ -84,7 +84,7 @@ Son públicas únicamente `/actuator/health`, `/v3/api-docs/**`, `/swagger-ui/**
 
 ## 13. Pruebas
 
-Ejecutar en `api-gateway/`: `./mvnw test` (Git Bash) o `.\mvnw.cmd test` (PowerShell). Resultado local: 12 pruebas, 0 fallos, 0 errores. Se prueban los seis prefijos contra tres servidores HTTP locales distintos y se confirma que path, query y encabezado Bearer llegan intactos. Se prueban token ausente, vencido, firmado con otra clave y con emisor ajeno (401), `/internal/**` con token válido (404) y healthcheck sin token (200). El test firma JWT RSA propios y usa un decodificador con clave pública de prueba, por lo que no depende de un Keycloak real. Además, `.\mvnw.cmd -q package -DskipTests` produjo el JAR, `docker build -t club-gateway:local .` construyó la imagen y un contenedor temporal respondió `UP` en `/actuator/health`. Aún falta la colección E2E con realm y servicios reales en Docker.
+Ejecutar en `api-gateway/`: `./mvnw test` (Git Bash) o `.\mvnw.cmd test` (PowerShell). Última corrida local, 08/11/2026 con Java 21.0.12: 12 pruebas, 0 fallos, 0 errores. Se prueban los seis prefijos contra tres servidores HTTP locales distintos y se confirma que path, query y encabezado Bearer llegan intactos. Se prueban token ausente, vencido, firmado con otra clave y con emisor ajeno (401), `/internal/**` con token válido (404) y healthcheck sin token (200). El test firma JWT RSA propios y usa un decodificador con clave pública de prueba, por lo que no depende de un Keycloak real. Además, `.\mvnw.cmd -q package -DskipTests` produjo el JAR, `docker build -t club-gateway:local .` construyó la imagen y un contenedor temporal respondió `UP` en `/actuator/health`. El 08/11/2026 el compose quedó con los seis contenedores saludables. En el stack real, `GET /api/equipos/ping` sin token respondió 401 con `application/problem+json` y `NO_AUTENTICADO`; con un token `client_credentials` de `club-servicio` respondió 200 desde `ms-equipamiento`; con ese token, `POST /internal/eventos/equipos-no-operativos` respondió 404. Los casos de token vencido y firma inválida se cubren en las pruebas automatizadas.
 
 ## 14. Configuración
 
@@ -100,7 +100,7 @@ Materializa el único punto de entrada de la arquitectura de microservicios, la 
 
 ## 17. Limitaciones y pendientes
 
-- La prueba E2E con tokens de Keycloak y los tres servicios levantados depende del realm de A y de los endpoints todavía en desarrollo.
+- La prueba real con Keycloak usó `client_credentials` para verificar el reenvío al servicio y el 404 de `/internal/**`. Las autorizaciones por rol de usuarias se aplican y se verifican en los servicios.
 - El Gateway no agrega Swagger de los tres servicios; el plan lo considera opcional. Las rutas de documentación están permitidas, pero actualmente no hay proxy ni UI agregada para ellas en este proyecto.
-- El 403 del handler existe para futuras reglas de acceso en el Gateway, pero todavía no tiene un caso de integración que lo provoque: las autorizaciones por rol viven en los servicios.
+- El Gateway solo exige autenticación; las autorizaciones por rol viven en los servicios. Por eso, el handler 403 no se activa en las rutas actuales de integración. Su detalle quedó alineado con el de los servicios en el MR !14. La prueba de stack de la sección 13 demuestra 401, reenvío con 200 e interno 404, pero no reemplaza la colección completa del proceso A.
 - Si un destino no está disponible, no hay reintento ni fallback en el Gateway. El cliente recibe un error de proxy; las reglas de resiliencia entre servicios se implementan en sus clientes HTTP.

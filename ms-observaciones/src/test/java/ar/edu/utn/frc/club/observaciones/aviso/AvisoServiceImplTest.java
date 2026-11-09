@@ -58,7 +58,7 @@ class AvisoServiceImplTest {
 
     @Test
     void avisarVisitanteDejaElMensajeYLaFechaDelRelojEnLaInscripcion() {
-        Inscripcion inscripcion = new Inscripcion();
+        Inscripcion inscripcion = Inscripcion.confirmada(1L, "visitante-1", 1);
 
         avisos.avisarVisitante(inscripcion, "Pasaste de la lista de espera a confirmada");
 
@@ -77,7 +77,7 @@ class AvisoServiceImplTest {
 
     @Test
     void elAvisoAlVisitanteQuedaEnElLog(CapturedOutput salida) {
-        avisos.avisarVisitante(new Inscripcion(), "Pasaste de la lista de espera a confirmada");
+        avisos.avisarVisitante(Inscripcion.confirmada(1L, "visitante-1", 1), "Pasaste de la lista de espera a confirmada");
 
         assertThat(salida).contains("Aviso al visitante: Pasaste de la lista de espera a confirmada");
     }
@@ -86,6 +86,6 @@ class AvisoServiceImplTest {
     @Test
     void registrarAvisoRechazaNull() {
         assertThatNullPointerException().isThrownBy(() -> reserva().registrarAviso(null));
-        assertThatNullPointerException().isThrownBy(() -> new Inscripcion().registrarAviso(null));
+        assertThatNullPointerException().isThrownBy(() -> Inscripcion.confirmada(1L, "visitante-1", 1).registrarAviso(null));
     }
 }

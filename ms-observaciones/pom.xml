@@ -64,6 +64,12 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- traceId en cada línea de log y header traceparent hacia ms-socios y ms-equipamiento (decisión 0025).
+             Sin versión: la maneja Spring Boot -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-tracing-bridge-brave</artifactId>
+        </dependency>
 
         <!-- Reintentos y circuit breaker de los clientes HTTP (B) y de las APIs externas (C); las anotaciones necesitan AOP -->
         <dependency>

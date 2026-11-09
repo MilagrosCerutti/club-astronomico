@@ -1,0 +1,78 @@
+info:
+  name: V9 · el mismo traceId en los cuatro servicios
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoDobsonA}},
+        "objetoId": {{objetoM31}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoR8Inicio}}",
+        "fin": "{{turnoR8Fin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        // El resultado no importa para V9: lo que se prueba está en los logs (ver Docs).
+        // 422 R8 sin perfil fake; con el perfil fake queda CONFIRMADA (como 01-hito-1/03).
+        test("pasó por ms-equipamiento y ms-socios (422 R8 o 201)", () =>
+            expect([201, 422]).to.include(res.getStatus()));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Criterio V9 (decisión 0025): un pedido por el Gateway deja el mismo traceId en los logs de api-gateway,
+  ms-observaciones, ms-equipamiento y ms-socios.
+
+  Es el mismo pedido que 01-hito-1/03 (M31 con el Dobson A, a 3 días). ms-observaciones consulta a
+  ms-equipamiento y a ms-socios antes de evaluar el cielo, y R8 lo rechaza sin crear nada, así que se
+  puede repetir las veces que haga falta.
+
+  Se corre contra el perfil demo, que es el que escribe una línea por pedido en cada servicio
+  (DispatcherServlet y RoutePredicateHandlerMapping en DEBUG, en docker-compose.demo.yml):
+
+      docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d
+
+  Pasos:
+  1. Correr este pedido (Send). Respuesta esperada: 422 R8_ALTURA_MINIMA.
+  2. Buscar la línea del Gateway y copiar el traceId, que son los 32 caracteres antes del guion
+     dentro de los corchetes:
+
+         docker compose -f docker-compose.yml -f docker-compose.demo.yml logs api-gateway | grep "Route matched: reservas"
+
+         ... [api-gateway] [ parallel-6] [6af1dd81dc6717a86335ae604f0bbbdd-b13749cda1f54d02] ... Route matched: reservas
+                                          └────────── traceId ──────────┘ └─── spanId ───┘
+
+  3. Buscarlo en todos los contenedores:
+
+         docker compose -f docker-compose.yml -f docker-compose.demo.yml logs | grep 6af1dd81dc6717a86335ae604f0bbbdd
+
+  Resultado esperado: líneas de los cuatro contenedores con el mismo traceId. Cada servicio tiene su propio
+  spanId (el segundo número):
+  - api-gateway: "Route matched: reservas"
+  - ms-observaciones: POST "/api/reservas" y "Completed 422 UNPROCESSABLE_ENTITY"
+  - ms-equipamiento: GET "/internal/equipos/3" y "Completed 200 OK"
+  - ms-socios: GET "/internal/socios/2222…/elegibilidad?habilitacion=BASICA" y "Completed 200 OK"
+
+  Si algún contenedor no aparece:
+  - Ninguna línea de ese servicio: no se levantó con docker-compose.demo.yml (sin el demo no hay
+    una línea por pedido), o el JAR es viejo (correr ./scripts/build-all.sh y levantar con --build).
+  - La línea del Gateway con corchetes vacíos: falta spring.reactor.context-propagation en su
+    application.yml.
+  - En PowerShell, cambiar grep por: | Select-String 6af1dd81dc6717a86335ae604f0bbbdd
+
+  Verificado por B el 09/11/2026 con el stack demo (docs/integrantes/b/10-trazabilidad.md, sección 13).

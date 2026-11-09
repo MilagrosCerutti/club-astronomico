@@ -17,6 +17,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -192,6 +193,38 @@ class NocheControllerTest {
         crear(cuerpo.toString())
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errores[0].campo").value("equipos[0].instructorNombre"));
+        verifyNoInteractions(servicio);
+    }
+
+    /** Decisión 0024-noches-crear.md, punto 12: el mismo límite de columna que el nombre. */
+    @Test
+    void unInstructorSubDeMasDe255CaracteresEs400() throws Exception {
+        ObjectNode cuerpo = pedidoEditable();
+        primerEquipo(cuerpo).put("instructorSub", "x".repeat(256));
+
+        crear(cuerpo.toString())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores[0].campo").value("equipos[0].instructorSub"));
+        verifyNoInteractions(servicio);
+    }
+
+    /** Decisión 0024-noches-crear.md, punto 12: @NotBlank rechaza también el vacío y los espacios, no solo el campo ausente. */
+    @ParameterizedTest(name = "{0} con [{1}]")
+    @CsvSource({
+            "instructorSub, ''",
+            "instructorSub, '   '",
+            "instructorNombre, ''",
+            "instructorNombre, '   '"
+    })
+    void unInstructorEnBlancoEs400ConElCampo(String campo, String valor) throws Exception {
+        ObjectNode cuerpo = pedidoEditable();
+        primerEquipo(cuerpo).put(campo, valor);
+
+        crear(cuerpo.toString())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores[0].campo").value("equipos[0]." + campo));
         verifyNoInteractions(servicio);
     }
 

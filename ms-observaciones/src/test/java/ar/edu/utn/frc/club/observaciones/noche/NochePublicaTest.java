@@ -143,4 +143,15 @@ class NochePublicaTest {
 
         esTransicionInvalida(() -> noche.quitarEquipo(1L));
     }
+
+    /** Decisión 0024-noches-crear.md, punto 10. Con dos equipos no se llega a pasarACharla(), que también lanzaría el 409. */
+    @Test
+    void enCharlaConDosEquiposNoSeQuitaNingunoYElCupoNoCambia() {
+        NochePublica noche = NochesDePrueba.enEstado(EstadoNoche.CHARLA, FRANJA, List.of(UNO, DOS), 8);
+
+        esTransicionInvalida(() -> noche.quitarEquipo(1L));
+
+        assertThat(noche.getEquipos()).containsExactly(UNO, DOS);
+        assertThat(noche.getCupo()).isEqualTo(16);
+    }
 }

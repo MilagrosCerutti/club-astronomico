@@ -125,11 +125,21 @@ class NocheServiceCrearTest {
         verifyNoInteractions(repositorio, equipamiento, reservas, noches);
     }
 
+    /** Decisión 0024-noches-crear.md, punto 2: la franja va antes que las 48 h. Con el orden al revés, esto daría 422. */
+    @Test
+    void conFranjaInvalidaYMenosDe48HorasEs400SinLlamarANadie() {
+        Instant inicio = AHORA.plus(Duration.ofHours(1));
+        NochePedido pedido = new NochePedido(inicio, inicio.minusSeconds(60), List.of(UNO));
+
+        assertThatThrownBy(() -> servicio.crear(pedido)).isInstanceOf(FranjaHorariaInvalidaException.class);
+        verifyNoInteractions(repositorio, equipamiento, reservas, noches);
+    }
+
     // Anticipación (R18): valores límite
 
     @Test
-    void con47h59mSeRechaza() {
-        Instant inicio = AHORA.plus(Duration.ofHours(47)).plus(Duration.ofMinutes(59));
+    void conUnSegundoMenosDe48HorasSeRechaza() {
+        Instant inicio = AHORA.plus(Duration.ofHours(48)).minusSeconds(1);
 
         esNocheInvalida(new NochePedido(inicio, inicio.plus(Duration.ofHours(3)), List.of(UNO)));
         verifyNoInteractions(equipamiento, reservas, noches);

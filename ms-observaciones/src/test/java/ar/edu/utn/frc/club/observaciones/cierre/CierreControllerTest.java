@@ -41,8 +41,8 @@ import ar.edu.utn.frc.club.observaciones.reserva.EstadoReserva;
 import ar.edu.utn.frc.club.observaciones.reserva.dto.ReservaDTO;
 
 /**
- * Ruta, roles, validación y formato de los errores (Anexo A.4 y A.5), con el servicio simulado. El 401 se verifica solo
- * por el estado: su ProblemDetail depende del cambio de SeguridadConfig de la decisión 0011, que va en otro MR de D.
+ * Ruta, roles, validación y formato de los errores (Anexo A.4 y A.5), con el servicio simulado. El 401 se verifica con
+ * el estado y el codigo NO_AUTENTICADO: lo arman las respuestas de commons en SeguridadConfig (decisión 0011, punto 5).
  */
 @WebMvcTest(CierreController.class)
 @Import(SeguridadConfig.class)

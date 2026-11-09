@@ -68,7 +68,7 @@ class NochePublicaPersistenciaTest {
     @ParameterizedTest
     @EnumSource(EstadoNoche.class)
     void guardaCadaEstadoDelDominio(EstadoNoche estado) {
-        NochePublica noche = new NochePublica(FRANJA, List.of(new EquipoAsignado(1L, INSTRUCTOR, NOMBRE)), VISITANTES, estado);
+        NochePublica noche = NochesDePrueba.enEstado(estado, FRANJA, List.of(new EquipoAsignado(1L, INSTRUCTOR, NOMBRE)), VISITANTES);
 
         assertThat(releida(noche).getEstado()).isEqualTo(estado);
     }

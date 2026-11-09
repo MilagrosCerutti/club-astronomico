@@ -45,7 +45,7 @@ class NocheConsultasImplTest {
     }
 
     private void guardada(EstadoNoche estado, FranjaHoraria franja, EquipoAsignado... equipos) {
-        repositorio.saveAndFlush(new NochePublica(franja, List.of(equipos), VISITANTES, estado));
+        repositorio.saveAndFlush(NochesDePrueba.enEstado(estado, franja, List.of(equipos), VISITANTES));
     }
 
     // Equipo (R17)

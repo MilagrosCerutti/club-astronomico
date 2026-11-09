@@ -97,7 +97,8 @@ class EventoEquipoControllerTest {
     @Test
     void sinTokenEs401() throws Exception {
         mvc.perform(post(RUTA).contentType(MediaType.APPLICATION_JSON).content(EVENTO))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("NO_AUTENTICADO"));
         verifyNoInteractions(servicio);
     }
 

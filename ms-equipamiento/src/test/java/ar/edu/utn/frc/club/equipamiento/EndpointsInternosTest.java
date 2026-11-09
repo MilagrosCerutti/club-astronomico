@@ -112,7 +112,10 @@ class EndpointsInternosTest {
 
     @Test
     void sinTokenEs401AunqueSeaInterno() throws Exception {
-        mvc.perform(get("/internal/equipos/3")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/internal/equipos/3"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codigo").value("NO_AUTENTICADO"));
+        verify(equipos, never()).obtener(anyLong());
     }
 
     @Test

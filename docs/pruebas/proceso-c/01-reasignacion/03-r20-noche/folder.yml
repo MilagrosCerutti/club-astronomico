@@ -1,0 +1,21 @@
+info:
+  name: 03-r20-noche
+  type: folder
+  seq: 3
+
+request:
+  auth: inherit
+
+docs: |-
+  Recorrido 8: R20 desde el evento (dominio, R20 y proceso C, paso 6; decisión 0028, puntos 8 a 10). Una noche
+  con el principal y el refractor pierde el refractor y baja el cupo; después pierde el principal, el último, y pasa a
+  CHARLA. Reparar los equipos no devuelve nada. Todo con el token del instructor: se corre con Run, de una vez.
+
+  Se corre después de 03-limpieza-fase-a: antes, la reserva de socio.investigador del recorrido 3 está en el principal,
+  y romperlo la cambiaría. Sin inscripciones: devolver a la lista de espera las que quedan afuera y avisar a los
+  inscriptos lo demuestra la colección del proceso D de A (Hito 3b del plan). Lo que agrega este recorrido es que el
+  evento de ms-equipamiento dispara R20.
+
+  La noche puede perder el equipo por el evento o por la revisión de equipos de la reevaluación de A (0028, punto 1),
+  las dos cada minuto en el demo: el resultado es el mismo. Lo que muestra que fue el evento es el log de
+  ms-equipamiento: "Evento ... entregado: equipo 2 FUERA_DE_SERVICIO (DANIO)".

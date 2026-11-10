@@ -51,6 +51,7 @@ import ar.edu.utn.frc.club.commons.error.ServicioNoDisponibleException;
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EstadoEquipo;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.TipoEquipo;
 import ar.edu.utn.frc.club.observaciones.cliente.socios.SocioNoEncontradoException;
 import ar.edu.utn.frc.club.observaciones.cliente.socios.SociosClient;
@@ -247,16 +248,22 @@ class ReasignacionServiceImplTest {
         verifyNoInteractions(avisos);
     }
 
+    /**
+     * La reserva queda pendiente (punto 7). Desde la decisión 0029, el evento además termina en 5xx: la misma consulta
+     * falla antes de quitarEquipo, y sin el dato no se quita el equipo de sus noches.
+     */
     @Test
     void siNoSePuedeSaberElEstadoDelEquipoQuedaPendiente() {
         Reserva reserva = enEstado(EstadoReserva.CONFIRMADA);
         hayReservas(reserva);
         when(equipamiento.obtenerEquipo(ROTO)).thenThrow(new ServicioNoDisponibleException("ms-equipamiento no está disponible", null));
 
-        servicio.procesarEquipoNoOperativo(ROTO);
+        assertThatThrownBy(() -> servicio.procesarEquipoNoOperativo(ROTO))
+                .isInstanceOf(ServicioNoDisponibleException.class);
 
         assertThat(reserva.getEstado()).isEqualTo(EstadoReserva.REACOMODO_PENDIENTE);
-        verifyNoInteractions(selector, avisos);
+        verify(comandos).guardar(reserva);
+        verifyNoInteractions(selector, avisos, noches);
     }
 
     @Test
@@ -286,7 +293,7 @@ class ReasignacionServiceImplTest {
         servicio.procesarEquipoNoOperativo(ROTO);
 
         assertThat(reserva.getEstado()).isEqualTo(estado);
-        verifyNoInteractions(selector, avisos, comandos, transacciones);
+        verifyNoInteractions(selector, avisos, comandos, transacciones, noches);
     }
 
     @Test
@@ -408,11 +415,12 @@ class ReasignacionServiceImplTest {
     @Test
     void sinReservasLlamaIgualAQuitarEquipo() {
         when(consultas.futurasActivasDeEquipo(ROTO)).thenReturn(List.of());
+        elEquipoEstaRoto();
 
         servicio.procesarEquipoNoOperativo(ROTO);
 
         verify(noches).quitarEquipo(ROTO);
-        verifyNoInteractions(selector, avisos, comandos, equipamiento);
+        verifyNoInteractions(selector, avisos, comandos);
     }
 
     /** Lo ya procesado queda guardado, y la excepción sale para que el endpoint responda 5xx. */
@@ -422,10 +430,10 @@ class ReasignacionServiceImplTest {
         hayReservas(reserva);
         elEquipoEstaRoto();
         hayEquivalente();
-        IllegalStateException r20 = new IllegalStateException("R20 no implementada");
-        doThrow(r20).when(noches).quitarEquipo(ROTO);
+        IllegalStateException fallaDeNoche = new IllegalStateException("falla simulada de quitarEquipo");
+        doThrow(fallaDeNoche).when(noches).quitarEquipo(ROTO);
 
-        assertThatThrownBy(() -> servicio.procesarEquipoNoOperativo(ROTO)).isSameAs(r20);
+        assertThatThrownBy(() -> servicio.procesarEquipoNoOperativo(ROTO)).isSameAs(fallaDeNoche);
 
         verify(transacciones).commit(any());
         verify(transacciones, never()).rollback(any());
@@ -435,6 +443,7 @@ class ReasignacionServiceImplTest {
     @Test
     void siFaltaElBeanDeQuitarEquipoLaExcepcionSale() {
         when(consultas.futurasActivasDeEquipo(ROTO)).thenReturn(List.of());
+        elEquipoEstaRoto();
         doThrow(new NoSuchBeanDefinitionException(NochePublicaService.class)).when(noches).quitarEquipo(ROTO);
 
         assertThatThrownBy(() -> servicio.procesarEquipoNoOperativo(ROTO))
@@ -457,6 +466,74 @@ class ReasignacionServiceImplTest {
         verify(transacciones).rollback(any());
         verify(comandos).guardar(siguiente);
         verify(noches).quitarEquipo(ROTO);
+    }
+
+    // --- Evento atrasado: R20 solo si el equipo sigue sin estar operativo (decisión 0029) -------------
+
+    /** Los dos estados no operativos de A.2 aplican R20. */
+    @ParameterizedTest
+    @EnumSource(value = EstadoEquipo.class, names = { "FUERA_DE_SERVICIO", "EN_MANTENIMIENTO" })
+    void siElEquipoSigueSinEstarOperativoSeQuitaDeSusNoches(EstadoEquipo estado) {
+        when(consultas.futurasActivasDeEquipo(ROTO)).thenReturn(List.of());
+        when(equipamiento.obtenerEquipo(ROTO)).thenReturn(ReasignacionDePrueba.equipo(ROTO, "Dobson 200 mm A", estado));
+
+        servicio.procesarEquipoNoOperativo(ROTO);
+
+        verify(noches).quitarEquipo(ROTO);
+    }
+
+    /** El evento llega cuando el equipo ya está reparado: la noche no pierde el equipo, y responde 202. */
+    @Test
+    void siElEquipoVolvioNoSeQuitaDeSusNochesNiLanza() {
+        when(consultas.futurasActivasDeEquipo(ROTO)).thenReturn(List.of());
+        when(equipamiento.obtenerEquipo(ROTO)).thenReturn(DOBSON_A_OPERATIVO);
+
+        assertThatNoException().isThrownBy(() -> servicio.procesarEquipoNoOperativo(ROTO));
+
+        verifyNoInteractions(noches);
+    }
+
+    /** Sin el dato no se quita (no tiene vuelta atrás): la excepción sale y ms-equipamiento reintenta. */
+    @Test
+    void siNoSePuedeSaberElEstadoNoSeQuitaYLaExcepcionSale() {
+        when(consultas.futurasActivasDeEquipo(ROTO)).thenReturn(List.of());
+        ServicioNoDisponibleException caida = new ServicioNoDisponibleException("ms-equipamiento no está disponible", null);
+        when(equipamiento.obtenerEquipo(ROTO)).thenThrow(caida);
+
+        assertThatThrownBy(() -> servicio.procesarEquipoNoOperativo(ROTO)).isSameAs(caida);
+
+        verifyNoInteractions(noches);
+    }
+
+    /** La consulta va después de las reservas, justo antes de quitarEquipo: es el estado más actual. */
+    @Test
+    void elEstadoSeConsultaDespuesDeLasReservasYAntesDeQuitarEquipo() {
+        Reserva reserva = enEstado(EstadoReserva.CONFIRMADA);
+        hayReservas(reserva);
+        elEquipoEstaRoto();
+        hayEquivalente();
+
+        servicio.procesarEquipoNoOperativo(ROTO);
+
+        InOrder orden = inOrder(comandos, equipamiento, noches);
+        orden.verify(comandos).guardar(reserva);
+        orden.verify(equipamiento).obtenerEquipo(ROTO);
+        orden.verify(noches).quitarEquipo(ROTO);
+    }
+
+    /** Si además una reserva falló, la excepción sale igual aunque el equipo haya vuelto. */
+    @Test
+    void siUnaReservaFallaYElEquipoVolvioNoSeQuitaPeroLaExcepcionSale() {
+        Reserva pendiente = enEstado(EstadoReserva.REACOMODO_PENDIENTE);
+        hayReservas(pendiente);
+        when(equipamiento.obtenerEquipo(ROTO)).thenReturn(DOBSON_A_OPERATIVO);
+        hayEquivalente();
+        when(comandos.guardar(pendiente)).thenThrow(new IllegalStateException("Se cayó la base"));
+
+        assertThatThrownBy(() -> servicio.procesarEquipoNoOperativo(ROTO)).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("equipo " + ROTO);
+
+        verifyNoInteractions(noches);
     }
 
     // --- Conflicto de versión con otra corrida (decisión 0027) --------------------------------------

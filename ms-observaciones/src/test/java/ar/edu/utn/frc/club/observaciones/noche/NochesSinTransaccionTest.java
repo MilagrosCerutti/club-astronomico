@@ -2,6 +2,7 @@ package ar.edu.utn.frc.club.observaciones.noche;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -16,10 +17,14 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import ar.edu.utn.frc.club.observaciones.PostgresDePrueba;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.Equipo;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EstadoEquipo;
 import ar.edu.utn.frc.club.observaciones.reevaluacion.ReevaluacionService;
 
 /**
@@ -47,6 +52,9 @@ class NochesSinTransaccionTest {
     @MockitoBean
     private NochePublicaService noches;
 
+    @MockitoSpyBean
+    private EquipamientoClient equipamiento;
+
     @Test
     void laPasadaLlamaALasNochesSinTransaccion() {
         boolean[] alEvaluar = new boolean[1];
@@ -70,6 +78,11 @@ class NochesSinTransaccionTest {
 
     @Test
     void quitarEquipoCorreSinTransaccionCuandoLlegaPorElEvento() throws Exception {
+        // Decisión 0029: el equipo tiene que seguir roto al procesar el evento, y el falso lo da OPERATIVO
+        Equipo operativo = equipamiento.obtenerEquipo(EQUIPO);
+        doReturn(new Equipo(EQUIPO, operativo.nombre(), operativo.tipo(), EstadoEquipo.FUERA_DE_SERVICIO,
+                operativo.aptitud(), operativo.habilitacionRequerida(), operativo.umbralVientoKmh(),
+                operativo.horasUso(), operativo.horasMantenimiento())).when(equipamiento).obtenerEquipo(EQUIPO);
         boolean[] transaccionAbierta = new boolean[1];
         doAnswer(llamada -> {
             transaccionAbierta[0] = TransactionSynchronizationManager.isActualTransactionActive();

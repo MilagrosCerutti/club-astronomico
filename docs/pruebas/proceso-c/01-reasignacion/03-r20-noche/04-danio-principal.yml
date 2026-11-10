@@ -1,0 +1,35 @@
+info:
+  name: "Daño directo en el principal → FUERA_DE_SERVICIO"
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{gateway}}/api/equipos/{{equipoPrincipal}}/danios"
+  body:
+    type: json
+    data: |-
+      {
+        "descripcion": "Espejo primario rayado (colección E2E, recorrido 8)"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => expect(res.getStatus(), JSON.stringify(cuerpo)).to.equal(201));
+        test("el equipo queda FUERA_DE_SERVICIO", () => expect(cuerpo.estado).to.equal("FUERA_DE_SERVICIO"));
+        test("es el equipo pedido", () => expect(cuerpo.equipoId).to.equal(Number(bru.getEnvVar("equipoPrincipal"))));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  R7: ms-equipamiento deja el equipo FUERA_DE_SERVICIO y guarda el evento pendiente en la misma transacción. El
+  equipo no tiene reservas futuras: la reasignación solo confirma que sigue roto (decisión 0029) y llama a quitarEquipo.

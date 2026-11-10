@@ -1,6 +1,6 @@
 # 0027 · Reasignación: el evento y la reevaluación sobre la misma reserva
 
-Propone: Milagros Cerutti (B) · Fecha: 09/11/2026 · Estado: propuesta · Revisora: D (reevaluación y decisión 0020) · Modifica: `0018-reasignacion.md`, puntos 8 y 9
+Propone: Milagros Cerutti (B) · Fecha: 09/11/2026 · Estado: aceptada (MR !63) · Revisora: D (reevaluación y decisión 0020) · Modifica: `0018-reasignacion.md`, puntos 8 y 9
 
 ## Contexto
 

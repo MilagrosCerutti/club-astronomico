@@ -1,5 +1,5 @@
 # 12 · Reasignación: el evento y la reevaluación sobre la misma reserva
-Autora: Milagros Cerutti (B) · MR: se completa al abrirlo · Estado: implementado y probado dentro del servicio (unitarios y PostgreSQL); de la colección del proceso C se volvió a correr solo la fase A · Rama: `fix/b-reasignacion-concurrencia` · Decisión: `docs/decisiones/0027-reasignacion-concurrente.md` (modifica `0018-reasignacion.md`, puntos 8 y 9); usa `0020-reserva-version.md` · Origen: documento 08, sección 17
+Autora: Milagros Cerutti (B) · MR: !63 · Estado: implementado y probado dentro del servicio (unitarios y PostgreSQL); de la colección del proceso C se volvió a correr solo la fase A · Rama: `fix/b-reasignacion-concurrencia` · Decisión: `docs/decisiones/0027-reasignacion-concurrente.md` (modifica `0018-reasignacion.md`, puntos 8 y 9); usa `0020-reserva-version.md` · Origen: documento 08, sección 17
 
 ## 1. Objetivo funcional
 
@@ -278,4 +278,4 @@ Comando: `cd ms-observaciones && ./mvnw test` (con Docker, por Testcontainers, y
 - **Sugerencia para D: los crons.** `eventos.reintento.cron` y `reevaluacion.cron` arrancan en el segundo 0. Con este arreglo la coincidencia ya no da errores. Si D quiere menos trabajo repetido, puede correr la reevaluación en otro segundo; no es necesario.
 - **De la colección del proceso C se volvió a correr solo la fase A** (sección 13). La fase B y el recorrido 6 no. El arreglo está probado con dos corridas reales contra PostgreSQL (sección 13). Volver a correr la colección no garantiza reproducir la carrera, porque depende del segundo en que cae el evento.
 - **La versión sube 2 por reasignación.** No afecta a nadie hoy. Si algún día se expone la versión (por ejemplo, para un `If-Match`), hay que tenerlo en cuenta.
-- **Decisión 0027 en estado "propuesta":** pasa a aceptada con el MR, con D como revisora.
+- **Resuelto: la decisión 0027 en estado "propuesta"** quedó aceptada con el MR !63, con D como revisora.

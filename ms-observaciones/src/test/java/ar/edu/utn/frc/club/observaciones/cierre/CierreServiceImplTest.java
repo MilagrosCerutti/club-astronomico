@@ -2,6 +2,7 @@ package ar.edu.utn.frc.club.observaciones.cierre;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -21,6 +22,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -35,8 +39,11 @@ import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
  * 24 h y la carrera con un cierre manual, contra PostgreSQL, están en CierreAutomaticoTest. No hay nada que verificar
  * sobre SociosClient ni EquipamientoClient: esta clase no los recibe, así que no puede registrar horas ni inasistencias.
  */
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({ MockitoExtension.class, OutputCaptureExtension.class })
 class CierreServiceImplTest {
+
+    private static final String NO_SE_PUDO = "No se pudo cerrar automáticamente la reserva ";
+    private static final String CAMBIO = "La reserva 1 cambió mientras se cerraba automáticamente";
 
     private static final Instant AHORA = Instant.parse("2026-11-20T12:00:00Z");
     private static final Instant LIMITE = AHORA.minus(Duration.ofHours(24));
@@ -160,8 +167,9 @@ class CierreServiceImplTest {
         verify(comandos, never()).guardar(any());
     }
 
+    /** Una falla de verdad sigue saliendo como WARN, con el stack. */
     @Test
-    void siFallaElGuardadoDeUnaSeDeshaceSuTransaccionYLasDemasSeCierranIgual() {
+    void siFallaElGuardadoDeUnaSeDeshaceSuTransaccionYLasDemasSeCierranIgual(CapturedOutput salida) {
         Reserva falla = reserva(EstadoReserva.CONFIRMADA);
         Reserva siguiente = reserva(EstadoReserva.CONFIRMADA);
         hayPendientes(falla, siguiente);
@@ -171,5 +179,38 @@ class CierreServiceImplTest {
 
         verify(transacciones).rollback(any());
         verify(comandos).guardar(siguiente);
+        assertThat(salida).contains("WARN").contains(NO_SE_PUDO + "1").contains("Se cayó la base");
+    }
+
+    // --- Conflicto de versión (decisión 0020, punto 6; documento 09 de B, 4.11) -----------------------
+
+    /** El caso real: un cierre manual confirmó primero, y el UPDATE con la versión vieja falla al confirmar. */
+    @Test
+    void unConflictoDeVersionAlConfirmarEsInfoSinStackYSigueConLasDemas(CapturedOutput salida) {
+        Reserva choca = reserva(EstadoReserva.CONFIRMADA);
+        Reserva siguiente = reserva(EstadoReserva.CONFIRMADA);
+        hayPendientes(choca, siguiente);
+        doThrow(new ObjectOptimisticLockingFailureException(Reserva.class, 1L)).doNothing()
+                .when(transacciones).commit(any());
+
+        servicio.cerrarAutomaticamente(AHORA);
+
+        verify(comandos).guardar(siguiente);
+        verify(transacciones, times(2)).commit(any());
+        assertThat(salida).contains("INFO").contains(CAMBIO)
+                .doesNotContain(NO_SE_PUDO).doesNotContain("ObjectOptimisticLockingFailureException");
+    }
+
+    /** También si choca al guardar (un merge compara la versión en ese momento): mismo trato. */
+    @Test
+    void unConflictoDeVersionAlGuardarTambienEsInfo(CapturedOutput salida) {
+        Reserva choca = reserva(EstadoReserva.CONFIRMADA);
+        hayPendientes(choca);
+        when(comandos.guardar(choca)).thenThrow(new ObjectOptimisticLockingFailureException(Reserva.class, 1L));
+
+        servicio.cerrarAutomaticamente(AHORA);
+
+        assertThat(salida).contains(CAMBIO)
+                .doesNotContain(NO_SE_PUDO);
     }
 }

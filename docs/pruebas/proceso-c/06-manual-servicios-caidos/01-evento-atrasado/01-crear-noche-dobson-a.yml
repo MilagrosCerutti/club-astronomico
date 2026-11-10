@@ -1,0 +1,49 @@
+info:
+  name: "Noche del día +8 con el Dobson A"
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{gateway}}/api/noches"
+  body:
+    type: json
+    data: |-
+      {
+        "inicio": "{{nocheR9Inicio}}",
+        "fin": "{{nocheR9Fin}}",
+        "equipos": [
+          {
+            "equipoId": {{equipoDobsonA}},
+            "instructorSub": "{{instructorSub}}",
+            "instructorNombre": "{{instructorNombre}}"
+          }
+        ]
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("idNocheR9", res.getBody().id);
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => expect(res.getStatus(), JSON.stringify(cuerpo)).to.equal(201));
+        test("estado PROGRAMADA", () => expect(cuerpo.estado).to.equal("PROGRAMADA"));
+        test("con el Dobson A", () =>
+            expect(cuerpo.equipos.map((e) => e.equipoId)).to.eql([Number(bru.getEnvVar("equipoDobsonA"))]));
+        test("cupo 2: un equipo por 2 visitantes en el demo", () => expect(cuerpo.cupo).to.equal(2));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  POST /api/noches (A.5). Con ms-observaciones andando: después se detiene para que el evento quede pendiente.

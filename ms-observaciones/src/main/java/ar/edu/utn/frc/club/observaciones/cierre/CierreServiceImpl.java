@@ -5,6 +5,7 @@ import java.time.Instant;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -50,6 +51,10 @@ public class CierreServiceImpl implements CierreService {
             } catch (ConflictoException e) {
                 // No es un error: la cerraron a mano o cambió de estado después de la consulta, y queda como está
                 log.info("La reserva {} ya no está pendiente de cierre", id);
+            } catch (OptimisticLockingFailureException e) {
+                // Tampoco es un error: otro cambio (por ejemplo, un cierre manual) llegó primero (decisión 0020, punto 6)
+                log.info("La reserva {} cambió mientras se cerraba automáticamente: si sigue pendiente, se cierra en la "
+                        + "vuelta siguiente", id);
             } catch (RuntimeException e) {
                 // Sigue pendiente, así que vuelve a aparecer en la vuelta siguiente
                 log.warn("No se pudo cerrar automáticamente la reserva {}", id, e);

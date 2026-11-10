@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +14,8 @@ import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.security.oauth2.client.OAuth2ClientAutoConfiguration;
 import org.springframework.boot.autoconfigure.web.client.RestClientAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
@@ -41,6 +44,7 @@ import io.github.resilience4j.springboot3.retry.autoconfigure.RetryAutoConfigura
  * solo las autoconfiguraciones que usan los clientes.
  */
 @SpringBootTest(classes = ClientesHttpConfig.class, webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@ExtendWith(OutputCaptureExtension.class)
 @ImportAutoConfiguration({ RestClientAutoConfiguration.class, OAuth2ClientAutoConfiguration.class,
         RetryAutoConfiguration.class, CircuitBreakerAutoConfiguration.class })
 class ClientesHttpConfigTest {
@@ -153,6 +157,38 @@ class ClientesHttpConfigTest {
         assertThat(mitad.getState()).isEqualTo(CircuitBreaker.State.CLOSED);
         mitad.onError(0, TimeUnit.MILLISECONDS, caida);
         assertThat(mitad.getState()).isEqualTo(CircuitBreaker.State.OPEN);
+    }
+
+    /**
+     * Documento 09 de B, 4.7: el cambio de estado sale en el log, para mostrar que el circuito se abrió y que se
+     * recuperó. Se usa la instancia real (la que reciben los clientes) y al final se la vuelve a CLOSED con reset(),
+     * que no es un cambio de estado y no escribe la línea, para no dejarla abierta para los demás tests.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = { "socios", "equipamiento" })
+    void cadaCambioDeEstadoDelCircuitoSaleEnElLog(String instancia, CapturedOutput salida) {
+        CircuitBreaker circuito = circuitos.circuitBreaker(instancia);
+        try {
+            for (int i = 0; i < 10; i++) {
+                circuito.onError(0, TimeUnit.MILLISECONDS, new ResourceAccessException("timeout"));
+            }
+            circuito.transitionToHalfOpenState();
+
+            assertThat(salida).contains("Circuito " + instancia + ": CLOSED -> OPEN")
+                    .contains("Circuito " + instancia + ": OPEN -> HALF_OPEN");
+        } finally {
+            circuito.reset();
+        }
+    }
+
+    /** Solo las dos instancias de clientes.yml: las de C (factibilidad.yml) quedan como estaban. */
+    @Test
+    void unCircuitoQueNoEsDeLosClientesNoEscribe(CapturedOutput salida) {
+        CircuitBreaker otro = circuitos.circuitBreaker("otro-circuito");
+
+        otro.transitionToOpenState();
+
+        assertThat(salida).doesNotContain("Circuito otro-circuito");
     }
 
     /** Decisión 0006: un 4xx es una respuesta, no una caída; no cuenta para abrir el circuito. */

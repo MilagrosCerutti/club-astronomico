@@ -7,6 +7,10 @@ request:
   auth: inherit
 
 docs: |-
-  Se corre antes de adelantar el reloj. Pasa la noche a CHARLA (exige ahora < inicio) y cancela las dos
-  reservas que quedaron activas del recorrido 3. No repara el Dobson A: el recorrido 4 lo necesita roto.
-  Orden: los pedidos sueltos, 01-pleno y 02-investigador.
+  Se corre antes de adelantar el reloj. Cancela las dos reservas que quedaron activas del recorrido 3. No repara
+  el Dobson A: el recorrido 4 lo necesita roto. Orden: 01-pleno y 02-investigador. Después va el recorrido 8
+  (01-reasignacion/03-r20-noche).
+
+  La noche del recorrido 5 ya no se pasa a CHARLA a mano. Ese pedido existía para que el recorrido 4 no diera 5xx con
+  la versión acotada de quitarEquipo. Con la A.3 (decisión 0028), cuando el recorrido 4 rompe el Dobson B, la noche
+  pierde su único equipo y pasa sola a CHARLA por R20; lo verifica el último pedido de 04-cierre/03-instructor.

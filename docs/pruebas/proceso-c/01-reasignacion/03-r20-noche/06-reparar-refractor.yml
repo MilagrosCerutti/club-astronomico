@@ -1,0 +1,26 @@
+info:
+  name: "Reparar el refractor (lo necesita la fase B)"
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{gateway}}/api/equipos/{{equipoRefractor}}/reparacion"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("200 OK", () => expect(res.getStatus(), JSON.stringify(res.getBody())).to.equal(200));
+        test("vuelve a OPERATIVO", () => expect(res.getBody().estado).to.equal("OPERATIVO"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  FUERA_DE_SERVICIO → OPERATIVO sin reiniciar las horas (C.8). Reparar nunca genera evento.

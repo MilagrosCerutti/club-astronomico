@@ -1,0 +1,34 @@
+info:
+  name: "Limpieza: la noche del recorrido 9 pasa a CHARLA"
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{gateway}}/api/noches/{{idNocheR9Charla}}/charla"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Sin id guardado se usa la noche 0, que no existe (404): "nada que limpiar"
+        bru.setVar("idNocheR9Charla", bru.getVar("idNocheR9") || 0);
+    - type: tests
+      code: |-
+        if (Number(bru.getVar("idNocheR9Charla")) === 0) {
+          test("no había noche: 404 NOCHE_NO_ENCONTRADA", () => expect(res.getStatus()).to.equal(404));
+        } else {
+          test("200 OK", () => expect(res.getStatus(), JSON.stringify(res.getBody())).to.equal(200));
+          test("estado CHARLA", () => expect(res.getBody().estado).to.equal("CHARLA"));
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  POST /api/noches/{id}/charla (A). Las noches no se borran; en CHARLA el Dobson A queda libre (R17).

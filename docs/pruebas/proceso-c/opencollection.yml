@@ -126,6 +126,30 @@ request:
         // Recorrido 6 (02-manual), con el reloj de ese momento
         fijar("turnoManual", horaDeM42(dia(5), 0, 22, 1));
 
+        // Recorrido 8 (01-reasignacion/03-r20-noche), en la fase A: el día +6, lejos de todo lo demás. Después del salto,
+        // la reserva nueva de V6 y la futura del recorrido 4 caen en el día +5 de la fase A, así que no se cruzan nunca.
+        bru.setVar("nocheR8Inicio", iso(dia(6) + 1 * HORA));
+        bru.setVar("nocheR8Fin", iso(dia(6) + 4 * HORA));
+
+        // Recorrido 9 (06-manual-servicios-caidos/02-evento-atrasado), con el reloj de ese momento: más de 48 h (R18)
+        bru.setVar("nocheR9Inicio", iso(dia(8) + 1 * HORA));
+        bru.setVar("nocheR9Fin", iso(dia(8) + 4 * HORA));
+
+        // Recorrido 10 (06-manual-servicios-caidos/01-circuito): la hora del día +4 en que M42 está más bajo. R8 la
+        // rechaza siempre (422) después de consultar a ms-socios, así que el pedido nunca crea nada y se puede repetir.
+        const horaM42Bajo = (diaMs) => {
+          let peor = null;
+          for (let h = 0; h <= 22; h++) {
+            const inicio = diaMs + h * HORA;
+            const maxima = Math.max(elevacionM42(inicio), elevacionM42(inicio + HORA / 2), elevacionM42(inicio + HORA));
+            if (peor === null || maxima < peor.maxima) {
+              peor = { inicio, maxima };
+            }
+          }
+          return peor.inicio;
+        };
+        fijar("turnoCircuito", horaM42Bajo(dia(4)));
+
 docs:
   content: |-
     # Proceso C · Hito 2 (plan 8.2, etapa 7), V5 y V6
@@ -138,10 +162,13 @@ docs:
     | 1 | Cierre normal: las horas se suman al equipo | `04-cierre/02-pleno` |
     | 2 | El instructor cierra con `asistio: false`: inasistencia en ms-socios | `04-cierre/03-instructor` y `04-comision` |
     | 3 | V5: daño directo en el Dobson A → reservas al Dobson B y al principal | `01-reasignacion/01-v5-danio-directo` |
-    | 4 | V5 y etapa 7: daño en un cierre en el Dobson B, con el A roto → CANCELADA `EQUIPO_NO_DISPONIBLE` | `04-cierre/02-pleno` y `03-instructor` |
+    | 4 | V5 y etapa 7: daño en un cierre en el Dobson B, con el A roto → CANCELADA `EQUIPO_NO_DISPONIBLE`; la noche del 5 pasa sola a CHARLA (R20) | `04-cierre/02-pleno` y `03-instructor` |
     | 5 | El equivalente está en una noche → CANCELADA `EQUIPO_NO_DISPONIBLE` | `01-reasignacion/02-noche-ocupa-equivalente` |
     | 6 | ms-observaciones detenido: el evento queda pendiente y se entrega al volver | `02-manual` (a mano) |
     | 7 | V6: tres inasistencias → suspensión de 30 días → 422 R1 | `04-cierre/03-instructor`, `04-comision` y `05-investigador` |
+    | 8 | R20 desde el evento: la noche pierde un equipo y baja el cupo; sin el último, pasa a CHARLA | `01-reasignacion/03-r20-noche` |
+    | 9 | Evento atrasado: el equipo ya reparado no sale de su noche (decisión 0029) | `06-manual-servicios-caidos/01-evento-atrasado` (a mano) |
+    | 10 | Circuit breaker de ms-socios: 503 sin esperar y recuperación a los 30 s | `06-manual-servicios-caidos/02-circuito` (a mano) |
 
     ## Levantar el demo
 
@@ -209,8 +236,8 @@ docs:
 
     | Dónde se configura la Auth | Usuario | Lo usan |
     |---|---|---|
-    | La colección (`tokenConfig.id: instructor`) | `instructor` | Daños, reparaciones, la noche, los cierres con `asistio: false` y las verificaciones |
-    | Carpetas `pleno` (`pleno`) | `socio.pleno` (BASICA, cupo 2) | Sus reservas, el cierre normal, el cierre con daño y sus cancelaciones |
+    | La colección (`tokenConfig.id: instructor`) | `instructor` | Daños, reparaciones, las noches, los cierres con `asistio: false` y las verificaciones |
+    | Carpetas `pleno` (`pleno`) | `socio.pleno` (BASICA, cupo 2) | Sus reservas, el cierre normal, el cierre con daño, sus cancelaciones y el recorrido 10 |
     | Carpetas `investigador` (`investigador`) | `socio.investigador` (AVANZADA, cupo 4) | Recorrido 3, las tres de V6, el 422 R1 y su cancelación |
     | `04-cierre/01-reservas/02-inicial` (`inicial`) | `socio.inicial` (cupo 1) | La reserva del recorrido 2 |
     | `04-cierre/04-comision` (`comision`) | `comision` | Inasistencias y suspensiones |
@@ -234,8 +261,8 @@ docs:
     | 4 | `01-reasignacion/01-v5-danio-directo` (pedidos sueltos: de "Daño directo en el Dobson A → FUERA_DE_SERVICIO" a "Reparar el Dobson A") | `instructor` |
     | 5 | `01-reasignacion/02-noche-ocupa-equivalente/01-pleno` | `socio.pleno` |
     | 6 | `01-reasignacion/02-noche-ocupa-equivalente` (pedidos sueltos: de "Noche con el Dobson B en la franja de la reserva" a "El Dobson B sigue OPERATIVO") | `instructor` |
-    | 7 | `03-limpieza-fase-a` ("La noche del recorrido 5 pasa a CHARLA") | `instructor` |
-    | 8 | `03-limpieza-fase-a/01-pleno` y `03-limpieza-fase-a/02-investigador` | `socio.pleno`, `socio.investigador` |
+    | 7 | `03-limpieza-fase-a/01-pleno` y `03-limpieza-fase-a/02-investigador` | `socio.pleno`, `socio.investigador` |
+    | 8 | `01-reasignacion/03-r20-noche` (recorrido 8, después de la limpieza) | `instructor` |
     | 9 | `04-cierre/01-reservas/01-pleno`, `02-inicial` y `03-investigador` | los tres socios |
     | — | **Adelantar el reloj** (sección de arriba) | — |
     | 10 | `04-cierre/02-pleno` | `socio.pleno` |
@@ -244,27 +271,32 @@ docs:
     | 13 | `04-cierre/05-investigador` | `socio.investigador` |
     | 14 | `05-limpieza` | `instructor` |
     | 15 | `02-manual` (recorrido 6), a mano: ver sus Docs | `socio.pleno`, `instructor` |
+    | 16 | `06-manual-servicios-caidos/01-evento-atrasado` (recorrido 9), a mano: ver sus Docs | `instructor` |
+    | 17 | `06-manual-servicios-caidos/02-circuito` (recorrido 10), a mano y al final: detiene ms-socios | `socio.pleno` |
 
     - Los ids y los instantes que se reutilizan quedan en variables de ejecución: correr todo en la misma sesión de
       Bruno.
-    - Tres pedidos esperan 90 s antes de salir (`bru.sleep`): la reasignación llega con el próximo minuto del evento
-      de ms-equipamiento o de la reevaluación, lo que pase primero.
-    - El 5 es el último recorrido que rompe un equipo antes del salto, y `03-limpieza-fase-a` pasa la noche a CHARLA
-      enseguida. El 4 rompe el Dobson B después, pero con la noche en CHARLA: ningún recorrido rompe un equipo que esté
-      en una noche PROGRAMADA (hasta A.3 daría 5xx, decisión 0019, punto 3).
+    - Cinco pedidos esperan 90 s antes de salir (`bru.sleep`): la reasignación y R20 llegan con el próximo minuto del
+      evento de ms-equipamiento o de la reevaluación, lo que pase primero.
+    - **R20 (A.3, decisión 0028):** el recorrido 8 rompe los dos equipos de su noche, y el 4 rompe el Dobson B, que es el
+      único de la noche del recorrido 5: esa noche pasa sola a CHARLA, y lo verifica el último pedido de
+      `04-cierre/03-instructor`. Antes de la A.3, `03-limpieza-fase-a` pasaba esa noche a CHARLA a mano para evitar el
+      5xx de la versión acotada; ese pedido se borró.
+    - **El recorrido 8 va después de `03-limpieza-fase-a`:** antes, la reserva de socio.investigador del recorrido 3
+      está en el principal, y romperlo la cambiaría.
     - **`03-limpieza-fase-a` no repara el Dobson A a propósito:** el recorrido 4 lo necesita roto. Lo repara `05-limpieza`.
 
     ## Volver a correrla
 
     **Hace falta `docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v`** y levantar el demo de
-    nuevo con el bloque de arriba. La limpieza deja los equipos operativos y la noche en CHARLA, pero hay cosas que
+    nuevo con el bloque de arriba. La limpieza deja los equipos operativos y las noches en CHARLA, pero hay cosas que
     no se pueden deshacer:
 
     - la suspensión de `socio.investigador` (V6), vigente unos 30 días reales: su reserva del recorrido 3 y las de
       V6 darían 422 R1;
     - las inasistencias no se borran: `socio.inicial` suma una por corrida, y a la tercera queda suspendido;
     - el reloj adelantado: los turnos de la fase A se calcularían desde el reloj nuevo;
-    - la noche en CHARLA: repetir en la misma hora da 409 `SOLAPAMIENTO` al crear la noche (el mismo instructor en
+    - las noches en CHARLA: repetir en la misma hora da 409 `SOLAPAMIENTO` al crear la noche (el mismo instructor en
       dos noches superpuestas, R18);
     - las horas de uso del Refractor y del Dobson B (una por corrida).
   type: text/markdown

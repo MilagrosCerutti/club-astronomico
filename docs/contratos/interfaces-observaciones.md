@@ -349,7 +349,7 @@ No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/dec
 ### ReasignacionService (puntos 2, 9 y 11)
 
 - `FakeReasignacionService` se borró. `ReasignacionServiceImpl` no lleva `@Profile`: existe con y sin el perfil `fake`. Con el perfil `fake`, D recibe la implementación real.
-- `procesarEquipoNoOperativo(equipoId)` procesa cada reserva futura activa en su propia transacción, y después llama a `quitarEquipo`. **Lanza una excepción si falla `quitarEquipo` o si una reserva no se pudo guardar;** lo ya procesado queda guardado. Si falla solo una consulta, no lanza nada: esa reserva queda en REACOMODO_PENDIENTE. **Precisado por la decisión 0027 (propuesta):** un conflicto de versión no cuenta como "no se pudo guardar" si la otra corrida (el evento o la reevaluación) ya resolvió la reserva; la firma no cambia.
+- `procesarEquipoNoOperativo(equipoId)` procesa cada reserva futura activa en su propia transacción, y después llama a `quitarEquipo`. **Lanza una excepción si falla `quitarEquipo` o si una reserva no se pudo guardar;** lo ya procesado queda guardado. Si falla solo una consulta, no lanza nada: esa reserva queda en REACOMODO_PENDIENTE. **Precisado por la decisión 0027 (aceptada, MR !63):** un conflicto de versión no cuenta como "no se pudo guardar" si la otra corrida (el evento o la reevaluación) ya resolvió la reserva; la firma no cambia.
 - `reintentar(reserva)` no hace nada si el turno ya empezó (`inicio <= ahora`): **la cancelación por R16 la hace la reevaluación.** No llama a `quitarEquipo`, y no lanza nada si falla una consulta.
 - **La reevaluación no tiene que llamarlos dentro de una transacción propia:** un fallo la marcaría para deshacerla entera, y la relectura devolvería lo que JPA ya tiene en memoria.
 

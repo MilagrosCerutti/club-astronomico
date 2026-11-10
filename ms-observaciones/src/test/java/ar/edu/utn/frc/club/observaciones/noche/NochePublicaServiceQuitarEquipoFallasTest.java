@@ -33,7 +33,7 @@ import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
 
 /**
  * Lo que la base no permite provocar: que la noche cambie entre la consulta y el bloqueo, y que falle una sola
- * (0027-noches-r19-r20.md, puntos 2 y 11).
+ * (0028-noches-r19-r20.md, puntos 2 y 11).
  */
 @ExtendWith({ MockitoExtension.class, OutputCaptureExtension.class })
 class NochePublicaServiceQuitarEquipoFallasTest {
@@ -87,7 +87,7 @@ class NochePublicaServiceQuitarEquipoFallasTest {
         assertThat(salida).contains("No se pudo quitar el equipo 1 de la noche 1");
     }
 
-    /** 0027-noches-r19-r20.md, punto 11: la excepción de quitarEquipo no corta la revisión, y la pasada siguiente lo reintenta. */
+    /** 0028-noches-r19-r20.md, punto 11: la excepción de quitarEquipo no corta la revisión, y la pasada siguiente lo reintenta. */
     @Test
     void siFallaQuitarUnEquipoDuranteLaRevisionSeRevisaElSiguiente(CapturedOutput salida) {
         when(repositorio.findByEstadoAndFinAfterOrderByIdAsc(EstadoNoche.PROGRAMADA, AHORA))

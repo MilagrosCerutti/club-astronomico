@@ -29,12 +29,12 @@ public interface NochePublicaRepository extends JpaRepository<NochePublica, Long
     @EntityGraph(attributePaths = "equipos")
     List<NochePublica> findAllByOrderByIdAsc();
 
-    /** Los ids de las noches en esos estados que ya terminaron (0027-noches-r19-r20.md, punto 10): con fin == ahora, ya terminó. */
+    /** Los ids de las noches en esos estados que ya terminaron (0028-noches-r19-r20.md, punto 10): con fin == ahora, ya terminó. */
     @Query("select n.id from NochePublica n where n.estado in :estados and n.fin <= :ahora")
     List<Long> idsTerminadas(@Param("estados") Collection<EstadoNoche> estados, @Param("ahora") Instant ahora);
 
     /**
-     * Las noches en ese estado que no terminaron, con sus equipos (0027-noches-r19-r20.md, puntos 3 y 10). Se leen sin
+     * Las noches en ese estado que no terminaron, con sus equipos (0028-noches-r19-r20.md, puntos 3 y 10). Se leen sin
      * transacción y los equipos son LAZY: sin el EntityGraph, leerlos fallaría. Por id, para que la pasada sea repetible.
      */
     @EntityGraph(attributePaths = "equipos")
@@ -61,7 +61,7 @@ public interface NochePublicaRepository extends JpaRepository<NochePublica, Long
                                            @Param("estados") Collection<EstadoNoche> estados);
 
     /**
-     * Las noches en ese estado que usan el equipo y no terminaron (0027-noches-r19-r20.md, punto 10): incluye las que ya
+     * Las noches en ese estado que usan el equipo y no terminaron (0028-noches-r19-r20.md, punto 10): incluye las que ya
      * empezaron. El distinct evita repetir una noche.
      */
     @Query("""

@@ -338,7 +338,7 @@ Las usa la reevaluación horaria (D). A y B no tienen que cambiar nada.
 
 R20 como red de seguridad necesita un método nuevo en `NochePublicaService`, que todavía no existe ni forma parte de este contrato (sección "Pendientes" de la decisión 0017).
 
-**Modificado por `0027-noches-r19-r20.md`, punto 1:** la revisión de los equipos de las noches va dentro de `evaluarNochesProximas()`, sin método nuevo ni cambio en A.6.
+**Modificado por `0028-noches-r19-r20.md`, punto 1:** la revisión de los equipos de las noches va dentro de `evaluarNochesProximas()`, sin método nuevo ni cambio en A.6.
 
 ---
 
@@ -362,7 +362,7 @@ No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/dec
 
 **Modificado por la decisión 0021:** `SelectorEquivalente` también recibe `SociosClient` sin `@Lazy`. En ms-observaciones ya no queda ningún `@Lazy`.
 
-**Modificado por `0027-noches-r19-r20.md`, punto 11:** `quitarEquipo` aplica R20, y `POST /internal/eventos/equipos-no-operativos` responde según lo que pase:
+**Modificado por `0028-noches-r19-r20.md`, punto 11:** `quitarEquipo` aplica R20, y `POST /internal/eventos/equipos-no-operativos` responde según lo que pase:
 
 | Qué pasa en `quitarEquipo` | Respuesta |
 |---|---|
@@ -400,7 +400,7 @@ No excluyen ninguna noche: a diferencia de `equipoTieneReservaActiva`, no tienen
 
 La reevaluación atrapa las dos últimas en su `paso` y sigue: sin el perfil `fake`, dos WARN por hora en el log.
 
-**Modificado por `0027-noches-r19-r20.md`, puntos 1, 3, 8 y 10:** la versión acotada ya no existe. Lo que hace hoy está en "Adiciones (decisión 0027)".
+**Modificado por `0028-noches-r19-r20.md`, puntos 1, 3, 8 y 10:** la versión acotada ya no existe. Lo que hace hoy está en "Adiciones (decisión 0028)".
 
 ---
 
@@ -438,9 +438,9 @@ Ante un 404 de ms-socios lanza `SocioNoEncontradoException`, y cada llamadora de
 
 ---
 
-## Adiciones (decisión 0027)
+## Adiciones (decisión 0028)
 
-No cambian ninguna firma de A.6 (punto 1). Están registradas en `docs/decisiones/0027-noches-r19-r20.md` (estado: propuesta).
+No cambian ninguna firma de A.6 (punto 1). Están registradas en `docs/decisiones/0028-noches-r19-r20.md` (estado: propuesta).
 
 ### NochePublicaService
 

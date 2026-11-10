@@ -144,7 +144,7 @@ class InscripcionTest {
         assertThat(inscripcion.getEstado()).isEqualTo(EstadoInscripcion.CANCELADA);
     }
 
-    // volverAEspera (R20, 0027-noches-r19-r20.md, punto 8)
+    // volverAEspera (R20, 0028-noches-r19-r20.md, punto 8)
 
     /** Anexo C.7: conserva el orden, y por eso queda delante de las que ya esperaban. */
     @Test

@@ -38,7 +38,7 @@ import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
 import jakarta.persistence.LockModeType;
 
 /**
- * R20 contra PostgreSQL real (0027-noches-r19-r20.md, puntos 8, 9 y 10, y Anexo C.7). Reloj fijo (CLAUDE.md, regla 8):
+ * R20 contra PostgreSQL real (0028-noches-r19-r20.md, puntos 8, 9 y 10, y Anexo C.7). Reloj fijo (CLAUDE.md, regla 8):
  * ahora es el 20/11/2026 a las 23:00 UTC. Sin save, los cambios tienen que quedar guardados igual: lo que se compara se
  * relee con flush y clear.
  */
@@ -233,7 +233,7 @@ class NochePublicaServiceQuitarEquipoTest {
 
     // R20: último equipo
 
-    /** R20 y Anexo C.7: el equipo queda registrado y el cupo no baja. El aviso amplía el dominio (0027-noches-r19-r20.md, punto 9). */
+    /** R20 y Anexo C.7: el equipo queda registrado y el cupo no baja. El aviso amplía el dominio (0028-noches-r19-r20.md, punto 9). */
     @Test
     void alQuitarElUltimoEquipoPasaACharlaYAvisaATodasMenosLasCanceladas() {
         Long nocheId = noche(EstadoNoche.PROGRAMADA, FUTURA, ROTO);
@@ -310,7 +310,7 @@ class NochePublicaServiceQuitarEquipoTest {
         assertThat(releida(otra).getCupo()).isEqualTo(8);
     }
 
-    // "Futura" es fin > ahora (0027-noches-r19-r20.md, punto 10)
+    // "Futura" es fin > ahora (0028-noches-r19-r20.md, punto 10)
 
     /** Borde: una noche que termina justo ahora ya terminó. */
     @Test
@@ -334,7 +334,7 @@ class NochePublicaServiceQuitarEquipoTest {
         assertThat(releida(nocheId).getCupo()).isEqualTo(8);
     }
 
-    // Idempotencia (0027-noches-r19-r20.md, punto 8)
+    // Idempotencia (0028-noches-r19-r20.md, punto 8)
 
     @Test
     void dosVecesSeguidasLaSegundaNoCambiaNada() {

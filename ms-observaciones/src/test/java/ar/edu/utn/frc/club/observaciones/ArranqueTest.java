@@ -201,7 +201,7 @@ class ArranqueTest {
     }
 
     /**
-     * Sin el perfil fake, NochePublicaServiceImpl aplica R19 y el proceso D, paso 6 (0027-noches-r19-r20.md, puntos 3
+     * Sin el perfil fake, NochePublicaServiceImpl aplica R19 y el proceso D, paso 6 (0028-noches-r19-r20.md, puntos 3
      * y 10). Si alguno de esos pasos falla, se registra y la pasada no se corta.
      */
     @Test

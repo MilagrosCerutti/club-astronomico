@@ -106,7 +106,7 @@ class NochePublicaPersistenciaTest {
         assertThat(leida.isAvisoClimaNoConfirmado()).isFalse();
     }
 
-    /** Una noche sin datos que después se pudo evaluar: los dos indicadores quedan en true (0027-noches-r19-r20.md, punto 6). */
+    /** Una noche sin datos que después se pudo evaluar: los dos indicadores quedan en true (0028-noches-r19-r20.md, punto 6). */
     @Test
     void losIndicadoresDeClimaEnTrueLleganALaBase() {
         NochePublica noche = new NochePublica(FRANJA, List.of(new EquipoAsignado(1L, INSTRUCTOR, NOMBRE)), VISITANTES);

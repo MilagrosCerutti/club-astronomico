@@ -33,7 +33,7 @@ import ar.edu.utn.frc.club.observaciones.factibilidad.ResultadoEvaluacion;
 import ar.edu.utn.frc.club.observaciones.factibilidad.Veredicto;
 
 /**
- * Ninguna llamada remota con una transacción abierta (0026-noches-inscripciones.md, punto 1, y 0027-noches-r19-r20.md,
+ * Ninguna llamada remota con una transacción abierta (0026-noches-inscripciones.md, punto 1, y 0028-noches-r19-r20.md,
  * punto 2). Sin la transacción del test, para que solo pueda estar abierta la que abra el servicio. Lo que se guarda se
  * confirma de verdad, y por eso se borra al terminar.
  */

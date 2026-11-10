@@ -77,7 +77,7 @@ class NochePublicaTest {
         esTransicionInvalida(noche::finalizar);
     }
 
-    // Clima (R19, 0027-noches-r19-r20.md, punto 6)
+    // Clima (R19, 0028-noches-r19-r20.md, punto 6)
 
     @Test
     void conClimaFavorableQuedaEvaluadaYSigueProgramada() {

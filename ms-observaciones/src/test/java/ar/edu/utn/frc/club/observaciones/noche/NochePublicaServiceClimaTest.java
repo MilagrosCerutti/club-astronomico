@@ -44,7 +44,7 @@ import ar.edu.utn.frc.club.observaciones.factibilidad.Veredicto;
 import jakarta.persistence.LockModeType;
 
 /**
- * R19 contra PostgreSQL real (0027-noches-r19-r20.md, puntos 3 a 7, y Anexo C.7 y C.9). El clima y ms-equipamiento son
+ * R19 contra PostgreSQL real (0028-noches-r19-r20.md, puntos 3 a 7, y Anexo C.7 y C.9). El clima y ms-equipamiento son
  * mocks: los tests no dependen del clima real ni de la hora (CLAUDE.md, regla 8). Lo que se compara se relee con flush y
  * clear.
  */
@@ -141,7 +141,7 @@ class NochePublicaServiceClimaTest {
         em.clear();
     }
 
-    // Ventana (0027-noches-r19-r20.md, punto 5, y Anexo C.9)
+    // Ventana (0028-noches-r19-r20.md, punto 5, y Anexo C.9)
 
     /** A 24 h exactas, y hasta un segundo antes del inicio. */
     @ParameterizedTest
@@ -180,7 +180,7 @@ class NochePublicaServiceClimaTest {
         verify(evaluador, never()).evaluarClima(any());
     }
 
-    // Veredictos (0027-noches-r19-r20.md, punto 6)
+    // Veredictos (0028-noches-r19-r20.md, punto 6)
 
     /** R11: la humedad solo genera la advertencia, así que RIESGO_ROCIO cumple. */
     @ParameterizedTest
@@ -297,7 +297,7 @@ class NochePublicaServiceClimaTest {
         assertThat(contexto.getValue()).isEqualTo(new ContextoEvaluacion(null, 1L, PROXIMA, 20.0));
     }
 
-    // Con la revisión de equipos (0027-noches-r19-r20.md, puntos 3 y 4)
+    // Con la revisión de equipos (0028-noches-r19-r20.md, puntos 3 y 4)
 
     @Test
     void siR20QuitaElEquipoDeVientoMasBajoUsaElQueQueda() {

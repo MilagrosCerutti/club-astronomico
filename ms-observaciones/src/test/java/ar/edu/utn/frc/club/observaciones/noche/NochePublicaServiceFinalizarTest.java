@@ -31,7 +31,7 @@ import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
 import jakarta.persistence.LockModeType;
 
 /**
- * Proceso D, paso 6, contra PostgreSQL real, con el borde de 0027-noches-r19-r20.md, punto 10. Reloj fijo (CLAUDE.md,
+ * Proceso D, paso 6, contra PostgreSQL real, con el borde de 0028-noches-r19-r20.md, punto 10. Reloj fijo (CLAUDE.md,
  * regla 8). Sin save, el cambio tiene que quedar guardado igual: lo que se compara se relee con flush y clear.
  */
 @DataJpaTest
@@ -139,7 +139,7 @@ class NochePublicaServiceFinalizarTest {
         assertThat(releida(id).getEstado()).isEqualTo(EstadoNoche.FINALIZADA);
     }
 
-    /** 0027-noches-r19-r20.md, punto 10: el dominio no define ningún estado para eso, y no se avisa. */
+    /** 0028-noches-r19-r20.md, punto 10: el dominio no define ningún estado para eso, y no se avisa. */
     @Test
     void lasInscripcionesYSuAvisoNoCambian() {
         Long nocheId = guardada(EstadoNoche.PROGRAMADA, TERMINO);

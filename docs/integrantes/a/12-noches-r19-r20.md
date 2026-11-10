@@ -1,5 +1,5 @@
 # 12 · Clima de las noches (R19), equipos que se rompen (R20) y fin de la noche
-Autora: Trinidad Sivoff (A) · MR: pendiente · Estado: implementado y probado (1327 tests de ms-observaciones en verde) · Decisiones que usa: `0017-reevaluacion-horaria.md` (puntos 2 y 4, y Pendientes), `0018-reasignacion.md` (puntos 7 y 9), `0019-noche-consultas-y-quitar-equipo-acotado.md` (puntos 2 y 4), `0020-reserva-version.md` (punto 5), `0021-socios-client-fake.md`, `0024-noches-crear.md` (punto 10), `0026-noches-inscripciones.md` (puntos 1, 2, 3, 8 y 9, y Consecuencias) y `0027-noches-r19-r20.md` (propuesta)
+Autora: Trinidad Sivoff (A) · MR: pendiente · Estado: implementado y probado (1342 tests de ms-observaciones en verde) · Decisiones que usa: `0017-reevaluacion-horaria.md` (puntos 2 y 4, y Pendientes), `0018-reasignacion.md` (puntos 7 y 9), `0019-noche-consultas-y-quitar-equipo-acotado.md` (puntos 2 y 4), `0020-reserva-version.md` (punto 5), `0021-socios-client-fake.md`, `0024-noches-crear.md` (punto 10), `0026-noches-inscripciones.md` (puntos 1, 2, 3, 8 y 9, y Consecuencias) y `0028-noches-r19-r20.md` (propuesta)
 
 ## 1. Objetivo funcional
 
@@ -18,7 +18,7 @@ Con esta tarea:
 
 - **Proceso B, paso 7:** la reevaluación horaria revisa los equipos de las noches PROGRAMADAS futuras y aplica R20 si alguno ya no está operativo. Después aplica R19 a las que faltan 24 h o menos y todavía no tienen el clima evaluado, y pasa a FINALIZADA las que terminaron.
 - **Proceso C, paso 6:** si el equipo estaba asignado a una noche pública futura en PROGRAMADA, se aplica R20.
-- **Qué es una noche "futura":** el proceso B, paso 7, y el proceso C, paso 6, dicen "futura", y el dominio no define la palabra. R20 y el proceso D, paso 5, no ponen ese límite. Esta tarea toma `fin > ahora` (`0019-noche-consultas-y-quitar-equipo-acotado.md`, punto 4), así que también alcanza a las noches en curso. **Eso va más allá de lo que dicen los procesos B y C,** y queda escrito en `0027-noches-r19-r20.md`, punto 10.
+- **Qué es una noche "futura":** el proceso B, paso 7, y el proceso C, paso 6, dicen "futura", y el dominio no define la palabra. R20 y el proceso D, paso 5, no ponen ese límite. Esta tarea toma `fin > ahora` (`0019-noche-consultas-y-quitar-equipo-acotado.md`, punto 4), así que también alcanza a las noches en curso. **Eso va más allá de lo que dicen los procesos B y C,** y queda escrito en `0028-noches-r19-r20.md`, punto 10.
 - **Proceso D, pasos 4, 5 y 6:** R19 deja la noche PROGRAMADA o la pasa a CHARLA; un equipo que deja de estar operativo aplica R20; al terminar la franja, la noche queda FINALIZADA. El pase a CHARLA a mano ya está hecho (documentos 10 y 11).
 - **R7:** un daño deja el equipo FUERA_DE_SERVICIO y dispara la reducción del cupo de sus noches (R20).
 - **R11:** R19 la evalúa con el umbral de viento más bajo entre los equipos asignados.
@@ -47,7 +47,7 @@ Con esta tarea:
   - a B, el estado y el umbral de viento de cada equipo, por `EquipamientoClient.obtenerEquipo` (`N --> EQ`);
   - a C, el clima, por `EvaluadorFactibilidad.evaluarClima`, sin objeto (`N --> F`);
   - a D, avisar, por `AvisoService.avisarVisitante` (`N --> AV`), y el bean `Clock`.
-- **El sitio de observación:** las noches no llevan `sitioId` y se evalúan siempre desde `reservas.sitio-por-defecto` (Anexo A.5 y Anexo C.7). La clave y su valor están en el Anexo A.7. Se lee con `@Value`, de forma **provisoria hasta que D responda** (`0027-noches-r19-r20.md`, punto 12).
+- **El sitio de observación:** las noches no llevan `sitioId` y se evalúan siempre desde `reservas.sitio-por-defecto` (Anexo A.5 y Anexo C.7). La clave y su valor están en el Anexo A.7. Se lee con `@Value`, de forma **provisoria hasta que D responda** (`0028-noches-r19-r20.md`, punto 12).
 - **La regla que se hereda:** ninguna llamada remota con el bloqueo de la noche tomado (`0026-noches-inscripciones.md`, punto 1). Por eso, ms-equipamiento y Open-Meteo se consultan antes de abrir la transacción.
 - **Lo ajeno que cambia en este MR (D es revisora):** son solo textos que dejan de ser ciertos. No cambia código ni tests de D.
   - el comentario de `ArranqueTest` que dice que R19 todavía lanza una excepción;
@@ -62,13 +62,13 @@ Con esta tarea:
 
 ## 4. Decisiones de diseño
 
-Lo que el plan y el dominio no definen está en `0027-noches-r19-r20.md`.
+Lo que el plan y el dominio no definen está en `0028-noches-r19-r20.md`.
 
 ### 4.1 Cómo es una pasada
 
 | Tema | Alternativas | Elegida y por qué |
 |---|---|---|
-| Dónde va la revisión de equipos | Un método nuevo, como proponía `0017-reevaluacion-horaria.md` en Pendientes | **Dentro de `evaluarNochesProximas()`, antes de R19** (`0027-noches-r19-r20.md`, punto 1). No cambia el Anexo A.6 ni `ReevaluacionService`. El proceso B, paso 7, las pone juntas y en ese orden |
+| Dónde va la revisión de equipos | Un método nuevo, como proponía `0017-reevaluacion-horaria.md` en Pendientes | **Dentro de `evaluarNochesProximas()`, antes de R19** (`0028-noches-r19-r20.md`, punto 1). No cambia el Anexo A.6 ni `ReevaluacionService`. El proceso B, paso 7, las pone juntas y en ese orden |
 | Cuántas consultas por equipo | Una por cada noche que lo usa | **Una por equipo y por pasada** (punto 3), igual que `0017-reevaluacion-horaria.md`, punto 4. El mismo dato sirve para la revisión y para el umbral de R19, y con ms-equipamiento caído cada consulta puede tardar varios segundos en reintentos |
 | Orden | R19 primero | **Equipos → R20 → volver a leer las noches → R19** (punto 3). Si R20 cambió los equipos o pasó la noche a CHARLA, R19 ya lo ve |
 | Qué noches se revisan | Solo las que están por evaluarse; solo las que no empezaron (`inicio > ahora`) | **Las PROGRAMADAS con `fin > ahora`, también las que ya tienen el clima evaluado o ya empezaron** (punto 10). El proceso B, paso 7, dice "futuras" y no las limita a las 24 h previas: un equipo se puede romper después de evaluar el clima. Incluir las noches en curso **va más allá de lo que dice ese paso** (sección 2). Se hace para usar la misma definición que `quitarEquipo` (`0019-noche-consultas-y-quitar-equipo-acotado.md`, punto 4): con dos definiciones, la revisión y el aviso de ms-equipamiento tratarían distinto a la misma noche |
@@ -140,10 +140,10 @@ La `0026-noches-inscripciones.md` (punto 2) obliga a que R19, R20 y finalizar to
 | `…/Inscripcion.java` | Modificado | Agrega `volverAEspera` |
 | `…/NochePublicaRepository.java` | Modificado | Agrega `idsTerminadas` y `findByEstadoAndFinAfterOrderByIdAsc`. `existeSinTerminarConEquipo` pasa a ser `idsSinTerminarConEquipo` |
 | `…/InscripcionRepository.java` | Modificado | Agrega `findByNocheIdAndEstadoOrderByOrdenAsc` |
-| `docs/decisiones/0027-noches-r19-r20.md` | Nuevo | Lo que el plan y el dominio no definen |
+| `docs/decisiones/0028-noches-r19-r20.md` | Nuevo | Lo que el plan y el dominio no definen |
 | `docs/decisiones/0019-noche-consultas-y-quitar-equipo-acotado.md` | Modificado (propio; D revisa) | Una nota en el punto 5: la versión acotada ya no existe |
 | `docs/decisiones/0017-reevaluacion-horaria.md` | Modificado (de D; D revisa) | Una nota en "Pendientes": la red de seguridad quedó resuelta |
-| `docs/contratos/interfaces-observaciones.md` | Modificado (de D; D revisa) | Tres notas "Modificado por `0027-noches-r19-r20.md`", sin borrar texto, y la sección "Adiciones (decisión 0027)" |
+| `docs/contratos/interfaces-observaciones.md` | Modificado (de D; D revisa) | Tres notas "Modificado por `0028-noches-r19-r20.md`", sin borrar texto, y la sección "Adiciones (decisión 0028)" |
 | `ms-observaciones/src/main/java/…/reevaluacion/ReevaluacionService.java` | Modificado (de D; D revisa) | Solo el comentario de la línea 57, que decía que la red de seguridad estaba pendiente |
 | test: `ArranqueTest` (de D; D revisa) | Modificado | Solo el comentario que decía que R19 todavía lanzaba una excepción |
 | test: `NochePublicaServiceQuitarEquipoTest`, `NochePublicaServiceQuitarEquipoFallasTest`, `NochePublicaServiceRevisarEquiposTest`, `NochePublicaServiceClimaTest`, `NochePublicaServiceClimaFallasTest`, `NochePublicaServiceFinalizarTest`, `NochePublicaServiceFinalizarFallasTest`, `NochePublicaServiceConcurrenciaTest`, `EquipoLibreEnCharlaTest`, `NochesLlamadasRemotasSinTransaccionTest`, `NochesSinTransaccionTest` | Nuevos | Sección 13 |
@@ -158,7 +158,7 @@ La `0026-noches-inscripciones.md` (punto 2) obliga a que R19, R20 y finalizar to
 | # | Commit | Mensaje | Qué deja |
 |---|---|---|---|
 | 1 | `8ba2e08` | `docs(obs-noches): documento 12 con objetivo, dominio, arquitectura y decisiones` | Las secciones 1 a 4 |
-| 2 | `4bb613e` | `docs(obs-noches): decisión 0027 de R19, R20 y fin de la noche` | La decisión y la nota en `0017-reevaluacion-horaria.md` |
+| 2 | `4bb613e` | `docs(obs-noches): decisión 0027 de R19, R20 y fin de la noche` | La decisión (hoy `0028-noches-r19-r20.md`) y la nota en `0017-reevaluacion-horaria.md` |
 | 3 | `9b744b2` | `feat(obs-noches): transiciones de clima y vuelta a la lista de espera` | Los métodos nuevos de `NochePublica` e `Inscripcion` |
 | 4 | `4adfbd2` | `feat(obs-noches): finaliza las noches terminadas` | `finalizarNochesTerminadas` |
 | 5 | `6cfe8c2` | `feat(obs-noches): aplica R20 al quitar un equipo` | `quitarEquipo` real |
@@ -166,24 +166,25 @@ La `0026-noches-inscripciones.md` (punto 2) obliga a que R19, R20 y finalizar to
 | 7 | `c915488` | `feat(obs-noches): aplica R19 a las noches próximas` | R19, y se borra `NochePublicaServiceImplTest` |
 | 8 | `76b12c1` | `test(obs-noches): prueba R20 con hilos reales y el equipo libre en CHARLA` | `NochePublicaServiceConcurrenciaTest` y `EquipoLibreEnCharlaTest` |
 | 9 | `1a3afc7` | `docs(obs-noches): actualiza el contrato y los comentarios por R19 y R20` | El contrato, los dos comentarios de D y la nota en `0019-noche-consultas-y-quitar-equipo-acotado.md` |
-| 10 | Este commit | `docs(obs-noches): completa el documento 12 con las secciones 5 a 17` | Las secciones 5 a 17 |
+| 10 | `21c6664` | `docs(obs-noches): completa el documento 12 con las secciones 5 a 17` | Las secciones 5 a 17 |
+| 11 | Este commit | `docs(obs-noches): renumera la decisión de R19 y R20 a 0028` | La decisión pasa a `0028-noches-r19-r20.md`, con todas sus referencias, y los ajustes de este documento por el merge de develop |
 
 ## 6. Explicación del código
 
 **`NochePublicaServiceImpl`** (la llaman `ReevaluacionService`, de D, y `ReasignacionServiceImpl`, de B)
 - **Por qué existe:** es la implementación del contrato del Anexo A.6. Junta lo que la entidad no conoce: el `Clock`, los equipos, el clima y las inscripciones.
-- **Por qué no usa `@Transactional`:** una transacción en todo el método mantendría los bloqueos durante las llamadas remotas. Por eso abre una transacción corta por noche con `TransactionTemplate` (`0027-noches-r19-r20.md`, punto 2).
+- **Por qué no usa `@Transactional`:** una transacción en todo el método mantendría los bloqueos durante las llamadas remotas. Por eso abre una transacción corta por noche con `TransactionTemplate` (`0028-noches-r19-r20.md`, punto 2).
 - **Por qué no llama a `save`:** dentro de la transacción las entidades están administradas, y JPA guarda los cambios al confirmar.
-- **El constructor** recibe el sitio con `@Value`, de forma provisoria (`0027-noches-r19-r20.md`, punto 12).
-- **`quitarEquipo`:** busca los ids de las noches sin terminar que usan el equipo y procesa cada una en su transacción. Si una falla, registra un WARN y sigue; al final, lanza. Así ms-equipamiento reintenta y las demás noches ya quedaron hechas (`0027-noches-r19-r20.md`, punto 11).
+- **El constructor** recibe el sitio con `@Value`, de forma provisoria (`0028-noches-r19-r20.md`, punto 12).
+- **`quitarEquipo`:** busca los ids de las noches sin terminar que usan el equipo y procesa cada una en su transacción. Si una falla, registra un WARN y sigue; al final, lanza. Así ms-equipamiento reintenta y las demás noches ya quedaron hechas (`0028-noches-r19-r20.md`, punto 11).
 - **`aplicarR20`:** el primer paso es tomar el bloqueo. Después vuelve a mirar el estado, porque la noche pudo pasar a CHARLA desde la consulta. Si quedó en CHARLA al quitar el equipo, era el último y avisa a las inscriptas. Si no, devuelve a la lista a las que sobran.
 - **`devolverALaListaLasQueQuedanAfuera`:** ordena las CONFIRMADA por `orden`, saltea tantas como el cupo nuevo y a las demás las devuelve y les avisa. Si no sobra nadie, no hace nada. Por eso repetirlo es seguro.
 - **`avisarInscriptos`:** avisa a todas menos a las CANCELADA. La usan R19 y el último equipo.
 - **`evaluarNochesProximas`:** toma un solo `ahora`, revisa los equipos y vuelve a leer las noches, para que R19 vea lo que R20 cambió. Una noche que falla registra un WARN y no corta a las demás.
-- **`revisarEquipos`:** junta los equipos sin repetir y consulta cada uno una vez, sin transacción. Al que no está operativo le aplica `quitarEquipo`. Devuelve los operativos que respondieron, y ese mapa sirve también para el umbral de R19. Un equipo que no responde se saltea, sin asumir que se rompió (`0027-noches-r19-r20.md`, punto 4).
-- **`faltaEvaluar`:** es la ventana de R19: sin `climaEvaluado`, `ahora < inicio` e `inicio` no posterior a `ahora` más `noches.evaluacion-clima-horas`, que vale 24 (`0027-noches-r19-r20.md`, punto 5).
+- **`revisarEquipos`:** junta los equipos sin repetir y consulta cada uno una vez, sin transacción. Al que no está operativo le aplica `quitarEquipo`. Devuelve los operativos que respondieron, y ese mapa sirve también para el umbral de R19. Un equipo que no responde se saltea, sin asumir que se rompió (`0028-noches-r19-r20.md`, punto 4).
+- **`faltaEvaluar`:** es la ventana de R19: sin `climaEvaluado`, `ahora < inicio` e `inicio` no posterior a `ahora` más `noches.evaluacion-clima-horas`, que vale 24 (`0028-noches-r19-r20.md`, punto 5).
 - **`evaluarClima`:** si falta el dato de algún equipo, no evalúa, porque se podría aprobar un viento que ese equipo no tolera. Si están todos, toma el umbral más bajo (R11) y llama al evaluador sin objeto y sin transacción. Recién después abre la transacción.
-- **`aplicarR19`:** toma el bloqueo y aplica el veredicto solo si la noche sigue PROGRAMADA, sin evaluar y con los mismos equipos. Si R20 cambió los equipos mientras se consultaba, el veredicto se hizo con un umbral viejo y se descarta (`0027-noches-r19-r20.md`, punto 7). El `default` trata como falta de datos cualquier otro veredicto: una noche nunca pasa a CHARLA sin un `NO_FACTIBLE`.
+- **`aplicarR19`:** toma el bloqueo y aplica el veredicto solo si la noche sigue PROGRAMADA, sin evaluar y con los mismos equipos. Si R20 cambió los equipos mientras se consultaba, el veredicto se hizo con un umbral viejo y se descarta (`0028-noches-r19-r20.md`, punto 7). El `default` trata como falta de datos cualquier otro veredicto: una noche nunca pasa a CHARLA sin un `NO_FACTIBLE`.
 - **`avisarUnaVezQueFaltanDatos`:** mira `avisoClimaNoConfirmado` antes de avisar. Sin esa marca, se avisaría en cada pasada. No marca `climaEvaluado`, porque hay que reintentar.
 - **`finalizarNochesTerminadas` y `finalizar`:** una transacción por noche. Vuelve a mirar el estado después del bloqueo, porque finalizar dos veces daría 409.
 
@@ -289,7 +290,7 @@ Si un segundo aviso del mismo equipo llega mientras el primero tiene el bloqueo,
 **Quién llama a esta tarea, sin cambios en su código:**
 
 - `ReevaluacionService` (D), en cada pasada. Sus pasos están protegidos: si uno lanza, registra un WARN y sigue con el siguiente.
-- `ReasignacionServiceImpl` (B), después de procesar las reservas del equipo, cuando llega el evento de ms-equipamiento.
+- `ReasignacionServiceImpl` (B), después de procesar las reservas del equipo, cuando llega el evento de ms-equipamiento o cuando la reevaluación de D encuentra un equipo con reservas futuras que no está operativo.
 
 **Lo que no se llama:** `quitarEquipo` no hace ninguna llamada remota. Confía en la orden que recibe (sección 4.4). Los remotos los usa solo `evaluarNochesProximas`, siempre antes de abrir la transacción.
 
@@ -314,7 +315,7 @@ Si un segundo aviso del mismo equipo llega mientras el primero tiene el bloqueo,
 |---|---|
 | Leer las noches y consultar equipos y clima | Sin transacción |
 | Aplicar R20, aplicar R19 y finalizar | Una corta por noche, con `TransactionTemplate`, con el bloqueo como primer paso y sin llamadas remotas |
-| Quien llama (`ReevaluacionService` y `ReasignacionServiceImpl`) | No abre ninguna: si la abriera, las transacciones por noche se sumarían a ella y dejarían de ser cortas (`0027-noches-r19-r20.md`, punto 2) |
+| Quien llama (`ReevaluacionService` y `ReasignacionServiceImpl`) | No abre ninguna: si la abriera, las transacciones por noche se sumarían a ella y dejarían de ser cortas (`0028-noches-r19-r20.md`, punto 2) |
 
 **Por qué no hay deadlock:** cada transacción bloquea una sola noche, así que nunca una espera a otra teniendo ya otro bloqueo (`0026-noches-inscripciones.md`, "Costos").
 
@@ -322,24 +323,24 @@ Si un segundo aviso del mismo equipo llega mientras el primero tiene el bloqueo,
 
 | Control | Regla | Dónde | Si no se cumple |
 |---|---|---|---|
-| R20 solo en noches PROGRAMADAS con `fin > ahora`, también si ya empezaron | R20, procesos B y C y `0027-noches-r19-r20.md`, punto 10 | `idsSinTerminarConEquipo` y `findByEstadoAndFinAfterOrderByIdAsc` | La noche no se toca |
-| Sigue PROGRAMADA después del bloqueo | R20 y `0027-noches-r19-r20.md`, punto 8 | `NochePublicaServiceImpl.aplicarR20` | No hace nada |
-| El equipo está en la noche | `0027-noches-r19-r20.md`, punto 8 | `NochePublica.quitarEquipo` | No hace nada: el cupo no baja |
+| R20 solo en noches PROGRAMADAS con `fin > ahora`, también si ya empezaron | R20, procesos B y C y `0028-noches-r19-r20.md`, punto 10 | `idsSinTerminarConEquipo` y `findByEstadoAndFinAfterOrderByIdAsc` | La noche no se toca |
+| Sigue PROGRAMADA después del bloqueo | R20 y `0028-noches-r19-r20.md`, punto 8 | `NochePublicaServiceImpl.aplicarR20` | No hace nada |
+| El equipo está en la noche | `0028-noches-r19-r20.md`, punto 8 | `NochePublica.quitarEquipo` | No hace nada: el cupo no baja |
 | `equipoId` no nulo | Error de quien llama | `quitarEquipo`, en el servicio y en la entidad | `NullPointerException` |
 | Último equipo: CHARLA, el cupo no baja y el equipo queda registrado | R20 y Anexo C.7 | `NochePublica.quitarEquipo` | No aplica |
 | Si no es el último, el cupo baja lo que aportó el equipo | `0024-noches-crear.md`, punto 10 | `NochePublica.quitarEquipo` | No aplica |
-| Las CONFIRMADA que pasan el cupo nuevo vuelven, con su `orden` | R20, Anexo C.7 y `0027-noches-r19-r20.md`, punto 8 | `devolverALaListaLasQueQuedanAfuera` e `Inscripcion.volverAEspera` | Solo sale de CONFIRMADA: 409, inalcanzable desde R20 |
-| R20 avisa solo a las que vuelven; con el último equipo, a las no canceladas | R20 y `0027-noches-r19-r20.md`, puntos 8 y 9 | `aplicarR20` | No aplica |
-| Ventana de R19: sin `climaEvaluado`, `ahora < inicio` e `inicio - ahora <= 24 h` | Anexo C.7, Anexo C.9 y `0027-noches-r19-r20.md`, punto 5 | `NochePublicaServiceImpl.faltaEvaluar` | No se evalúa |
-| Todos los equipos de la noche respondieron y están operativos | R11 y `0027-noches-r19-r20.md`, punto 4 | `NochePublicaServiceImpl.evaluarClima` | No se evalúa, no se marca y no se avisa |
+| Las CONFIRMADA que pasan el cupo nuevo vuelven, con su `orden` | R20, Anexo C.7 y `0028-noches-r19-r20.md`, punto 8 | `devolverALaListaLasQueQuedanAfuera` e `Inscripcion.volverAEspera` | Solo sale de CONFIRMADA: 409, inalcanzable desde R20 |
+| R20 avisa solo a las que vuelven; con el último equipo, a las no canceladas | R20 y `0028-noches-r19-r20.md`, puntos 8 y 9 | `aplicarR20` | No aplica |
+| Ventana de R19: sin `climaEvaluado`, `ahora < inicio` e `inicio - ahora <= 24 h` | Anexo C.7, Anexo C.9 y `0028-noches-r19-r20.md`, punto 5 | `NochePublicaServiceImpl.faltaEvaluar` | No se evalúa |
+| Todos los equipos de la noche respondieron y están operativos | R11 y `0028-noches-r19-r20.md`, punto 4 | `NochePublicaServiceImpl.evaluarClima` | No se evalúa, no se marca y no se avisa |
 | Se usa el umbral de viento más bajo | R11 | `NochePublicaServiceImpl.evaluarClima` | No aplica |
-| Se evalúa sin objeto, desde el sitio por defecto | Anexo A.5, Anexo A.6, Anexo C.7 y `0027-noches-r19-r20.md`, puntos 6 y 12 | `NochePublicaServiceImpl.evaluarClima` | No aplica |
-| Sigue PROGRAMADA, sin evaluar y con los mismos equipos | `0027-noches-r19-r20.md`, punto 7 | `NochePublicaServiceImpl.aplicarR19` | No hace nada, y la pasada siguiente la vuelve a evaluar |
-| `FACTIBLE`: se marca y no se avisa, también con `RIESGO_ROCIO` | R19, R11 y `0027-noches-r19-r20.md`, punto 6 | `aplicarR19` y `NochePublica.registrarClimaFavorable` | No aplica |
-| `NO_FACTIBLE`: CHARLA, se marca y se avisa | R19, Anexo C.7 y `0027-noches-r19-r20.md`, punto 6 | `aplicarR19` y `NochePublica.registrarClimaDesfavorable` | No aplica |
-| Cualquier otro veredicto: sigue PROGRAMADA y no se marca | Dominio §8 y `0027-noches-r19-r20.md`, punto 6 | `aplicarR19` | No aplica |
+| Se evalúa sin objeto, desde el sitio por defecto | Anexo A.5, Anexo A.6, Anexo C.7 y `0028-noches-r19-r20.md`, puntos 6 y 12 | `NochePublicaServiceImpl.evaluarClima` | No aplica |
+| Sigue PROGRAMADA, sin evaluar y con los mismos equipos | `0028-noches-r19-r20.md`, punto 7 | `NochePublicaServiceImpl.aplicarR19` | No hace nada, y la pasada siguiente la vuelve a evaluar |
+| `FACTIBLE`: se marca y no se avisa, también con `RIESGO_ROCIO` | R19, R11 y `0028-noches-r19-r20.md`, punto 6 | `aplicarR19` y `NochePublica.registrarClimaFavorable` | No aplica |
+| `NO_FACTIBLE`: CHARLA, se marca y se avisa | R19, Anexo C.7 y `0028-noches-r19-r20.md`, punto 6 | `aplicarR19` y `NochePublica.registrarClimaDesfavorable` | No aplica |
+| Cualquier otro veredicto: sigue PROGRAMADA y no se marca | Dominio §8 y `0028-noches-r19-r20.md`, punto 6 | `aplicarR19` | No aplica |
 | Aviso único cuando faltan datos | Dominio §8 y Anexo C.7 | `NochePublicaServiceImpl.avisarUnaVezQueFaltanDatos` | No se repite |
-| Finalizan las PROGRAMADAS o en CHARLA con `fin <= ahora` | Proceso D, paso 6, y `0027-noches-r19-r20.md`, punto 10 | `idsTerminadas` y `NochePublicaServiceImpl.finalizar` | La noche no cambia |
+| Finalizan las PROGRAMADAS o en CHARLA con `fin <= ahora` | Proceso D, paso 6, y `0028-noches-r19-r20.md`, punto 10 | `idsTerminadas` y `NochePublicaServiceImpl.finalizar` | La noche no cambia |
 | Las transiciones de la noche salen del estado correcto | Dominio §11 | `NochePublica.exigirProgramada` y `finalizar` | 409, inalcanzable desde este servicio: antes se relee el estado con el bloqueo |
 
 ## 11. Manejo de errores
@@ -357,7 +358,7 @@ Esta tarea no agrega códigos de error (Anexo A.4) ni endpoints. Casi todas las 
 | La noche cambió entre la lectura y el bloqueo | No hace nada, sin error | Ninguno | No hace falta, o en la pasada siguiente si R19 todavía corresponde |
 | Falla la lectura de las noches durante la pasada | El método lanza, y `ReevaluacionService.paso` lo registra y sigue con el paso siguiente | WARN "No se pudo … en esta reevaluación" | En la pasada siguiente |
 
-**La única respuesta HTTP que cambia es la del evento** (`0027-noches-r19-r20.md`, punto 11):
+**La única respuesta HTTP que cambia es la del evento** (`0028-noches-r19-r20.md`, punto 11):
 
 | Caso | HTTP y `codigo` | Tipo | `detail` |
 |---|---|---|---|
@@ -376,7 +377,7 @@ Esta tarea no agrega códigos de error (Anexo A.4) ni endpoints. Casi todas las 
 
 El detalle de esta falla va solo al log, y la respuesta dice el texto genérico. El ejemplo se armó leyendo `Problemas` y `ManejadorGlobalErrores`. `EventoEquipoFlujoTest.siFallaQuitarEquipoResponde500YLaReservaQuedaGuardada` comprueba el status y el `codigo` con `quitarEquipo` simulado, y no compara el JSON entero.
 
-Lo ya procesado queda guardado, así que cuando ms-equipamiento repite el aviso, solo cambian las noches que habían fallado (`0027-noches-r19-r20.md`, punto 8).
+Lo ya procesado queda guardado, así que cuando ms-equipamiento repite el aviso, solo cambian las noches que habían fallado (`0028-noches-r19-r20.md`, punto 8).
 
 ## 12. Seguridad
 
@@ -393,9 +394,9 @@ Esta tarea no agrega endpoints, y `SeguridadConfig`, que es de D, no cambió. El
 
 ## 13. Pruebas
 
-**1327 tests de ms-observaciones, todos en verde,** al final del commit 9 (`1a3afc7`). Docker tiene que estar corriendo: los tests de persistencia levantan PostgreSQL 17 con Testcontainers.
+**1327 tests de ms-observaciones, todos en verde,** al final del commit 9 (`1a3afc7`). Después del merge de develop (`57ab766`), 1342 en verde, con 15 casos de B. Docker tiene que estar corriendo: los tests de persistencia levantan PostgreSQL 17 con Testcontainers.
 
-Esta rama agrega **90 casos** respecto de develop (1237): suma 101 y quita 11.
+Esta rama agrega **90 casos** respecto de develop al salir la rama (1237): suma 101 y quita 11.
 
 | Clase | Casos | Cómo | Qué prueba |
 |---|---|---|---|
@@ -506,7 +507,7 @@ Ningún caso quedó sin cubrir. Los nuevos comprueban más: antes solo se miraba
 |---|---|---|---|
 | `noches.evaluacion-clima-horas` | `noches.yml` | 24 | Ventana de R19 |
 | `noches.visitantes-por-equipo` | `noches.yml` | 8 (perfil `demo`: 2) | Cupo al crear la noche. R20 no lo vuelve a leer: baja lo que aportó el equipo (`0024-noches-crear.md`, punto 10) |
-| `reservas.sitio-por-defecto` | `reservas.yml` (de D) | 1 | Sitio de R19, leído con `@Value` de forma provisoria (`0027-noches-r19-r20.md`, punto 12) |
+| `reservas.sitio-por-defecto` | `reservas.yml` (de D) | 1 | Sitio de R19, leído con `@Value` de forma provisoria (`0028-noches-r19-r20.md`, punto 12) |
 | `reevaluacion.cron` | `reservas.yml` (de D) | Cada hora (perfil `demo`: cada minuto) | Cuándo corre la pasada |
 
 Sin claves, dependencias, variables ni puertos nuevos: estas ya existían y esta tarea solo las usa.
@@ -522,7 +523,7 @@ Comandos: `cd ms-observaciones && ./mvnw clean test`, con Docker corriendo.
   - `AvisoService.avisarVisitante`, el bean `Clock` y la clave `reservas.sitio-por-defecto` (D).
 - **Cambia en los contratos:** los Anexos A.2, A.4, A.5, A.6 y A.7 no cambian. En `docs/contratos/interfaces-observaciones.md` se suman notas, sin borrar texto (sección 5).
 - **Sin flechas nuevas entre integrantes** en el grafo del plan (sección 1): `N --> EQ`, `N --> F` y `N --> AV` ya existen.
-- **Para D, que revisa:** las tres notas y la sección nueva del contrato, los comentarios de `ArranqueTest` y `ReevaluacionService`, y las notas en `0017-reevaluacion-horaria.md` y `0019-noche-consultas-y-quitar-equipo-acotado.md`. Además, tiene que responder `0027-noches-r19-r20.md`, punto 12.
+- **Para D, que revisa:** las tres notas y la sección nueva del contrato, los comentarios de `ArranqueTest` y `ReevaluacionService`, y las notas en `0017-reevaluacion-horaria.md` y `0019-noche-consultas-y-quitar-equipo-acotado.md`. Además, tiene que responder `0028-noches-r19-r20.md`, punto 12.
 - **Para B:** no cambia nada de su código. Queda para hablar el evento atrasado (sección 17).
 - **Para la tarea A.4:** el recorrido de punta a punta del proceso D.
 - **No le corresponde:** decidir si un evento atrasado tiene que llegar a `quitarEquipo` (B), y las reglas del clima (C).
@@ -533,23 +534,23 @@ Las frases entre comillas son de `docs/enunciado.pdf`.
 
 - **Reglas de negocio.** El enunciado pide identificar "reglas de negocio relevantes". R19 y R20 se aplican con sus valores límite probados (sección 13).
 - **Colaboración entre componentes.** El enunciado pide "colaboración entre componentes" y evalúa especialmente "cómo se resuelven situaciones en las que otro componente no responde". R19 y R20 usan a ms-equipamiento en las dos direcciones: consulta en cada pasada y aviso por evento. Si no responde, se saltea el equipo, y si el evento falla, se reintenta (sección 11).
-- **Sistemas externos.** El enunciado pide "integración con información proveniente de sistemas externos". R19 usa el pronóstico de Open-Meteo a través del evaluador de C, y nunca pasa una noche a charla por falta de datos. En la sección "Integración con una API pública externa", espera que el equipo pueda explicar "qué sucede cuando el servicio externo no se encuentra disponible o devuelve una respuesta inesperada". R19 cubre los dos casos: si Open-Meteo no responde, la noche sigue PROGRAMADA y se avisa una sola vez; y cualquier veredicto que no sea `FACTIBLE` ni `NO_FACTIBLE`, incluido `CLIMA_FUERA_DE_ALCANCE`, se trata como falta de datos (`0027-noches-r19-r20.md`, punto 6).
+- **Sistemas externos.** El enunciado pide "integración con información proveniente de sistemas externos". R19 usa el pronóstico de Open-Meteo a través del evaluador de C, y nunca pasa una noche a charla por falta de datos. En la sección "Integración con una API pública externa", espera que el equipo pueda explicar "qué sucede cuando el servicio externo no se encuentra disponible o devuelve una respuesta inesperada". R19 cubre los dos casos: si Open-Meteo no responde, la noche sigue PROGRAMADA y se avisa una sola vez; y cualquier veredicto que no sea `FACTIBLE` ni `NO_FACTIBLE`, incluido `CLIMA_FUERA_DE_ALCANCE`, se trata como falta de datos (`0028-noches-r19-r20.md`, punto 6).
 - **Errores.** El enunciado evalúa el "tratamiento de errores y situaciones excepcionales". Una noche que falla no frena a las demás, y repetir un aviso es seguro (secciones 11 y 13).
 - **Robustez.** El enunciado evalúa la "robustez general de la solución". R20 contra inscripciones, cancelaciones y otras R20 se prueba con hilos reales y con la mutación que quita el bloqueo (sección 13).
 - **Autorización y APIs REST.** No aplica en esta tarea: no agrega endpoints (sección 12).
 
 ## 17. Limitaciones y pendientes
 
-- **Evento atrasado (para hablar con B).** Si el aviso de equipo no operativo llega cuando el equipo ya está reparado, `ReasignacionServiceImpl` igual llama a `quitarEquipo`. La noche baja el cupo, o pasa a CHARLA si era el último equipo, y no hay vuelta atrás. Las reservas sí están protegidas de ese caso (`0018-reasignacion.md`, punto 7). No se comprueba en R20 (sección 4.4): el arreglo natural está en el método de B (`0027-noches-r19-r20.md`, Consecuencias).
-- **`avisoClimaNoConfirmado` es por noche.** Quien se inscribe después de ese aviso no lo recibe (`0027-noches-r19-r20.md`, punto 6).
+- **Evento atrasado (para hablar con B).** Si el aviso de equipo no operativo llega cuando el equipo ya está reparado, `ReasignacionServiceImpl` igual llama a `quitarEquipo`. La noche baja el cupo, o pasa a CHARLA si era el último equipo, y no hay vuelta atrás. Las reservas sí están protegidas de ese caso (`0018-reasignacion.md`, punto 7). No se comprueba en R20 (sección 4.4): el arreglo natural está en el método de B (`0028-noches-r19-r20.md`, Consecuencias).
+- **`avisoClimaNoConfirmado` es por noche.** Quien se inscribe después de ese aviso no lo recibe (`0028-noches-r19-r20.md`, punto 6).
 - **Cada aviso reemplaza al anterior en `ultimoAviso`.** La inscripción muestra solo el último. Los anteriores quedan únicamente en el log.
-- **Sitio por defecto, provisorio.** Se lee con `@Value("${reservas.sitio-por-defecto}")`. Está pendiente con D si se inyecta `ReservasProperties` (`0027-noches-r19-r20.md`, punto 12).
-- **Una noche que ya empezó y no terminó puede bajar el cupo.** También puede pasar a CHARLA si pierde el último equipo. Quien vuelve a la lista recibe el aviso, pero nadie se promueve (`0027-noches-r19-r20.md`, punto 10).
-- **Un equipo que da 404 siempre deja sus noches sin evaluar.** `0027-noches-r19-r20.md`, punto 4, dice de su regla: "También vale para cualquier otro error al consultar un equipo, incluido un 404. ms-equipamiento no tiene baja de equipos, así que un 404 no debería ocurrir." Si ocurriera en todas las pasadas, el equipo no se quita, sus noches no se marcan ni se avisa y, como dice ese punto, "la noche queda sin evaluar y sigue PROGRAMADA" cuando la falla dura hasta el inicio. Hay un WARN en cada pasada. Que un 404 deje la noche sin cambios en la revisión lo prueba `NochePublicaServiceRevisarEquiposTest`.
+- **Sitio por defecto, provisorio.** Se lee con `@Value("${reservas.sitio-por-defecto}")`. Está pendiente con D si se inyecta `ReservasProperties` (`0028-noches-r19-r20.md`, punto 12).
+- **Una noche que ya empezó y no terminó puede bajar el cupo.** También puede pasar a CHARLA si pierde el último equipo. Quien vuelve a la lista recibe el aviso, pero nadie se promueve (`0028-noches-r19-r20.md`, punto 10).
+- **Un equipo que da 404 siempre deja sus noches sin evaluar.** `0028-noches-r19-r20.md`, punto 4, dice de su regla: "También vale para cualquier otro error al consultar un equipo, incluido un 404. ms-equipamiento no tiene baja de equipos, así que un 404 no debería ocurrir." Si ocurriera en todas las pasadas, el equipo no se quita, sus noches no se marcan ni se avisa y, como dice ese punto, "la noche queda sin evaluar y sigue PROGRAMADA" cuando la falla dura hasta el inicio. Hay un WARN en cada pasada. Que un 404 deje la noche sin cambios en la revisión lo prueba `NochePublicaServiceRevisarEquiposTest`.
 - **Ningún test llega por el evento con el `quitarEquipo` real.** Los tres que pasan por `POST /internal/eventos/equipos-no-operativos` lo simulan: `EventoEquipoControllerTest` simula `ReasignacionService`, y `EventoEquipoFlujoTest` y `NochesSinTransaccionTest` simulan `NochePublicaService`.
-- **Si una noche falla siempre, el evento responde 500 y ms-equipamiento lo reintenta sin tope de intentos.** Repetirlo es seguro (`0027-noches-r19-r20.md`, punto 8), pero el WARN se repite en cada vuelta. Cuando pasa el `fin` de la noche, `idsSinTerminarConEquipo` deja de traerla y el reintento puede terminar. Esto último sale de leer el código, y no tiene test.
+- **Si una noche falla siempre, el evento responde 500 y ms-equipamiento lo reintenta sin tope de intentos.** Repetirlo es seguro (`0028-noches-r19-r20.md`, punto 8), pero el WARN se repite en cada vuelta. Cuando pasa el `fin` de la noche, `idsSinTerminarConEquipo` deja de traerla y el reintento puede terminar. Esto último sale de leer el código, y no tiene test.
 - **El recorrido de punta a punta no se corrió.** Lo cubre la tarea A.4. Esta tarea no agrega rutas, y `/internal/**` no pasa por el Gateway.
 - **Textos vencidos de otras integrantes, que no se tocaron:**
   - `README.md`, líneas 18 y 420 (de D; se le avisa al fusionar);
-  - `0018-reasignacion.md`, líneas 45 y 73, `docs/integrantes/b/07-reasignacion.md` y el Javadoc de `EventoEquipoControllerTest:136` (de B; se le avisa en el MR).
-- **La decisión `0027-noches-r19-r20.md` sigue en estado propuesta.** Pasa a aceptada en un MR chico aparte, desde develop. En ese MR también hay que actualizar "(estado: propuesta)" en la sección "Adiciones (decisión 0027)" del contrato.
+  - `0018-reasignacion.md`, líneas 47 y 75, `docs/integrantes/b/07-reasignacion.md` y el Javadoc de `EventoEquipoControllerTest:136` (de B; se le avisa en el MR).
+- **La decisión `0028-noches-r19-r20.md` sigue en estado propuesta.** Pasa a aceptada en un MR chico aparte, desde develop. En ese MR también hay que actualizar "(estado: propuesta)" en la sección "Adiciones (decisión 0028)" del contrato.

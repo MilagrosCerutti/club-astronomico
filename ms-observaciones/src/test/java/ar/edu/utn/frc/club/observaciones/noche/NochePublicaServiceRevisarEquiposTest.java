@@ -38,7 +38,7 @@ import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EstadoEquipo;
 
 /**
- * La revisión de equipos del proceso B, paso 7, contra PostgreSQL real (0027-noches-r19-r20.md, puntos 1, 3, 4 y 10).
+ * La revisión de equipos del proceso B, paso 7, contra PostgreSQL real (0028-noches-r19-r20.md, puntos 1, 3, 4 y 10).
  * ms-equipamiento es un mock. Reloj fijo (CLAUDE.md, regla 8): ahora es el 20/11/2026 a las 23:00 UTC.
  */
 @DataJpaTest
@@ -191,7 +191,7 @@ class NochePublicaServiceRevisarEquiposTest {
         assertThat(ordenes(nocheId, EstadoInscripcion.CONFIRMADA)).isEqualTo(deA(1, 16));
     }
 
-    /** 0027-noches-r19-r20.md, punto 4: no se asume que se rompió, y un equipo que falla no corta la revisión de los demás. */
+    /** 0028-noches-r19-r20.md, punto 4: no se asume que se rompió, y un equipo que falla no corta la revisión de los demás. */
     @ParameterizedTest
     @MethodSource("fallasDeMsEquipamiento")
     void siUnEquipoNoRespondeEsaNocheNoCambiaYElSiguienteSeRevisa(RuntimeException falla) {
@@ -232,7 +232,7 @@ class NochePublicaServiceRevisarEquiposTest {
         verify(equipamiento, never()).obtenerEquipo(1L);
     }
 
-    /** Borde: una noche que termina justo ahora ya terminó (0027-noches-r19-r20.md, punto 10). */
+    /** Borde: una noche que termina justo ahora ya terminó (0028-noches-r19-r20.md, punto 10). */
     @Test
     void noSeConsultanLosEquiposDeUnaNocheQueTerminaJustoAhora() {
         noche(EstadoNoche.PROGRAMADA, new FranjaHoraria(AHORA.minusSeconds(3 * 3600), AHORA), 1L);
@@ -242,7 +242,7 @@ class NochePublicaServiceRevisarEquiposTest {
         verify(equipamiento, never()).obtenerEquipo(1L);
     }
 
-    /** Borde: ya empezó y termina un minuto después de ahora (0027-noches-r19-r20.md, punto 10). */
+    /** Borde: ya empezó y termina un minuto después de ahora (0028-noches-r19-r20.md, punto 10). */
     @Test
     void seConsultanLosEquiposDeUnaNocheEnCurso() {
         noche(EstadoNoche.PROGRAMADA, new FranjaHoraria(AHORA.minusSeconds(3 * 3600), AHORA.plusSeconds(60)), 1L);

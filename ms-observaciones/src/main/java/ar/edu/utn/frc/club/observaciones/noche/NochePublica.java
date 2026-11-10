@@ -131,20 +131,20 @@ public class NochePublica {
         equipos.removeIf(equipo -> equipo.equipoId().equals(equipoId));
     }
 
-    /** R19, el clima cumple (0027-noches-r19-r20.md, punto 6): sigue PROGRAMADA y no se vuelve a evaluar. */
+    /** R19, el clima cumple (0028-noches-r19-r20.md, punto 6): sigue PROGRAMADA y no se vuelve a evaluar. */
     public void registrarClimaFavorable() {
         exigirProgramada("registrar el clima");
         climaEvaluado = true;
     }
 
-    /** R19, el clima no cumple (0027-noches-r19-r20.md, punto 6, y Anexo C.7): pasa a CHARLA y queda evaluada. */
+    /** R19, el clima no cumple (0028-noches-r19-r20.md, punto 6, y Anexo C.7): pasa a CHARLA y queda evaluada. */
     public void registrarClimaDesfavorable() {
         pasarACharla();
         climaEvaluado = true;
     }
 
     /**
-     * R19 sin datos (0027-noches-r19-r20.md, punto 6): el aviso salió una vez y no se repite. climaEvaluado no se marca,
+     * R19 sin datos (0028-noches-r19-r20.md, punto 6): el aviso salió una vez y no se repite. climaEvaluado no se marca,
      * porque se reintenta en cada pasada.
      */
     public void registrarAvisoClimaNoConfirmado() {

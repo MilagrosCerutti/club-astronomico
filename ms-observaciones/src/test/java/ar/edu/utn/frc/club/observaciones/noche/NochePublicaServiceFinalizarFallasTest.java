@@ -32,7 +32,7 @@ import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
 
 /**
  * Lo que la base no permite provocar: que la noche cambie entre la consulta y el bloqueo, y que falle una sola
- * (0027-noches-r19-r20.md, puntos 2 y 11).
+ * (0028-noches-r19-r20.md, puntos 2 y 11).
  */
 @ExtendWith({ MockitoExtension.class, OutputCaptureExtension.class })
 class NochePublicaServiceFinalizarFallasTest {

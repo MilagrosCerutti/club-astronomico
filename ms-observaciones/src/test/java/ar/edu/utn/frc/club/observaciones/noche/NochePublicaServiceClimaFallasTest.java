@@ -37,7 +37,7 @@ import ar.edu.utn.frc.club.observaciones.factibilidad.Veredicto;
 
 /**
  * Lo que la base no permite provocar: que la noche cambie mientras se consulta el clima, y que falle una sola
- * (0027-noches-r19-r20.md, puntos 6, 7 y 11). La noche leída y la bloqueada son dos objetos, como en producción.
+ * (0028-noches-r19-r20.md, puntos 6, 7 y 11). La noche leída y la bloqueada son dos objetos, como en producción.
  */
 @ExtendWith({ MockitoExtension.class, OutputCaptureExtension.class })
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -98,7 +98,7 @@ class NochePublicaServiceClimaFallasTest {
                 EstadoEquipo.OPERATIVO, 20.0));
     }
 
-    // Relectura con el bloqueo (0027-noches-r19-r20.md, punto 7)
+    // Relectura con el bloqueo (0028-noches-r19-r20.md, punto 7)
 
     @Test
     void siPasoACharlaMientrasSeConsultabaElClimaNoHaceNada() {
@@ -143,7 +143,7 @@ class NochePublicaServiceClimaFallasTest {
         verifyNoInteractions(avisos);
     }
 
-    // Veredictos no previstos (0027-noches-r19-r20.md, punto 6)
+    // Veredictos no previstos (0028-noches-r19-r20.md, punto 6)
 
     @Test
     void unVeredictoNoPrevistoSeTrataComoFaltaDeDatos() {
@@ -159,7 +159,7 @@ class NochePublicaServiceClimaFallasTest {
         assertThat(bloqueada.isAvisoClimaNoConfirmado()).isTrue();
     }
 
-    // Fallas por noche (0027-noches-r19-r20.md, punto 11)
+    // Fallas por noche (0028-noches-r19-r20.md, punto 11)
 
     @Test
     void siElEvaluadorFallaEnUnaNocheLaOtraSeEvaluaIgual(CapturedOutput salida) {

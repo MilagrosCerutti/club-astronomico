@@ -129,7 +129,7 @@ class EquipoLibreEnCharlaTest {
         assertThat(consultas.equipoComprometido(EQUIPO, PROXIMA)).isTrue();
     }
 
-    /** 0027-noches-r19-r20.md, punto 6: sin datos nunca pasa a CHARLA, así que el equipo no se libera. */
+    /** 0028-noches-r19-r20.md, punto 6: sin datos nunca pasa a CHARLA, así que el equipo no se libera. */
     @ParameterizedTest
     @EnumSource(value = Veredicto.class, names = { "CLIMA_SIN_VERIFICAR", "CLIMA_FUERA_DE_ALCANCE" })
     void sinDatosElEquipoSigueComprometido(Veredicto veredicto) {

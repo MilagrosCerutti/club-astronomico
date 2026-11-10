@@ -47,7 +47,7 @@ import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
 
 /**
  * R20 con pedidos de verdad al mismo tiempo contra PostgreSQL (0026-noches-inscripciones.md, puntos 1, 2 y 8, y
- * 0027-noches-r19-r20.md, puntos 2, 8 y 9). Sin la transacción del test: cada hilo abre y confirma la suya, y una barrera
+ * 0028-noches-r19-r20.md, puntos 2, 8 y 9). Sin la transacción del test: cada hilo abre y confirma la suya, y una barrera
  * los suelta juntos. No usa @SpringBootTest con el perfil fake, porque ahí NochePublicaService es el fake.
  * <p>
  * Lo que se comprueba es el resultado final, que tiene que ser el mismo en cualquier orden de llegada. Lo determinístico
@@ -177,7 +177,7 @@ class NochePublicaServiceConcurrenciaTest {
 
     /**
      * No es un número fijo: depende de cuántas operaciones lleguen antes de R20. En los dos casos que lo usan, si R20 llega
-     * primero o último, el excedente va de 4 a 8 (0027-noches-r19-r20.md, punto 8).
+     * primero o último, el excedente va de 4 a 8 (0028-noches-r19-r20.md, punto 8).
      */
     private void vuelvenALaListaDeCuatroAOcho() {
         verify(avisos, atLeast(4)).avisarVisitante(any(), eq(NochePublicaServiceImpl.AVISO_VUELVE_A_LA_LISTA));
@@ -234,7 +234,7 @@ class NochePublicaServiceConcurrenciaTest {
         lasPrimerasNoRecibenAviso(16);
     }
 
-    /** 0027-noches-r19-r20.md, puntos 8 y 11: ms-equipamiento puede repetir el aviso. El segundo ya no encuentra el equipo. */
+    /** 0028-noches-r19-r20.md, puntos 8 y 11: ms-equipamiento puede repetir el aviso. El segundo ya no encuentra el equipo. */
     @Test
     void elMismoAvisoOchoVecesBajaElCupoUnaSolaVez() throws Exception {
         noche(3, 24, 0);
@@ -269,7 +269,7 @@ class NochePublicaServiceConcurrenciaTest {
     }
 
     /**
-     * 0027-noches-r19-r20.md, puntos 8 y 9: el primero que entra baja el cupo y el segundo es el último equipo, que pasa la
+     * 0028-noches-r19-r20.md, puntos 8 y 9: el primero que entra baja el cupo y el segundo es el último equipo, que pasa la
      * noche a CHARLA sin bajarlo. Queda registrado el que entró segundo, así que no se pide cuál. Son 16 avisos y las 16
      * terminan con ese mensaje: cada persona lo recibió exactamente una vez.
      */

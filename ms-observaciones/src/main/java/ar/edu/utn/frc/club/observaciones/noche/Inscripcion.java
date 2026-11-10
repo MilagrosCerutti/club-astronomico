@@ -106,7 +106,7 @@ public class Inscripcion {
     }
 
     /**
-     * R20 y Anexo C.7 (0027-noches-r19-r20.md, punto 8). Solo desde CONFIRMADA, y sin cambiar el orden: así queda delante
+     * R20 y Anexo C.7 (0028-noches-r19-r20.md, punto 8). Solo desde CONFIRMADA, y sin cambiar el orden: así queda delante
      * de las que ya esperaban.
      */
     public void volverAEspera() {

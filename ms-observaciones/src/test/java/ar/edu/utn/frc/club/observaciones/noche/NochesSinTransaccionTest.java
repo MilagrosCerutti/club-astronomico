@@ -23,7 +23,7 @@ import ar.edu.utn.frc.club.observaciones.PostgresDePrueba;
 import ar.edu.utn.frc.club.observaciones.reevaluacion.ReevaluacionService;
 
 /**
- * 0027-noches-r19-r20.md, punto 2: "una transacción por noche" depende de que quien llama no abra ninguna. Con Spring,
+ * 0028-noches-r19-r20.md, punto 2: "una transacción por noche" depende de que quien llama no abra ninguna. Con Spring,
  * porque sin contexto no podría haber una transacción abierta y el test pasaría siempre.
  */
 @SpringBootTest(properties = "reevaluacion.cron=-")

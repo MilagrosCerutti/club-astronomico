@@ -1,0 +1,64 @@
+info:
+  name: El Refractor queda OPERATIVO
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/equipos/{{equipoRefractor}}/reparacion"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        if (bru.getVar("limpiezaSinActivas") !== "si") {
+          throw new Error("Primero los pedidos de 03-limpieza que buscan y cancelan las reservas activas, hasta que no "
+              + "quede ninguna: si el Refractor vuelve a OPERATIVO con una reserva en REACOMODO_PENDIENTE, la "
+              + "reevaluación la devuelve a CONFIRMADA y el turno sigue ocupado.");
+        }
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200 || res.getStatus() === 409) {
+          bru.setVar("equipoRotoCriterio5", "");
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        if (res.getStatus() === 409) {
+          test("el Refractor ya estaba OPERATIVO: 409 TRANSICION_INVALIDA", () => {
+            expect(cuerpo.codigo).to.equal("TRANSICION_INVALIDA");
+            expect(cuerpo.detail, "No está OPERATIVO. Si está EN_MANTENIMIENTO, cumplió las horas de mantenimiento "
+                + "(decisión 0003): terminarlo con POST /api/equipos/2/mantenimiento/fin").to.include("está OPERATIVO");
+          });
+        } else {
+          test("200 OK", () => {
+            const pistas = { 403: "403: el token de esta carpeta no es de instructor (correr el ping)" };
+            expect(res.getStatus(), pistas[res.getStatus()]).to.equal(200);
+          });
+          test("el Refractor vuelve a OPERATIVO", () => {
+            expect(cuerpo.id).to.equal(Number(bru.getEnvVar("equipoRefractor")));
+            expect(cuerpo.estado, "Si quedó EN_MANTENIMIENTO, cumplió las horas de mantenimiento (decisión 0003): "
+                + "terminarlo con POST /api/equipos/2/mantenimiento/fin").to.equal("OPERATIVO");
+          });
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  `POST /api/equipos/2/reparacion` (rol INSTRUCTOR, Anexo A.5) pasa el Refractor de FUERA_DE_SERVICIO a OPERATIVO, sin
+  reiniciar sus horas (C.8). Es el único equipo que toca esta colección (criterio 5).
+
+  Si ya estaba OPERATIVO, que es lo normal cuando el criterio 5 terminó, responde 409 TRANSICION_INVALIDA con "porque
+  está OPERATIVO" en el `detail`, y el test lo acepta. Con otro estado en el `detail` (por ejemplo EN_MANTENIMIENTO), el
+  test falla y dice qué hacer.
+
+  Solo sale después de que 03-limpieza dejó el turno fijo sin reservas activas (ver el motivo en el mensaje del script).
+
+  Después, ms-equipamiento puede seguir reintentando el evento del daño: lo entrega en el minuto siguiente, cuando el
+  Refractor ya no tiene reservas futuras que reasignar (criterio 5, documento 10, sección 13).

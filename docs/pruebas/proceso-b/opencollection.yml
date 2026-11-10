@@ -203,9 +203,10 @@ docs:
     | La colección (`tokenConfig.id: socio`) | `socio.pleno` | Todos los pedidos que heredan |
     | `01-hito-3a/05-reacomodo-vencido/02-instructor-rompe` (`instructor`) | `instructor` | El daño en el Refractor (criterio 5) |
     | `01-hito-3a/05-reacomodo-vencido/06-instructor-repara` (`instructor`) | `instructor` | La reparación del Refractor (criterio 5) |
+    | `03-limpieza/05-instructor-repara` (`instructor`) | `instructor` | La reparación del Refractor, si quedó roto |
 
-    Las dos carpetas del instructor comparten el `tokenConfig.id`: si el token sigue vigente, la segunda no vuelve a
-    pedir el login. Cada una empieza con un ping que controla el `sub`.
+    Las tres carpetas del instructor comparten el `tokenConfig.id`: si el token sigue vigente, las siguientes no
+    vuelven a pedir el login. Cada una empieza con un ping que controla el `sub`.
 
     ### Cómo se cambia de usuario (comprobado con Bruno 4.3.0 en la colección del proceso A)
 
@@ -236,12 +237,18 @@ docs:
     | 6 | `01-hito-3a/05-reacomodo-vencido`: 5.1, detener ms-socios, `02-instructor-rompe`, 5.3, reinicio, 5.4, levantar ms-socios, 5.5 y `06-instructor-repara` (el detalle está en los Docs de 5.1) | `base` → `turno-empezado` (reloj nuevo) | `socio.pleno` e `instructor` |
     | 7 | `01-hito-3a/06-v7-cierre-automatico`: bloque `base` y el que escribe `proceso-a/.env`, `01-confirmada` en la colección del proceso A (sin su limpieza), 6.1, reinicio y 6.2 (el detalle está en los Docs de 6.1) | `base` → `cierre` (reloj nuevo) | `socio.pleno` |
     | — | `02-manual/01-traceid-reevaluacion`: dentro del criterio 1, entre 1.2 y 1.3 | `base` | `socio.pleno` |
+    | 8 | `03-limpieza`: los cuatro pedidos sueltos y después `05-instructor-repara` (el detalle está en los Docs de su primer pedido) | `base` | `socio.pleno` e `instructor` |
 
     - **Cada criterio deja el turno libre:** su último pedido cancela la reserva, y solo sale después de la
       verificación. Los pedidos de verificación tampoco salen antes del reinicio. Por eso el Runner sobre la
       carpeta de un criterio es seguro, pero no alcanza: entre la creación y la verificación hay que reiniciar a
       mano, así que lo práctico es Send pedido por pedido.
     - `01-hito-3a` no tiene pedidos sueltos: cada criterio es una subcarpeta.
+    - **`03-limpieza` es una red de seguridad** para una corrida que quedó por la mitad: busca y cancela las reservas
+      activas de `socio.pleno` en el turno fijo, sin depender de los ids guardados; comprueba que ms-socios responde
+      y que no quedó ninguna inasistencia en el turno fijo, y repara el Refractor si quedó roto. Si todos los
+      criterios terminaron, no encuentra nada y sus tests pasan igual. Lo que no se puede deshacer por la API (una
+      inasistencia, una suspensión) pide `down -v`.
 
     ## Arranque desde cero
 

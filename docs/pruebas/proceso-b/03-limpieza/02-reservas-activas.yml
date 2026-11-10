@@ -1,0 +1,48 @@
+info:
+  name: Reservas activas en el turno fijo
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const ACTIVAS = ["CONFIRMADA", "CONDICIONAL", "REACOMODO_PENDIENTE"];
+        const inicioFijo = Date.parse(bru.getEnvVar("turnoFijoInicio"));
+        const activas = res.getStatus() === 200 ? res.getBody().filter((r) => Date.parse(r.inicio) === inicioFijo
+            && ACTIVAS.includes(r.estado) && r.socioId === bru.getEnvVar("socioPlenoSub")) : [];
+        // La primera se cancela en el pedido siguiente; 0 si no hay ninguna (404, como en el proceso A)
+        bru.setVar("idLimpieza", activas.length > 0 ? activas[0].id : 0);
+        bru.setVar("activasLimpieza", activas.length);
+        bru.setVar("activasLimpiezaTexto", activas.map((r) => "reserva " + r.id + " (" + r.estado + ")").join(", "));
+    - type: tests
+      code: |-
+        test("200 OK", () => expect(res.getStatus(),
+            res.getStatus() === 403 ? "403: el token de la colección no es de socio.pleno (ver el pedido anterior)"
+                : undefined).to.equal(200));
+        const cantidad = Number(bru.getVar("activasLimpieza"));
+        test(cantidad === 0 ? "el turno fijo ya está libre: no hay nada que cancelar"
+            : "a cancelar: " + bru.getVar("activasLimpiezaTexto"), () => expect(cantidad).to.be.at.least(0));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Busca las reservas activas (CONFIRMADA, CONDICIONAL o REACOMODO_PENDIENTE) de `socio.pleno` en el turno fijo. No usa
+  los ids guardados en las variables de ejecución: así también sirve si Bruno se cerró a mitad de una corrida.
+
+  El nombre del segundo test dice qué reservas va a cancelar el pedido siguiente. Normalmente hay una sola, o ninguna:
+  R17 deja una sola reserva activa del Refractor en el turno, y la colección nunca crea otra.
+
+  Incluye la V1 de la colección del proceso A, si quedó activa (V7 por la mitad): es igual a las de esta colección
+  (turno fijo, Refractor, `socio.pleno`) y no hay cómo distinguirlas. Para V7 se crea otra con la colección del
+  proceso A, como dicen los Docs de 6.1.

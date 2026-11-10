@@ -1,5 +1,5 @@
 # 10 · Colección E2E del proceso B: reevaluación horaria (Hito 3a) y V7
-Autora: Valentina Bolaño (D) · MR: pendiente · Estado: en curso (secciones 1 a 4; las 5 a 17 se completan al terminar) · Rama: `test/d-proceso-b-e2e` · Decisiones: no hay una decisión nueva; las de esta tarea son de cómo probar (sección 4). Usa las decisiones 0017, 0018, 0020 y 0025 · Continúa: documentos 05 (reevaluación) y 09 (colección del proceso A)
+Autora: Valentina Bolaño (D) · MR: pendiente · Estado: probado (criterios 1 a 5, V7 y `03-limpieza` en verde por el Gateway, con el perfil `demo` y Bruno 4.3.0, 10/11/2026) · Rama: `test/d-proceso-b-e2e` · Decisiones: no hay una decisión nueva; las de esta tarea son de cómo probar (sección 4). Usa las decisiones 0017, 0018, 0020 y 0025 · Continúa: documentos 05 (reevaluación) y 09 (colección del proceso A)
 
 ## 1. Objetivo funcional
 
@@ -47,7 +47,7 @@ Son los seis resultados de la etapa 8 del plan (Hito 3a), que lidero, y se tiene
 
 ## 4. Decisiones de diseño
 
-Son decisiones sobre cómo probar, con el mismo criterio que el documento 09. No cambian ningún contrato, regla ni código ajeno, así que no llevan una decisión nueva. Si hiciera falta una, sería la 0027 (A tomó la 0026 en `feature/a-noches-lista-espera`).
+Son decisiones sobre cómo probar, con el mismo criterio que el documento 09. No cambian ningún contrato, regla ni código ajeno, así que no llevan una decisión nueva. Al empezar, la próxima libre era la 0027. Ahora la usan dos decisiones distintas (sección 17), así que una decisión de esta tarea, si hiciera falta, tendría el número que se acuerde en el grupo.
 
 ### 4.1 Tabla de criterios
 
@@ -130,16 +130,185 @@ El `GET` sigue siendo la verificación principal (FINALIZADA, `cierreAutomatico:
 
 - Correr la colección entera pide unos doce reinicios de ms-observaciones (cada uno, un minuto y medio hasta el `(healthy)`, más la espera de la pasada) y dos usuarios. Cada criterio se puede correr solo.
 - Si una corrida queda por la mitad, el turno fijo puede quedar ocupado: `00-preparacion/04-turno-fijo-libre` lo detecta y dice cómo liberarlo.
-- **La hora del log es la real, no la del reloj desplazado.** `DEMO_DESFASERELOJ` solo desplaza el bean `Clock` (plan 8.5); Logback toma la hora del sistema. Las fechas del JSON (`creadaEn`, `ultimoAviso.fecha`, `ultimaEvaluacion.evaluadoEn`) son del reloj desplazado. Las dos van en UTC. Se revisa con la zona horaria en el paso 5.
+- **La hora del log es la real, no la del reloj desplazado.** `DEMO_DESFASERELOJ` solo desplaza el bean `Clock` (plan 8.5); Logback toma la hora del sistema. Las fechas del JSON (`creadaEn`, `ultimoAviso.fecha`, `ultimaEvaluacion.evaluadoEn`) son del reloj desplazado. Las dos van en UTC (revisión de la zona horaria, sección 13).
 - **Cada reinicio borra el log de ms-observaciones.** `--force-recreate` crea un contenedor nuevo, y su log arranca de cero. La línea de un criterio se busca (y se copia, si hace falta como evidencia) antes de pegar el bloque del criterio siguiente.
-- **En Windows PowerShell 5.1, los acentos del log se ven mal** (`ó` como `├│`): el servicio escribe UTF-8 (bytes `c3 b3`, comprobado en el log del contenedor) y la consola lo lee con su página de códigos. Los Docs indican `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8`. Se revisa con los avisos en el paso 5.
-- Si Bruno se cierra a mitad de una corrida, los ids de las variables de ejecución se pierden: hay que cancelar a mano (el pedido de `00-preparacion` muestra los ids) o empezar de cero con `down -v`.
+- **En Windows PowerShell 5.1, los acentos del log se ven mal** (`ó` como `├│`): el servicio escribe UTF-8 (bytes `c3 b3`, comprobado en el log del contenedor) y la consola lo lee con su página de códigos. Los Docs indican `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8`. No es un problema del servicio (revisión de los avisos, sección 13).
+- Si Bruno se cierra a mitad de una corrida, los ids de las variables de ejecución se pierden. `03-limpieza` no depende de ellos: busca las reservas activas del turno fijo con `GET /api/reservas`. Lo que la API no puede deshacer (una inasistencia, una suspensión) pide `down -v`.
 
-*Secciones 5 a 12 y 14 a 16: se completan al terminar la tarea (paso 5). Las secciones 13 y 17 se van completando con cada corrida.*
+## 5. Estructura de archivos
 
-## 13. Pruebas (en curso)
+Rutas de la colección relativas a `docs/pruebas/proceso-b/`. Todos los archivos de la colección son nuevos.
+
+| Archivo | Nuevo o modificado | Responsabilidad |
+|---|---|---|
+| `opencollection.yml` | Nuevo | Auth de la colección (`socio.pleno`, `tokenConfig.id: socio`); script que lee el `.env` y calcula `ahoraServidor`; documentación: configuraciones y bloques, cómo leer el log, usuarios, orden de las corridas y arranque desde cero |
+| `environments/demo.yml` | Nuevo | Gateway, `sub` de `socio.pleno` y de `instructor`, sitio del club, Marte, Refractor, equipo principal (el único equivalente, criterio 5) y turno fijo (20/10/2026 08:30 a 09:30 UTC) |
+| `.gitignore` | Nuevo | Que el `.env` no se suba |
+| `00-preparacion/` (4 pedidos) | Nuevo | Ping de `socio.pleno`, catálogo, equipos y "el turno fijo está libre" |
+| `01-hito-3a/01-condicional-a-confirmada/` (1.1 a 1.3) | Nuevo | Criterio 1 |
+| `01-hito-3a/02-clima-desfavorable-mas-de-24h/` (2.1 a 2.3) | Nuevo | Criterio 2 |
+| `01-hito-3a/03-cancelacion-clima-menos-de-24h/` (3.1 a 3.3) | Nuevo | Criterio 3 |
+| `01-hito-3a/04-open-meteo-caido/` (4.1 a 4.4) | Nuevo | Criterio 4, con una pasada más en 4.3 |
+| `01-hito-3a/05-reacomodo-vencido/` (5.1, 5.3 a 5.5) | Nuevo | Criterio 5, del lado de `socio.pleno` |
+| `01-hito-3a/05-reacomodo-vencido/02-instructor-rompe/` y `06-instructor-repara/` | Nuevo | Criterio 5, del lado de `instructor`: ping, daño y reparación del Refractor |
+| `01-hito-3a/06-v7-cierre-automatico/` (6.1 y 6.2) | Nuevo | V7, sobre la CONFIRMADA de V1 de la colección del proceso A |
+| `02-manual/01-traceid-reevaluacion.yml` | Nuevo | Cómo verificar el traceId de la reevaluación en los logs (decisión 0025) |
+| `03-limpieza/` (4 pedidos) | Nuevo | Red de seguridad: ms-socios responde, busca y cancela las reservas activas del turno fijo, y controla las inasistencias |
+| `03-limpieza/05-instructor-repara/` | Nuevo | Repara el Refractor si quedó roto |
+| `ms-observaciones/…/reevaluacion/ReevaluacionService.java` | Modificado | Una línea de log por cada reserva que cierra el cierre automático (sección 4.4) |
+| `ms-observaciones/…/reevaluacion/ReevaluacionServiceTest.java` | Modificado | 6 tests de esa línea |
+| `ms-observaciones/…/reevaluacion/ReevaluacionTransaccionTest.java` | Modificado | 1 test de esa línea, con PostgreSQL y el `CierreServiceImpl` real |
+| `docs/integrantes/d/10-proceso-b-e2e.md` | Nuevo | Este documento |
+
+No se tocó código de otras integrantes, configuración compartida ni el README general (sección 17). Cada pedido tiene sus Docs: qué configuración necesita, el bloque si hay que reiniciar, cuánto esperar y qué línea buscar en el log.
+
+Commits de la rama, en orden: `test(obs-reevaluacion)` esqueleto y secciones 1 a 4 → criterios 1 y 2 → criterios 3 y 4 y traceId → `feat(obs-reevaluacion)` la línea de V7 → `test(obs-reevaluacion)` criterio 5 y V7 → `test(obs-reevaluacion)` limpieza, revisiones del plan 8.4 y este documento completo.
+
+## 6. Explicación del código
+
+**El `.env` de la colección y el script de `opencollection.yml`.** Cada bloque de la terminal reinicia ms-observaciones con tres variables (`DEMO_DESFASERELOJ`, `DEMO_HORIZONS_URL` y `DEMO_OPENMETEO_URL`) y escribe `docs/pruebas/proceso-b/.env` con `DESFASE_SEGUNDOS` y `CONFIGURACION`. Bruno lee ese archivo con `bru.getProcessEnv`. El script de la colección corre antes de cada pedido:
+
+- si el `.env` falta o está incompleto, no deja salir ningún pedido y dice qué bloque correr;
+- calcula `ahoraServidor` (reloj real más el desfase). Lo usa el test que compara `creadaEn` con el reloj del servidor: si no coinciden, el `.env` no corresponde al último reinicio.
+
+**Los controles de cada pedido.** El `before-request` de cada pedido compara `CONFIGURACION` con las que acepta. Así:
+
+- un pedido de verificación no sale antes del reinicio que lo prepara;
+- una cancelación nunca sale con el reloj a menos de 20 h del turno (R15);
+- el daño del criterio 5 no sale sin `SOCIOS_DETENIDO=si` (sin ms-socios no se puede verificar un equivalente, tabla 4.3).
+
+**Las variables de ejecución de cada criterio.** `idCriterioN` (la reserva), `verificadoCriterioN` (se cumplió la verificación) e `idLiberarCriterioN` (la que cancela el último pedido). El último pedido de cada criterio solo sale después de la verificación. Si no hay reserva en la sesión, cancela la 0 y acepta el 404, como el proceso A. El criterio 5 agrega `equipoRotoCriterio5` y `sociosDisponibleCriterio5`, para que la reparación vaya después de la cancelación y de levantar ms-socios.
+
+**Los tests que miran instantes del servidor.** Además del estado y las advertencias, comparan `ultimoAviso.fecha` con el inicio del turno: el aviso del criterio 2 tiene que ser a más de 24 h, y el del 3 a 24 h o menos. Así el test comprueba la ventana de R14 con el reloj del servidor y no depende del `.env`.
+
+**Las carpetas del instructor.** Cada una repite el bloque OAuth2 de la colección con `tokenConfig.id: instructor` y `login_hint=instructor`, y empieza con un ping que compara el `sub`. Es el mismo mecanismo de autenticación por carpeta que el documento 09.
+
+**`03-limpieza`.** Una red de seguridad para una corrida que quedó por la mitad. No usa los ids de la sesión:
+
+- `01` comprueba que ms-socios responde, que el token es de `socio.pleno` y que el `.env` ya no dice `SOCIOS_DETENIDO=si`;
+- `02` lista las reservas de `socio.pleno` (`GET /api/reservas`) y guarda la primera activa del turno fijo en `idLimpieza` (0 si no hay);
+- `03` la cancela con el mismo control de configuración que los "liberar el turno". Si era de un criterio de la sesión, borra sus variables. Si queda otra, el test pide repetir `02` y `03`;
+- `04` busca inasistencias de `socio.pleno` con la fecha del turno fijo (R4 toma como fecha el inicio del turno). Si hay una, no se puede deshacer por la API y pide `down -v`;
+- `05-instructor-repara` repara el Refractor, pero solo después de que `03` dejó el turno sin reservas activas (`limpiezaSinActivas`): con una REACOMODO_PENDIENTE todavía activa, la reevaluación la devolvería a CONFIRMADA. Acepta el 409 solo si el `detail` dice que ya está OPERATIVO.
+
+**La línea de V7 en `ReevaluacionService`.** `cerrarAutomaticamente(ahora)` envuelve la llamada a `CierreService` (B): antes lista las terminadas con `consultas.pendientesDeCierre(ahora)`, después relee cada una y registra con INFO las que quedaron FINALIZADAS con `cierreAutomatico`. Si listar o releer falla, el cierre corre igual y solo se pierde la línea. El porqué está en la sección 4.4.
+
+## 7. Flujo de ejecución
+
+Lo que recorre cada criterio, desde que se reinicia ms-observaciones hasta que Bruno verifica:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant T as Terminal (bloque)
+    participant O as ms-observaciones
+    participant E as ms-equipamiento
+    participant S as ms-socios
+    participant W as WireMock
+    participant B as Bruno
+    participant G as Gateway
+
+    T->>O: up --no-deps --force-recreate con DEMO_DESFASERELOJ, DEMO_HORIZONS_URL y DEMO_OPENMETEO_URL
+    T->>T: escribe .env (DESFASE_SEGUNDOS, CONFIGURACION)
+    Note over O: ReevaluacionTarea, @Scheduled cron "0 * * * * *" (perfil demo)
+    O->>O: ReevaluacionService.ejecutar(), un solo "ahora" del Clock desplazado
+    O->>O: 1. cancelarReacomodosVencidos: R16 (criterio 5)
+    O->>E: 2. revisarEquipos: GET /internal/equipos/{id} (token de club-servicio)
+    alt equipo no operativo
+        O->>S: ReasignacionService (B): ¿el socio puede usar el equivalente?
+    end
+    O->>W: ReevaluadorReserva: Horizons y Open-Meteo (pasos 2 a 4)
+    O->>O: guardarYAvisar: save con @Version y AvisoService (línea "Aviso al socio …")
+    O->>O: 3. cerrarAutomaticamente: CierreService (B) y la línea de V7
+    O->>O: 4. noches (A)
+    B->>G: GET /api/reservas/{id} (token de socio.pleno)
+    G->>O: valida el JWT y enruta
+    O-->>B: ReservaDTO: estado, advertencias, motivo, ultimoAviso
+```
+
+- Cada paso de `ejecutar` está protegido por separado (`paso`): si uno falla, los demás corren igual y queda un WARN.
+- La línea del aviso y la de V7 salen en el hilo `scheduling-1`, con el traceId de la pasada (decisión 0025). La consulta a ms-equipamiento lleva el mismo traceId (sección 13).
+- En el criterio 5 hay un segundo camino: ms-equipamiento manda el evento (`POST /internal/eventos/equipos-no-operativos`) a `ReasignacionService`, en un hilo `nio-8083-exec`. Los dos caminos dejan la reserva en REACOMODO_PENDIENTE (sección 13).
+
+## 8. Interacciones
+
+| Con | Qué | Token | Si falla |
+|---|---|---|---|
+| Keycloak | Un token de `socio.pleno` (colección) y uno de `instructor` (carpetas del criterio 5 y de la limpieza), con PKCE contra `club-web` | — | Bruno no manda el pedido hasta tener el token |
+| Gateway | `POST /api/reservas`, `GET /api/reservas` y `/{id}`, la cancelación, los pings, `POST /api/equipos/2/danios` y `/reparacion`, `GET /api/socios/{sub}/inasistencias` | El del usuario de la carpeta | 401 si venció; 500 mientras ms-observaciones arranca (sección 17) |
+| Docker Compose (terminal) | Reiniciar ms-observaciones con otro reloj o escenario; detener y levantar ms-socios | — | El script de cada pedido detecta un `.env` que no corresponde |
+| ms-equipamiento (desde la reevaluación) | Estado de cada equipo con reservas futuras | `club-servicio` (client credentials, `TokenInterceptor`): la tarea no tiene usuario | Se sigue con el último estado conocido (dominio §8) |
+| ms-socios (desde la reasignación) | Si el socio puede usar el equivalente | `club-servicio` | Criterio 5: REACOMODO_PENDIENTE, nunca se reasigna sin verificar |
+| WireMock | Horizons `despejado` y Open-Meteo `despejado`, `nublado` o `fuera-de-alcance`; `open-meteo-caido` es un host que no existe | — | Criterio 4: ESTADO_NO_CONFIRMADO, nunca se cancela |
+
+## 9. Persistencia
+
+No cambia ninguna entidad, tabla ni consulta. La línea de V7 usa dos métodos de `ReservaConsultas` que ya existían (`pendientesDeCierre` y `buscarPorId`).
+
+Lo que queda en la base después de una corrida completa: una reserva por criterio, CANCELADA (criterios 1 a 5) o FINALIZADA (la V1 de V7), y el Refractor OPERATIVO. Las canceladas y finalizadas no cuentan para R17 ni para R2, así que la colección se puede volver a correr sin `down -v`. Las horas del Refractor no cambian: el cierre automático no las carga.
+
+Fuera de la base: `docs/pruebas/proceso-b/.env` y, para V7, la línea `DESFASE_SEGUNDOS` de `docs/pruebas/proceso-a/.env`. Ninguno se sube.
+
+## 10. Validaciones y reglas
+
+Dónde está implementada cada regla que recorre la colección:
+
+| Regla | Dónde | Criterio |
+|---|---|---|
+| R12 y C.5: sin clima, CONDICIONAL; con clima, se confirma | `ReevaluadorReserva.climaFueraDeAlcance` (no cambia nada) y `climaCumple` (`Reserva.confirmar`) | 1 |
+| R14: antes de 24 h solo CLIMA_DESFAVORABLE; a 24 h o menos cancela con CLIMA, inclusivo (C.9) | `ReevaluadorReserva.climaNoCumple`, con `reevaluacion.cancelacion-clima-horas` (24) | 2 y 3 |
+| Dominio §8, Open-Meteo no responde: ESTADO_NO_CONFIRMADO, nunca cancela | `ReevaluadorReserva.openMeteoNoResponde` (decisión 0017, punto 7) | 4 |
+| C.5: avisar solo si cambia el conjunto de advertencias | `ReevaluadorReserva.evaluar`, que compara con las de antes | 2 y 4 (4.3 comprueba que no se repite) |
+| Dominio §8: no reasignar sin verificar | `ReasignacionServiceImpl` (B): `DEJAR_PENDIENTE` si ms-socios no responde | 5 |
+| R16: REACOMODO_PENDIENTE con el turno empezado se cancela con EQUIPO_NO_DISPONIBLE | `ReevaluacionService.cancelarReacomodosVencidos` → `ReevaluadorReserva.cancelarReacomodoVencido` | 5 |
+| Cierre automático: `fin < ahora − 24 h`, estricto, sin horas ni inasistencia | `CierreServiceImpl.cerrarAutomaticamente` (B) | V7 |
+| R15: cancelación sin inasistencia a más de 3 h; REACOMODO_PENDIENTE sin penalidad | `ReservaService.cancelar` y `cuentaComoInasistencia` (D) | Los "liberar el turno" y la limpieza |
+| R17: una reserva activa del Refractor en el turno fijo | `ReservaRepository.existeSuperpuesta` | Por qué cada criterio libera el turno |
+
+## 11. Manejo de errores
+
+La colección no prueba errores de la API: prueba estados. Los errores aparecen en tres lugares.
+
+**Respuestas que la colección anticipa, con un mensaje propio en el test:**
+
+| Pedido | Respuesta | Causa probable que dice el test |
+|---|---|---|
+| Los que van después de un reinicio | 500 del Gateway, sin `codigo` | ms-observaciones todavía no está `(healthy)`: esperar y reenviar, sin volver a correr el bloque |
+| Los que crean | 409 `SOLAPAMIENTO` | El turno fijo está ocupado: `00-preparacion/04-turno-fijo-libre` dice por cuál reserva |
+| Los que crean | 503 `SERVICIO_NO_DISPONIBLE` | ms-socios quedó detenido de una corrida anterior |
+| Cualquiera de `socio.pleno` | 403 | El token de la colección no es de `socio.pleno` |
+| Los "liberar el turno" y `03-limpieza/03` | 404 `RESERVA_NO_ENCONTRADA` con la reserva 0 | No había nada que cancelar: se acepta |
+| Las reparaciones | 409 `TRANSICION_INVALIDA` | El Refractor ya estaba OPERATIVO: se acepta. En la limpieza, solo si el `detail` lo dice |
+
+Ejemplo del 404 que aceptan (formato de A.4, armado por `Problemas` de club-commons):
+
+```json
+{
+  "type": "https://club-astronomico.local/errores/no-encontrado",
+  "title": "Recurso no encontrado",
+  "status": 404,
+  "detail": "No existe la reserva 0",
+  "instance": "/api/reservas/0/cancelacion",
+  "codigo": "RESERVA_NO_ENCONTRADA"
+}
+```
+
+**Pedidos que no salen:** si la configuración no es la que el pedido necesita, su `before-request` lanza un error que dice qué bloque correr. Bruno lo muestra en lugar de la respuesta.
+
+**Fallas dentro de la reevaluación:** no llegan a Bruno; quedan en el log de ms-observaciones. Cada paso de `ejecutar` tiene su `try`: "No se pudo … en esta reevaluación". Un conflicto de versión se registra con INFO, sin stack trace: "La reserva N cambió mientras se reevaluaba" (decisión 0020, punto 5). En el criterio 5, el WARN "La reserva N queda en REACOMODO_PENDIENTE: no se pudo verificar un equivalente" es el resultado esperado.
+
+## 12. Seguridad
+
+- **Tokens reales de Keycloak** para dos usuarios, por Authorization Code con PKCE contra `club-web`. Ningún token queda en un archivo.
+- **Roles:** `socio.pleno` (SOCIO) crea, ve y cancela solo sus reservas (R15; decisión 0014, punto 4), y ve solo sus inasistencias (decisión 0023, punto 1). El daño y la reparación piden INSTRUCTOR (Anexo A.5): por eso van en carpetas propias. Con el token equivocado, la respuesta es 403 y el test lo dice.
+- **La reevaluación no tiene usuario:** sus llamadas a ms-equipamiento y a ms-socios usan el token de `club-servicio` (client credentials, plan 2.2). La colección no llama a ningún `/internal/**`: los ve solo a través del log.
+- **`prompt=login`** en todas las Auth, como en el documento 09: los pings detectan si igual llega un token de otro usuario.
+
+## 13. Pruebas
 
 Corridas en Bruno 4.3.0 contra el perfil `demo`, por el Gateway. Ningún criterio se da por verificado sin la corrida.
+
+**Cómo correrla:** "Arranque desde cero" y la tabla "Orden" de la documentación de `opencollection.yml`. Cada criterio se puede correr solo, empezando por el bloque de su primera configuración. El orden completo pide unos doce reinicios de ms-observaciones (4.5).
 
 ### Criterios 1 y 2 (10/11/2026, demo con `build-all` y `up --build`)
 
@@ -248,7 +417,89 @@ ms-observaciones-1 | 2026-11-10T00:54:04.773Z  INFO 1 --- [ms-observaciones] [  
 - La consulta al equipo va antes que el aviso, como el orden de la pasada (decisión 0017, punto 2).
 - La instrucción para repetirlo está en `02-manual/01-traceid-reevaluacion`. No hace falta repetirlo en el criterio 5.
 
-## 17. Limitaciones y pendientes (en curso)
+### `03-limpieza`
+
+**Corrida en Bruno (10/11/2026, después de V7 y del bloque `base`), todo en verde:**
+
+| Pedido | Resultado |
+|---|---|
+| Runner sobre `03-limpieza`: `01` | 3/3: ms-socios responde, el token es de `socio.pleno`, el `.env` ya no dice `SOCIOS_DETENIDO=si` |
+| `02` | 200, "el turno fijo ya está libre: no hay nada que cancelar" |
+| `03` | 404 `RESERVA_NO_ENCONTRADA`, "no había ninguna activa" |
+| `04` | 200, "ninguna inasistencia de `socio.pleno` en el turno fijo" |
+| `05-instructor-repara`, aparte: ping | 2/2, token de `instructor` |
+| Reparación | 409 `TRANSICION_INVALIDA`, "el Refractor ya estaba OPERATIVO" |
+
+Es el caso esperado después de una corrida completa: cada criterio había liberado su turno, la V1 (reserva 13) estaba FINALIZADA y el criterio 5 había reparado el Refractor. Confirma también que ninguna corrida registró una inasistencia de `socio.pleno`.
+
+**Los casos con algo para limpiar se probaron fuera de Bruno:** los 49 YAML de la colección se leen bien, los scripts pasan `node --check`, y un `bru` simulado recorrió cuatro casos:
+
+| Caso | Resultado de la simulación |
+|---|---|
+| Todo limpio (los criterios terminaron) | `02` no encuentra nada, `03` acepta el 404 de la reserva 0, `04` no ve inasistencias del turno fijo (ignora una de otro turno), y la reparación acepta el 409 que dice OPERATIVO. Con un 409 que dice EN_MANTENIMIENTO, el test falla y dice qué hacer |
+| Criterio 5 por la mitad: reserva en REACOMODO_PENDIENTE, ms-socios detenido, `.env` con `turno-empezado` | `01` falla con el comando para levantar ms-socios y pide el bloque `base` por `SOCIOS_DETENIDO`; con ms-socios caído no muestra el test del token. `03` no sale con `turno-empezado`. La reparación no sale antes de cancelar. Con `base`, cancela la 12, borra `idCriterio5` y después repara |
+| Dos activas (un criterio y la V1) | Cancela la primera, el test pide repetir `02` y `03`, y la reparación no sale hasta cancelar la segunda |
+| Una inasistencia de `socio.pleno` en el turno fijo | `04` falla y pide `down -v` |
+
+### Revisión de los avisos (plan 8.4)
+
+El plan 8.4 me asigna "que los avisos (reservas e inscripciones) queden en el log de forma legible". Revisé `AvisoServiceImpl` y los cuatro lugares que avisan al socio: `ReservaService` y `ReevaluadorReserva` (D) y `ReasignacionServiceImpl` (B). Las inscripciones las cambió A en la A.2, ya en `develop`.
+
+- **Cada línea dice a quién, sobre qué y qué pasó:** "Aviso al socio {sub} sobre la reserva {id}: {mensaje}". Son los mismos datos que el JSON de la reserva (`socioId`, `id`, `ultimoAviso.mensaje`), así que una línea del log se cruza con un `GET`. El de A tiene la misma forma: "Aviso al visitante {sub} sobre la inscripción {id} de la noche {id}: {mensaje}".
+- **El id nunca sale `null`:** los cuatro llamadores avisan después de guardar, sobre la entidad que devuelve el `save`.
+- **No queda en el log un aviso que no se guardó, en el caso normal:** D avisa después del `save`, que hace un `merge` de una copia y compara la versión en ese momento (decisión 0020, punto 4). B avisa después del `flush` desde el MR !63 (`0027-reasignacion-concurrente.md`, punto 2). La ventana que queda (otro commit entre el `merge` y el commit propio) es la que aceptó la 0020; B la describe en sus consecuencias.
+- **Cada línea lleva el traceId** del pedido o de la pasada (decisión 0025), comprobado en las corridas.
+- **Los textos se leen como frases**, salvo el de advertencias: "Cambiaron las advertencias de tu reserva: [CLIMA_DESFAVORABLE]". Son los códigos del enum, en el orden del enum (`getAdvertencias` devuelve una copia ordenada), con los corchetes de `Set.toString`. **No lo cambié:** son los mismos códigos del campo `advertencias` del JSON, lo verifican 2.2 y 4.2, y un texto amigable por código sería una decisión de producto (sección 17).
+- **Los acentos** salen bien: el servicio escribe UTF-8 (4.5). Lo que se ve mal en Windows PowerShell 5.1 es la consola, y los Docs dicen cómo arreglarla.
+- **Ningún cambio de código.** El prefijo "sobre la reserva N:" sigue igual, así que el test de la carrera del MR !63 (`ReasignacionPersistenciaTest.lineasDeAviso`) no se afecta.
+
+### Revisión de la zona horaria (plan 8.4, con C)
+
+Plan 2.1: `Instant` en UTC en entidades y JSON, ISO-8601 con `Z`, y hora argentina solo para mostrar.
+
+- **Comparaciones:** todo es `Instant`. El `Clock` es `Clock.offset(Clock.systemUTC(), desfase)` (`ClockConfig`). La única zona que no es UTC está en `SemanaCupo` (`America/Argentina/Cordoba`), y es la que corresponde: la semana de R2 va de lunes a domingo en hora argentina (plan 2.1; dominio, R2). Los parsers de C pasan todo a UTC: Horizons (`HorizonsParser`) y Open-Meteo (`OpenMeteoParser`, que pide `timezone=GMT`).
+- **JSON:** sin configuración de Jackson en ningún servicio, Spring Boot escribe los `Instant` en ISO-8601 con `Z`. Lo fija `ReservaControllerTest` (`inicio`, `fin` y `ultimoAviso.fecha`, líneas 117 a 131), y se vio en todas las corridas.
+- **Logs:** el patrón por defecto de Spring Boot usa la zona de la JVM. Las imágenes `eclipse-temurin:21-jre` corren en UTC, y todas las líneas de las corridas salen con `Z` (por ejemplo `2026-11-10T00:54:04.773Z`). Fuera de Docker (`./mvnw spring-boot:run` o los tests en Windows) la hora sale en la zona de la máquina, con su desplazamiento (`-03:00`): no es ambigua, pero no es UTC. Forzarla es configuración compartida de logging o de las imágenes: **no la cambié** (sección 17, para C).
+- **Hora argentina para mostrar:** ningún aviso ni mensaje de error de D muestra una hora, así que no hay nada que convertir.
+- **La hora del log y la del JSON no coinciden en el demo,** porque el desfase solo mueve el `Clock` (4.5). Las dos están en UTC.
+
+**Ningún cambio de código ni de configuración.**
+
+### Lo que no se probó
+
+- **`03-limpieza` con algo para limpiar:** en Bruno corrió el caso limpio; los casos con una reserva activa, ms-socios detenido o el Refractor roto se probaron solo con la simulación (arriba).
+- **La línea del criterio 3 en el log:** se perdió con el reinicio siguiente; el resultado está en el `GET` (criterios 3 y 4).
+- **El circuit breaker de ms-socios durante el criterio 5:** la explicación de la sección 17 es una lectura de la configuración y del log, sin un test.
+- **La colección completa de un tirón:** cada criterio se corrió solo, en el orden de la tabla, con los reinicios a mano.
+- **Los mensajes de los tests que solo salen ante un error** (500, 409, 503, 403): están escritos, y solo el 500 apareció en una corrida (criterios 1 y 2).
+- **La reevaluación fuera del perfil `demo`** (cron cada hora): la colección depende del cron de cada minuto.
+
+## 14. Configuración
+
+- **Perfil `demo` (plan 8.5), sin parámetros nuevos:** `reevaluacion.cron` `0 * * * * *`, y las tres variables de cada bloque: `DEMO_DESFASERELOJ` (`PT<segundos>S`), `DEMO_HORIZONS_URL` y `DEMO_OPENMETEO_URL`. El de Open-Meteo caído es `http://open-meteo-caido:8080`, un host que no existe en la red de Docker.
+- **`docs/pruebas/proceso-b/.env`** (lo escribe cada bloque, no se sube): `DESFASE_SEGUNDOS`, `CONFIGURACION` y, en el criterio 5, `SOCIOS_DETENIDO=si`. Para V7 se copia `DESFASE_SEGUNDOS` a `docs/pruebas/proceso-a/.env`.
+- **Entorno `demo` de Bruno:** las variables de la sección 5. El `sub` de `instructor` sale del realm y del `data.sql` de ms-socios (plan 2.8).
+- **Comandos:** reinicio de ms-observaciones con `docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones`; `stop` y `start` de ms-socios; `logs` para las líneas. El demo se levanta con `--build` después de compilar (tabla 4.3).
+- **Herramienta:** Bruno 4.3.0, colección en YAML (OpenCollection). Los bloques están para PowerShell y Git Bash.
+
+## 15. Integración con el resto
+
+- **Usa, sin cambiarlos:** los usuarios del realm y el `data.sql` de ms-socios (A); los equipos, los daños, la reparación y el aviso de eventos de ms-equipamiento, la reasignación y el cierre (B); los fixtures de WireMock y el evaluador (C).
+- **Usa los contratos de A.4, A.5 y A.6 tal como están.** La línea de V7 usa solo `ReservaConsultas` (mía) y la firma de `CierreService.cerrarAutomaticamente` (B), sin cambiarla.
+- **Comprueba la integración real de punta a punta:** la reevaluación contra ms-equipamiento y WireMock, la reasignación contra ms-socios caído, y el evento de ms-equipamiento con su reintento (criterio 5).
+- **Con `develop` (10/11):** desde la base de esta rama entraron la A.2 (inscripciones), la colección del proceso C y el MR !63 de B. Ningún archivo lo tocan las dos ramas, y la combinación sale sin conflictos. La A.3 de A (`feature/a-noches-charla-r19-r20`) toca el comentario de `ejecutar()` en `ReevaluacionService`: también combina sin conflicto con `cerrarAutomaticamente`, porque los cambios están en líneas distintas.
+- **Revisiones del plan 8.4:** avisos (mía) y zona horaria (con C), en la sección 13. Lo que necesitaría cambiar configuración compartida queda para C (sección 17).
+- **No me corresponde:** el tiempo de espera del evento y el circuit breaker (B), el 500 del Gateway (C), la configuración de logging (C) y el README general (D.4).
+
+## 16. Relación con el enunciado
+
+- **Reevaluación horaria (proceso B):** los criterios 1 a 5 de la etapa 8 del plan, de punta a punta por el Gateway, con el reloj del servidor movido para no esperar días.
+- **Tolerancia a fallas:** Open-Meteo caído no cancela (criterio 4), y ms-socios caído deja la reserva pendiente en lugar de reasignarla sin verificar (criterio 5). Los dos son casos del dominio §8.
+- **Criterio V7 del cuestionario:** una sesión que nadie cerró se cierra sola, sin horas ni inasistencias, con una línea en el log que lo muestra.
+- **Trazabilidad:** la misma pasada de la reevaluación tiene el mismo traceId en dos servicios (decisión 0025).
+- **Pruebas repetibles para la defensa:** cada criterio se muestra solo, con pasos escritos en los Docs de cada pedido, y la limpieza deja todo como al principio.
+
+## 17. Limitaciones y pendientes
 
 - **El Gateway responde 500 cuando ms-observaciones todavía no atiende** (por ejemplo, durante el reinicio), con su cuerpo de error por defecto (`timestamp`, `path`, `status`, `error`, `requestId`), sin el ProblemDetail de A.4. Un servicio de destino no disponible tendría que ser 503 `SERVICIO_NO_DISPONIBLE`. **Es del Gateway (C):** se lo aviso para que lo evalúe. En la colección, los pedidos que van después de un reinicio dicen que hay que esperar el `(healthy)`, y sus tests explican el 500 si aparece.
 - **Observación para B (tarea B.2, servicios caídos): el evento de un equipo no operativo no se entrega mientras ms-socios esté detenido** (criterio 5, sección 13). No cambia el resultado de la reasignación ni del criterio, y no toqué código de B. Lo que encontré:
@@ -260,6 +511,13 @@ ms-observaciones-1 | 2026-11-10T00:54:04.773Z  INFO 1 --- [ms-observaciones] [  
     - `aplicar` relee la reserva, no la vuelve a pasar a reacomodo (ya está), no avisa (decisión 0018, punto 8) y la guarda sin cambios;
     - `quitarEquipo` no hace nada si el equipo no está en una noche programada;
     - cuando la reserva ya no es una futura activa del equipo (se canceló, o la reasignó la reevaluación), `futurasActivasDeEquipo` no la devuelve: el reproceso no hace nada y responde enseguida, que es lo que pasó en el intento 8;
-    - si un reproceso y la pasada coinciden en el mismo minuto y los dos deciden reasignar, la relectura de `aplicar` (`sigueIgual`) y el `@Version` de la reserva (decisión 0020) dejan que gane uno solo: el otro registra el cambio o falla por versión, y ms-equipamiento reintenta.
+    - si un reproceso y la pasada coinciden en el mismo minuto y los dos deciden reasignar, la relectura de `aplicar` (`sigueIgual`) y el `@Version` de la reserva (decisión 0020) dejan que gane uno solo. Desde el MR !63 de B (`0027-reasignacion-concurrente.md`, en `develop`), si pierde el evento y la otra corrida ya resolvió la reserva, responde 202 en lugar de un error, y el aviso se registra después del `flush`.
   - **Lo que no está cubierto:** el reproceso no guarda el `eventoId` (decisión 0018, punto 10), así que no distingue un reenvío de un evento nuevo. Con la idempotencia de arriba no hace falta para el resultado, pero sí explica que el trabajo se repita.
   - **Posibles ajustes para que B evalúe:** que el tiempo de espera del aviso sea mayor que el peor caso de la reasignación; o que el endpoint responda 202 antes de consultar a los demás servicios (procesar en segundo plano, con la reevaluación como red de seguridad); o que la espera del circuito abierto sea mayor que el intervalo entre tandas. Cualquiera de los tres cambia el contrato de tiempos de A.3 o la configuración de B: lo decide B.
+- **`03-limpieza` con algo para limpiar** se probó solo con la simulación; en Bruno corrió el caso limpio (sección 13).
+- **Para C (zona horaria; avisado en el grupo el 10/11): fuera de Docker, la hora del log no sale en UTC.** Sale en la zona de la máquina, con su desplazamiento. En el demo y en el stack normal sale en UTC, porque las imágenes corren en UTC. Si el equipo quiere UTC en todos los casos, hace falta configuración compartida de logging o una variable `TZ` en las imágenes. No lo cambié: lo decide C.
+- **Para C, menor:** el dominio muestra la URL de Open-Meteo con `timezone=UTC`, y `OpenMeteoHttp` pide `timezone=GMT`. Las dos zonas tienen desplazamiento cero y el parser trata las horas como UTC, así que el resultado es el mismo. Lo anoto solo porque el texto no coincide.
+- **El aviso de advertencias muestra los códigos del enum** ("Cambiaron las advertencias de tu reserva: [CLIMA_DESFAVORABLE]"). Es legible para quien conoce los códigos, que son los del JSON. Un texto por código ("pronóstico desfavorable") sería una decisión de producto, que tendría que tomar el equipo. Si se decide, el cambio es mío (`ReevaluadorReserva.mensajeDeAdvertencias`) y cambia los tests de 2.2 y 4.2. El prefijo "sobre la reserva N:" que usa el test de B no cambia.
+- **Sugerencia de B para D (consecuencias de `0027-reasignacion-concurrente.md`):** cuando `procesarEquipoNoOperativo` falla de verdad, el WARN de `ReevaluacionService.revisarEquipos` dice "sus reservas quedan como estaban", pero las que se procesaron antes de la falla quedaron guardadas. Es un texto de mi código; los tests solo miran el comienzo ("No se pudo revisar el equipo N"). **Decidido: no va en esta tarea, queda para un fix aparte.**
+- **Hay dos decisiones con el número 0027:** la de B en `develop` (`0027-reasignacion-concurrente.md`, MR !63) y la de A en `feature/a-noches-charla-r19-r20` (`0027-noches-r19-r20.md`). No son mías y esta tarea no agrega ninguna. Avisado en el grupo el 10/11, antes de que se mergee la A.3.
+- **README general desactualizado** hasta la tarea D.4: la colección del proceso B figura como "Pendiente" y el índice de documentos no tiene el 10.

@@ -166,6 +166,9 @@ public class ReevaluacionService {
      * Una consulta por equipo y por pasada. procesarEquipoNoOperativo va fuera de toda transacción de reserva, porque
      * el dominio §8 pide que cada reserva se reasigne en la suya. Si ms-equipamiento no responde, no se asume que el
      * equipo se rompió: dominio §8, "se sigue con el último estado conocido".
+     * <p>
+     * Las dos fallas se atrapan por separado porque dejan las reservas distintas (documento 12, sección 4). Si no se
+     * pudo leer el equipo, no se tocó ninguna de sus reservas, y el WARN lo dice.
      */
     private Map<Long, Equipo> revisarEquipos(Instant ahora) {
         Map<Long, Equipo> operativos = new HashMap<>();
@@ -174,13 +177,29 @@ public class ReevaluacionService {
                 Equipo equipo = equipamiento.obtenerEquipo(equipoId);
                 if (equipo.estado() == EstadoEquipo.OPERATIVO) {
                     operativos.put(equipoId, equipo);
-                } else {
-                    reasignacion.procesarEquipoNoOperativo(equipoId);
+                    continue;
                 }
             } catch (RuntimeException e) {
                 log.warn("No se pudo revisar el equipo {}: sus reservas quedan como estaban en esta reevaluación", equipoId, e);
+                continue;
             }
+            reasignarReservasDe(equipoId);
         }
         return operativos;
+    }
+
+    /**
+     * Si procesarEquipoNoOperativo lanza a mitad de camino, las reservas que se reasignaron antes de la falla ya
+     * quedaron guardadas, cada una en su transacción: el WARN no puede decir que quedaron como estaban (sugerencia de
+     * B, 0027-reasignacion-concurrente.md). En la pasada siguiente el equipo sigue sin estar operativo y se vuelve a
+     * llamar; es idempotente (A.6).
+     */
+    private void reasignarReservasDe(Long equipoId) {
+        try {
+            reasignacion.procesarEquipoNoOperativo(equipoId);
+        } catch (RuntimeException e) {
+            log.warn("No se pudieron procesar todas las reservas del equipo {}: se vuelve a intentar en la pasada siguiente",
+                    equipoId, e);
+        }
     }
 }

@@ -1,0 +1,70 @@
+info:
+  name: 1.19.1 · Sin equipos, la noche pasa a CHARLA
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{gateway}}/api/noches/{{nocheV8Id}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (actual !== "base") {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración base, y "
+              + "docs/pruebas/proceso-d/.env dice " + actual + ". El bloque está en los Docs de la colección.");
+        }
+        if (bru.getVar("danioDobsonA") !== "si") {
+          throw new Error("Primero el daño en el Dobson A (1.18).");
+        }
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200 && res.getBody().estado === "CHARLA") {
+          bru.setVar("charlaV8", "si");
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        const pista = "R20 todavía no llegó: esperá al segundo 0 del minuto siguiente y reenviá este pedido";
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("estado CHARLA", () => expect(cuerpo.estado, pista).to.equal("CHARLA"));
+        test("el cupo no baja con el último equipo", () => expect(cuerpo.cupo).to.equal(2));
+        test("el Dobson A queda registrado en la noche", () => {
+          expect(cuerpo.equipos.map((e) => e.equipoId)).to.deep.equal([Number(bru.getEnvVar("equipoDobsonA"))]);
+        });
+        test("2 confirmadas y 2 en espera, como antes", () => {
+          expect(cuerpo.confirmadas).to.equal(2);
+          expect(cuerpo.enEspera).to.equal(2);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  R20 con el último equipo: la noche pasa a CHARLA en el salón. En CHARLA se puede seguir inscribiendo y cancelando, con el mismo cupo (R18), y por eso el paso manual va después de este pedido.
+
+  Si el test del estado falla, R20 todavía no llegó: esperar al segundo 0 del minuto siguiente y reenviar.
+
+  Línea del log (en `id`, el id de la noche V8, que muestra el nombre de un test de 1.14). Git Bash:
+
+  ```bash
+  id=2
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | grep "de la noche ${id}:"
+  ```
+
+  PowerShell (la primera línea, una vez por terminal, para que la `ó` no se vea como `├│`):
+
+  ```powershell
+  [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+  $id = 2
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | Select-String "de la noche ${id}:"
+  ```
+
+  La hora de la línea es la real, no la del reloj desplazado.

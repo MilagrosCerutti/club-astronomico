@@ -1,0 +1,7 @@
+info:
+  name: 22-r19-nublado
+  type: folder
+  seq: 22
+
+request:
+  auth: inherit

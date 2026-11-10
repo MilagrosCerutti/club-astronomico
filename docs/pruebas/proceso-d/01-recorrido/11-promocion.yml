@@ -1,0 +1,45 @@
+info:
+  name: 1.11 · La primera en espera fue promovida
+  type: http
+  seq: 11
+
+http:
+  method: GET
+  url: "{{gateway}}/api/noches/{{nocheV8Id}}/inscripciones"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (actual !== "base") {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración base, y "
+              + "docs/pruebas/proceso-d/.env dice " + actual + ". El bloque está en los Docs de la colección.");
+        }
+        if (bru.getVar("canceladaV8") !== "si") {
+          throw new Error("Primero la cancelación de socio.pleno (1.10).");
+        }
+    - type: tests
+      code: |-
+        const lista = res.getBody();
+        const orden = (n) => lista.find((i) => i.orden === n);
+        test("200 OK", () => expect(res.getStatus(), res.getStatus() === 403 ? "403: el token de la colección no es de instructor" : undefined).to.equal(200));
+        test("las cinco inscripciones, por orden", () => expect(lista.map((i) => i.orden)).to.deep.equal([1, 2, 3, 4, 5]));
+        test("la orden 2 está CANCELADA", () => expect(orden(2).estado).to.equal("CANCELADA"));
+        test("la orden 5 (comision) pasó a CONFIRMADA", () => {
+          expect(orden(5).visitanteSub).to.equal(bru.getEnvVar("comisionSub"));
+          expect(orden(5).estado).to.equal("CONFIRMADA");
+        });
+        test("la promovida recibió el aviso", () => expect(orden(5).ultimoAviso.mensaje).to.equal("Se liberó un lugar: tu inscripción quedó confirmada"));
+        test("nadie queda en espera", () => expect(lista.filter((i) => i.estado === "EN_ESPERA")).to.be.empty);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  V8 y R18: al cancelar una CONFIRMADA, la primera en espera pasa a CONFIRMADA, conserva su número y se le avisa. Consultar los inscriptos es de INSTRUCTOR y COMISION.

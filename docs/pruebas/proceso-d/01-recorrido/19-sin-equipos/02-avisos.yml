@@ -1,0 +1,50 @@
+info:
+  name: 1.19.2 · Se avisó a todas las que no cancelaron
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{gateway}}/api/noches/{{nocheV8Id}}/inscripciones"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (actual !== "base") {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración base, y "
+              + "docs/pruebas/proceso-d/.env dice " + actual + ". El bloque está en los Docs de la colección.");
+        }
+        if (bru.getVar("charlaV8") !== "si") {
+          throw new Error("Primero 1.19.1 en verde: la noche tiene que estar en CHARLA.");
+        }
+    - type: tests
+      code: |-
+        const lista = res.getBody();
+        const orden = (n) => lista.find((i) => i.orden === n);
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("las órdenes 3, 4, 5 y 6 recibieron el aviso de la charla", () => {
+          [3, 4, 5, 6].forEach((n) => expect(orden(n).ultimoAviso.mensaje, "orden " + n).to.equal("La noche se quedó sin equipos y pasó a charla en el salón"));
+        });
+        test("las canceladas no se enteran", () => {
+          expect(orden(1).ultimoAviso.mensaje).to.equal("Tu inscripción quedó confirmada");
+          expect(orden(2).ultimoAviso.mensaje).to.equal("Tu inscripción quedó confirmada");
+        });
+        test("nadie cambió de estado", () => {
+          expect(lista.filter((i) => i.estado === "CONFIRMADA").map((i) => i.orden)).to.deep.equal([3, 4]);
+          expect(lista.filter((i) => i.estado === "EN_ESPERA").map((i) => i.orden)).to.deep.equal([5, 6]);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Con el último equipo, el cupo no baja y nadie vuelve a la lista. Se avisa a CONFIRMADA y EN_ESPERA, y no a las CANCELADA. Avisar en este caso amplía el dominio, que en R20 pide avisar solo a quienes quedan afuera (0028-noches-r19-r20.md, punto 9).
+
+  Después de este pedido va el paso manual (`02-manual`), y recién después 1.20.

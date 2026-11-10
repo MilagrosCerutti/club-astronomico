@@ -1,0 +1,51 @@
+info:
+  name: 3.4.3 · Cancelar la reserva activa
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas/{{idLimpieza}}/cancelacion"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        if (bru.getVar("idLimpieza") === undefined) {
+          throw new Error("Primero 3.4.2: busca la reserva activa.");
+        }
+        // Con el reloj de cierre el turno ya pasó: la cancelación no se acepta (R15)
+        if (Number(bru.getVar("idLimpieza")) !== 0 && bru.getProcessEnv("CONFIGURACION") === "cierre") {
+          throw new Error("Con la configuración cierre el turno ya pasó y la reserva no se puede cancelar. Correr el "
+              + "bloque base (Docs de la colección), esperar el (healthy) y reenviar 3.4.2 y este pedido.");
+        }
+    - type: tests
+      code: |-
+        if (Number(bru.getVar("idLimpieza")) === 0) {
+          test("no había ninguna activa: 404 RESERVA_NO_ENCONTRADA", () => {
+            expect(res.getStatus()).to.equal(404);
+            expect(res.getBody().codigo).to.equal("RESERVA_NO_ENCONTRADA");
+          });
+        } else {
+          test("200: cancelada", () => expect(res.getStatus(), res.getStatus() === 403 ? "403: el token de esta carpeta no es de socio.pleno" : undefined).to.equal(200));
+          test("estado CANCELADA, motivo SOCIO", () => {
+            expect(res.getBody().estado).to.equal("CANCELADA");
+            expect(res.getBody().motivoCancelacion).to.equal("SOCIO");
+          });
+          test("no queda otra activa en la franja", () => {
+            expect(Number(bru.getVar("activasLimpieza")) - 1, "Queda otra: volver a mandar 3.4.2 y este pedido").to.equal(0);
+          });
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Cancela la reserva que encontró 3.4.2. Si no había ninguna, el id es 0 y responde 404: el test lo acepta.
+
+  Con las configuraciones `base`, `nublado-20h` y `despejado-20h` faltan 20 h o más para el turno, así que no cuenta como cancelación tardía (R15). Con `cierre` el turno ya pasó: el script frena y pide el bloque `base`.

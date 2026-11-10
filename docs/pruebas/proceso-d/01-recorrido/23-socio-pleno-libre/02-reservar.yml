@@ -1,0 +1,126 @@
+info:
+  name: 1.23.2 · Con la noche en CHARLA, el Refractor se reserva
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoRefractor}},
+        "objetoId": {{objetoMarte}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{nocheClimaInicio}}",
+        "fin": "{{nocheClimaFin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const necesarias = ["despejado-20h"];
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (!necesarias.includes(actual)) {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración "
+              + necesarias.join(" o ") + ", y docs/pruebas/proceso-d/.env dice " + actual
+              + ". El bloque está en los Docs de este pedido o de la colección.");
+        }
+        if (bru.getVar("r19Verificado") !== "si") {
+          throw new Error("Primero 1.22.1 en verde: la noche de clima tiene que estar en CHARLA.");
+        }
+        if (bru.getVar("reservaLibre")) {
+          throw new Error("La reserva ya se creó en esta corrida: seguir con 1.24.");
+        }
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("reservaLibre", res.getBody().id);
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => {
+          const pistas = {
+            409: "409: el Refractor sigue ocupado. ¿La noche de clima está en CHARLA (1.22.1)?",
+            422: "422: si la regla es R11, ms-observaciones sigue con Open-Meteo nublado: correr el bloque de este pedido",
+            500: "500 del Gateway: ms-observaciones todavía no terminó de arrancar. Esperar el (healthy) y reenviar, sin volver a correr el bloque",
+          };
+          expect(res.getStatus(), pistas[res.getStatus()]).to.equal(201);
+        });
+        test("reserva " + cuerpo.id + " creada", () => expect(cuerpo.id).to.be.a("number"));
+        test("estado CONFIRMADA", () => expect(cuerpo.estado).to.equal("CONFIRMADA"));
+        test("del Refractor, en la franja de la noche", () => {
+          expect(cuerpo.equipoId).to.equal(Number(bru.getEnvVar("equipoRefractor")));
+          expect(Date.parse(cuerpo.inicio)).to.equal(Date.parse(bru.getEnvVar("nocheClimaInicio")));
+        });
+        test("el reloj del servidor coincide con el .env (creadaEn ≈ ahoraServidor)", () => {
+          const diferencia = Math.abs(Date.parse(cuerpo.creadaEn) - Date.parse(bru.getVar("ahoraServidor")));
+          expect(diferencia, "El .env no corresponde al último reinicio de ms-observaciones").to.be.below(15 * 60 * 1000);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  R17 y R19: en CHARLA los equipos quedan libres para reservas. El mismo pedido que en 1.21 respondió 409, ahora responde 201.
+
+  1. Reiniciar ms-observaciones con la configuración `despejado-20h`: **el mismo reloj de 1.22** y Open-Meteo `despejado`. Con nublado, R11 rechazaría la reserva. El bloque reusa el `DESFASE_SEGUNDOS` del `.env` y no reinicia si el `.env` no viene de `nublado-20h`.
+
+  Desde la raíz del repositorio, en PowerShell:
+
+  ```powershell
+  & {
+    $configuracion = 'despejado-20h'
+    $archivo = 'docs/pruebas/proceso-d/.env'
+    $anterior = if (Test-Path $archivo) { Get-Content $archivo } else { @() }
+    $desfase = $anterior | Select-String '^DESFASE_SEGUNDOS=(-?\d+)$' | Select-Object -First 1
+    $previa = $anterior | Select-String '^CONFIGURACION=(.+)$' | Select-Object -First 1
+    $nombrePrevia = if ($previa) { $previa.Matches[0].Groups[1].Value } else { 'nada' }
+    if (-not $desfase -or $nombrePrevia -notin 'nublado-20h', 'despejado-20h') {
+      Write-Host "No se reinició: este bloque mantiene el reloj de nublado-20h, y $archivo no lo tiene (CONFIGURACION=$nombrePrevia). Correr primero el bloque de 1.22." -ForegroundColor Red
+      return
+    }
+    $segundos = $desfase.Matches[0].Groups[1].Value
+    $env:DEMO_HORIZONS_URL = 'http://wiremock:8080/horizons/despejado'
+    $env:DEMO_OPENMETEO_URL = 'http://wiremock:8080/open-meteo/despejado'
+    $env:DEMO_DESFASERELOJ = "PT${segundos}S"
+    Set-Content -Path $archivo -Value "DESFASE_SEGUNDOS=$segundos", "CONFIGURACION=$configuracion" -Encoding ascii
+    docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+    while (-not (docker compose -f docker-compose.yml -f docker-compose.demo.yml ps ms-observaciones | Select-String -SimpleMatch '(healthy)')) { Start-Sleep -Seconds 5 }; 'ms-observaciones (healthy)'
+  }
+  ```
+
+  En Git Bash:
+
+  ```bash
+  (
+    configuracion=despejado-20h
+    archivo=docs/pruebas/proceso-d/.env
+    contenido=$(cat "$archivo" 2>/dev/null | tr -d '\r')
+    segundos=$(printf '%s\n' "$contenido" | sed -n 's/^DESFASE_SEGUNDOS=\(-\{0,1\}[0-9]\{1,\}\)$/\1/p')
+    previa=$(printf '%s\n' "$contenido" | sed -n 's/^CONFIGURACION=//p')
+    case "$previa" in nublado-20h|despejado-20h) ;; *) segundos= ;; esac
+    if [ -z "$segundos" ]; then
+      echo "No se reinició: este bloque mantiene el reloj de nublado-20h, y $archivo no lo tiene (CONFIGURACION=${previa:-nada}). Correr primero el bloque de 1.22." >&2
+      exit 1
+    fi
+    export DEMO_HORIZONS_URL=http://wiremock:8080/horizons/despejado
+    export DEMO_OPENMETEO_URL=http://wiremock:8080/open-meteo/despejado
+    export DEMO_DESFASERELOJ="PT${segundos}S"
+    printf 'DESFASE_SEGUNDOS=%s\nCONFIGURACION=%s\n' "$segundos" "$configuracion" >| "$archivo"
+    docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+    until docker compose -f docker-compose.yml -f docker-compose.demo.yml ps ms-observaciones | grep -q '(healthy)'; do sleep 5; done; echo 'ms-observaciones (healthy)'
+  )
+  ```
+
+  2. La última línea del bloque espera hasta que ms-observaciones diga `(healthy)`. Desde ahí, esperar menos de un minuto: la reevaluación corre en el segundo 0 de cada minuto. Un pedido antes del `(healthy)` da 500 del Gateway, sin `codigo`: reenviarlo sin volver a correr el bloque.
+
+  3. Enviar este pedido y después 1.24. Faltan 20 h para el turno, así que la cancelación no genera una inasistencia (R15).

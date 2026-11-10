@@ -1,0 +1,59 @@
+info:
+  name: 1.6.2 · socio.inicial se inscribe (orden 3, CONFIRMADA)
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/noches/{{nocheV8Id}}/inscripciones"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (actual !== "base") {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración base, y "
+              + "docs/pruebas/proceso-d/.env dice " + actual + ". El bloque está en los Docs de la colección.");
+        }
+        if (!bru.getVar("nocheV8Id")) {
+          throw new Error("No hay noche V8 en esta sesión de Bruno: primero 1.2.");
+        }
+        if (Number(bru.getVar("inscriptasV8")) !== 2) {
+          throw new Error("Este pedido es la inscripción número 3, y ya van "
+              + bru.getVar("inscriptasV8") + ". Las inscripciones van en orden: ver la tabla Orden en los Docs de la colección.");
+        }
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("inscripcionSocioInicial", res.getBody().id);
+          bru.setVar("inscriptasV8", 3);
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created, sin Location", () => {
+          const pistas = {
+            403: "403: el token de esta carpeta no tiene el rol VISITANTE",
+            409: "409: esta persona ya tiene una inscripción en la noche",
+            500: "500 del Gateway: ms-observaciones todavía no terminó de arrancar. Esperar el (healthy) y reenviar, sin volver a correr el bloque",
+          };
+          expect(res.getStatus(), pistas[res.getStatus()]).to.equal(201);
+          expect(res.getHeader("location")).to.be.undefined;
+        });
+        test("estado CONFIRMADA", () => expect(cuerpo.estado).to.equal("CONFIRMADA"));
+        test("orden 3", () => expect(cuerpo.orden).to.equal(3));
+        test("en la noche V8", () => expect(cuerpo.nocheId).to.equal(Number(bru.getVar("nocheV8Id"))));
+        test("a nombre de socio.inicial (sale del token)", () => expect(cuerpo.visitanteSub).to.equal(bru.getEnvVar("socioInicialSub")));
+        test("aviso de la inscripción", () => expect(cuerpo.ultimoAviso.mensaje).to.equal("Tu inscripción quedó confirmada"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Hay lugar: queda CONFIRMADA con su número de orden (R18). La persona sale del token, y el pedido no lleva cuerpo. Inscribirse solo pide el rol VISITANTE, que es el rol por defecto del realm.

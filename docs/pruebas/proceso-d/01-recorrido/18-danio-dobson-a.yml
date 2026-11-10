@@ -1,0 +1,59 @@
+info:
+  name: 1.18 · Daño en el Dobson A (queda FUERA_DE_SERVICIO)
+  type: http
+  seq: 18
+
+http:
+  method: POST
+  url: "{{gateway}}/api/equipos/{{equipoDobsonA}}/danios"
+  body:
+    type: json
+    data: |-
+      {
+        "descripcion": "Colección E2E del proceso D: rotura simulada del Dobson A para probar R20"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (actual !== "base") {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración base, y "
+              + "docs/pruebas/proceso-d/.env dice " + actual + ". El bloque está en los Docs de la colección.");
+        }
+        if (bru.getVar("promocionVerificada") !== "si") {
+          throw new Error("Primero 1.17: la promoción de la orden 4.");
+        }
+        if (bru.getVar("danioDobsonA") === "si") {
+          throw new Error("El Dobson A ya se rompió en esta corrida: seguir con el pedido siguiente.");
+        }
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("danioDobsonA", "si");
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => {
+          const pistas = { 403: "403: el token de la colección no es de instructor (correr 00-preparacion/01-ping)" };
+          expect(res.getStatus(), pistas[res.getStatus()]).to.equal(201);
+        });
+        test("el Dobson A queda FUERA_DE_SERVICIO", () => {
+          expect(cuerpo.equipoId).to.equal(Number(bru.getEnvVar("equipoDobsonA")));
+          expect(cuerpo.estado).to.equal("FUERA_DE_SERVICIO");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  R20, segunda parte: se rompe el último equipo de la noche V8. La noche pasa a CHARLA, el cupo no baja y el equipo queda registrado en la noche (Anexo C.7). Se avisa a todas las inscripciones que no están canceladas (0028-noches-r19-r20.md, punto 9).
+
+  **Esperar hasta un minuto antes de enviar el pedido siguiente.** ms-equipamiento entrega el evento en el segundo 0 de cada minuto, y la reevaluación de ms-observaciones también revisa los equipos de las noches en el segundo 0 (0028-noches-r19-r20.md, punto 1). Lo que llegue primero aplica R20, y el otro ya no encuentra el equipo: repetirlo es seguro.

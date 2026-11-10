@@ -1,0 +1,64 @@
+info:
+  name: 2.2 · El usuario nuevo se inscribe en la noche V8 (orden 7, EN_ESPERA)
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/noches/{{nocheV8Id}}/inscripciones"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (actual !== "base") {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración base, y "
+              + "docs/pruebas/proceso-d/.env dice " + actual + ". El bloque está en los Docs de la colección.");
+        }
+        if (bru.getVar("charlaV8") !== "si") {
+          throw new Error("El paso manual va después de 1.19 (la noche V8 en CHARLA) y antes de 1.20: primero 1.19.1.");
+        }
+        if (bru.getVar("inscriptaClima") === "si") {
+          throw new Error("El paso manual va antes de 1.20, y 1.20 ya se mandó: queda para otra corrida.");
+        }
+        if (!bru.getVar("subAutorregistro")) {
+          throw new Error("Primero 2.1: registrarse y el ping.");
+        }
+        if (bru.getVar("autorregistroHecho") === "si") {
+          throw new Error("El usuario nuevo ya se inscribió en esta corrida: seguir con 1.20.");
+        }
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          // 1.25 pide 3 en espera con el paso manual y 2 sin él
+          bru.setVar("autorregistroHecho", "si");
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => {
+          const pistas = { 403: "403: el token no tiene el rol VISITANTE: ¿es una cuenta nueva del autorregistro?" };
+          expect(res.getStatus(), pistas[res.getStatus()]).to.equal(201);
+        });
+        test("estado EN_ESPERA: la noche está en CHARLA y con el cupo lleno", () => expect(cuerpo.estado).to.equal("EN_ESPERA"));
+        test("orden 7", () => expect(cuerpo.orden).to.equal(7));
+        test("a nombre del usuario nuevo (sale del token)", () => expect(cuerpo.visitanteSub).to.equal(bru.getVar("subAutorregistro")));
+        test("aviso de la lista de espera", () => {
+          expect(cuerpo.ultimoAviso.mensaje).to.equal("No hay lugar: quedaste en la lista de espera con el número 7");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  La cuenta recién creada se inscribe sin que nadie le asigne un rol: VISITANTE es el rol por defecto del realm (plan 2.2, dominio §9).
+
+  La noche V8 está en CHARLA desde 1.19 y con el cupo lleno (2 confirmadas), así que la orden 7 queda siempre EN_ESPERA. En CHARLA se puede seguir inscribiendo (R18).
+
+  Al terminar, el script guarda `autorregistroHecho`: con esa variable, 1.25 pide 3 en espera en la noche V8 en lugar de 2. Después, seguir con 1.20.

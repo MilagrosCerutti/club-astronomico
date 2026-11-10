@@ -1,0 +1,35 @@
+info:
+  name: Ping con el token de instructor
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas/ping"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("responde ms-observaciones", () => expect(res.getBody().servicio).to.equal("ms-observaciones"));
+        test("el token es de instructor", () => {
+          expect(res.getBody().usuario,
+              "El token de la colección no es de instructor: en la Auth de la colección borrá el token, pedilo de "
+              + "nuevo y en el login tocá ↻ (Restart login) para entrar como instructor / club123")
+              .to.equal(bru.getEnvVar("instructorSub"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Comprueba que el token llega por el Gateway hasta ms-observaciones y que es de instructor, el usuario de la colección.
+  Las noches están en ms-observaciones, y este ping lo atiende ese servicio.
+  Si el último test falla, el token de la colección quedó con otro usuario: borralo en la Auth de la colección, pedilo
+  de nuevo y en el login de Keycloak tocá ↻ (Restart login) para entrar como instructor.

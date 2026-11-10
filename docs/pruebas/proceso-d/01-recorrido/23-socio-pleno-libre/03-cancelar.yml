@@ -1,0 +1,49 @@
+info:
+  name: 1.24 · Cancelar la reserva y dejar el turno libre
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas/{{reservaLibre}}/cancelacion"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const necesarias = ["despejado-20h"];
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (!necesarias.includes(actual)) {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración "
+              + necesarias.join(" o ") + ", y docs/pruebas/proceso-d/.env dice " + actual
+              + ". El bloque está en los Docs de este pedido o de la colección.");
+        }
+        if (!bru.getVar("reservaLibre")) {
+          throw new Error("No hay reserva en esta sesión de Bruno: primero 1.23.2.");
+        }
+        if (bru.getVar("reservaLibreCancelada") === "si") {
+          throw new Error("La reserva ya se canceló: seguir con 1.25.");
+        }
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          bru.setVar("reservaLibreCancelada", "si");
+        }
+    - type: tests
+      code: |-
+        test("200: cancelada", () => expect(res.getStatus(), res.getStatus() === 403 ? "403: el token de esta carpeta no es de socio.pleno" : undefined).to.equal(200));
+        test("estado CANCELADA, motivo SOCIO", () => {
+          expect(res.getBody().estado).to.equal("CANCELADA");
+          expect(res.getBody().motivoCancelacion).to.equal("SOCIO");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Deja el turno libre para las colecciones de los procesos A y B, que usan la misma reserva. A 20 h del turno no cuenta como cancelación tardía (R15). Tiene que salir antes del reinicio `cierre`: con el turno ya pasado, la cancelación respondería 422.

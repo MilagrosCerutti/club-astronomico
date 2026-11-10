@@ -126,14 +126,14 @@ sequenceDiagram
     S->>S: ventana de R15 con el Clock (422)
     alt asistió
         S->>E: POST /internal/equipos/{id}/horas + token de club-servicio
-        Note over E: idempotente por reservaId; R6 puede pasarlo a EN_MANTENIMIENTO y guardar un evento
+        Note over E: idempotente por reservaId. R6 puede pasarlo a EN_MANTENIMIENTO y guardar un evento
     else no asistió
         S->>SO: POST /internal/socios/{sub}/inasistencias + token de club-servicio
-        Note over SO: idempotente por reservaId; R4: 3 en 90 días suspenden 30 días
+        Note over SO: idempotente por reservaId. R4: 3 en 90 días suspenden 30 días
     end
     opt el pedido trae daño
         S->>E: POST /internal/equipos/{id}/danios + token de club-servicio
-        Note over E: R7: FUERA_DE_SERVICIO; si estaba OPERATIVO, guarda un evento (flujo 2)
+        Note over E: R7: FUERA_DE_SERVICIO, y si estaba OPERATIVO, guarda un evento (flujo 2)
     end
     Note over S,SO: si una llamada falla después de los reintentos: 503 o 404, y no se guarda nada
     S->>RC: guardar(reserva)
@@ -167,7 +167,194 @@ El 503 y el 409 por versión están probados solo con tests dentro del servicio 
 
 ## Flujo 2 · Equipo no operativo: evento y reasignación
 
-_Se completa en el paso 3._
+Dominio: proceso C, pasos 5 y 6; proceso B, paso 1 (red de seguridad); R16, R17 y R20; §8. Plan: Anexo A.3 y C.4. Decisiones 0018, 0027 y 0028.
+
+**La idea en una frase:** ms-equipamiento no llama a nadie en el momento en que el equipo se rompe. Guarda un evento pendiente junto con el cambio de estado, y una tarea lo entrega después. ms-observaciones reasigna cada reserva futura en su propia transacción y recién entonces responde 202. Si algo falla, el evento se vuelve a mandar, y repetirlo es seguro.
+
+### 2.1 Dónde nace el evento (ms-equipamiento)
+
+Cada vez que un equipo pasa de OPERATIVO a no operativo, `EventoService.registrar(equipo, motivo)` guarda un `EventoPendiente`. Lo hace con `propagation = MANDATORY`: falla si no hay una transacción abierta, así que el evento se confirma o se deshace junto con el cambio de estado. Es el patrón *transactional outbox* (documento 04 de B, 4.6). Lo llaman:
+
+| Origen | Clase y método | Motivo |
+|---|---|---|
+| Daño en un cierre (flujo 1) | `DanioService.reportarEnCierre` | `DANIO` |
+| Daño que reporta un instructor (`POST /api/equipos/{id}/danios`) | `DanioService.reportarPorInstructor` | `DANIO` |
+| Horas de un cierre que alcanzan el límite (R6, flujo 1) | `EquipoService.registrarHoras` | `MANTENIMIENTO` |
+| Inicio de mantenimiento a mano, o un `PUT` que baja `horasMantenimiento` hasta las horas usadas | `EquipoService` | `MANTENIMIENTO` |
+
+Si el equipo ya no estaba OPERATIVO (por ejemplo, un daño sobre uno en mantenimiento), no se guarda evento: ya se avisó cuando dejó de estarlo (C.8).
+
+### 2.2 La entrega: `ReintentoEventosTarea.entregarPendientes`
+
+- **Cuándo:** `@Scheduled(cron = "${eventos.reintento.cron}")`, `0 */1 * * * *`: en el segundo 0 de cada minuto. Es el único que entrega: el pedido que rompió el equipo no espera a ms-observaciones (decisión 0003, punto 2).
+- **Qué:** recorre `findByEntregadoFalseOrderByIdAsc` y, por cada evento, `ObservacionesClient.avisar` → `POST /internal/eventos/equipos-no-operativos` con el JSON del Anexo A.3 (`eventoId`, `equipoId`, `estadoNuevo`, `motivo`, `ocurridoEn`).
+- **Token:** el de `club-servicio`, con client credentials. `ClienteObservacionesConfig` arma un `RestClient` con `OAuth2ClientHttpRequestInterceptor` y un `AuthorizedClientServiceOAuth2AuthorizedClientManager`, que funciona fuera de un pedido HTTP y reutiliza el token hasta que vence.
+- **Espera:** 3 s de conexión y 3 s de lectura (`ClienteObservacionesConfig.TIMEOUT`). Sin Resilience4j: el reintento es la tarea misma.
+- **Resultado:**
+  - con un 2xx, `marcarEntregado` y el log `Evento … entregado: equipo N … intento K`;
+  - con cualquier otra cosa (4xx, 5xx, timeout, conexión rechazada, sin token), `registrarFallo` suma un intento, guarda `ultimoError` y escribe `Evento … sigue pendiente (intento K): …`. Sigue con el siguiente: uno que falla no frena a los demás.
+- **Sin `@Transactional` y sin límite de intentos:** cada evento se guarda con `save` después de su llamada, y uno pendiente se reintenta cada minuto para siempre (dominio §8).
+
+### 2.3 Las dos entradas a la reasignación (ms-observaciones)
+
+Las dos llegan al mismo método, `ReasignacionServiceImpl.procesarEquipoNoOperativo(equipoId)`:
+
+| Entrada | Quién | Hilo | Cuándo |
+|---|---|---|---|
+| El evento | `EventoEquipoController.equipoNoOperativo`, llamado por `ReintentoEventosTarea` | `http-nio-8083-exec-*` | Hasta un minuto después del cambio |
+| La red de seguridad | `ReevaluacionService.revisarEquipos`, dentro de la pasada de la reevaluación (proceso B, paso 1) | `scheduling-1` | `reevaluacion.cron`: cada hora; cada minuto en el perfil `demo` |
+
+- **El evento:** el endpoint no pasa por el Gateway, que no enruta `/internal/**`, pero igual exige un JWT válido. Primero valida el cuerpo: los cinco campos de A.3 son `@NotNull`, y si falta uno responde 400. Después controla el rol con `@PreAuthorize("hasRole('SERVICIO')")`: otro rol recibe 403. Usa solo `equipoId`: no guarda `eventoId` y no confía en `estadoNuevo`, porque el evento puede llegar tarde y el estado se vuelve a preguntar (0018, puntos 7 y 10). Responde **202 recién después de procesar** (`@ResponseStatus(ACCEPTED)`); si sale una excepción, commons responde 500.
+- **La reevaluación:** `revisarEquipos` toma los equipos con reservas futuras CONFIRMADA o CONDICIONAL (`equiposConReservasFuturas`) y le pregunta a ms-equipamiento por cada uno. Si no está OPERATIVO, llama a `procesarEquipoNoOperativo`. Si eso lanza, escribe el WARN `No se pudo revisar el equipo N: sus reservas quedan como estaban en esta reevaluación` y sigue. Las que ya están en REACOMODO_PENDIENTE se retoman de a una con `reintentar` (2.8).
+
+### 2.4 `procesarEquipoNoOperativo`: reserva por reserva
+
+1. `ReservaConsultas.futurasActivasDeEquipo(equipoId)`: las del equipo con `inicio > ahora` en CONFIRMADA, CONDICIONAL **o REACOMODO_PENDIENTE**, por inicio e id.
+2. Por cada una, `procesar(reserva)`, que hace dos partes.
+
+**`decidir`, sin transacción.** Solo consulta:
+- `EquipamientoClient.obtenerEquipo(equipo de la reserva)`. Si volvió a estar OPERATIVO y la reserva no está pendiente, la decisión es **`NO_TOCAR`**: un evento atrasado no manda un aviso falso (0018, punto 7).
+- Si no, `SelectorEquivalente.elegir(reserva, tipo del original)`, que devuelve un equipo o un `Optional` vacío:
+  - con un equipo, **`REASIGNAR`**;
+  - con el `Optional` vacío, **`CANCELAR`**: se verificaron todos los candidatos y ninguno sirve.
+- **Cualquier excepción**, de cualquier consulta (ms-equipamiento, ms-socios, el catálogo, las noches, la base), es **`DEJAR_PENDIENTE`**, con el WARN `La reserva N queda en REACOMODO_PENDIENTE: no se pudo verificar un equivalente`. Es el dominio §8: nunca se reasigna sin verificar ni se cancela por falta de datos.
+
+**`aplicar`, en una transacción por reserva** (`TransactionTemplate`; `@Transactional` en un método de la misma clase no pasaría por el proxy):
+1. Relee la reserva con `buscarPorId` y la compara con la leída al principio (`sigueIgual`: estado, equipo, franja y que siga siendo futura). Si cambió mientras se consultaba (el socio la canceló o la modificó, otra corrida la reasignó, o empezó el turno), escribe `La reserva N cambió mientras se buscaba un equivalente: queda como está` y no la toca.
+2. Si no está en REACOMODO_PENDIENTE, `reserva.pasarAReacomodo()`. El State guarda el estado anterior en `estadoAnterior`. Una pendiente no se vuelve a pasar (0008, punto 9).
+3. Según la decisión:
+   - `REASIGNAR`: `reserva.reasignar(id del equivalente)` vuelve al estado anterior (CONFIRMADA o CONDICIONAL) con el equipo nuevo. Aviso: "Tu reserva se reasignó al equipo …".
+   - `CANCELAR`: `reserva.cancelar(EQUIPO_NO_DISPONIBLE)`. Aviso: "Tu reserva se canceló sin penalidad: no hay un equipo equivalente disponible".
+   - `DEJAR_PENDIENTE`: queda en REACOMODO_PENDIENTE, **sin aviso**. El proceso C no lo pide, y el reintento de cada minuto mandaría uno por vuelta.
+4. `ReservaComandos.guardar`, **`entityManager.flush()`** y, recién entonces, `AvisoService.avisarSocio`, que registra el aviso en la entidad y escribe `Aviso al socio … sobre la reserva N: …`. El aviso se guarda en el mismo commit (0027, punto 2; 2.6).
+
+**Al terminar todas las reservas, `NochePublicaService.quitarEquipo(equipoId)`** (R20, 2.7). Se llama siempre, aunque la decisión haya sido `NO_TOCAR`.
+
+**Qué responde:**
+
+| Pasó | `procesarEquipoNoOperativo` | El evento recibe |
+|---|---|---|
+| Todo bien, incluidas reservas que quedaron en REACOMODO_PENDIENTE | Termina sin excepción | 202 |
+| Una reserva falló al aplicar (por ejemplo, la base) | WARN `No se pudo procesar la reserva N del equipo M`, sigue con las demás y con `quitarEquipo`, y al final lanza `IllegalStateException` | 500, y ms-equipamiento reintenta |
+| Conflicto de versión, y la otra corrida ya resolvió la reserva | INFO, sin falla (2.6) | 202 |
+| Falló `quitarEquipo` en alguna noche | Sale su `IllegalStateException`; las reservas ya procesadas quedan guardadas | 500, y ms-equipamiento reintenta |
+
+Una reserva que queda en REACOMODO_PENDIENTE **no** es una falla: el dominio §8 le asigna ese reintento a la reevaluación, y si el evento respondiera 5xx, ms-equipamiento insistiría cada minuto (0018, punto 10).
+
+### 2.5 `SelectorEquivalente.elegir`: la elección de C.4
+
+1. La categoría del objeto (`CatalogoService.buscarObjeto`) se traduce a una aptitud con `AptitudDeCategoria.de`: BRILLANTE → PLANETARIA, CIELO_PROFUNDO → CIELO_PROFUNDO.
+2. Los candidatos: `EquipamientoClient.buscarOperativos(tipo del original, aptitud)` → `GET /internal/equipos?tipo=&aptitud=&estado=OPERATIVO`. Vienen **por id** (A.3) e incluyen los de aptitud AMBAS, y también al original si volvió a estar operativo.
+3. Por cada candidato, en este orden:
+   1. `ReservaConsultas.equipoTieneReservaActiva(candidato, franja, sin contar a esta reserva)`: R17 con reservas;
+   2. `NocheConsultas.equipoComprometido(candidato, franja)`: R17 con noches PROGRAMADAS;
+   3. recién al final, `SociosClient.consultarElegibilidad(socio, habilitación del candidato)` → `GET /internal/socios/{sub}/elegibilidad`. Solo se mira `habilitado`: un socio suspendido conserva sus reservas (R4).
+
+   Las dos consultas locales van primero, para no llamar a ms-socios por un candidato que igual está ocupado.
+4. **Gana el primero que sirve**, que es el de menor id. El viento no se revisa acá: lo hace la reevaluación siguiente con el umbral del equipo nuevo.
+5. **No atrapa nada.** Si una consulta falla, la excepción sale y `decidir` la convierte en `DEJAR_PENDIENTE`. No se prueba el candidato siguiente, porque no se sabe si el que falló servía, y elegir otro podría romper "el de menor id" (0018, punto 4).
+
+### 2.6 La concurrencia de la 0027: el evento y la reevaluación sobre la misma reserva
+
+`eventos.reintento.cron` y `reevaluacion.cron` (en el demo) arrancan los dos en el segundo 0. Las dos corridas pueden leer la misma reserva, decidir lo mismo y llegar a `aplicar` a la vez. La relectura de `sigueIgual` no lo ve, porque ninguna confirmó todavía.
+
+- **Quién gana:** `Reserva` tiene `@Version` (decisión 0020). El `flush` de `aplicar` manda `UPDATE … WHERE version = ?`: la primera pasa y bloquea la fila hasta su commit. La segunda no encuentra esa versión y recibe `OptimisticLockingFailureException`, que `escribirYa` traduce a la de Spring con `EntityManagerFactoryUtils.convertJpaAccessExceptionIfPossible`.
+- **El aviso va después del `flush`:** la que pierde falla antes de `avisarSocio`, así que en el log queda una sola línea "Aviso al socio…", la del cambio que se guardó (0027, punto 2).
+- **La que pierde no informa una falla falsa:** en el `catch` de `procesarEquipoNoOperativo`, ante un conflicto de versión, `laResolvioOtraCorrida` relee la reserva fuera de la transacción:
+  - si sigue CONFIRMADA o CONDICIONAL, futura y en ese equipo (`sigueSinResolver`), **es una falla**: algo la cambió y todavía espera este evento, así que 500 y reintento;
+  - si está en otro equipo, no activa, en REACOMODO_PENDIENTE, con el turno empezado o ya no existe, **no es una falla**: INFO `La reserva N ya la resolvió otra corrida (estado …, equipo …): no es una falla`, y el evento recibe 202;
+  - si la relectura misma falla, no se sabe: es una falla.
+- **Desde la reevaluación:** `reintentar` deja salir el `OptimisticLockingFailureException`. `ReevaluacionService` lo atrapa y escribe INFO `La reserva N cambió mientras se reevaluaba…`.
+
+Lo prueba `ReasignacionPersistenciaTest.dosCorridasALaVezGanaUnaYLaOtraTerminaSinFalla`, con dos corridas reales contra PostgreSQL (documento 12 de B).
+
+### 2.7 R20: `NochePublicaServiceImpl.quitarEquipo` (A)
+
+1. `idsSinTerminarConEquipo(equipoId, PROGRAMADA, ahora)`: las noches PROGRAMADAS con ese equipo que todavía no terminaron (`fin > ahora`). También alcanza a una noche en curso (0028, punto 10).
+2. Por cada una, una transacción corta. Empieza con `buscarBloqueada` (`SELECT … FOR UPDATE`) y no tiene llamadas remotas adentro (0026 y 0028, punto 2). Si la noche ya no está PROGRAMADA, no hace nada.
+3. `NochePublica.quitarEquipo(equipoId)`:
+   - si el equipo no está en la noche, no hace nada;
+   - si era el último, la noche **pasa a CHARLA sin bajar el cupo**, y se avisa a las inscripciones CONFIRMADA y EN_ESPERA: "La noche se quedó sin equipos y pasó a charla en el salón" (0028, punto 9, que amplía el dominio);
+   - si no, sale de la noche y **el cupo baja lo que ese equipo aportaba** (`cupo -= cupo / equipos`). Las CONFIRMADA, por `orden`, que pasan el cupo nuevo vuelven a EN_ESPERA con `volverAEspera()`, conservan su número (así quedan adelante en la lista) y reciben "Se quitó un equipo y bajó el cupo: volviste a la lista de espera, en los primeros lugares" (0028, punto 8).
+4. Si una noche falla, WARN y sigue con las demás. Al final lanza `IllegalStateException` si hubo alguna falla, y el evento responde 500 (0028, punto 11).
+
+**Repetirlo es seguro:** la segunda vez, el equipo ya no está en la noche, o la noche ya está en CHARLA y no aparece en la consulta. El excedente da 0 y no se repiten avisos.
+
+**La misma R20 corre también desde la reevaluación:** `NochePublicaServiceImpl.evaluarNochesProximas` revisa los equipos de las noches PROGRAMADAS y llama a `quitarEquipo` con los que no están operativos (proceso B, paso 7). Es la red de seguridad de las noches, como `revisarEquipos` lo es de las reservas.
+
+**Un caso abierto (0028, Consecuencias, "Queda para hablar con B"):** `procesarEquipoNoOperativo` llama a `quitarEquipo` aunque el equipo ya haya vuelto a estar operativo. Con las reservas no pasa nada (`NO_TOCAR`), pero un evento atrasado de un equipo ya reparado lo saca de la noche, y no hay vuelta atrás.
+
+### 2.8 Desde la reevaluación: las pendientes y R16
+
+- **`reintentar(reserva)`:** para cada futura en REACOMODO_PENDIENTE, `ReevaluacionService.reevaluarUna` llama a `reintentar` fuera de toda transacción propia. Hace el mismo `procesar` (`decidir` + `aplicar`). Si el turno ya empezó no hace nada, nunca llama a `quitarEquipo` y no lanza por una consulta que falla.
+- **R16 al llegar el turno:** el primer paso de cada pasada, `cancelarReacomodosVencidos`, toma las REACOMODO_PENDIENTE con `inicio <= ahora` (`reacomodosEmpezados`). `ReevaluadorReserva.cancelarReacomodoVencido` las cancela con `EQUIPO_NO_DISPONIBLE` y avisa: "Tu reserva se canceló sin penalidad porque no se pudo reasignar a otro equipo antes del inicio del turno". Esa cancelación es de D, no de la reasignación (0018, punto 11).
+
+### 2.9 Repetir el evento es seguro: qué hace el código en el reproceso
+
+El evento no lleva un id que ms-observaciones guarde. Cada reenvío se procesa entero, así que la seguridad sale de cómo quedan los datos:
+
+| Cómo está la reserva cuando llega el reenvío | Qué hace el código | ¿Cambia algo? |
+|---|---|---|
+| Ya reasignada a otro equipo, o cancelada | `futurasActivasDeEquipo` no la devuelve: es de otro equipo o ya no está activa | No. Lo prueba `ReasignacionPersistenciaTest.repetirElEventoNoVuelveAProcesarNiAAvisar` |
+| En REACOMODO_PENDIENTE, y la consulta vuelve a fallar | `futurasActivasDeEquipo` sí la devuelve, porque REACOMODO_PENDIENTE es activa. `decidir` → `DEJAR_PENDIENTE`. `aplicar` la relee, no la vuelve a pasar a reacomodo (así conserva `estadoAnterior`), no avisa y llama a `guardar` | Ni el estado, ni el estado anterior, ni el equipo, ni el aviso. Lo prueba `ReasignacionServiceImplTest.unaQueYaEstabaPendienteSigueAsiSiVuelveAFallar` (con mocks). Que tampoco salga un `UPDATE` sale de leer el código: `ReservaComandosImpl.guardar` es un `save` sobre una entidad que JPA ya sigue y que no cambió, y Hibernate no escribe una entidad sin cambios, así que la versión no sube. Sin un test que lo mire |
+| En REACOMODO_PENDIENTE, y ahora la consulta responde | Se reasigna o se cancela, con su aviso | Sí: es el reintento que resuelve |
+| Con el turno empezado | `futurasActivasDeEquipo` no la devuelve (`inicio > ahora`) | No: la cancela la reevaluación por R16 |
+| Igual que otra corrida que llega en el mismo segundo | 2.6: gana una, y la otra no informa una falla | No hay dos cambios ni dos avisos |
+| Noches | 2.7: el equipo ya no está en la noche, o la noche ya no está PROGRAMADA | No |
+
+Lo que el reproceso sí repite son las **consultas**: en cada reenvío vuelve a preguntar a ms-equipamiento y a ms-socios, con sus reintentos. Por qué eso hace que el evento no se entregue mientras ms-socios está caído se explica en [Qué pasa si cae cada servicio](#qué-pasa-si-cae-cada-servicio).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant T as ReintentoEventosTarea (ms-equipamiento)
+    participant RV as ReevaluacionService (cada hora)
+    participant C as EventoEquipoController
+    participant S as ReasignacionServiceImpl
+    participant E as ms-equipamiento
+    participant SE as SelectorEquivalente
+    participant SO as ms-socios
+    participant DB as ReservaConsultas / ReservaComandos
+    participant N as Noches de A (NocheConsultas y NochePublicaServiceImpl)
+
+    Note over T: evento pendiente guardado con el cambio de estado del equipo
+    T->>C: POST /internal/eventos/equipos-no-operativos + token de club-servicio (espera 3 s)
+    C->>C: @Valid (400) y @PreAuthorize SERVICIO (403)
+    C->>S: procesarEquipoNoOperativo(equipoId)
+    RV-->>S: o bien: revisarEquipos ve el equipo no operativo y llama al mismo método
+    S->>DB: futurasActivasDeEquipo (CONFIRMADA, CONDICIONAL, REACOMODO_PENDIENTE)
+    loop por cada reserva futura
+        S->>E: GET /internal/equipos/{id} (decidir, sin transacción)
+        alt volvió a OPERATIVO y no está pendiente
+            S->>S: NO_TOCAR
+        else
+            S->>SE: elegir(reserva, tipo)
+            SE->>E: GET /internal/equipos?tipo&aptitud&estado=OPERATIVO (por id)
+            SE->>DB: ¿otra reserva activa en la franja? (R17)
+            SE->>N: ¿en una noche PROGRAMADA? (NocheConsultas, R17)
+            SE->>SO: GET /internal/socios/{sub}/elegibilidad (token de servicio)
+            SE-->>S: equivalente → REASIGNAR, vacío → CANCELAR, excepción → DEJAR_PENDIENTE
+        end
+        Note over S,DB: aplicar: una transacción por reserva
+        S->>DB: buscarPorId (relectura: si cambió, no la toca)
+        S->>S: pasarAReacomodo si hace falta, y reasignar o cancelar (State)
+        S->>DB: guardar + flush (UPDATE ... WHERE version = ?)
+        S->>S: AvisoService.avisarSocio, solo al reasignar o cancelar
+    end
+    S->>N: quitarEquipo(equipoId): R20, una transacción con bloqueo por noche
+    S-->>C: sin excepción (o IllegalStateException → 500)
+    C-->>T: 202 → entregado. Otra respuesta o timeout → sigue pendiente, otra vez en 1 min
+```
+
+**Evidencia:** la colección del proceso C de B (documento 08, sección 13), con ms-equipamiento real y el token real de `club-servicio`:
+- recorrido 3: daño directo, una reserva al Dobson B y otra al telescopio principal, con su aviso;
+- recorrido 5: el equivalente estaba en una noche PROGRAMADA (R17), y la reserva terminó CANCELADA con `EQUIPO_NO_DISPONIBLE`;
+- recorrido 4: un daño en un cierre canceló la reserva futura del equipo;
+- recorrido 6: ms-observaciones detenido.
+
+En el recorrido 3, el evento recibió 500 en el intento 1, antes del arreglo de la 0027 (documento 08, sección 17). El criterio 5 de la colección del proceso B (documento 10, sección 13) mostró la reserva en REACOMODO_PENDIENTE con ms-socios detenido.
+
+**R20 con un equipo que estaba en una noche PROGRAMADA no se probó de punta a punta:** la colección del proceso C lo evita a propósito (documento 08, 4.7). Lo prueban los tests de A dentro del servicio (`NochePublicaServiceQuitarEquipoTest` y `NochePublicaServiceQuitarEquipoFallasTest`, documento 12 de A, sección 5). En este recorrido es leído del código.
 
 ## Flujo 3 · Cierre automático
 

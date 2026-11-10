@@ -1,0 +1,61 @@
+info:
+  name: 2.1 · Registrarse en Keycloak y ping con el usuario nuevo
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas/ping"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (actual !== "base") {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración base, y "
+              + "docs/pruebas/proceso-d/.env dice " + actual + ". El bloque está en los Docs de la colección.");
+        }
+        if (bru.getVar("charlaV8") !== "si") {
+          throw new Error("El paso manual va después de 1.19 (la noche V8 en CHARLA) y antes de 1.20: primero 1.19.1.");
+        }
+        if (bru.getVar("inscriptaClima") === "si") {
+          throw new Error("El paso manual va antes de 1.20, y 1.20 ya se mandó: queda para otra corrida.");
+        }
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          bru.setVar("subAutorregistro", res.getBody().usuario);
+        }
+    - type: tests
+      code: |-
+        const sub = res.getBody().usuario;
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("el token es de un usuario nuevo, no de uno del realm", () => {
+          const fijos = ["instructorSub", "instructor2Sub", "visitanteSub", "socioPlenoSub", "socioInicialSub", "socioInvestigadorSub", "comisionSub", "socioMorosoSub"].map((v) => bru.getEnvVar(v));
+          expect(fijos, "El token es de un usuario de prueba del realm: en la Auth de 02-manual borrá el token, "
+              + "Get Access Token, ↻ (Restart login) y Register").to.not.include(sub);
+        });
+        test("sub " + sub + ": es el del usuario nuevo", () => expect(sub).to.be.a("string"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  **Paso manual: va una sola vez, después de 1.19 y antes de 1.20** (tabla "Orden" de los Docs de la colección). El script lo controla: no sale antes de 1.19.1 ni después de 1.20.
+
+  Plan, sección 3: un visitante nuevo se registra solo en Keycloak. El realm tiene el autorregistro habilitado y el rol VISITANTE por defecto, así que la cuenta nueva ya puede inscribirse. El formulario de registro es una página de Keycloak, sin API: por eso este paso es manual.
+
+  1. Enviar este pedido. Bruno abre el login de Keycloak (la Auth de esta carpeta no lleva `login_hint`).
+     - Si Keycloak muestra un usuario anterior ("Please re-authenticate to continue"), tocar ↻ ("Restart login").
+     - Si el token de esta carpeta ya quedó con otro usuario: clic derecho en `02-manual` → Settings → Auth, borrar el token y Get Access Token.
+  2. En el login, tocar el enlace de registro ("Register").
+  3. Completar el formulario con datos que no existan: el usuario y el email no se pueden repetir, y Keycloak los guarda en su base. Por ejemplo, `visitante.e2e.1110-1530` y `visitante.e2e.1110-1530@example.com`, con la fecha y la hora de la corrida. El nombre, el apellido y la contraseña son libres: el realm no tiene política de contraseñas ni pide verificar el email.
+  4. Keycloak crea la cuenta, inicia la sesión y vuelve a Bruno con el token.
+
+  El último test muestra el `sub` del usuario nuevo, y el pedido siguiente lo usa.

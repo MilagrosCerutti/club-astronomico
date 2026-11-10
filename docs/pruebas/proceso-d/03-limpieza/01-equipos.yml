@@ -1,0 +1,32 @@
+info:
+  name: 3.1 · Estado de los equipos de la colección
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{gateway}}/api/equipos"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const equipos = res.getStatus() === 200 ? res.getBody() : [];
+        const estado = (variable) => (equipos.find((e) => e.id === Number(bru.getEnvVar(variable))) || {}).estado;
+        test("200 OK", () => expect(res.getStatus(), res.getStatus() === 403 ? "403: el token de la colección no es de instructor" : undefined).to.equal(200));
+        ["equipoPrincipal", "equipoRefractor", "equipoDobsonA", "equipoDobsonB"].forEach((v) => {
+          test(v + ": " + estado(v), () => expect(estado(v)).to.be.a("string"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Muestra cómo quedaron los equipos. Después de una corrida completa, los Dobson A y B están FUERA_DE_SERVICIO por los daños de 1.13 y 1.18: los reparan 3.2 y 3.3. Si alguno ya está OPERATIVO, su reparación responde 409 y su test pasa igual.
+
+  03-limpieza se puede correr con cualquier configuración: es una red de seguridad para una corrida que quedó por la mitad.

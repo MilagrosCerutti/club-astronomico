@@ -67,6 +67,7 @@ docs: |-
   $env:DEMO_DESFASERELOJ = "PT${segundos}S"
   Set-Content -Path docs/pruebas/proceso-d/.env -Value "DESFASE_SEGUNDOS=$segundos", "CONFIGURACION=$configuracion" -Encoding ascii
   docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+  while (-not (docker compose -f docker-compose.yml -f docker-compose.demo.yml ps ms-observaciones | Select-String -SimpleMatch '(healthy)')) { Start-Sleep -Seconds 5 }; 'ms-observaciones (healthy)'
   ```
 
   En Git Bash:
@@ -80,9 +81,10 @@ docs: |-
   export DEMO_DESFASERELOJ="PT${segundos}S"
   printf 'DESFASE_SEGUNDOS=%s\nCONFIGURACION=%s\n' "$segundos" "$configuracion" >| docs/pruebas/proceso-d/.env
   docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+  until docker compose -f docker-compose.yml -f docker-compose.demo.yml ps ms-observaciones | grep -q '(healthy)'; do sleep 5; done; echo 'ms-observaciones (healthy)'
   ```
 
-  2. Esperar el `(healthy)` de ms-observaciones y, desde ahí, menos de un minuto: la reevaluación corre en el segundo 0 de cada minuto. Un pedido antes del `(healthy)` da 500 del Gateway, sin `codigo`: reenviarlo sin volver a correr el bloque.
+  2. La última línea del bloque espera hasta que ms-observaciones diga `(healthy)`. Desde ahí, esperar menos de un minuto: la reevaluación corre en el segundo 0 de cada minuto. Un pedido antes del `(healthy)` da 500 del Gateway, sin `codigo`: reenviarlo sin volver a correr el bloque.
 
   3. Enviar este pedido. Si el estado no es CHARLA, esperar al segundo 0 del minuto siguiente y reenviar.
 

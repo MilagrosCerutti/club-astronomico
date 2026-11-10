@@ -36,8 +36,9 @@ runtime:
         test("las inscripciones no cambian al finalizar", () => {
           expect(noche("nocheClimaId").confirmadas).to.equal(1);
           expect(noche("nocheV8Id").confirmadas).to.equal(2);
-          // 2 sin el paso manual, 3 con el autorregistro (orden 7)
-          expect(noche("nocheV8Id").enEspera).to.be.oneOf([2, 3]);
+          // 3 con el paso manual (orden 7), que guarda autorregistroHecho; 2 sin él
+          const esperadas = bru.getVar("autorregistroHecho") === "si" ? 3 : 2;
+          expect(noche("nocheV8Id").enEspera, esperadas === 3 ? "con el paso manual" : "sin el paso manual").to.equal(esperadas);
         });
 
 settings:
@@ -69,6 +70,7 @@ docs: |-
   $env:DEMO_DESFASERELOJ = "PT${segundos}S"
   Set-Content -Path docs/pruebas/proceso-d/.env -Value "DESFASE_SEGUNDOS=$segundos", "CONFIGURACION=$configuracion" -Encoding ascii
   docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+  while (-not (docker compose -f docker-compose.yml -f docker-compose.demo.yml ps ms-observaciones | Select-String -SimpleMatch '(healthy)')) { Start-Sleep -Seconds 5 }; 'ms-observaciones (healthy)'
   ```
 
   En Git Bash:
@@ -82,9 +84,10 @@ docs: |-
   export DEMO_DESFASERELOJ="PT${segundos}S"
   printf 'DESFASE_SEGUNDOS=%s\nCONFIGURACION=%s\n' "$segundos" "$configuracion" >| docs/pruebas/proceso-d/.env
   docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+  until docker compose -f docker-compose.yml -f docker-compose.demo.yml ps ms-observaciones | grep -q '(healthy)'; do sleep 5; done; echo 'ms-observaciones (healthy)'
   ```
 
-  3. Esperar el `(healthy)` de ms-observaciones y, desde ahí, menos de un minuto: la reevaluación corre en el segundo 0 de cada minuto. Un pedido antes del `(healthy)` da 500 del Gateway, sin `codigo`: reenviarlo sin volver a correr el bloque.
+  3. La última línea del bloque espera hasta que ms-observaciones diga `(healthy)`. Desde ahí, esperar menos de un minuto: la reevaluación corre en el segundo 0 de cada minuto. Un pedido antes del `(healthy)` da 500 del Gateway, sin `codigo`: reenviarlo sin volver a correr el bloque.
 
   4. Enviar este pedido. Si alguna noche no está FINALIZADA, esperar al segundo 0 del minuto siguiente y reenviar.
 

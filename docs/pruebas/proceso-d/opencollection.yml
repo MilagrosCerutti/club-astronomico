@@ -112,6 +112,7 @@ docs:
     $env:DEMO_DESFASERELOJ = "PT${segundos}S"
     Set-Content -Path docs/pruebas/proceso-d/.env -Value "DESFASE_SEGUNDOS=$segundos", "CONFIGURACION=$configuracion" -Encoding ascii
     docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+    while (-not (docker compose -f docker-compose.yml -f docker-compose.demo.yml ps ms-observaciones | Select-String -SimpleMatch '(healthy)')) { Start-Sleep -Seconds 5 }; 'ms-observaciones (healthy)'
     ```
 
     En Git Bash:
@@ -125,14 +126,15 @@ docs:
     export DEMO_DESFASERELOJ="PT${segundos}S"
     printf 'DESFASE_SEGUNDOS=%s\nCONFIGURACION=%s\n' "$segundos" "$configuracion" >| docs/pruebas/proceso-d/.env
     docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+    until docker compose -f docker-compose.yml -f docker-compose.demo.yml ps ms-observaciones | grep -q '(healthy)'; do sleep 5; done; echo 'ms-observaciones (healthy)'
     ```
 
     - El desfase sale negativo, y Java lo acepta así. Desde el reinicio, el reloj avanza al ritmo real.
     - **La noche de clima se crea en las 2 h 30 siguientes al bloque `base`:** después faltarían menos de 48 h y
       R18 la rechazaría. Por eso es el primer pedido del recorrido.
     - Los bloques de las demás configuraciones están en los Docs del pedido que los necesita.
-    - Después de cada reinicio, esperar el `(healthy)`. Un pedido anterior da 500 del Gateway, sin `codigo`: reenviarlo
-      sin volver a correr el bloque.
+    - **La última línea de cada bloque espera hasta que ms-observaciones diga `(healthy)`** (un minuto o un poco
+      más). Un pedido anterior da 500 del Gateway, sin `codigo`: reenviarlo sin volver a correr el bloque.
 
     ## Usuarios
 
@@ -205,8 +207,10 @@ docs:
 
     ## Volver a correrla
 
-    No hace falta `down -v` si la corrida anterior llegó al reinicio `cierre`: las noches quedan FINALIZADAS, y esas ya
-    no ocupan equipos ni instructores. Las noches no se pueden borrar por la API, así que quedan en la lista.
+    No hace falta `down -v` si la corrida anterior llegó al reinicio `cierre` y después se corrió `03-limpieza`: las
+    noches quedan FINALIZADAS, que ya no ocupan equipos ni instructores, y la limpieza repara los Dobson A y B. Las
+    noches no se pueden borrar por la API, así que quedan en la lista. El usuario del autorregistro queda en Keycloak:
+    en la corrida siguiente se registra otro.
   type: text/markdown
 bundled: false
 extensions:

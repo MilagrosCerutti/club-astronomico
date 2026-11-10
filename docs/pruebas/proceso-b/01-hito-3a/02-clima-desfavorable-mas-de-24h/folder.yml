@@ -1,0 +1,7 @@
+info:
+  name: 02-clima-desfavorable-mas-de-24h
+  type: folder
+  seq: 2
+
+request:
+  auth: inherit

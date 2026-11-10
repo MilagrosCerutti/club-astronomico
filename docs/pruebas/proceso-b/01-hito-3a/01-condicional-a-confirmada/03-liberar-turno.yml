@@ -1,0 +1,60 @@
+info:
+  name: 1.3 · Liberar el turno
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas/{{idLiberarCriterio1}}/cancelacion"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Solo con el reloj a 20 h o más del turno: a menos de 3 h sería una cancelación tardía (R15)
+        const necesarias = ["base", "fuera-de-alcance", "nublado-48h", "nublado-20h", "caido-20h"];
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (!necesarias.includes(actual)) {
+          throw new Error("Cancelar con la configuración " + actual + " podría generar una inasistencia (R15) o "
+              + "responder R15_FUERA_DE_PLAZO: reiniciar con la configuración base (Docs de la colección).");
+        }
+        if (bru.getVar("idCriterio1") && bru.getVar("verificadoCriterio1") !== "si") {
+          throw new Error("Primero 1.2 (verificar la CONFIRMADA). Para liberar el turno sin verificar, usar 03-limpieza.");
+        }
+        // Sin reserva en esta sesión, se cancela la 0, que no existe (404), como en el proceso A
+        bru.setVar("idLiberarCriterio1", bru.getVar("idCriterio1") || 0);
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          bru.setVar("idCriterio1", "");
+          bru.setVar("verificadoCriterio1", "");
+        }
+    - type: tests
+      code: |-
+        if (Number(bru.getVar("idLiberarCriterio1")) === 0) {
+          test("no había reserva del criterio 1: 404 RESERVA_NO_ENCONTRADA", () => {
+            expect(res.getStatus()).to.equal(404);
+            expect(res.getBody().codigo).to.equal("RESERVA_NO_ENCONTRADA");
+          });
+        } else {
+          test("200: el turno queda libre", () => expect(res.getStatus()).to.equal(200));
+          test("estado CANCELADA, motivo SOCIO", () => {
+            expect(res.getBody().estado).to.equal("CANCELADA");
+            expect(res.getBody().motivoCancelacion).to.equal("SOCIO");
+          });
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Cancela la reserva del criterio 1 para dejar libre el turno fijo: el criterio siguiente usa el mismo turno y el mismo
+  equipo (R17).
+  Sale solo con el reloj a 20 h o más del turno, así no es una cancelación tardía y no se registra una inasistencia en
+  ms-socios (R15). Con la configuración base, el turno está a 48 h.
+  Si no hay id guardado, cancela la reserva 0 y acepta el 404, como las cancelaciones del proceso A.

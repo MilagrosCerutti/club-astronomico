@@ -83,6 +83,8 @@ docs:
     | Configuración | Reloj de ms-observaciones | Turno | Open-Meteo (`DEMO_OPENMETEO_URL`) |
     |---|---|---|---|
     | `base` | 18/10/2026 08:30 UTC | a 48 h | `http://wiremock:8080/open-meteo/despejado` |
+    | `fuera-de-alcance` | 18/10/2026 08:30 UTC | a 48 h | `http://wiremock:8080/open-meteo/fuera-de-alcance` |
+    | `nublado-48h` | 18/10/2026 08:30 UTC | a 48 h | `http://wiremock:8080/open-meteo/nublado` |
 
     El bloque de cada configuración, desde la raíz del repositorio:
 
@@ -91,9 +93,23 @@ docs:
     3. vuelve a crear el contenedor de ms-observaciones:
        - `--no-deps`: no toca los demás servicios (en el criterio 5, ms-socios sigue detenido);
        - `--force-recreate`: lo crea de nuevo aunque las variables no cambien, así también se vacía la caché
-         de Horizons y Open-Meteo, que vive en memoria.
+         de Horizons y Open-Meteo, que vive en memoria. **No recompila:** usa la imagen que ya existe.
 
-    Configuración `base`, en PowerShell:
+    ### Reloj nuevo o el mismo reloj
+
+    Hay dos tipos de bloque:
+
+    - **Reloj nuevo:** calcula el desfase para que el servidor crea que es el instante de la tabla **en el momento
+      del reinicio**. Lo usan el primer reinicio de cada criterio y los que adelantan el reloj (a 20 h del turno,
+      al turno empezado y al cierre).
+    - **Mismo reloj:** reusa el `DESFASE_SEGUNDOS` del `.env` y cambia solo el escenario de WireMock. Lo usan los
+      reinicios que, dentro de un criterio, vuelven a evaluar la reserva con el reloj donde estaba (1.2 y 2.2).
+      Si recalcularan, el reloj volvería al 18/10 08:30 y quedaría **antes** de la creación de la reserva: la
+      pasada correría con un "ahora" anterior a `creadaEn`. Si el `.env` no tiene un reloj del 18/10, el bloque no
+      reinicia y lo dice. Va entre `& { }` (PowerShell) o entre paréntesis (bash) para que, si falla el control,
+      no siga con el reinicio.
+
+    Configuración `base` con reloj nuevo (arranque, y crear la reserva de un criterio), en PowerShell:
 
     ```powershell
     $configuracion = 'base'
@@ -122,7 +138,8 @@ docs:
     - El desfase sale negativo (por ejemplo `PT-1830000S`), y Java lo acepta así. Se calcula en el momento del
       comando; desde ahí, el reloj del servicio avanza al ritmo real.
     - El bloque de bash escribe con `>|`, que pisa el `.env` aunque la terminal tenga `noclobber`.
-    - Los bloques de las demás configuraciones están en los Docs del pedido que las necesita.
+    - Los bloques de las demás configuraciones, y los de "mismo reloj", están en los Docs del pedido que los
+      necesita.
 
     ## Esperar a la reevaluación y leer el log
 
@@ -130,10 +147,40 @@ docs:
        `docker compose -f docker-compose.yml -f docker-compose.demo.yml ps ms-observaciones`
     2. La reevaluación corre en el segundo 0 de cada minuto: después del `(healthy)`, la primera pasada llega
        en menos de un minuto.
-    3. Buscar la línea que dice el pedido, con el id de la reserva (está en el nombre de un test del pedido
-       que la creó):
-       - Git Bash: `docker compose -f docker-compose.yml -f docker-compose.demo.yml logs --since 5m ms-observaciones | grep "sobre la reserva 12:"`
-       - PowerShell: `docker compose -f docker-compose.yml -f docker-compose.demo.yml logs --since 5m ms-observaciones | Select-String "sobre la reserva 12:"`
+    3. Buscar la línea que dice el pedido. En `id` va el id de la reserva, que el pedido que la creó muestra en
+       el nombre de un test ("reserva 7 creada…"). El contenedor nuevo empieza con el log vacío, así que aparece
+       solo lo de este reinicio.
+
+       PowerShell (la primera línea hace falta una vez por terminal; ver "Acentos" abajo):
+
+       ```powershell
+       [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+       $id = 7
+       docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | Select-String "sobre la reserva ${id}:"
+       ```
+
+       Git Bash:
+
+       ```bash
+       id=7
+       docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | grep "sobre la reserva ${id}:"
+       ```
+
+       En PowerShell va `${id}` y no `$id`: seguido de `:`, PowerShell leería `$id:` como otra cosa.
+
+    ### Cómo leer la línea
+
+    `2026-11-10T00:29:04.349Z  INFO 1 --- [ms-observaciones] [   scheduling-1] [<traceId>-<spanId>] a.e.u.f.c.o.aviso.AvisoServiceImpl : Aviso al socio 22222222-… sobre la reserva 7: Tu reserva quedó confirmada`
+
+    - **La hora es la real, no la del reloj desplazado.** `DEMO_DESFASERELOJ` solo desplaza el bean `Clock` que
+      usa el código (plan 8.5); Logback toma la hora del sistema. Las fechas del JSON (`creadaEn`,
+      `ultimoAviso.fecha`, `ultimaEvaluacion.evaluadoEn`) sí son del reloj desplazado. Las dos están en UTC (`Z`).
+    - **`scheduling-1`** es el hilo de las tareas programadas: la línea la escribió la reevaluación, no un pedido.
+    - **`[<traceId>-<spanId>]`:** cada pasada de la reevaluación tiene su propio traceId (decisión 0025, punto 5).
+      Si la línea no tiene esos corchetes, la imagen del demo es anterior al MR !54: ver "Arranque desde cero".
+    - **Acentos:** el servicio escribe en UTF-8. La consola de Windows PowerShell 5.1 lee la salida de `docker`
+      con la página de códigos de la consola (850 o 437), y la `ó` (bytes `c3 b3`) se ve como `├│`.
+      `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8` lo arregla para esa terminal. Git Bash ya lee UTF-8.
 
     En cada pasada aparecen dos `WARN` de las noches ("No se pudo evaluar las noches próximas…" y "No se pudo
     finalizar las noches terminadas…"): las noches públicas todavía no tienen R19 ni la finalización
@@ -169,12 +216,25 @@ docs:
     | # | Carpeta | Configuración | Usuario |
     |---|---|---|---|
     | 1 | `00-preparacion` | Cualquiera | `socio.pleno` |
+    | 2 | `01-hito-3a/01-condicional-a-confirmada`: 1.1, reinicio, 1.2 y 1.3 | `fuera-de-alcance` (reloj nuevo) → `base` (mismo reloj) | `socio.pleno` |
+    | 3 | `01-hito-3a/02-clima-desfavorable-mas-de-24h`: 2.1, reinicio, 2.2 y 2.3 | `base` → `nublado-48h` (mismo reloj) | `socio.pleno` |
+
+    - **Cada criterio deja el turno libre:** su último pedido cancela la reserva, y solo sale después de la
+      verificación. Los pedidos de verificación tampoco salen antes del reinicio. Por eso el Runner sobre la
+      carpeta de un criterio es seguro, pero no alcanza: entre la creación y la verificación hay que reiniciar a
+      mano, así que lo práctico es Send pedido por pedido.
+    - `01-hito-3a` no tiene pedidos sueltos: cada criterio es una subcarpeta.
 
     ## Arranque desde cero
 
     1. `docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v`, compilar (`build-all`) y
        levantar el demo completo: `docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d`.
        Esperar los siete contenedores `(healthy)`.
+       - **El demo tiene sus propias imágenes** (`club-astronomico-demo-*`), distintas de las del stack normal.
+         Levantar el stack normal con `--build` no actualiza las del demo, y los reinicios con `--force-recreate`
+         no recompilan. Después de traer `develop` o de compilar, hay que levantar el demo con `--build`.
+       - Para ver de cuándo es la imagen: `docker images club-astronomico-demo-ms-observaciones`. Una imagen
+         anterior al MR !54 (09/11/2026) no tiene el traceId en el log.
     2. Correr el bloque de la configuración `base` (arriba).
     3. En Bruno, *Open Collection* sobre `docs/pruebas/proceso-b/`, elegir el entorno `demo` y pedir el token
        de la colección como `socio.pleno`.

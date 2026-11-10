@@ -42,7 +42,7 @@ Son los seis resultados de la etapa 8 del plan (Hito 3a), que lidero, y se tiene
   - el evaluador y los fixtures de WireMock (C);
   - la reasignación y el cierre automático (B, en ms-observaciones) y los daños y el aviso de eventos (B, en ms-equipamiento);
   - la elegibilidad del socio (A).
-- **El único cambio de código posible es mío:** una línea de log en `ReevaluacionService` para el cierre automático (sección 4, "Línea de V7"), si se acepta.
+- **El único cambio de código es mío:** una línea de log en `ReevaluacionService` para el cierre automático (sección 4.4), en un commit propio.
 - **No me corresponde, y no lo toco:** `CierreServiceImpl` y `ReasignacionServiceImpl` (B), los fixtures y el `docker-compose.demo.yml` (C y B), los datos de prueba (A y B) y la configuración compartida de logging y Jackson. El README general se actualiza en la tarea D.4.
 
 ## 4. Decisiones de diseño
@@ -60,7 +60,7 @@ Todas las reservas son de `socio.pleno`, de Marte, con el Refractor (2), en el t
 | 3. Cancelación CLIMA a menos de 24 h | Se crea a T − 48 h; se reinicia a T − 20 h (19/10 12:30) | Se crea con `despejado`; se reinicia con `nublado` | `socio.pleno` | Ídem | `… sobre la reserva N: Tu reserva se canceló sin penalidad porque el pronóstico no cumple las condiciones. Podés volver a reservar` |
 | 4. Open-Meteo caído | Se crea a T − 48 h; se reinicia a T − 20 h | Se crea con `despejado`; se reinicia con `http://open-meteo-caido:8080`, un host que no existe | `socio.pleno` | Ídem, y una pasada más para ver que no cambia ni vuelve a avisar | `… sobre la reserva N: Cambiaron las advertencias de tu reserva: [ESTADO_NO_CONFIRMADO]` |
 | 5. REACOMODO_PENDIENTE al llegar el turno | T − 48 h; después T + 15 min (20/10 08:45) | `despejado` | `socio.pleno` crea y verifica; `instructor` rompe y repara el equipo 2 | Después del daño, hasta 2 min (la entrega del evento es cada minuto); después del reinicio, `(healthy)` + < 1 min | ms-equipamiento: `Evento … entregado: equipo 2 …`; ms-observaciones: `La reserva N queda en REACOMODO_PENDIENTE: no se pudo verificar un equivalente` y, después del reinicio, `… sobre la reserva N: Tu reserva se canceló sin penalidad porque no se pudo reasignar a otro equipo antes del inicio del turno` |
-| 6 / V7. Cierre automático | Se crea a T − 48 h (con la colección del proceso A); se reinicia a fin + 24 h 30 min (21/10 10:00) | `despejado` | `socio.pleno` | `(healthy)` + < 1 min | Propuesta, a confirmar: `Reserva N cerrada automáticamente, sin horas ni inasistencia` (4.4) |
+| 6 / V7. Cierre automático | Se crea a T − 48 h (con la colección del proceso A); se reinicia a fin + 24 h 30 min (21/10 10:00) | `despejado` | `socio.pleno` | `(healthy)` + < 1 min | `Reserva N cerrada automáticamente, sin horas ni inasistencia` (línea nueva en `ReevaluacionService`, 4.4) |
 
 Ningún criterio va a `02-manual` por la fecha fija de WireMock: moviendo el reloj, los seis se reproducen de punta a punta. `02-manual` queda para la verificación del traceId de la reevaluación (decisión 0025), que se hace mirando los logs.
 
@@ -68,17 +68,21 @@ Ningún criterio va a `02-manual` por la fecha fija de WireMock: moviendo el rel
 
 Cada criterio reinicia solo ms-observaciones con una de estas configuraciones. Los bloques exactos (PowerShell y Git Bash) están en la documentación de la colección y en los Docs del pedido que necesita cada una.
 
-| Configuración | Reloj | Turno | `DEMO_OPENMETEO_URL` | La usan |
-|---|---|---|---|---|
-| `base` | 18/10/2026 08:30 UTC | a 48 h | `…/open-meteo/despejado` | Crear las reservas de los criterios 2 a 5; verificar el 1; liberar el turno; la limpieza |
-| `fuera-de-alcance` | 18/10/2026 08:30 UTC | a 48 h | `…/open-meteo/fuera-de-alcance` | Crear la CONDICIONAL del criterio 1 |
-| `nublado-48h` | 18/10/2026 08:30 UTC | a 48 h | `…/open-meteo/nublado` | Criterio 2 |
-| `nublado-20h` | 19/10/2026 12:30 UTC | a 20 h | `…/open-meteo/nublado` | Criterio 3 |
-| `caido-20h` | 19/10/2026 12:30 UTC | a 20 h | `http://open-meteo-caido:8080` | Criterio 4 |
-| `turno-empezado` | 20/10/2026 08:45 UTC | empezó hace 15 min | `…/open-meteo/despejado` | Criterio 5, segunda parte |
-| `cierre` | 21/10/2026 10:00 UTC | terminó hace 24 h 30 min | `…/open-meteo/despejado` | V7 |
+| Configuración | Reloj | Bloque | Turno | `DEMO_OPENMETEO_URL` | La usan |
+|---|---|---|---|---|---|
+| `base` | 18/10/2026 08:30 UTC | Reloj nuevo para crear; mismo reloj en 1.2 | a 48 h | `…/open-meteo/despejado` | Crear las reservas de los criterios 2 a 5; verificar el 1; liberar el turno; la limpieza |
+| `fuera-de-alcance` | 18/10/2026 08:30 UTC | Reloj nuevo | a 48 h | `…/open-meteo/fuera-de-alcance` | Crear la CONDICIONAL del criterio 1 |
+| `nublado-48h` | 18/10/2026 08:30 UTC | Mismo reloj | a 48 h | `…/open-meteo/nublado` | Criterio 2 |
+| `nublado-20h` | 19/10/2026 12:30 UTC | Reloj nuevo | a 20 h | `…/open-meteo/nublado` | Criterio 3 |
+| `caido-20h` | 19/10/2026 12:30 UTC | Reloj nuevo | a 20 h | `http://open-meteo-caido:8080` | Criterio 4 |
+| `turno-empezado` | 20/10/2026 08:45 UTC | Reloj nuevo | empezó hace 15 min | `…/open-meteo/despejado` | Criterio 5, segunda parte |
+| `cierre` | 21/10/2026 10:00 UTC | Reloj nuevo | terminó hace 24 h 30 min | `…/open-meteo/despejado` | V7 |
 
 `DEMO_HORIZONS_URL` es siempre `…/horizons/despejado`.
+
+- **Reloj nuevo:** calcula el desfase para que el servidor crea que es el instante de la tabla en el momento del reinicio.
+- **Mismo reloj:** reusa el `DESFASE_SEGUNDOS` del `.env` y cambia solo el escenario de WireMock. Si el `.env` no tiene un reloj del 18/10 (`base`, `fuera-de-alcance` o `nublado-48h`), no reinicia y lo dice.
+- **Por qué los reinicios a 20 h, al turno y al cierre pueden calcular un reloj nuevo:** adelantan el reloj un día o más con respecto a la creación, así que el "ahora" nuevo queda siempre después de `creadaEn`. Los que vuelven a evaluar a 48 h no: un reloj nuevo volvería al 18/10 08:30 y quedaría antes de la creación (pasó en la primera corrida del criterio 1; tabla 4.3).
 
 ### 4.3 Decisiones
 
@@ -86,6 +90,8 @@ Cada criterio reinicia solo ms-observaciones con una de estas configuraciones. L
 |---|---|---|
 | Qué turno usan las reservas | a) Turnos relativos, como la CONDICIONAL del proceso A; b) el turno fijo de WireMock, moviendo el reloj | **b).** WireMock solo tiene datos del 20/10/2026 de 08:30 a 09:30 UTC, y el evaluador exige las muestras exactas del turno. Con un turno relativo, el clima nunca se verificaría: no se podría confirmar, advertir ni cancelar por clima. Lo que cambia de un criterio a otro es dónde queda el reloj con respecto a ese turno |
 | Cómo se cambia el escenario | a) Bajar y levantar todo el demo; b) reiniciar solo ms-observaciones | **b),** con `up -d --no-deps --force-recreate ms-observaciones`. El perfil `demo` solo cambia ms-observaciones (README). `--no-deps` no toca los demás servicios: en el criterio 5, ms-socios tiene que seguir detenido. `--force-recreate` crea el contenedor de nuevo aunque las variables no cambien, así también se vacía la caché de Horizons y Open-Meteo, que vive en memoria |
+| Reloj al reiniciar dentro de un criterio | a) Recalcular siempre el desfase hasta el instante de la tabla; b) reusar el del `.env` cuando solo cambia el escenario | **b).** Con a), entre la creación y la verificación pasan unos minutos reales y el reloj vuelve atrás: en la primera corrida del criterio 1 la pasada que confirmó corrió con un "ahora" 25,6 s anterior a `creadaEn`, y el test que compara las dos fechas lo detectó. Los bloques de "mismo reloj" (1.2 y 2.2) leen `DESFASE_SEGUNDOS` del `.env`, controlan que sea un reloj del 18/10 y, si no, no reinician. Van entre `& { }` en PowerShell y entre paréntesis en bash, para que un control fallido corte el bloque y no llegue al `docker compose` |
+| Imagen del demo | Confiar en la imagen que ya está | **Levantar el demo con `--build` después de traer `develop` o de compilar.** El demo es otro proyecto de Docker, con sus propias imágenes (`club-astronomico-demo-*`), y `--force-recreate` no recompila. En la primera corrida del criterio 1, la imagen del demo era del 08/11, anterior al MR !54: su `app.jar` no tenía `micrometer-tracing-bridge-brave` y el log salía sin traceId. Está en "Arranque desde cero" de la colección |
 | Variables de la terminal | Fijar solo la que cambia | **Cada bloque fija las tres** (`DEMO_DESFASERELOJ`, `DEMO_HORIZONS_URL`, `DEMO_OPENMETEO_URL`). Quedan guardadas en la terminal: si un bloque fijara solo el reloj, el siguiente reinicio arrastraría el Open-Meteo `nublado` del criterio anterior sin que se note |
 | Cómo sabe la colección con qué se reinició | a) Confiar en que se siguió el orden; b) un `.env` que escribe el bloque | **b).** El bloque escribe `docs/pruebas/proceso-b/.env` con `DESFASE_SEGUNDOS` y `CONFIGURACION`. Cada pedido controla en su script que la configuración sea la que necesita y, si no, no sale y dice qué bloque correr. Es el mismo mecanismo que `SOCIOS_DETENIDO` en el proceso A. Así el Runner no manda un pedido de verificación antes del reinicio, y una cancelación nunca sale con el reloj cerca del turno (R15). El `.env` no se sube (`.gitignore`) |
 | Qué comprueban los tests | a) Solo el estado; b) también los instantes que guarda el servidor | **b).** Además del estado y las advertencias, `ultimoAviso.fecha` (reloj del servidor en el momento del aviso) frente al inicio del turno. Así el test del criterio 2 comprueba que se advirtió a más de 24 h y el del 3 que se canceló a 24 h o menos, sin depender del `.env` |
@@ -102,22 +108,29 @@ Cada criterio reinicia solo ms-observaciones con una de estas configuraciones. L
 | Dónde van las instrucciones de cada criterio | a) Docs de la carpeta (`folder.yml`); b) Docs de cada pedido | **b).** Ninguna colección del equipo usa docs en un `folder.yml`, y no está comprobado cómo los muestra Bruno 4.3.0. Los Docs de un pedido sí, como el 503 del proceso A. Cada pedido dice qué configuración necesita, el bloque exacto si hay que reiniciar, cuánto esperar y qué línea buscar |
 | Id de la reserva para el `grep` | Buscarla con `GET /api/reservas` | **En el nombre de un test del pedido que la crea** ("reserva 12 creada…"), que el Runner muestra. Los ids se guardan en variables de ejecución, como en el proceso A |
 
-### 4.4 Línea de V7 (propuesta, a confirmar)
+### 4.4 Línea de V7
 
 `CierreServiceImpl` (B) no escribe ninguna línea cuando cierra una reserva, y el cierre no avisa al socio (decisión 0015, punto 9). La llamada sale de mi código, `ReevaluacionService.ejecutar`, pero `cerrarAutomaticamente(ahora)` no devuelve nada (A.6), así que ahí no se sabe qué reservas cerró.
 
-**Propuesta, solo en mi código y sin cambiar ningún contrato:**
+| Alternativas | Elegida y por qué |
+|---|---|
+| a) Que B agregue un `log.info` en `CierreServiceImpl`; b) sin línea: verificar V7 con el `GET` y con la ausencia de pedidos a `/horas` y a `/inasistencias` en el log del demo; c) una línea en mi código, `ReevaluacionService` | **c), confirmada por D.** No toca código de B ni ningún contrato, y deja una línea positiva para V7 |
 
-- antes de llamar a `cerrarAutomaticamente(ahora)`, leer `consultas.pendientesDeCierre(ahora)`, que es mi interfaz (A.6): las CONFIRMADA o CONDICIONAL que ya terminaron;
-- después, releer cada una con `buscarPorId` y escribir un `log.info` por cada una que haya quedado FINALIZADA con `cierreAutomatico`: `Reserva N cerrada automáticamente, sin horas ni inasistencia`;
-- se lee con `ahora`, y no con `ahora - 24 h`: así no se repite el parámetro de B (`reservas.cierre-automatico-horas`). Se releen de más las que terminaron hace menos de 24 h, que no cambian y no se loguean.
+Cómo funciona:
 
-Si no se acepta, V7 se verifica con el `GET` (FINALIZADA, `cierreAutomatico: true`, `asistio` y `horasUso` en `null`) y con la ausencia de pedidos a `/internal/equipos/2/horas` y a `/internal/socios/…/inasistencias` en el log del demo, y se anota en la sección 17 como sugerencia para B.
+- antes de llamar a `cerrarAutomaticamente(ahora)`, `ReevaluacionService` lee `consultas.pendientesDeCierre(ahora)`, que es mi interfaz (A.6): las CONFIRMADA o CONDICIONAL que ya terminaron;
+- después, relee cada una con `buscarPorId` y escribe un `log.info` por cada una que haya quedado FINALIZADA con `cierreAutomatico`: `Reserva N cerrada automáticamente, sin horas ni inasistencia`;
+- lee con `ahora`, y no con `ahora - 24 h`: así no repite el parámetro de B (`reservas.cierre-automatico-horas`). Se releen de más las que terminaron hace menos de 24 h, que no cambian y no se registran;
+- lleva sus tests en `ReevaluacionServiceTest` y va en un commit propio (`feat(obs-reevaluacion)`), separado del de la colección, en el paso 4.
+
+El `GET` sigue siendo la verificación principal (FINALIZADA, `cierreAutomatico: true`, `asistio` y `horasUso` en `null`); la línea del log es la evidencia de que la cerró la tarea.
 
 ### 4.5 Consecuencias
 
 - Correr la colección entera pide unos doce reinicios de ms-observaciones (cada uno, un minuto y medio hasta el `(healthy)`, más la espera de la pasada) y dos usuarios. Cada criterio se puede correr solo.
 - Si una corrida queda por la mitad, el turno fijo puede quedar ocupado: `00-preparacion/04-turno-fijo-libre` lo detecta y dice cómo liberarlo.
+- **La hora del log es la real, no la del reloj desplazado.** `DEMO_DESFASERELOJ` solo desplaza el bean `Clock` (plan 8.5); Logback toma la hora del sistema. Las fechas del JSON (`creadaEn`, `ultimoAviso.fecha`, `ultimaEvaluacion.evaluadoEn`) son del reloj desplazado. Las dos van en UTC. Se revisa con la zona horaria en el paso 5.
+- **En Windows PowerShell 5.1, los acentos del log se ven mal** (`ó` como `├│`): el servicio escribe UTF-8 (bytes `c3 b3`, comprobado en el log del contenedor) y la consola lo lee con su página de códigos. Los Docs indican `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8`. Se revisa con los avisos en el paso 5.
 - Si Bruno se cierra a mitad de una corrida, los ids de las variables de ejecución se pierden: hay que cancelar a mano (el pedido de `00-preparacion` muestra los ids) o empezar de cero con `down -v`.
 
 *Secciones 5 a 17: se completan al terminar la tarea (paso 5).*

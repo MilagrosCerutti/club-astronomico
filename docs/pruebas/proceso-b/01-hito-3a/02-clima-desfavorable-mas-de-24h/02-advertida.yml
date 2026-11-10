@@ -1,0 +1,153 @@
+info:
+  name: 2.2 · Sigue CONFIRMADA con CLIMA_DESFAVORABLE (nublado a 48 h)
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas/{{idCriterio2}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const necesarias = ["nublado-48h"];
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (!necesarias.includes(actual)) {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración "
+              + necesarias.join(" o ") + ", y docs/pruebas/proceso-b/.env dice " + actual
+              + ". El bloque está en los Docs de este pedido.");
+        }
+        if (!bru.getVar("idCriterio2")) {
+          throw new Error("No hay reserva del criterio 2 en esta sesión de Bruno: primero 2.1 (crear la CONFIRMADA).");
+        }
+    - type: after-response
+      code: |-
+        // 2.3 (liberar el turno) solo sale después de esta verificación, salga como salga
+        bru.setVar("verificadoCriterio2", "si");
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        const HORA = 60 * 60 * 1000;
+        test("200 OK", () => expect(res.getStatus(),
+            res.getStatus() === 403 ? "403: el token de la colección no es de socio.pleno" : undefined).to.equal(200));
+        test("advertencia CLIMA_DESFAVORABLE", () => expect(cuerpo.advertencias,
+            "Sin la advertencia: ¿ms-observaciones ya está (healthy) con la configuración nublado-48h, y pasó un minuto? "
+            + "Buscá la línea del log de los Docs").to.include("CLIMA_DESFAVORABLE"));
+        test("sigue CONFIRMADA: a más de 24 h el clima malo no cancela (R14)", () => {
+          expect(cuerpo.estado).to.equal("CONFIRMADA");
+          expect(cuerpo.motivoCancelacion).to.not.exist;
+        });
+        test("la última evaluación dice por qué: NO_FACTIBLE por R11", () => {
+          expect(cuerpo.ultimaEvaluacion.veredicto).to.equal("NO_FACTIBLE");
+          expect(cuerpo.ultimaEvaluacion.regla).to.equal("R11");
+          expect(cuerpo.ultimaEvaluacion.codigo).to.equal("R11_CLIMA_DESFAVORABLE");
+        });
+        test("aviso al socio por el cambio de advertencias", () => {
+          expect(cuerpo.ultimoAviso.mensaje).to.equal("Cambiaron las advertencias de tu reserva: [CLIMA_DESFAVORABLE]");
+        });
+        test("el aviso es de la reevaluación, después de la creación", () => {
+          expect(Date.parse(cuerpo.ultimoAviso.fecha),
+              "El aviso tiene una fecha anterior a la creación: el reloj del servidor retrocedió. El reinicio tiene que "
+              + "mantener el reloj de 2.1 (bloque 'mismo reloj' de los Docs), no calcular uno nuevo")
+              .to.be.above(Date.parse(cuerpo.creadaEn));
+        });
+        test("se avisó a más de 24 h del turno (reloj del servidor)", () => {
+          const faltaban = Date.parse(bru.getEnvVar("turnoFijoInicio")) - Date.parse(cuerpo.ultimoAviso.fecha);
+          expect(faltaban, "El aviso es de " + cuerpo.ultimoAviso.fecha + ": a 24 h o menos, R14 tendría que haber "
+              + "cancelado. ¿El reinicio fue con la configuración nublado-48h?").to.be.above(24 * HORA);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Criterio 2, segunda parte: el pronóstico empeora a 48 h del turno.
+
+  1. Reiniciar ms-observaciones con la configuración `nublado-48h` **manteniendo el reloj de 2.1**: el bloque reusa el
+     `DESFASE_SEGUNDOS` del `.env` en lugar de calcular uno nuevo, así la pasada corre después de la creación. Si el
+     `.env` no tiene un reloj del 18/10 08:30 (configuraciones `base`, `fuera-de-alcance` o `nublado-48h`), no reinicia
+     y lo dice. Desde la raíz del repo, en PowerShell:
+
+     ```powershell
+     & {
+       $configuracion = 'nublado-48h'
+       $archivo = 'docs/pruebas/proceso-b/.env'
+       $anterior = if (Test-Path $archivo) { Get-Content $archivo } else { @() }
+       $desfase = $anterior | Select-String '^DESFASE_SEGUNDOS=(-?\d+)$' | Select-Object -First 1
+       $previa = $anterior | Select-String '^CONFIGURACION=(.+)$' | Select-Object -First 1
+       $nombrePrevia = if ($previa) { $previa.Matches[0].Groups[1].Value } else { 'nada' }
+       if (-not $desfase -or $nombrePrevia -notin 'base', 'fuera-de-alcance', 'nublado-48h') {
+         Write-Host "No se reinició: este bloque mantiene el reloj del reinicio anterior (18/10 08:30 más lo que pasó desde entonces), y $archivo no lo tiene (CONFIGURACION=$nombrePrevia). Correr primero el bloque del pedido que crea la reserva." -ForegroundColor Red
+         return
+       }
+       $segundos = $desfase.Matches[0].Groups[1].Value
+       $env:DEMO_HORIZONS_URL = 'http://wiremock:8080/horizons/despejado'
+       $env:DEMO_OPENMETEO_URL = 'http://wiremock:8080/open-meteo/nublado'
+       $env:DEMO_DESFASERELOJ = "PT${segundos}S"
+       Set-Content -Path $archivo -Value "DESFASE_SEGUNDOS=$segundos", "CONFIGURACION=$configuracion" -Encoding ascii
+       docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+     }
+     ```
+
+     En Git Bash:
+
+     ```bash
+     (
+       configuracion=nublado-48h
+       archivo=docs/pruebas/proceso-b/.env
+       contenido=$(cat "$archivo" 2>/dev/null | tr -d '\r')
+       segundos=$(printf '%s\n' "$contenido" | sed -n 's/^DESFASE_SEGUNDOS=\(-\{0,1\}[0-9]\{1,\}\)$/\1/p')
+       previa=$(printf '%s\n' "$contenido" | sed -n 's/^CONFIGURACION=//p')
+       case "$previa" in base|fuera-de-alcance|nublado-48h) ;; *) segundos= ;; esac
+       if [ -z "$segundos" ]; then
+         echo "No se reinició: este bloque mantiene el reloj del reinicio anterior (18/10 08:30 más lo que pasó desde entonces), y $archivo no lo tiene (CONFIGURACION=${previa:-nada}). Correr primero el bloque del pedido que crea la reserva." >&2
+         exit 1
+       fi
+       export DEMO_HORIZONS_URL=http://wiremock:8080/horizons/despejado
+       export DEMO_OPENMETEO_URL=http://wiremock:8080/open-meteo/nublado
+       export DEMO_DESFASERELOJ="PT${segundos}S"
+       printf 'DESFASE_SEGUNDOS=%s\nCONFIGURACION=%s\n' "$segundos" "$configuracion" >| "$archivo"
+       docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+     )
+     ```
+
+  2. Esperar el `(healthy)` y, desde ahí, menos de un minuto.
+
+  3. Buscar la línea en el log, con el id que mostró 2.1 en el nombre de su test ("reserva 8 creada…"). El
+     contenedor nuevo empieza con el log vacío.
+
+     PowerShell (la primera línea, una vez por terminal, para que la `ó` no se vea como `├│`):
+
+     ```powershell
+     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+     $id = 8
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | Select-String "sobre la reserva ${id}:"
+     ```
+
+     Git Bash:
+
+     ```bash
+     id=8
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | grep "sobre la reserva ${id}:"
+     ```
+
+     Línea esperada (hilo `scheduling-1`, con el traceId de la pasada entre corchetes; la hora es la real, no la del
+     reloj desplazado):
+
+     `… [   scheduling-1] [<traceId>-<spanId>] a.e.u.f.c.o.aviso.AvisoServiceImpl : Aviso al socio 22222222-2222-2222-2222-222222222222 sobre la reserva 8: Cambiaron las advertencias de tu reserva: [CLIMA_DESFAVORABLE]`
+
+  4. Enviar este pedido.
+
+  El fixture `nublado` da nubosidad del 70 al 90 %, y R11 acepta hasta el 40 %: el clima no cumple. Faltan unas 48 h,
+  más que las 24 de `reevaluacion.cancelacion-clima-horas`, así que la reevaluación registra la evaluación con
+  CLIMA_DESFAVORABLE y no cancela (R14; ReevaluadorReserva.climaNoCumple). Avisa una sola vez: en las pasadas siguientes
+  el conjunto de advertencias es el mismo (C.5), y ultimoAviso no cambia.
+
+  Esa advertencia es la que exime al socio de la inasistencia si cancela tarde (R15). Este criterio no lo prueba: lo
+  cubre ReevaluacionTransaccionTest (documento 05).

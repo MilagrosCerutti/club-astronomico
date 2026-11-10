@@ -1,0 +1,106 @@
+info:
+  name: 1.1 · Crear la CONDICIONAL (Open-Meteo fuera de alcance)
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoRefractor}},
+        "objetoId": {{objetoMarte}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoFijoInicio}}",
+        "fin": "{{turnoFijoFin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const necesarias = ["fuera-de-alcance"];
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (!necesarias.includes(actual)) {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración "
+              + necesarias.join(" o ") + ", y docs/pruebas/proceso-b/.env dice " + actual
+              + ". El bloque está en los Docs de este pedido.");
+        }
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("idCriterio1", res.getBody().id);
+          bru.setVar("verificadoCriterio1", "");
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => {
+          const pistas = {
+            403: "403: el token de la colección no es de socio.pleno (correr 00-preparacion/01-ping)",
+            409: "409: el turno fijo ya está ocupado (correr 00-preparacion/04-turno-fijo-libre)",
+          };
+          expect(res.getStatus(), pistas[res.getStatus()]).to.equal(201);
+        });
+        test("reserva " + cuerpo.id + " creada: es el id para buscar en el log", () => expect(cuerpo.id).to.be.a("number"));
+        test("estado CONDICIONAL", () => expect(cuerpo.estado).to.equal("CONDICIONAL"));
+        test("veredicto CLIMA_FUERA_DE_ALCANCE: el cielo se verificó y el pronóstico no llega al turno", () => {
+          expect(cuerpo.ultimaEvaluacion.veredicto,
+              "Con CIELO_SIN_VERIFICAR falló Horizons; con CLIMA_SIN_VERIFICAR, Open-Meteo no respondió")
+              .to.equal("CLIMA_FUERA_DE_ALCANCE");
+        });
+        test("sin advertencias (C.5: fuera de alcance no lleva advertencias de clima)",
+            () => expect(cuerpo.advertencias).to.be.empty);
+        test("es de socio.pleno", () => expect(cuerpo.socioId).to.equal(bru.getEnvVar("socioPlenoSub")));
+        test("el reloj del servidor coincide con el .env (creadaEn ≈ ahoraServidor)", () => {
+          const diferencia = Math.abs(Date.parse(cuerpo.creadaEn) - Date.parse(bru.getVar("ahoraServidor")));
+          expect(diferencia, "El .env no corresponde al último reinicio de ms-observaciones: repetir el bloque completo")
+              .to.be.below(15 * 60 * 1000);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Criterio 1 (plan 8.2, etapa 8): una CONDICIONAL pasa a CONFIRMADA cuando hay datos.
+
+  Primera parte: crear la reserva cuando Open-Meteo todavía no cubre el turno. El fixture `fuera-de-alcance` trae
+  solo la fila de las 08:00, y el turno (08:30 a 09:30) necesita también la de las 09:00: el evaluador da
+  CLIMA_FUERA_DE_ALCANCE (C.6). El cielo sí se verifica (Horizons `despejado`), así que la reserva queda CONDICIONAL
+  sin CIELO_SIN_VERIFICAR y sin advertencias (R12, C.5). Mientras siga esta configuración, cada pasada la vuelve a
+  evaluar y no cambia nada: no avisa.
+
+  Antes de enviarlo, reiniciar ms-observaciones con la configuración `fuera-de-alcance` (desde la raíz del repo) y
+  esperar el `(healthy)`. Este bloque fija un **reloj nuevo**: el 18/10 08:30 en el momento del reinicio. El de 1.2
+  lo mantiene, así la pasada que confirma corre después de la creación.
+
+  ```powershell
+  $configuracion = 'fuera-de-alcance'
+  $reloj = '2026-10-18T08:30:00Z'
+  $env:DEMO_HORIZONS_URL = 'http://wiremock:8080/horizons/despejado'
+  $env:DEMO_OPENMETEO_URL = 'http://wiremock:8080/open-meteo/fuera-de-alcance'
+  $segundos = [long]([datetimeoffset]$reloj - [datetimeoffset]::UtcNow).TotalSeconds
+  $env:DEMO_DESFASERELOJ = "PT${segundos}S"
+  Set-Content -Path docs/pruebas/proceso-b/.env -Value "DESFASE_SEGUNDOS=$segundos", "CONFIGURACION=$configuracion" -Encoding ascii
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+  ```
+
+  ```bash
+  configuracion=fuera-de-alcance
+  reloj=2026-10-18T08:30:00Z
+  export DEMO_HORIZONS_URL=http://wiremock:8080/horizons/despejado
+  export DEMO_OPENMETEO_URL=http://wiremock:8080/open-meteo/fuera-de-alcance
+  segundos=$(( $(date -u -d "$reloj" +%s) - $(date -u +%s) ))
+  export DEMO_DESFASERELOJ="PT${segundos}S"
+  printf 'DESFASE_SEGUNDOS=%s\nCONFIGURACION=%s\n' "$segundos" "$configuracion" >| docs/pruebas/proceso-b/.env
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+  ```
+
+  El nombre de uno de los tests muestra el id de la reserva: es el que se busca en el log en el pedido 1.2.

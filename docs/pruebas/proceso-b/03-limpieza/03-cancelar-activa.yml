@@ -1,0 +1,87 @@
+info:
+  name: Cancelar la reserva activa
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas/{{idLimpiezaCancelar}}/cancelacion"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Solo con el reloj a 20 h o más del turno: a menos de 3 h sería una cancelación tardía (R15)
+        const necesarias = ["base", "fuera-de-alcance", "nublado-48h", "nublado-20h", "caido-20h"];
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (!necesarias.includes(actual)) {
+          throw new Error("Cancelar con la configuración " + actual + " podría generar una inasistencia (R15) o "
+              + "responder R15_FUERA_DE_PLAZO: reiniciar con el bloque base (Docs de 5.1 o de la colección).");
+        }
+        const id = bru.getVar("idLimpieza");
+        if (id === undefined || id === null || id === "") {
+          throw new Error("Primero el pedido anterior (Reservas activas en el turno fijo).");
+        }
+        bru.setVar("idLimpiezaCancelar", id);
+        bru.setVar("limpiezaSinActivas", "");
+    - type: after-response
+      code: |-
+        const id = Number(bru.getVar("idLimpiezaCancelar"));
+        if (res.getStatus() === 200) {
+          // Las variables del criterio que la creó ya no sirven: su "liberar el turno" daría 409
+          for (let n = 1; n <= 5; n++) {
+            if (Number(bru.getVar("idCriterio" + n)) === id) {
+              bru.setVar("idCriterio" + n, "");
+              bru.setVar("verificadoCriterio" + n, "");
+            }
+          }
+        }
+        const quedan = Number(bru.getVar("activasLimpieza")) - (res.getStatus() === 200 ? 1 : 0);
+        if ((id === 0 && res.getStatus() === 404) || (res.getStatus() === 200 && quedan === 0)) {
+          bru.setVar("limpiezaSinActivas", "si");
+        }
+        // Obliga a volver a buscar antes de otra cancelación
+        bru.setVar("idLimpieza", "");
+    - type: tests
+      code: |-
+        if (Number(bru.getVar("idLimpiezaCancelar")) === 0) {
+          test("no había ninguna activa: 404 RESERVA_NO_ENCONTRADA", () => {
+            expect(res.getStatus()).to.equal(404);
+            expect(res.getBody().codigo).to.equal("RESERVA_NO_ENCONTRADA");
+          });
+        } else {
+          test("200: cancelada", () => {
+            const pistas = { 403: "403: el token de la colección no es de socio.pleno (ver el primer pedido)" };
+            expect(res.getStatus(), pistas[res.getStatus()]).to.equal(200);
+          });
+          test("estado CANCELADA, motivo SOCIO", () => {
+            expect(res.getBody().estado).to.equal("CANCELADA");
+            expect(res.getBody().motivoCancelacion).to.equal("SOCIO");
+          });
+          test("no queda otra activa en el turno fijo", () => {
+            expect(Number(bru.getVar("activasLimpieza")) - 1,
+                "Queda otra: volver a mandar el pedido anterior y este").to.equal(0);
+          });
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Cancela la reserva que encontró el pedido anterior, como `socio.pleno`, con motivo SOCIO. Sale solo con el reloj a
+  20 h o más del turno, así no es una cancelación tardía y no se registra una inasistencia (R15). Una
+  REACOMODO_PENDIENTE también se cancela: R15 la exceptúa de la penalidad, y a más de 3 h del turno la cancelación no
+  consulta a ms-socios.
+
+  Si el pedido anterior no encontró ninguna, cancela la reserva 0 y acepta el 404, como las cancelaciones del proceso A.
+
+  Si la reserva era de un criterio de esta sesión, borra sus variables: el "liberar el turno" de ese criterio vuelve a
+  aceptar el 404 en lugar de responder 409.
+
+  Si era la V1 y después se corre la limpieza del proceso A en la misma sesión de Bruno, su `01-cancelar-confirmada`
+  responde 409 TRANSICION_INVALIDA: la reserva ya está cancelada, no es un problema.

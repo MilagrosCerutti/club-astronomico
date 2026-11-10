@@ -1,0 +1,44 @@
+info:
+  name: socio.pleno sin inasistencias en el turno fijo
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{gateway}}/api/socios/{{socioPlenoSub}}/inasistencias"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const inicioFijo = Date.parse(bru.getEnvVar("turnoFijoInicio"));
+        test("200 OK", () => expect(res.getStatus(),
+            res.getStatus() === 403 ? "403: el token de la colección no es de socio.pleno (ver el primer pedido)"
+                : undefined).to.equal(200));
+        test("ninguna inasistencia de socio.pleno en el turno fijo", () => {
+          const delTurno = res.getBody().filter((i) => Date.parse(i.fecha) === inicioFijo)
+              .map((i) => "inasistencia " + i.id + " (reserva " + i.reservaId + ", " + i.motivo + ")");
+          expect(delTurno, "Hay " + delTurno.join(", ") + ": una cancelación salió a menos de 3 h del turno (R15). "
+              + "No hay endpoint para borrarla, y con tres socio.pleno quedaría suspendido (R4): empezar de cero con "
+              + "down -v (Arranque desde cero, en los Docs de la colección)").to.be.empty;
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Comprueba que ninguna corrida registró una inasistencia de `socio.pleno` por una reserva del turno fijo. R4 toma como
+  fecha de la inasistencia el inicio del turno, así que una con esa fecha solo puede venir de una reserva de esta
+  colección o de la V1 del proceso A. El socio puede ver sus propias inasistencias (decisión 0023, punto 1).
+
+  No cuenta las demás: la colección del proceso C registra inasistencias a propósito, pero de `socio.inicial` y de
+  `socio.investigador`, en otros turnos.
+
+  Los pedidos de la colección no dejan que una cancelación salga con el reloj a menos de 20 h del turno, así que este
+  test no debería fallar. Si falla, no se arregla desde la API: la inasistencia queda en ms-socios y cuenta para R4
+  durante 90 días. Se empieza de cero con `down -v`.

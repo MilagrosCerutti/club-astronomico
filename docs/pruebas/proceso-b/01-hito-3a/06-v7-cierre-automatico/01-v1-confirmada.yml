@@ -1,0 +1,131 @@
+info:
+  name: 6.1 · La reserva de V1 está CONFIRMADA y sin cerrar
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        if (bru.getProcessEnv("CONFIGURACION") !== "base") {
+          throw new Error("Este pedido va con la configuración base, antes del reinicio de 6.2, y docs/pruebas/proceso-b/.env "
+              + "dice " + bru.getProcessEnv("CONFIGURACION") + ". Los pasos están en los Docs de este pedido.");
+        }
+    - type: after-response
+      code: |-
+        const inicio = Date.parse(bru.getEnvVar("turnoFijoInicio"));
+        const v1 = res.getStatus() === 200 ? res.getBody().filter((r) => Date.parse(r.inicio) === inicio
+            && r.estado === "CONFIRMADA" && r.equipoId === Number(bru.getEnvVar("equipoRefractor"))) : [];
+        bru.setVar("idV1", v1.length === 1 ? v1[0].id : "");
+    - type: tests
+      code: |-
+        const inicio = Date.parse(bru.getEnvVar("turnoFijoInicio"));
+        const v1 = res.getStatus() === 200 ? res.getBody().filter((r) => Date.parse(r.inicio) === inicio
+            && r.estado === "CONFIRMADA" && r.equipoId === Number(bru.getEnvVar("equipoRefractor"))) : [];
+        test("200 OK", () => expect(res.getStatus(),
+            res.getStatus() === 403 ? "403: el token de la colección no es de socio.pleno" : undefined).to.equal(200));
+        test("hay una CONFIRMADA de socio.pleno en el turno fijo con el Refractor (V1)", () => {
+          expect(v1.length, "No está la reserva de V1: crearla con la colección del proceso A (00-preparacion/01-ping y "
+              + "01-hito-1/01-confirmada, con Send), como dicen los Docs de este pedido").to.equal(1);
+        });
+        test("reserva " + (v1.length === 1 ? v1[0].id : "?") + " (V1): es el id para buscar en el log en 6.2", () => {
+          expect(v1[0].id).to.be.a("number");
+        });
+        test("todavía sin cerrar: sin cierre automático, sin asistencia ni horas", () => {
+          expect(v1[0].cierreAutomatico).to.equal(false);
+          expect(v1[0].asistio).to.not.exist;
+          expect(v1[0].horasUso).to.not.exist;
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Criterio V7 del cuestionario (plan 8.2, etapa 8, último resultado): la CONFIRMADA de V1 (20/10, de 08:30 a 09:30 UTC),
+  que nadie cerró, queda FINALIZADA con cierre automático 24 h después del turno, sin horas ni inasistencia.
+
+  **Requisito: la imagen del demo con la línea nueva de V7** (`Reserva N cerrada automáticamente, sin horas ni
+  inasistencia`, en `ReevaluacionService`). Si la imagen es anterior, el criterio se cumple igual, pero esa línea no
+  aparece: compilar (`build-all`) y levantar el demo con `docker compose -f docker-compose.yml -f docker-compose.demo.yml
+  up --build -d` antes del paso 1, y esperar los siete `(healthy)`. No hace falta `down -v`.
+
+  ## Paso 1: reloj en el 18/10 y `.env` de las dos colecciones
+
+  Reiniciar ms-observaciones con la configuración `base`, con reloj nuevo (Docs de la colección; si el `.env` ya dice
+  `base` y el turno está libre, no hace falta). Después, este bloque escribe `docs/pruebas/proceso-a/.env` para la
+  colección del proceso A:
+
+  - **Qué escribe:** solo la línea `DESFASE_SEGUNDOS`, copiada del `.env` de esta colección, que es el desfase con el que
+    se acaba de reiniciar ms-observaciones. Es lo único que lee el script de la colección del proceso A: calcula sus
+    turnos relativos con ese número, y `01-confirmada` compara `creadaEn` con el "ahora" que calcula, para detectar un
+    `.env` viejo.
+  - **Qué conserva:** las demás líneas que ya tenga ese archivo (por ejemplo `SOCIOS_DETENIDO`, que usa su `02-manual`),
+    sin cambiarlas. Si el archivo no existe, lo crea con esa sola línea.
+  - **Por qué copia y no recalcula:** recalcular daría otro número, unos segundos o minutos distinto del que tiene el
+    servidor. Copiado, las dos colecciones ven el mismo reloj.
+  - Si el `.env` de esta colección no dice `CONFIGURACION=base`, no escribe nada y lo dice.
+
+  PowerShell, desde la raíz del repo:
+
+  ```powershell
+  & {
+    $archivoB = 'docs/pruebas/proceso-b/.env'
+    $archivoA = 'docs/pruebas/proceso-a/.env'
+    $lineasB = if (Test-Path $archivoB) { Get-Content $archivoB } else { @() }
+    $desfase = $lineasB | Select-String '^DESFASE_SEGUNDOS=(-?\d+)$' | Select-Object -First 1
+    $config = $lineasB | Select-String '^CONFIGURACION=(.+)$' | Select-Object -First 1
+    $nombreConfig = if ($config) { $config.Matches[0].Groups[1].Value } else { 'nada' }
+    if (-not $desfase -or $nombreConfig -ne 'base') {
+      Write-Host "No se escribió ${archivoA}: $archivoB tiene que decir CONFIGURACION=base (dice $nombreConfig). Correr antes el bloque base." -ForegroundColor Red
+      return
+    }
+    $segundos = $desfase.Matches[0].Groups[1].Value
+    $otras = if (Test-Path $archivoA) { @(Get-Content $archivoA | Where-Object { $_ -notmatch '^DESFASE_SEGUNDOS=' }) } else { @() }
+    Set-Content -Path $archivoA -Value (@("DESFASE_SEGUNDOS=$segundos") + $otras) -Encoding ascii
+    Write-Host "${archivoA}:"; Get-Content $archivoA
+  }
+  ```
+
+  Git Bash:
+
+  ```bash
+  (
+    archivoB=docs/pruebas/proceso-b/.env
+    archivoA=docs/pruebas/proceso-a/.env
+    contenido=$(cat "$archivoB" 2>/dev/null | tr -d '\r')
+    segundos=$(printf '%s\n' "$contenido" | sed -n 's/^DESFASE_SEGUNDOS=\(-\{0,1\}[0-9]\{1,\}\)$/\1/p')
+    configuracion=$(printf '%s\n' "$contenido" | sed -n 's/^CONFIGURACION=//p')
+    if [ -z "$segundos" ] || [ "$configuracion" != base ]; then
+      echo "No se escribió $archivoA: $archivoB tiene que decir CONFIGURACION=base (dice ${configuracion:-nada}). Correr antes el bloque base." >&2
+      exit 1
+    fi
+    otras=$(cat "$archivoA" 2>/dev/null | tr -d '\r' | grep -v '^DESFASE_SEGUNDOS=')
+    { echo "DESFASE_SEGUNDOS=$segundos"; if [ -n "$otras" ]; then printf '%s\n' "$otras"; fi; } >| "$archivoA"
+    echo "$archivoA:"; cat "$archivoA"
+  )
+  ```
+
+  ## Paso 2: crear la V1 con la colección del proceso A
+
+  En Bruno, abrir `docs/pruebas/proceso-a/` (entorno `demo`, token de `socio.pleno`) y mandar **con Send, uno por uno**:
+
+  1. `00-preparacion/01-ping`: el token es de `socio.pleno`.
+  2. `01-hito-1/01-confirmada`: 201 CONFIRMADA, FACTIBLE, y "el desfase de la colección coincide con
+     DEMO_DESFASERELOJ" en verde.
+
+  **No correr su `03-limpieza`:** cancelaría la V1. Tampoco hace falta el resto de `01-hito-1`, que crearía otras
+  reservas (la CONDICIONAL a +20 días y la primera de R2, entre otras).
+
+  ## Paso 3: este pedido
+
+  Volver a esta colección y enviar 6.1: encuentra la V1 (la única CONFIRMADA de `socio.pleno` en el turno fijo con el
+  Refractor), guarda su id para 6.2 y comprueba que todavía no está cerrada. El nombre de un test muestra el id.

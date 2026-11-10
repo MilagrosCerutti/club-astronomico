@@ -3,6 +3,7 @@ package ar.edu.utn.frc.club.observaciones.reevaluacion;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -60,9 +61,45 @@ public class ReevaluacionService {
         Instant ahora = reloj.instant();
         paso("cancelar los reacomodos vencidos", () -> cancelarReacomodosVencidos(ahora));
         paso("reevaluar las reservas futuras", () -> reevaluarReservasFuturas(ahora));
-        paso("cerrar automáticamente", () -> cierre.cerrarAutomaticamente(ahora));
+        paso("cerrar automáticamente", () -> cerrarAutomaticamente(ahora));
         paso("evaluar las noches próximas", noches::evaluarNochesProximas);
         paso("finalizar las noches terminadas", noches::finalizarNochesTerminadas);
+    }
+
+    /**
+     * Proceso B, paso 6. El cierre es de B, y cerrarAutomaticamente no dice qué reservas cerró (A.6). Para que quede
+     * una línea por cada una (criterio V7, documento 10, sección 4.4), se listan las que ya terminaron antes de llamarlo
+     * y se releen después. Se lista con ahora y no con ahora - 24 h, así no se repite el parámetro de B
+     * (reservas.cierre-automatico-horas): las que terminaron hace menos no cambian y no se registran. Si el registro
+     * falla, el cierre corre igual: es solo para el log.
+     */
+    private void cerrarAutomaticamente(Instant ahora) {
+        List<Long> terminadas = terminadasAntesDelCierre(ahora);
+        cierre.cerrarAutomaticamente(ahora);
+        registrarCerradas(terminadas);
+    }
+
+    private List<Long> terminadasAntesDelCierre(Instant ahora) {
+        try {
+            return consultas.pendientesDeCierre(ahora).stream().map(Reserva::getId).toList();
+        } catch (RuntimeException e) {
+            log.warn("No se pudieron listar las reservas terminadas: el cierre automático corre igual, sin una línea por reserva", e);
+            return List.of();
+        }
+    }
+
+    /** Solo las que quedaron FINALIZADA con el indicador: una que cerró el instructor en el medio no es automática. */
+    private void registrarCerradas(List<Long> terminadas) {
+        for (Long reservaId : terminadas) {
+            try {
+                consultas.buscarPorId(reservaId)
+                        .filter(reserva -> reserva.getEstado() == EstadoReserva.FINALIZADA && reserva.isCierreAutomatico())
+                        .ifPresent(reserva -> log.info("Reserva {} cerrada automáticamente, sin horas ni inasistencia",
+                                reserva.getId()));
+            } catch (RuntimeException e) {
+                log.warn("No se pudo comprobar si la reserva {} se cerró automáticamente", reservaId, e);
+            }
+        }
     }
 
     private static void paso(String nombre, Runnable accion) {

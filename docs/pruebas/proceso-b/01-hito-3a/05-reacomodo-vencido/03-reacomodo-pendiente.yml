@@ -1,0 +1,91 @@
+info:
+  name: 5.3 · Queda en REACOMODO_PENDIENTE (ms-socios detenido)
+  type: http
+  seq: 3
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas/{{idCriterio5}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        if (bru.getProcessEnv("CONFIGURACION") !== "base" || bru.getProcessEnv("SOCIOS_DETENIDO") !== "si") {
+          throw new Error("Este pedido va con la configuración base y ms-socios detenido (SOCIOS_DETENIDO=si), "
+              + "antes del reinicio de 5.4. El .env dice " + bru.getProcessEnv("CONFIGURACION") + ".");
+        }
+        if (bru.getVar("equipoRotoCriterio5") !== "si") {
+          throw new Error("Primero 02-instructor-rompe (el daño en el Refractor).");
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("estado REACOMODO_PENDIENTE", () => expect(cuerpo.estado,
+            "Sigue " + cuerpo.estado + ": ¿pasaron 2 minutos desde el daño? Buscá las líneas del log de los Docs. Si quedó "
+            + "CANCELADA con EQUIPO_NO_DISPONIBLE, ms-socios estaba andando cuando llegó el evento")
+            .to.equal("REACOMODO_PENDIENTE"));
+        test("sigue con el Refractor y sin motivo de cancelación", () => {
+          expect(cuerpo.equipoId).to.equal(Number(bru.getEnvVar("equipoRefractor")));
+          expect(cuerpo.motivoCancelacion).to.not.exist;
+        });
+        test("no se avisó al socio mientras está pendiente (decisión 0018, punto 8)", () => {
+          expect(cuerpo.ultimoAviso.mensaje).to.equal("Tu reserva quedó confirmada");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Criterio 5, paso 4: el equipo no está operativo y no se puede verificar un equivalente, así que la reserva queda en
+  REACOMODO_PENDIENTE (dominio §8: nunca se reasigna sin verificar ni se cancela por falta de datos).
+
+  1. Esperar hasta 2 minutos después del daño: ms-equipamiento manda el evento en el minuto siguiente, y la
+     reevaluación de ms-observaciones también encuentra el equipo roto en su pasada (red de seguridad, proceso B,
+     paso 1). Cualquiera de las dos deja la reserva en REACOMODO_PENDIENTE.
+  2. Buscar las líneas en el log (en `id`, el id que mostró 5.1). Hacerlo antes del reinicio de 5.4, que borra el log
+     de ms-observaciones:
+
+     ```powershell
+     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+     $id = 12
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-equipamiento | Select-String "Evento"
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | Select-String "La reserva ${id} queda en REACOMODO_PENDIENTE"
+     ```
+
+     ```bash
+     id=12
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-equipamiento | grep "Evento"
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | grep "La reserva ${id} queda en REACOMODO_PENDIENTE"
+     ```
+
+     Líneas esperadas mientras ms-socios siga detenido (comprobado el 10/11/2026, documento 10, sección 13):
+     - ms-observaciones, **dos WARN por minuto**, cada uno seguido de la excepción de ms-socios:
+       `… WARN … [   scheduling-1] … La reserva 12 queda en REACOMODO_PENDIENTE: no se pudo verificar un equivalente`
+       (la reevaluación la reintenta en cada pasada) y la misma línea desde un hilo `nio-8083-exec-…` (el evento que
+       ms-equipamiento vuelve a mandar). La primera aparece unos segundos después de la primera entrega del evento.
+     - ms-equipamiento, **una línea por minuto**: `Evento <uuid> sigue pendiente (intento N): … ResourceAccessException …
+       Read timed out`. El evento **no queda entregado mientras ms-socios esté detenido.**
+
+     Por qué: ms-equipamiento espera 3 s la respuesta del aviso, y la reasignación tarda más en rendirse, porque el
+     `SociosClient` reintenta con esperas de 0,5, 1 y 2 s. ms-observaciones termina de procesar el aviso aunque
+     ms-equipamiento haya dejado de esperar, así que **la reserva queda en REACOMODO_PENDIENTE desde la primera
+     entrega**. El circuit breaker de ms-socios no lo corta: se abre, pero a los 30 s pasa a semiabierto, y la tanda de
+     cada minuto (la pasada y el reenvío) lo encuentra semiabierto y vuelve a llamar a ms-socios.
+
+     Después del reinicio de 5.4, el reenvío falla con `Connection refused` mientras ms-observaciones arranca, y la
+     entrega siguiente queda `entregado`: para entonces la reserva ya está cancelada y el equipo 2 no tiene nada que
+     reasignar, así que la respuesta sale enseguida. Es una observación para B (documento 10, sección 17); no cambia el
+     resultado del criterio.
+
+  3. Enviar este pedido.
+
+  El estado anterior (CONFIRMADA) queda guardado en la reserva: si se hubiera reasignado, volvería a CONFIRMADA. El
+  aviso al socio se manda solo al reasignar o al cancelar, no mientras está pendiente (decisión 0018, punto 8): por eso
+  el último aviso sigue siendo el de la creación.

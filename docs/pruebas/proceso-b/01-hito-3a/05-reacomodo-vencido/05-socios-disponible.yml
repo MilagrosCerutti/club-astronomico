@@ -1,0 +1,56 @@
+info:
+  name: 5.5 · ms-socios volvió a responder
+  type: http
+  seq: 5
+
+http:
+  method: GET
+  url: "{{gateway}}/api/socios/ping"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        if (bru.getVar("idCriterio5") && bru.getVar("verificadoCriterio5") !== "si") {
+          throw new Error("Primero 5.4 (verificar la cancelación): ms-socios se levanta después.");
+        }
+    - type: after-response
+      code: |-
+        bru.setVar("sociosDisponibleCriterio5", res.getStatus() === 200 ? "si" : "");
+    - type: tests
+      code: |-
+        test("200: ms-socios responde por el Gateway", () => {
+          expect(res.getStatus(), res.getStatus() === 200 ? undefined
+              : "ms-socios no responde (" + res.getStatus() + "): docker compose -f docker-compose.yml "
+              + "-f docker-compose.demo.yml start ms-socios, esperar su (healthy) y reenviar").to.equal(200);
+        });
+        test("responde ms-socios", () => expect(res.getBody().servicio).to.equal("ms-socios"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Criterio 5, paso 6: volver a levantar ms-socios y comprobarlo antes de seguir. Lo necesitan los criterios
+  siguientes y la colección del proceso A (R1, R3 y R2 se consultan en ms-socios al crear una reserva).
+
+  ```powershell
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml start ms-socios
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml ps ms-socios
+  ```
+
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml start ms-socios
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml ps ms-socios
+  ```
+
+  Esperar a que diga `(healthy)` y enviar este pedido. Mientras no responda, el Gateway contesta un error (500 con su
+  cuerpo por defecto, como cuando ms-observaciones se reinicia) y el test dice qué hacer.
+
+  `SOCIOS_DETENIDO` ya no está en el `.env`: el bloque de 5.4 lo reescribió.
+
+  Después: `06-instructor-repara`, que solo sale si este pedido respondió 200.

@@ -1,0 +1,124 @@
+info:
+  name: 6.2 · 24 h después del turno, FINALIZADA con cierre automático
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas/{{idV1}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const necesarias = ["cierre"];
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (!necesarias.includes(actual)) {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración "
+              + necesarias.join(" o ") + ", y docs/pruebas/proceso-b/.env dice " + actual
+              + ". El bloque está en los Docs de este pedido.");
+        }
+        if (!bru.getVar("idV1")) {
+          throw new Error("No hay id de la V1 en esta sesión de Bruno: primero 6.1, con la configuración base.");
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("200 OK", () => {
+          const pistas = {
+            403: "403: el token de la colección no es de socio.pleno",
+            500: "500 del Gateway: ms-observaciones todavía no terminó de arrancar. Esperar el (healthy) y reenviar, "
+                + "sin volver a correr el bloque",
+          };
+          expect(res.getStatus(), pistas[res.getStatus()]).to.equal(200);
+        });
+        test("estado FINALIZADA", () => expect(cuerpo.estado,
+            "Sigue " + cuerpo.estado + ": ¿ms-observaciones ya está (healthy) con la configuración cierre, y pasó un minuto? "
+            + "Buscá la línea del log de los Docs").to.equal("FINALIZADA"));
+        test("cierreAutomatico: true", () => expect(cuerpo.cierreAutomatico).to.equal(true));
+        test("sin horas ni inasistencia: asistio y horasUso vacíos", () => {
+          expect(cuerpo.asistio, "asistio tiene valor: la cerró un instructor, no el cierre automático").to.not.exist;
+          expect(cuerpo.horasUso).to.not.exist;
+        });
+        test("no se canceló", () => expect(cuerpo.motivoCancelacion).to.not.exist);
+        test("el cierre no avisa al socio: el último aviso sigue siendo el de la creación (decisión 0015, punto 9)", () => {
+          expect(cuerpo.ultimoAviso.mensaje).to.equal("Tu reserva quedó confirmada");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Criterio V7: nadie cerró la V1, y 24 h después del turno la reevaluación dispara el cierre automático (proceso B,
+  paso 6; el cierre es de B).
+
+  1. Reiniciar ms-observaciones con la configuración `cierre`, con **reloj nuevo**: el 21/10 a las 10:00 UTC. El turno
+     terminó el 20/10 a las 09:30, y el cierre toma las reservas con `fin < ahora - 24 h`, estricto (decisión 0008,
+     punto 4): hace falta un instante posterior al 21/10 09:30, y media hora de margen cubre el arranque. Desde la raíz
+     del repo:
+
+     ```powershell
+     $configuracion = 'cierre'
+     $reloj = '2026-10-21T10:00:00Z'
+     $env:DEMO_HORIZONS_URL = 'http://wiremock:8080/horizons/despejado'
+     $env:DEMO_OPENMETEO_URL = 'http://wiremock:8080/open-meteo/despejado'
+     $segundos = [long]([datetimeoffset]$reloj - [datetimeoffset]::UtcNow).TotalSeconds
+     $env:DEMO_DESFASERELOJ = "PT${segundos}S"
+     Set-Content -Path docs/pruebas/proceso-b/.env -Value "DESFASE_SEGUNDOS=$segundos", "CONFIGURACION=$configuracion" -Encoding ascii
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+     ```
+
+     ```bash
+     configuracion=cierre
+     reloj=2026-10-21T10:00:00Z
+     export DEMO_HORIZONS_URL=http://wiremock:8080/horizons/despejado
+     export DEMO_OPENMETEO_URL=http://wiremock:8080/open-meteo/despejado
+     segundos=$(( $(date -u -d "$reloj" +%s) - $(date -u +%s) ))
+     export DEMO_DESFASERELOJ="PT${segundos}S"
+     printf 'DESFASE_SEGUNDOS=%s\nCONFIGURACION=%s\n' "$segundos" "$configuracion" >| docs/pruebas/proceso-b/.env
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+     ```
+
+  2. Esperar el `(healthy)` y, desde ahí, menos de un minuto. Si el pedido sale antes del `(healthy)`, el Gateway
+     responde 500 con su cuerpo por defecto (sin `codigo`): esperar y reenviar, sin volver a correr el bloque.
+
+  3. Buscar las líneas en el log, con el id que mostró 6.1 (antes de pegar otro bloque, que borraría el de
+     ms-observaciones):
+
+     ```powershell
+     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+     $id = 13
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | Select-String "Reserva ${id} cerrada"
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-equipamiento | Select-String "/horas"
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-socios | Select-String "/inasistencias"
+     ```
+
+     ```bash
+     id=13
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | grep "Reserva ${id} cerrada"
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-equipamiento | grep "/horas"
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-socios | grep "/inasistencias"
+     ```
+
+     Resultado esperado:
+     - ms-observaciones, una línea (hilo `scheduling-1`, con el traceId de la pasada; la hora es la real):
+       `… [   scheduling-1] [<traceId>-<spanId>] a.e.u.f.c.o.r.ReevaluacionService : Reserva 13 cerrada automáticamente, sin horas ni inasistencia`
+     - ms-equipamiento y ms-socios: **ninguna línea.** En el demo registran cada pedido que reciben (decisión 0025,
+       punto 6), así que, si el cierre hubiera cargado horas o una inasistencia, aparecería
+       `POST "/internal/equipos/2/horas"` o `POST "/internal/socios/…/inasistencias"`.
+
+  4. Enviar este pedido.
+
+  La línea de ms-observaciones la escribe la reevaluación (D), no el cierre (B): `cerrarAutomaticamente` no dice qué
+  reservas cerró, así que la reevaluación lista las reservas terminadas antes de llamarlo y relee cada una después
+  (documento 10, sección 4.4). Si la imagen del demo es anterior a ese cambio, el criterio se cumple igual (este pedido
+  en verde), pero esa línea no aparece.
+
+  **Después de V7, la reserva queda FINALIZADA.** No cuenta para R17 ni para R2, así que no ocupa el turno. Si después
+  se corre la limpieza del proceso A, `01-cancelar-confirmada` responde 409 `TRANSICION_INVALIDA`: una reserva
+  FINALIZADA no se cancela.

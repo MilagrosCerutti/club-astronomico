@@ -1,0 +1,32 @@
+info:
+  name: Ping con el token de instructor
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{gateway}}/api/equipos/ping"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("el token es de instructor", () => {
+          expect(res.getBody().usuario,
+              "El token no es de instructor: en la Auth de 05-instructor-repara borrá el token, pedilo de nuevo y en el "
+              + "login tocá ↻ (Restart login) para entrar como instructor / club123")
+              .to.equal(bru.getEnvVar("instructorSub"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Comprueba que el token de esta carpeta es de instructor antes de reparar el equipo. Comparte el tokenConfig.id
+  (instructor) con las carpetas del criterio 5: si el token sigue vigente, Bruno no vuelve a pedir el login.

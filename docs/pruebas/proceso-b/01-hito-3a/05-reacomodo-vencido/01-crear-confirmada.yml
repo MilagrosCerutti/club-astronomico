@@ -1,0 +1,150 @@
+info:
+  name: 5.1 · Crear la CONFIRMADA (a 48 h)
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoRefractor}},
+        "objetoId": {{objetoMarte}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoFijoInicio}}",
+        "fin": "{{turnoFijoFin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const necesarias = ["base"];
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (!necesarias.includes(actual)) {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración "
+              + necesarias.join(" o ") + ", y docs/pruebas/proceso-b/.env dice " + actual
+              + ". El bloque está en los Docs de este pedido.");
+        }
+        if (bru.getProcessEnv("SOCIOS_DETENIDO") === "si") {
+          throw new Error("El .env dice SOCIOS_DETENIDO=si: para crear la reserva ms-socios tiene que estar andando "
+              + "(R1, R3 y R2). Se detiene después de crearla.");
+        }
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("idCriterio5", res.getBody().id);
+          bru.setVar("equipoRotoCriterio5", "");
+          bru.setVar("verificadoCriterio5", "");
+          bru.setVar("sociosDisponibleCriterio5", "");
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => {
+          const pistas = {
+            403: "403: el token de la colección no es de socio.pleno (correr 00-preparacion/01-ping)",
+            409: "409: el turno fijo ya está ocupado (correr 00-preparacion/04-turno-fijo-libre)",
+            500: "500 del Gateway: ms-observaciones todavía no terminó de arrancar. Esperar el (healthy) y reenviar, "
+                + "sin volver a correr el bloque",
+            503: "503: ms-socios o ms-equipamiento no responde. ¿Quedó ms-socios detenido de una corrida anterior? "
+                + "docker compose -f docker-compose.yml -f docker-compose.demo.yml start ms-socios",
+          };
+          expect(res.getStatus(), pistas[res.getStatus()]).to.equal(201);
+        });
+        test("reserva " + cuerpo.id + " creada: es el id para buscar en el log", () => expect(cuerpo.id).to.be.a("number"));
+        test("estado CONFIRMADA, con el Refractor", () => {
+          expect(cuerpo.estado).to.equal("CONFIRMADA");
+          expect(cuerpo.equipoId).to.equal(Number(bru.getEnvVar("equipoRefractor")));
+        });
+        test("es de socio.pleno", () => expect(cuerpo.socioId).to.equal(bru.getEnvVar("socioPlenoSub")));
+        test("el reloj del servidor coincide con el .env (creadaEn ≈ ahoraServidor)", () => {
+          const diferencia = Math.abs(Date.parse(cuerpo.creadaEn) - Date.parse(bru.getVar("ahoraServidor")));
+          expect(diferencia, "El .env no corresponde al último reinicio de ms-observaciones: repetir el bloque completo")
+              .to.be.below(15 * 60 * 1000);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Criterio 5 (plan 8.2, etapa 8): una reserva que quedó en REACOMODO_PENDIENTE se cancela con EQUIPO_NO_DISPONIBLE,
+  sin penalidad, cuando llega el turno (R16; proceso B, paso 5).
+
+  ## El recorrido completo (dos usuarios y dos reinicios)
+
+  | Paso | Qué | Configuración | Usuario |
+  |---|---|---|---|
+  | 1 | 5.1: crear la CONFIRMADA (este pedido) | `base` | `socio.pleno` |
+  | 2 | Detener ms-socios y agregar `SOCIOS_DETENIDO=si` al `.env` | `base` | — |
+  | 3 | `02-instructor-rompe`: el instructor reporta un daño en el Refractor | `base` | `instructor` |
+  | 4 | Esperar hasta 2 min y 5.3: REACOMODO_PENDIENTE | `base` | `socio.pleno` |
+  | 5 | Reiniciar con reloj nuevo, 15 min después del inicio del turno, y 5.4: CANCELADA | `turno-empezado` | `socio.pleno` |
+  | 6 | Levantar ms-socios y 5.5: ms-socios responde | `turno-empezado` | `socio.pleno` |
+  | 7 | `06-instructor-repara`: el Refractor vuelve a OPERATIVO | `turno-empezado` | `instructor` |
+
+  Las subcarpetas del instructor se corren aparte (el Runner no entra a las subcarpetas). En el árbol de Bruno
+  aparecen arriba de los pedidos sueltos: el orden es el de la tabla.
+
+  ## Paso 1: crear la reserva
+
+  Necesita la configuración `base` y ms-socios andando. Si el `.env` ya dice `base`, no hace falta reiniciar. Si no,
+  reiniciar con reloj nuevo, desde la raíz del repo:
+
+  ```powershell
+  $configuracion = 'base'
+  $reloj = '2026-10-18T08:30:00Z'
+  $env:DEMO_HORIZONS_URL = 'http://wiremock:8080/horizons/despejado'
+  $env:DEMO_OPENMETEO_URL = 'http://wiremock:8080/open-meteo/despejado'
+  $segundos = [long]([datetimeoffset]$reloj - [datetimeoffset]::UtcNow).TotalSeconds
+  $env:DEMO_DESFASERELOJ = "PT${segundos}S"
+  Set-Content -Path docs/pruebas/proceso-b/.env -Value "DESFASE_SEGUNDOS=$segundos", "CONFIGURACION=$configuracion" -Encoding ascii
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+  ```
+
+  ```bash
+  configuracion=base
+  reloj=2026-10-18T08:30:00Z
+  export DEMO_HORIZONS_URL=http://wiremock:8080/horizons/despejado
+  export DEMO_OPENMETEO_URL=http://wiremock:8080/open-meteo/despejado
+  segundos=$(( $(date -u -d "$reloj" +%s) - $(date -u +%s) ))
+  export DEMO_DESFASERELOJ="PT${segundos}S"
+  printf 'DESFASE_SEGUNDOS=%s\nCONFIGURACION=%s\n' "$segundos" "$configuracion" >| docs/pruebas/proceso-b/.env
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+  ```
+
+  Si se reinició, esperar el `(healthy)` antes de enviar. Si sale antes, el Gateway responde 500 con su cuerpo por
+  defecto (sin `codigo`): esperar y reenviar, sin volver a correr el bloque.
+
+  **Cartel esperable de Bruno:** al mandar 5.1, Bruno puede mostrar "variables that could not be resolved:
+  process.env.SOCIOS_DETENIDO". Es porque el script de este pedido pregunta por esa variable y todavía no está en el
+  `.env` (se agrega en el paso 2). No es un error: el pedido sale igual.
+
+  Correr `00-preparacion` antes de 5.1: si se manda después, su `04-turno-fijo-libre` ve el turno ocupado por la reserva
+  de este criterio, y falla sin que haya un problema.
+
+  ## Paso 2: detener ms-socios (después de 5.1)
+
+  ```powershell
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml stop ms-socios
+  Add-Content -Path docs/pruebas/proceso-b/.env -Value "SOCIOS_DETENIDO=si" -Encoding ascii
+  ```
+
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml stop ms-socios
+  echo SOCIOS_DETENIDO=si >> docs/pruebas/proceso-b/.env
+  ```
+
+  Sin ms-socios, la reasignación no puede verificar si el socio puede usar el único equivalente (el principal, que pide
+  AVANZADA) y deja la reserva en REACOMODO_PENDIENTE (decisión 0018, punto 4). Con ms-socios andando, `socio.pleno`
+  (BASICA) no lo podría usar y la reserva se cancelaría enseguida, sin pasar por el reacomodo. Por eso el pedido que
+  rompe el equipo no sale sin `SOCIOS_DETENIDO=si`.
+
+  El nombre de uno de los tests de este pedido muestra el id de la reserva: es el que se busca en el log en 5.3 y 5.4.

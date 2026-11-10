@@ -1,0 +1,68 @@
+info:
+  name: ms-socios responde y el token es de socio.pleno
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{gateway}}/api/socios/ping"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("200: ms-socios responde por el Gateway", () => {
+          expect(res.getStatus(), res.getStatus() === 200 ? undefined
+              : "ms-socios no responde (" + res.getStatus() + "). ¿Quedó detenido del criterio 5? docker compose "
+              + "-f docker-compose.yml -f docker-compose.demo.yml start ms-socios, esperar su (healthy) y reenviar")
+              .to.equal(200);
+        });
+        if (res.getStatus() === 200) {
+          test("el token es de socio.pleno", () => {
+            expect(res.getBody().usuario,
+                "El token de la colección no es de socio.pleno: en la Auth de la colección borrá el token, pedilo de "
+                + "nuevo y en el login tocá ↻ (Restart login) para entrar como socio.pleno / club123")
+                .to.equal(bru.getEnvVar("socioPlenoSub"));
+          });
+        }
+        test("el .env ya no dice SOCIOS_DETENIDO=si", () => {
+          expect(bru.getProcessEnv("SOCIOS_DETENIDO"),
+              "El .env sigue con SOCIOS_DETENIDO=si del criterio 5: el bloque base lo reescribe sin esa línea")
+              .to.not.equal("si");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Red de seguridad para una corrida que quedó por la mitad. Cada criterio ya deja el turno libre al terminar
+  (documento 10, tabla 4.3): si todos terminaron, esta carpeta no encuentra nada y todos sus tests pasan igual.
+
+  ## Qué deja como al principio
+
+  | Qué pudo quedar | Quién lo arregla |
+  |---|---|
+  | ms-socios detenido y `SOCIOS_DETENIDO=si` en el `.env` (criterio 5 por la mitad) | Este pedido lo detecta y dice qué hacer |
+  | Una reserva activa de `socio.pleno` en el turno fijo (cualquier criterio por la mitad, o la V1 de V7) | Los pedidos que buscan y cancelan las reservas activas |
+  | Una inasistencia de `socio.pleno` en el turno fijo (una cancelación tardía por error) | Nadie: no hay endpoint para borrarla. El pedido de las inasistencias lo detecta y pide `down -v` |
+  | El Refractor FUERA_DE_SERVICIO (criterio 5 por la mitad) | `05-instructor-repara`, con el usuario `instructor` |
+
+  Las reservas CANCELADAS y FINALIZADAS quedan en la base: no bloquean nada (R17 y R2 cuentan solo las activas).
+
+  ## Orden
+
+  1. El bloque `base` (reloj nuevo, en los Docs de 5.1 o de la colección), si el `.env` no dice `base`. Las
+     cancelaciones salen solo con el reloj a 20 h o más del turno (R15).
+  2. Este pedido y los tres siguientes, con el Runner o uno por uno.
+  3. `05-instructor-repara`, aparte (el Runner no entra a las subcarpetas). En el árbol de Bruno aparece arriba de los
+     pedidos sueltos. Va después de cancelar: si el Refractor vuelve a OPERATIVO con una reserva en
+     REACOMODO_PENDIENTE, la reevaluación la devuelve a CONFIRMADA y el turno sigue ocupado.
+
+  Si algo no se puede limpiar así (una inasistencia, `socio.pleno` suspendido, o datos de otra colección que ocupan el
+  turno fijo y no se pueden cancelar), se empieza de cero con `down -v` ("Arranque desde cero" en los Docs de la
+  colección). Hay que volver a pedir los tokens: Keycloak reimporta el realm.

@@ -1,0 +1,59 @@
+info:
+  name: 3.3 · Liberar el turno (si no se canceló)
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas/{{idLiberarCriterio3}}/cancelacion"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Solo con el reloj a 20 h o más del turno: a menos de 3 h sería una cancelación tardía (R15)
+        const necesarias = ["base", "fuera-de-alcance", "nublado-48h", "nublado-20h", "caido-20h"];
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (!necesarias.includes(actual)) {
+          throw new Error("Cancelar con la configuración " + actual + " podría generar una inasistencia (R15) o "
+              + "responder R15_FUERA_DE_PLAZO: reiniciar con la configuración base (Docs de la colección).");
+        }
+        if (bru.getVar("idCriterio3") && bru.getVar("verificadoCriterio3") !== "si") {
+          throw new Error("Primero 3.2 (verificar la cancelación). Para liberar el turno sin verificar, usar 03-limpieza.");
+        }
+        // 3.2 borra el id si la reevaluación ya la canceló: entonces se cancela la 0, que no existe (404)
+        bru.setVar("idLiberarCriterio3", bru.getVar("idCriterio3") || 0);
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          bru.setVar("idCriterio3", "");
+          bru.setVar("verificadoCriterio3", "");
+        }
+    - type: tests
+      code: |-
+        if (Number(bru.getVar("idLiberarCriterio3")) === 0) {
+          test("el turno ya estaba libre (la reevaluación canceló la reserva, o no había): 404", () => {
+            expect(res.getStatus()).to.equal(404);
+            expect(res.getBody().codigo).to.equal("RESERVA_NO_ENCONTRADA");
+          });
+        } else {
+          test("200: la reserva seguía activa y el turno queda libre", () => expect(res.getStatus()).to.equal(200));
+          test("estado CANCELADA, motivo SOCIO", () => {
+            expect(res.getBody().estado).to.equal("CANCELADA");
+            expect(res.getBody().motivoCancelacion).to.equal("SOCIO");
+          });
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Si el criterio salió bien, la reevaluación ya canceló la reserva y el turno está libre: 3.2 borra el id, y este
+  pedido cancela la reserva 0, que no existe, y espera el 404 (como las limpiezas del proceso A).
+  Si 3.2 falló y la reserva sigue activa, la cancela como socio. Con nublado-20h el turno está a 20 h: no es una
+  cancelación tardía (R15) y no se registra una inasistencia.

@@ -1,0 +1,35 @@
+info:
+  name: 5.2.1 · Ping con el token de instructor
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{gateway}}/api/equipos/ping"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("el token es de instructor", () => {
+          expect(res.getBody().usuario,
+              "El token no es de instructor: en la Auth de 02-instructor-rompe borrá el token, pedilo de nuevo y en el "
+              + "login tocá ↻ (Restart login) para entrar como instructor / club123")
+              .to.equal(bru.getEnvVar("instructorSub"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Comprueba que el token de esta carpeta es de instructor antes de reportar el daño: un socio recibiría 403.
+  La carpeta pide su propio token (tokenConfig.id: instructor), con prompt=login y login_hint=instructor. Si Keycloak
+  muestra fijo el usuario anterior ("Please re-authenticate to continue"), tocar ↻ (Restart login) y entrar como
+  instructor.
+  Usa el ping de ms-equipamiento (/api/equipos/ping), que es el servicio al que va el pedido siguiente.

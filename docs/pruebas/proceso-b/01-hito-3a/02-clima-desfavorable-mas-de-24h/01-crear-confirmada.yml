@@ -1,0 +1,79 @@
+info:
+  name: 2.1 · Crear la CONFIRMADA (Open-Meteo despejado)
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoRefractor}},
+        "objetoId": {{objetoMarte}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoFijoInicio}}",
+        "fin": "{{turnoFijoFin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const necesarias = ["base"];
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (!necesarias.includes(actual)) {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración "
+              + necesarias.join(" o ") + ", y docs/pruebas/proceso-b/.env dice " + actual
+              + ". El bloque está en los Docs de la colección.");
+        }
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("idCriterio2", res.getBody().id);
+          bru.setVar("verificadoCriterio2", "");
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => {
+          const pistas = {
+            403: "403: el token de la colección no es de socio.pleno (correr 00-preparacion/01-ping)",
+            409: "409: el turno fijo ya está ocupado (correr 00-preparacion/04-turno-fijo-libre)",
+            500: "500 del Gateway: ms-observaciones todavía no terminó de arrancar. Esperar el (healthy) y reenviar, "
+                + "sin volver a correr el bloque",
+          };
+          expect(res.getStatus(), pistas[res.getStatus()]).to.equal(201);
+        });
+        test("reserva " + cuerpo.id + " creada: es el id para buscar en el log", () => expect(cuerpo.id).to.be.a("number"));
+        test("estado CONFIRMADA", () => expect(cuerpo.estado).to.equal("CONFIRMADA"));
+        test("veredicto FACTIBLE", () => expect(cuerpo.ultimaEvaluacion.veredicto).to.equal("FACTIBLE"));
+        test("sin advertencias", () => expect(cuerpo.advertencias).to.be.empty);
+        test("es de socio.pleno", () => expect(cuerpo.socioId).to.equal(bru.getEnvVar("socioPlenoSub")));
+        test("el reloj del servidor coincide con el .env (creadaEn ≈ ahoraServidor)", () => {
+          const diferencia = Math.abs(Date.parse(cuerpo.creadaEn) - Date.parse(bru.getVar("ahoraServidor")));
+          expect(diferencia, "El .env no corresponde al último reinicio de ms-observaciones: repetir el bloque completo")
+              .to.be.below(15 * 60 * 1000);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Criterio 2 (plan 8.2, etapa 8): con más de 24 h de anticipación, un pronóstico malo no cancela; la reserva sigue
+  CONFIRMADA con la advertencia CLIMA_DESFAVORABLE (R14).
+
+  Primera parte: crear una CONFIRMADA con el pronóstico despejado. Necesita la configuración `base` (turno a 48 h,
+  Open-Meteo `despejado`; bloque en los Docs de la colección). Si se viene del criterio 1, ya está así.
+
+  Si hubo que reiniciar, **esperar el `(healthy)` antes de enviar.** Si sale antes, el Gateway responde 500 con su
+  cuerpo por defecto (`timestamp`, `path`, `status`, `error`, `requestId`, sin `codigo`): esperar y reenviar el pedido,
+  sin volver a correr el bloque.
+
+  El nombre de uno de los tests muestra el id de la reserva: es el que se busca en el log en el pedido 2.2.

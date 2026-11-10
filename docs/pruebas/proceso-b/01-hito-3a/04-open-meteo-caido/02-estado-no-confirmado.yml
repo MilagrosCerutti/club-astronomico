@@ -1,0 +1,140 @@
+info:
+  name: 4.2 · Sigue CONFIRMADA con ESTADO_NO_CONFIRMADO (Open-Meteo caído a 20 h)
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas/{{idCriterio4}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const necesarias = ["caido-20h"];
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (!necesarias.includes(actual)) {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración "
+              + necesarias.join(" o ") + ", y docs/pruebas/proceso-b/.env dice " + actual
+              + ". El bloque está en los Docs de este pedido.");
+        }
+        if (!bru.getVar("idCriterio4")) {
+          throw new Error("No hay reserva del criterio 4 en esta sesión de Bruno: primero 4.1 (crear la CONFIRMADA).");
+        }
+    - type: after-response
+      code: |-
+        // 4.3 compara con este aviso, una pasada después
+        if (res.getStatus() === 200 && res.getBody().ultimoAviso) {
+          bru.setVar("avisoCriterio4", res.getBody().ultimoAviso.fecha);
+          bru.setVar("consultaCriterio4En", String(Date.now()));
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        const HORA = 60 * 60 * 1000;
+        const inicio = Date.parse(bru.getEnvVar("turnoFijoInicio"));
+        test("200 OK", () => {
+          const pistas = {
+            403: "403: el token de la colección no es de socio.pleno",
+            500: "500 del Gateway: ms-observaciones todavía no terminó de arrancar. Esperar el (healthy) y reenviar, "
+                + "sin volver a correr el bloque",
+          };
+          expect(res.getStatus(), pistas[res.getStatus()]).to.equal(200);
+        });
+        test("advertencia ESTADO_NO_CONFIRMADO", () => expect(cuerpo.advertencias,
+            "Sin la advertencia: ¿ms-observaciones ya está (healthy) con la configuración caido-20h, y pasó un minuto? "
+            + "Buscá la línea del log de los Docs").to.include("ESTADO_NO_CONFIRMADO"));
+        test("nunca se cancela por falta de datos: sigue CONFIRMADA (dominio §8)", () => {
+          expect(cuerpo.estado).to.equal("CONFIRMADA");
+          expect(cuerpo.motivoCancelacion).to.not.exist;
+        });
+        test("una CONFIRMADA no recibe CLIMA_SIN_VERIFICAR, ni CLIMA_DESFAVORABLE sin datos (decisión 0017, punto 7)", () => {
+          expect(cuerpo.advertencias).to.not.include("CLIMA_SIN_VERIFICAR");
+          expect(cuerpo.advertencias).to.not.include("CLIMA_DESFAVORABLE");
+        });
+        test("se mantiene la última evaluación: FACTIBLE, del 18/10 y no de esta pasada", () => {
+          expect(cuerpo.ultimaEvaluacion.veredicto).to.equal("FACTIBLE");
+          const distancia = Date.parse(cuerpo.ultimoAviso.fecha) - Date.parse(cuerpo.ultimaEvaluacion.evaluadoEn);
+          expect(distancia, "La última evaluación es de " + cuerpo.ultimaEvaluacion.evaluadoEn + ": con Open-Meteo caído "
+              + "no tendría que haberse reemplazado").to.be.above(12 * HORA);
+        });
+        test("aviso al socio por el cambio de advertencias", () => {
+          expect(cuerpo.ultimoAviso.mensaje).to.equal("Cambiaron las advertencias de tu reserva: [ESTADO_NO_CONFIRMADO]");
+        });
+        test("pasó a 24 h o menos del turno, donde un pronóstico malo cancelaría (reloj del servidor)", () => {
+          const faltaban = inicio - Date.parse(cuerpo.ultimoAviso.fecha);
+          expect(faltaban, "El aviso es de " + cuerpo.ultimoAviso.fecha + ": ¿el reinicio fue con la configuración caido-20h?")
+              .to.be.at.most(24 * HORA);
+          expect(faltaban).to.be.above(0);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Criterio 4, segunda parte: Open-Meteo deja de responder a 20 h del turno, justo donde un pronóstico malo cancelaría
+  (criterio 3).
+
+  1. Reiniciar ms-observaciones con la configuración `caido-20h`, con **reloj nuevo** (19/10 12:30 UTC, adelanta más
+     de un día con respecto a la creación). `DEMO_OPENMETEO_URL` apunta a `open-meteo-caido`, un host que no existe en
+     la red de Docker: la conexión falla, como si la API no respondiera. Desde la raíz del repo:
+
+     ```powershell
+     $configuracion = 'caido-20h'
+     $reloj = '2026-10-19T12:30:00Z'
+     $env:DEMO_HORIZONS_URL = 'http://wiremock:8080/horizons/despejado'
+     $env:DEMO_OPENMETEO_URL = 'http://open-meteo-caido:8080'
+     $segundos = [long]([datetimeoffset]$reloj - [datetimeoffset]::UtcNow).TotalSeconds
+     $env:DEMO_DESFASERELOJ = "PT${segundos}S"
+     Set-Content -Path docs/pruebas/proceso-b/.env -Value "DESFASE_SEGUNDOS=$segundos", "CONFIGURACION=$configuracion" -Encoding ascii
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+     ```
+
+     ```bash
+     configuracion=caido-20h
+     reloj=2026-10-19T12:30:00Z
+     export DEMO_HORIZONS_URL=http://wiremock:8080/horizons/despejado
+     export DEMO_OPENMETEO_URL=http://open-meteo-caido:8080
+     segundos=$(( $(date -u -d "$reloj" +%s) - $(date -u +%s) ))
+     export DEMO_DESFASERELOJ="PT${segundos}S"
+     printf 'DESFASE_SEGUNDOS=%s\nCONFIGURACION=%s\n' "$segundos" "$configuracion" >| docs/pruebas/proceso-b/.env
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+     ```
+
+  2. Esperar el `(healthy)` y, desde ahí, hasta un minuto y medio: cada pasada intenta Open-Meteo 4 veces, con
+     esperas de 0,5, 1 y 2 s entre intentos (Resilience4j, `factibilidad.yml`). Si el pedido sale antes del
+     `(healthy)`, el Gateway responde 500 con su cuerpo por defecto (sin `codigo`): esperar y reenviar, sin volver a
+     correr el bloque.
+
+  3. Buscar la línea en el log, con el id que mostró 4.1 en el nombre de su test. Buscarla (y copiarla, si va como
+     evidencia) antes de pegar el bloque del criterio siguiente: ese reinicio crea un contenedor nuevo y la borra.
+
+     ```powershell
+     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+     $id = 11
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | Select-String "sobre la reserva ${id}:"
+     ```
+
+     ```bash
+     id=11
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | grep "sobre la reserva ${id}:"
+     ```
+
+     Línea esperada (hilo `scheduling-1`, con el traceId de la pasada; la hora es la real):
+
+     `… [   scheduling-1] [<traceId>-<spanId>] a.e.u.f.c.o.aviso.AvisoServiceImpl : Aviso al socio 22222222-2222-2222-2222-222222222222 sobre la reserva 11: Cambiaron las advertencias de tu reserva: [ESTADO_NO_CONFIRMADO]`
+
+  4. Enviar este pedido. Después, 4.3: una pasada más tarde, la reserva sigue igual y no se vuelve a avisar.
+
+  El evaluador atrapa la falla y devuelve CLIMA_SIN_VERIFICAR (después de varias fallas, el circuit breaker se abre y
+  responde lo mismo sin intentar). La reevaluación (ReevaluadorReserva.openMeteoNoResponde) mantiene el estado y la
+  última evaluación, suma ESTADO_NO_CONFIRMADO y no cancela, aunque falten menos de 24 h. A una CONFIRMADA no le
+  suma CLIMA_SIN_VERIFICAR, porque su clima ya se verificó una vez.
+
+  Un test controla que la última evaluación sea la del 18/10 (la de la creación o la de una pasada con Open-Meteo
+  despejado), y no una de esta pasada: el reloj nuevo está más de un día después.

@@ -1,0 +1,118 @@
+info:
+  name: 5.4 · Llega el turno, CANCELADA con EQUIPO_NO_DISPONIBLE
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas/{{idCriterio5}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const necesarias = ["turno-empezado"];
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (!necesarias.includes(actual)) {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración "
+              + necesarias.join(" o ") + ", y docs/pruebas/proceso-b/.env dice " + actual
+              + ". El bloque está en los Docs de este pedido.");
+        }
+        if (!bru.getVar("idCriterio5") || bru.getVar("equipoRotoCriterio5") !== "si") {
+          throw new Error("Primero 5.1, 02-instructor-rompe y 5.3.");
+        }
+    - type: after-response
+      code: |-
+        // 5.5 y la reparación solo salen después de esta verificación, salga como salga
+        bru.setVar("verificadoCriterio5", "si");
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        const inicio = Date.parse(bru.getEnvVar("turnoFijoInicio"));
+        const fin = Date.parse(bru.getEnvVar("turnoFijoFin"));
+        test("200 OK", () => {
+          const pistas = {
+            500: "500 del Gateway: ms-observaciones todavía no terminó de arrancar. Esperar el (healthy) y reenviar, "
+                + "sin volver a correr el bloque",
+          };
+          expect(res.getStatus(), pistas[res.getStatus()]).to.equal(200);
+        });
+        test("estado CANCELADA con motivo EQUIPO_NO_DISPONIBLE (R16)", () => {
+          expect(cuerpo.estado, "Sigue " + cuerpo.estado + ": ¿ms-observaciones ya está (healthy) con la configuración "
+              + "turno-empezado, y pasó un minuto? Buscá la línea del log de los Docs").to.equal("CANCELADA");
+          expect(cuerpo.motivoCancelacion).to.equal("EQUIPO_NO_DISPONIBLE");
+        });
+        test("aviso al socio: cancelada sin penalidad porque no se pudo reasignar", () => {
+          expect(cuerpo.ultimoAviso.mensaje).to.equal("Tu reserva se canceló sin penalidad porque no se pudo reasignar a "
+              + "otro equipo antes del inicio del turno");
+        });
+        test("se canceló con el turno empezado y antes de que termine (reloj del servidor)", () => {
+          const aviso = Date.parse(cuerpo.ultimoAviso.fecha);
+          expect(aviso, "El aviso es de " + cuerpo.ultimoAviso.fecha + ", antes del inicio: ¿el reinicio fue con la "
+              + "configuración turno-empezado?").to.be.at.least(inicio);
+          expect(aviso).to.be.below(fin);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Criterio 5, paso 5: llega el turno y la reserva sigue en REACOMODO_PENDIENTE.
+
+  1. Reiniciar ms-observaciones con la configuración `turno-empezado`, con **reloj nuevo**: el 20/10 a las 08:45 UTC,
+     15 minutos después del inicio del turno (adelanta el reloj dos días con respecto a la creación). ms-socios sigue
+     detenido: `--no-deps` no lo levanta. El bloque reescribe el `.env` sin `SOCIOS_DETENIDO`. Desde la raíz del repo:
+
+     ```powershell
+     $configuracion = 'turno-empezado'
+     $reloj = '2026-10-20T08:45:00Z'
+     $env:DEMO_HORIZONS_URL = 'http://wiremock:8080/horizons/despejado'
+     $env:DEMO_OPENMETEO_URL = 'http://wiremock:8080/open-meteo/despejado'
+     $segundos = [long]([datetimeoffset]$reloj - [datetimeoffset]::UtcNow).TotalSeconds
+     $env:DEMO_DESFASERELOJ = "PT${segundos}S"
+     Set-Content -Path docs/pruebas/proceso-b/.env -Value "DESFASE_SEGUNDOS=$segundos", "CONFIGURACION=$configuracion" -Encoding ascii
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+     ```
+
+     ```bash
+     configuracion=turno-empezado
+     reloj=2026-10-20T08:45:00Z
+     export DEMO_HORIZONS_URL=http://wiremock:8080/horizons/despejado
+     export DEMO_OPENMETEO_URL=http://wiremock:8080/open-meteo/despejado
+     segundos=$(( $(date -u -d "$reloj" +%s) - $(date -u +%s) ))
+     export DEMO_DESFASERELOJ="PT${segundos}S"
+     printf 'DESFASE_SEGUNDOS=%s\nCONFIGURACION=%s\n' "$segundos" "$configuracion" >| docs/pruebas/proceso-b/.env
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+     ```
+
+  2. Esperar el `(healthy)` y, desde ahí, menos de un minuto. Si el pedido sale antes del `(healthy)`, el Gateway
+     responde 500 con su cuerpo por defecto (sin `codigo`): esperar y reenviar, sin volver a correr el bloque.
+
+  3. Buscar la línea en el log, con el id que mostró 5.1 (antes de pegar otro bloque, que la borraría):
+
+     ```powershell
+     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+     $id = 12
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | Select-String "sobre la reserva ${id}:"
+     ```
+
+     ```bash
+     id=12
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | grep "sobre la reserva ${id}:"
+     ```
+
+     Línea esperada (hilo `scheduling-1`, con el traceId de la pasada; la hora es la real):
+
+     `… [   scheduling-1] [<traceId>-<spanId>] a.e.u.f.c.o.aviso.AvisoServiceImpl : Aviso al socio 22222222-2222-2222-2222-222222222222 sobre la reserva 12: Tu reserva se canceló sin penalidad porque no se pudo reasignar a otro equipo antes del inicio del turno`
+
+  4. Enviar este pedido.
+
+  El primer paso de cada pasada es cancelar los reacomodos con el turno empezado (`inicio <= ahora`,
+  ReevaluadorReserva.cancelarReacomodoVencido; decisión 0017, punto 2). No llama a ms-socios: no es una cancelación
+  del socio y no genera inasistencia. La reasignación (B) ya no la reintenta con el turno empezado (decisión 0018,
+  punto 11).

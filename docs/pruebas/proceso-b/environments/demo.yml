@@ -1,0 +1,29 @@
+name: demo
+variables:
+  - name: gateway
+    value: http://localhost:8080
+    description: "Gateway: el único puerto de los servicios publicado al host (plan 2.3)"
+  - name: socioPlenoSub
+    value: 22222222-2222-2222-2222-222222222222
+    description: "sub de socio.pleno en el realm y en ms-socios (PLENO, BASICA, cupo 2; plan 2.8). Dueño de todas las reservas de la colección"
+  - name: instructorSub
+    value: 66666666-6666-6666-6666-666666666666
+    description: "sub de instructor (rol INSTRUCTOR, no es socio; plan 2.8). Rompe y repara el equipo del criterio 5"
+  - name: sitioClub
+    value: "1"
+    description: Sitio del club (data-catalogo.sql)
+  - name: objetoMarte
+    value: "2"
+    description: Marte, fuente HORIZONS (499), categoría BRILLANTE (data-catalogo.sql). Es el objeto que cubren las respuestas de WireMock
+  - name: equipoRefractor
+    value: "2"
+    description: Refractor 80 mm, PLANETARIA, BASICA (data.sql de ms-equipamiento). El equipo de todas las reservas de la colección
+  - name: equipoPrincipal
+    value: "1"
+    description: Telescopio principal 300 mm, AMBAS, AVANZADA (data.sql de ms-equipamiento). Único equivalente del Refractor para Marte (criterio 5)
+  - name: turnoFijoInicio
+    value: 2026-10-20T08:30:00Z
+    description: Inicio del único turno que cubren las respuestas guardadas de WireMock (README, "Las respuestas guardadas tienen fecha fija")
+  - name: turnoFijoFin
+    value: 2026-10-20T09:30:00Z
+    description: Fin del único turno que cubren las respuestas guardadas de WireMock

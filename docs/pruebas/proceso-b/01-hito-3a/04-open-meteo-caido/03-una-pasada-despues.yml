@@ -1,0 +1,74 @@
+info:
+  name: 4.3 · Una pasada después, sigue igual y sin aviso nuevo
+  type: http
+  seq: 3
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas/{{idCriterio4}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const necesarias = ["caido-20h"];
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (!necesarias.includes(actual)) {
+          throw new Error("Este pedido necesita la configuración " + necesarias.join(" o ")
+              + ", la misma de 4.2, y docs/pruebas/proceso-b/.env dice " + actual + ".");
+        }
+        if (!bru.getVar("idCriterio4") || !bru.getVar("avisoCriterio4")) {
+          throw new Error("Primero 4.2: este pedido compara con el aviso que vio 4.2.");
+        }
+        // La reevaluación corre una vez por minuto: después de 70 s pasó al menos una pasada más
+        const espera = 70 * 1000 - (Date.now() - Number(bru.getVar("consultaCriterio4En")));
+        if (espera > 0) {
+          throw new Error("Esperar " + Math.ceil(espera / 1000) + " s más, para que corra al menos otra pasada después de 4.2.");
+        }
+    - type: after-response
+      code: |-
+        // 4.4 (liberar el turno) solo sale después de esta verificación, salga como salga
+        bru.setVar("verificadoCriterio4", "si");
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("sigue CONFIRMADA, sin cancelar", () => {
+          expect(cuerpo.estado).to.equal("CONFIRMADA");
+          expect(cuerpo.motivoCancelacion).to.not.exist;
+        });
+        test("sigue con ESTADO_NO_CONFIRMADO", () => expect(cuerpo.advertencias).to.include("ESTADO_NO_CONFIRMADO"));
+        test("no se volvió a avisar: el último aviso es el mismo que vio 4.2 (C.5)", () => {
+          expect(cuerpo.ultimoAviso.fecha, "Hay un aviso nuevo: el conjunto de advertencias no cambió y no se tendría "
+              + "que haber avisado otra vez").to.equal(bru.getVar("avisoCriterio4"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Criterio 4, tercera parte: con Open-Meteo todavía caído, la pasada siguiente no cancela ni vuelve a avisar.
+  Se avisa una sola vez porque en la vuelta siguiente el conjunto de advertencias es el mismo (C.5; decisión 0017,
+  punto 7).
+
+  No hace falta reiniciar: es la misma configuración caido-20h. El pedido no sale hasta 70 s después de 4.2, así
+  corre al menos una pasada en el medio.
+
+  En el log tiene que seguir habiendo una sola línea de aviso para esa reserva (con el id de 4.1):
+
+  ```powershell
+  $id = 11
+  (docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | Select-String "sobre la reserva ${id}:").Count
+  ```
+
+  ```bash
+  id=11
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | grep -c "sobre la reserva ${id}:"
+  ```
+
+  Resultado esperado: `1`. Contarlo antes de pegar el bloque del criterio siguiente: ese reinicio borra el log.

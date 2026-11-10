@@ -30,6 +30,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import ar.edu.utn.frc.club.commons.error.ServicioNoDisponibleException;
 import ar.edu.utn.frc.club.observaciones.cierre.CierreService;
@@ -385,5 +386,105 @@ class ReevaluacionServiceTest {
         servicio.ejecutar();
 
         assertThat(salida).contains("No se pudo finalizar las noches terminadas");
+    }
+
+    // --- Una línea por cada reserva que cerró el cierre automático (criterio V7, documento 10, 4.4) ----
+
+    private static final String CERRADA = "cerrada automáticamente, sin horas ni inasistencia";
+
+    /** Las entidades de prueba no pasan por la base, así que no tienen id: se lo pone el test, como en NocheServiceConsultasTest. */
+    private static Reserva conId(Reserva reserva, long id) {
+        ReflectionTestUtils.setField(reserva, "id", id);
+        return reserva;
+    }
+
+    private static Reserva confirmada(long id) {
+        return conId(ReservasDePrueba.enEstado(EstadoReserva.CONFIRMADA), id);
+    }
+
+    private static Reserva cerradaAutomaticamente(long id) {
+        Reserva reserva = confirmada(id);
+        reserva.finalizarAutomaticamente();
+        return reserva;
+    }
+
+    /** 30 la cerró el cierre automático; 31 terminó hace menos de 24 h y sigue pendiente. */
+    @Test
+    void registraConInfoCadaReservaQueElCierreAutomaticoFinalizo(CapturedOutput salida) {
+        when(consultas.pendientesDeCierre(AHORA)).thenReturn(List.of(confirmada(30L), confirmada(31L)));
+        when(consultas.buscarPorId(30L)).thenReturn(Optional.of(cerradaAutomaticamente(30L)));
+        when(consultas.buscarPorId(31L)).thenReturn(Optional.of(confirmada(31L)));
+
+        servicio.ejecutar();
+
+        assertThat(lineaCon(salida, "Reserva 30 " + CERRADA)).contains("INFO");
+        assertThat(salida.getOut()).doesNotContain("Reserva 31 " + CERRADA);
+    }
+
+    /** Se lista antes de cerrar y se relee después, con el mismo ahora de la pasada; el cierre recibe ese ahora sin cambios. */
+    @Test
+    void listaLasTerminadasAntesDelCierreYLasReleeDespues() {
+        when(consultas.pendientesDeCierre(AHORA)).thenReturn(List.of(confirmada(30L)));
+        when(consultas.buscarPorId(30L)).thenReturn(Optional.of(cerradaAutomaticamente(30L)));
+
+        servicio.ejecutar();
+
+        InOrder orden = inOrder(consultas, cierre);
+        orden.verify(consultas).pendientesDeCierre(AHORA);
+        orden.verify(cierre).cerrarAutomaticamente(AHORA);
+        orden.verify(consultas).buscarPorId(30L);
+    }
+
+    /** La cerró el instructor en el medio (FINALIZADA sin el indicador): no es un cierre automático. */
+    @Test
+    void unaReservaFinalizadaPorElInstructorNoSeRegistraComoAutomatica(CapturedOutput salida) {
+        Reserva cerradaPorInstructor = confirmada(30L);
+        cerradaPorInstructor.finalizar(true, 2.0);
+        when(consultas.pendientesDeCierre(AHORA)).thenReturn(List.of(confirmada(30L)));
+        when(consultas.buscarPorId(30L)).thenReturn(Optional.of(cerradaPorInstructor));
+
+        servicio.ejecutar();
+
+        assertThat(salida.getOut()).doesNotContain(CERRADA);
+    }
+
+    /** El registro es solo para el log: si no se puede listar, el cierre corre igual y no se informa como falla del cierre. */
+    @Test
+    void siNoSePuedenListarLasTerminadasElCierreCorreIgual(CapturedOutput salida) {
+        when(consultas.pendientesDeCierre(AHORA)).thenThrow(falla());
+
+        servicio.ejecutar();
+
+        cierreYNochesSeEjecutaron();
+        verify(consultas, never()).buscarPorId(any());
+        assertThat(salida).contains("No se pudieron listar las reservas terminadas");
+        assertThat(salida.getOut()).doesNotContain("No se pudo cerrar automáticamente");
+    }
+
+    @Test
+    void siFallaLaRelecturaDeUnaSigueConLasDemasYNoInformaUnaFallaDelCierre(CapturedOutput salida) {
+        when(consultas.pendientesDeCierre(AHORA)).thenReturn(List.of(confirmada(30L), confirmada(31L)));
+        when(consultas.buscarPorId(30L)).thenThrow(falla());
+        when(consultas.buscarPorId(31L)).thenReturn(Optional.of(cerradaAutomaticamente(31L)));
+
+        servicio.ejecutar();
+
+        assertThat(salida).contains("No se pudo comprobar si la reserva 30 se cerró automáticamente");
+        assertThat(lineaCon(salida, "Reserva 31 " + CERRADA)).contains("INFO");
+        assertThat(salida.getOut()).doesNotContain("No se pudo cerrar automáticamente");
+        verify(noches).evaluarNochesProximas();
+    }
+
+    /** Si el cierre falla, no se relee nada: ninguna reserva se informa como cerrada. */
+    @Test
+    void siElCierreFallaNoSeRegistraNingunaComoCerrada(CapturedOutput salida) {
+        when(consultas.pendientesDeCierre(AHORA)).thenReturn(List.of(confirmada(30L)));
+        doThrow(falla()).when(cierre).cerrarAutomaticamente(AHORA);
+
+        servicio.ejecutar();
+
+        verify(consultas, never()).buscarPorId(any());
+        assertThat(salida.getOut()).doesNotContain(CERRADA);
+        assertThat(salida).contains("No se pudo cerrar automáticamente");
     }
 }

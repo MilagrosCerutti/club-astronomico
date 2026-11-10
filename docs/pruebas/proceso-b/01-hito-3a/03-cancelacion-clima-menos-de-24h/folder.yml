@@ -1,0 +1,7 @@
+info:
+  name: 03-cancelacion-clima-menos-de-24h
+  type: folder
+  seq: 3
+
+request:
+  auth: inherit

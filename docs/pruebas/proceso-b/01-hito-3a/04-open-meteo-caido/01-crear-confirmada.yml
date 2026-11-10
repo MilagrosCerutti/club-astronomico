@@ -1,0 +1,104 @@
+info:
+  name: 4.1 · Crear la CONFIRMADA (Open-Meteo despejado, a 48 h)
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoRefractor}},
+        "objetoId": {{objetoMarte}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoFijoInicio}}",
+        "fin": "{{turnoFijoFin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const necesarias = ["base"];
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (!necesarias.includes(actual)) {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración "
+              + necesarias.join(" o ") + ", y docs/pruebas/proceso-b/.env dice " + actual
+              + ". El bloque está en los Docs de este pedido.");
+        }
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("idCriterio4", res.getBody().id);
+          bru.setVar("verificadoCriterio4", "");
+          bru.setVar("avisoCriterio4", "");
+          bru.setVar("consultaCriterio4En", "");
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => {
+          const pistas = {
+            403: "403: el token de la colección no es de socio.pleno (correr 00-preparacion/01-ping)",
+            409: "409: el turno fijo ya está ocupado (correr 00-preparacion/04-turno-fijo-libre)",
+            500: "500 del Gateway: ms-observaciones todavía no terminó de arrancar. Esperar el (healthy) y reenviar, "
+                + "sin volver a correr el bloque",
+          };
+          expect(res.getStatus(), pistas[res.getStatus()]).to.equal(201);
+        });
+        test("reserva " + cuerpo.id + " creada: es el id para buscar en el log", () => expect(cuerpo.id).to.be.a("number"));
+        test("estado CONFIRMADA", () => expect(cuerpo.estado).to.equal("CONFIRMADA"));
+        test("veredicto FACTIBLE", () => expect(cuerpo.ultimaEvaluacion.veredicto).to.equal("FACTIBLE"));
+        test("es de socio.pleno", () => expect(cuerpo.socioId).to.equal(bru.getEnvVar("socioPlenoSub")));
+        test("el reloj del servidor coincide con el .env (creadaEn ≈ ahoraServidor)", () => {
+          const diferencia = Math.abs(Date.parse(cuerpo.creadaEn) - Date.parse(bru.getVar("ahoraServidor")));
+          expect(diferencia, "El .env no corresponde al último reinicio de ms-observaciones: repetir el bloque completo")
+              .to.be.below(15 * 60 * 1000);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Criterio 4 (plan 8.2, etapa 8): si Open-Meteo no responde, la reserva queda como estaba, con la advertencia
+  ESTADO_NO_CONFIRMADO, y nunca se cancela por falta de datos (dominio §8; decisión 0017, punto 7).
+
+  Primera parte: crear una CONFIRMADA con el pronóstico despejado, a 48 h del turno.
+
+  Necesita la configuración `base`. Si el `.env` ya dice `base`, no hace falta reiniciar. Si no (por ejemplo, después
+  del criterio 3, que termina en `nublado-20h`), reiniciar con reloj nuevo, desde la raíz del repo:
+
+  ```powershell
+  $configuracion = 'base'
+  $reloj = '2026-10-18T08:30:00Z'
+  $env:DEMO_HORIZONS_URL = 'http://wiremock:8080/horizons/despejado'
+  $env:DEMO_OPENMETEO_URL = 'http://wiremock:8080/open-meteo/despejado'
+  $segundos = [long]([datetimeoffset]$reloj - [datetimeoffset]::UtcNow).TotalSeconds
+  $env:DEMO_DESFASERELOJ = "PT${segundos}S"
+  Set-Content -Path docs/pruebas/proceso-b/.env -Value "DESFASE_SEGUNDOS=$segundos", "CONFIGURACION=$configuracion" -Encoding ascii
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+  ```
+
+  ```bash
+  configuracion=base
+  reloj=2026-10-18T08:30:00Z
+  export DEMO_HORIZONS_URL=http://wiremock:8080/horizons/despejado
+  export DEMO_OPENMETEO_URL=http://wiremock:8080/open-meteo/despejado
+  segundos=$(( $(date -u -d "$reloj" +%s) - $(date -u +%s) ))
+  export DEMO_DESFASERELOJ="PT${segundos}S"
+  printf 'DESFASE_SEGUNDOS=%s\nCONFIGURACION=%s\n' "$segundos" "$configuracion" >| docs/pruebas/proceso-b/.env
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+  ```
+
+  **Si se reinició, esperar el `(healthy)` antes de enviar.** Si sale antes, el Gateway responde 500 con su cuerpo por
+  defecto (`timestamp`, `path`, `status`, `error`, `requestId`, sin `codigo`): esperar y reenviar el pedido, sin volver
+  a correr el bloque.
+
+  El nombre de uno de los tests muestra el id de la reserva: es el que se busca en el log en 4.2 y 4.3.

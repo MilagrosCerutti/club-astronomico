@@ -1,0 +1,158 @@
+info:
+  name: 1.2 · La reevaluación la confirma (Open-Meteo despejado)
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas/{{idCriterio1}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const necesarias = ["base"];
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (!necesarias.includes(actual)) {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración "
+              + necesarias.join(" o ") + ", y docs/pruebas/proceso-b/.env dice " + actual
+              + ". El bloque está en los Docs de este pedido.");
+        }
+        if (!bru.getVar("idCriterio1")) {
+          throw new Error("No hay reserva del criterio 1 en esta sesión de Bruno: primero 1.1 (crear la CONDICIONAL).");
+        }
+    - type: after-response
+      code: |-
+        // 1.3 (liberar el turno) solo sale después de esta verificación, salga como salga
+        bru.setVar("verificadoCriterio1", "si");
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("200 OK", () => {
+          const pistas = {
+            403: "403: el token de la colección no es de socio.pleno",
+            500: "500 del Gateway: ms-observaciones todavía no terminó de arrancar. Esperar el (healthy) y reenviar, "
+                + "sin volver a correr el bloque",
+          };
+          expect(res.getStatus(), pistas[res.getStatus()]).to.equal(200);
+        });
+        test("estado CONFIRMADA", () => expect(cuerpo.estado,
+            "Sigue " + cuerpo.estado + ": ¿ms-observaciones ya está (healthy) con la configuración base, y pasó un minuto? "
+            + "Buscá la línea del log de los Docs").to.equal("CONFIRMADA"));
+        test("veredicto FACTIBLE", () => expect(cuerpo.ultimaEvaluacion.veredicto).to.equal("FACTIBLE"));
+        test("sin advertencias de clima", () => expect(cuerpo.advertencias).to.be.empty);
+        test("aviso al socio: 'Tu reserva quedó confirmada'",
+            () => expect(cuerpo.ultimoAviso.mensaje).to.equal("Tu reserva quedó confirmada"));
+        test("el aviso es de la reevaluación, no de la creación (fecha posterior a creadaEn)", () => {
+          expect(Date.parse(cuerpo.ultimoAviso.fecha),
+              "El aviso tiene una fecha anterior a la creación: el reloj del servidor retrocedió. El reinicio tiene que "
+              + "mantener el reloj de 1.1 (bloque 'mismo reloj' de los Docs), no calcular uno nuevo")
+              .to.be.above(Date.parse(cuerpo.creadaEn));
+        });
+        test("se confirmó antes del turno", () => {
+          expect(Date.parse(cuerpo.ultimoAviso.fecha)).to.be.below(Date.parse(bru.getEnvVar("turnoFijoInicio")));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Criterio 1, segunda parte: llegan los datos y la reevaluación confirma la reserva (proceso B, paso 3).
+
+  1. Reiniciar ms-observaciones con la configuración `base` **manteniendo el reloj de 1.1**: el bloque no calcula
+     un desfase nuevo, reusa el `DESFASE_SEGUNDOS` del `.env`. Si lo recalculara, el reloj volvería al 18/10 08:30
+     y quedaría antes de la creación de la reserva. Si el `.env` no tiene el reloj de 1.1, el bloque no reinicia y
+     lo dice. Desde la raíz del repo, en PowerShell:
+
+     ```powershell
+     & {
+       $configuracion = 'base'
+       $archivo = 'docs/pruebas/proceso-b/.env'
+       $anterior = if (Test-Path $archivo) { Get-Content $archivo } else { @() }
+       $desfase = $anterior | Select-String '^DESFASE_SEGUNDOS=(-?\d+)$' | Select-Object -First 1
+       $previa = $anterior | Select-String '^CONFIGURACION=(.+)$' | Select-Object -First 1
+       $nombrePrevia = if ($previa) { $previa.Matches[0].Groups[1].Value } else { 'nada' }
+       if (-not $desfase -or $nombrePrevia -notin 'base', 'fuera-de-alcance', 'nublado-48h') {
+         Write-Host "No se reinició: este bloque mantiene el reloj del reinicio anterior (18/10 08:30 más lo que pasó desde entonces), y $archivo no lo tiene (CONFIGURACION=$nombrePrevia). Correr primero el bloque del pedido que crea la reserva." -ForegroundColor Red
+         return
+       }
+       $segundos = $desfase.Matches[0].Groups[1].Value
+       $env:DEMO_HORIZONS_URL = 'http://wiremock:8080/horizons/despejado'
+       $env:DEMO_OPENMETEO_URL = 'http://wiremock:8080/open-meteo/despejado'
+       $env:DEMO_DESFASERELOJ = "PT${segundos}S"
+       Set-Content -Path $archivo -Value "DESFASE_SEGUNDOS=$segundos", "CONFIGURACION=$configuracion" -Encoding ascii
+       docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+     }
+     ```
+
+     En Git Bash:
+
+     ```bash
+     (
+       configuracion=base
+       archivo=docs/pruebas/proceso-b/.env
+       contenido=$(cat "$archivo" 2>/dev/null | tr -d '\r')
+       segundos=$(printf '%s\n' "$contenido" | sed -n 's/^DESFASE_SEGUNDOS=\(-\{0,1\}[0-9]\{1,\}\)$/\1/p')
+       previa=$(printf '%s\n' "$contenido" | sed -n 's/^CONFIGURACION=//p')
+       case "$previa" in base|fuera-de-alcance|nublado-48h) ;; *) segundos= ;; esac
+       if [ -z "$segundos" ]; then
+         echo "No se reinició: este bloque mantiene el reloj del reinicio anterior (18/10 08:30 más lo que pasó desde entonces), y $archivo no lo tiene (CONFIGURACION=${previa:-nada}). Correr primero el bloque del pedido que crea la reserva." >&2
+         exit 1
+       fi
+       export DEMO_HORIZONS_URL=http://wiremock:8080/horizons/despejado
+       export DEMO_OPENMETEO_URL=http://wiremock:8080/open-meteo/despejado
+       export DEMO_DESFASERELOJ="PT${segundos}S"
+       printf 'DESFASE_SEGUNDOS=%s\nCONFIGURACION=%s\n' "$segundos" "$configuracion" >| "$archivo"
+       docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+     )
+     ```
+
+     El bloque va entre `& { }` (PowerShell) o entre paréntesis (bash) para que, si falla el control, no siga con
+     el reinicio.
+
+  2. Esperar el `(healthy)` y, desde ahí, menos de un minuto (la reevaluación corre en el segundo 0 de cada minuto).
+     Si el pedido sale antes del `(healthy)`, el Gateway responde 500 con su cuerpo por defecto (`timestamp`, `path`,
+     `status`, `error`, `requestId`, sin `codigo`): esperar y reenviar, sin volver a correr el bloque.
+
+  3. Buscar la línea en el log. En la primera línea va el id de la reserva que mostró 1.1 en el nombre de su test
+     ("reserva 7 creada…"). El contenedor nuevo empieza con el log vacío, así que aparece solo lo de este reinicio.
+     Buscarla (y copiarla, si va como evidencia) antes de pegar el bloque del criterio siguiente: ese reinicio la borra.
+
+     PowerShell (la primera línea hace falta una vez por terminal: sin ella, la `ó` se ve como `├│`):
+
+     ```powershell
+     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+     $id = 7
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | Select-String "sobre la reserva ${id}:"
+     ```
+
+     Git Bash:
+
+     ```bash
+     id=7
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | grep "sobre la reserva ${id}:"
+     ```
+
+     Línea esperada (hilo `scheduling-1`: la tarea programada; entre corchetes, el traceId y el spanId de esa pasada):
+
+     `… INFO 1 --- [ms-observaciones] [   scheduling-1] [<traceId>-<spanId>] a.e.u.f.c.o.aviso.AvisoServiceImpl : Aviso al socio 22222222-2222-2222-2222-222222222222 sobre la reserva 7: Tu reserva quedó confirmada`
+
+     - **La hora de la línea es la real, no la del reloj desplazado.** `DEMO_DESFASERELOJ` solo desplaza el bean
+       `Clock` que usa el código (plan 8.5); Logback toma la hora del sistema. Las fechas del JSON (`creadaEn`,
+       `ultimoAviso.fecha`, `ultimaEvaluacion.evaluadoEn`) sí son del reloj desplazado. Las dos están en UTC.
+     - **Si no aparecen los corchetes del traceId,** la imagen del demo es anterior al MR !54: compilar
+       (`build-all`) y levantar el demo con `up --build -d` (Docs de la colección, "Arranque desde cero").
+
+  4. Enviar este pedido.
+
+  Para verificar el traceId de la reevaluación (decisión 0025), antes de 1.3: `02-manual/01-traceid-reevaluacion`.
+
+  La reserva no tenía CIELO_SIN_VERIFICAR, así que la reevaluación no vuelve a pedir el cielo: solo el clima, que ahora
+  cubre el turno y cumple R11 (nubosidad 15 %, viento 10 km/h, humedad 60 %). Pasa a CONFIRMADA con `confirmar` (State)
+  y se avisa al socio (decisión 0017, punto 9). Crear una CONFIRMADA avisa con el mismo texto: por eso un test compara
+  la fecha del aviso con creadaEn. Ese test también detecta un reloj que retrocedió entre 1.1 y 1.2.

@@ -1,7 +1,6 @@
 package ar.edu.utn.frc.club.observaciones.noche;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -21,6 +20,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -34,6 +34,7 @@ import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.observaciones.PostgresDePrueba;
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoServiceImpl;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
+import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EstadoEquipo;
 
 /**
@@ -54,6 +55,7 @@ class NochePublicaServiceRevisarEquiposTest {
             Instant.parse("2026-11-25T01:00:00Z"));
 
     @TestConfiguration(proxyBeanMethods = false)
+    @EnableConfigurationProperties(NochesProperties.class)
     static class RelojFijo {
 
         @Bean
@@ -64,6 +66,9 @@ class NochePublicaServiceRevisarEquiposTest {
 
     @MockitoBean
     private EquipamientoClient equipamiento;
+
+    @MockitoBean
+    private EvaluadorFactibilidad evaluador;
 
     @Autowired
     private NochePublicaService servicio;
@@ -77,11 +82,9 @@ class NochePublicaServiceRevisarEquiposTest {
     @Autowired
     private TestEntityManager em;
 
-    /** Hasta que exista R19, la pasada revisa los equipos y termina lanzando. */
+    /** Las noches de estos tests están a más de 24 h: la pasada solo revisa los equipos, sin evaluar el clima. */
     private void pasada() {
-        assertThatThrownBy(servicio::evaluarNochesProximas)
-                .isInstanceOf(UnsupportedOperationException.class)
-                .hasMessageContaining("R19 todavía no está implementada");
+        servicio.evaluarNochesProximas();
     }
 
     private void elEquipoEsta(Long id, EstadoEquipo estado) {

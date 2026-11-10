@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -28,6 +29,7 @@ import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EstadoEquipo;
+import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
 
 /**
  * Lo que la base no permite provocar: que la noche cambie entre la consulta y el bloqueo, y que falle una sola
@@ -59,8 +61,8 @@ class NochePublicaServiceQuitarEquipoFallasTest {
     private PlatformTransactionManager transacciones;
 
     private NochePublicaService servicio() {
-        return new NochePublicaServiceImpl(repositorio, inscripciones, avisos, equipamiento,
-                new TransactionTemplate(transacciones), Clock.fixed(AHORA, ZoneOffset.UTC));
+        return new NochePublicaServiceImpl(repositorio, inscripciones, avisos, equipamiento, mock(EvaluadorFactibilidad.class),
+                new NochesProperties(48, 8, 24), 1L, new TransactionTemplate(transacciones), Clock.fixed(AHORA, ZoneOffset.UTC));
     }
 
     private static NochePublica noche(EstadoNoche estado) {
@@ -95,7 +97,7 @@ class NochePublicaServiceQuitarEquipoFallasTest {
         when(repositorio.idsSinTerminarConEquipo(ROTO, EstadoNoche.PROGRAMADA, AHORA)).thenReturn(List.of(1L));
         when(repositorio.buscarBloqueada(1L)).thenThrow(new IllegalStateException("se cayó la base"));
 
-        assertThatThrownBy(() -> servicio().evaluarNochesProximas()).isInstanceOf(UnsupportedOperationException.class);
+        assertThatCode(() -> servicio().evaluarNochesProximas()).doesNotThrowAnyException();
 
         verify(equipamiento).obtenerEquipo(2L);
         assertThat(salida).contains("No se pudo revisar el equipo 1");

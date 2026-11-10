@@ -1,7 +1,10 @@
 package ar.edu.utn.frc.club.observaciones.noche;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
@@ -9,18 +12,23 @@ import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.Equipo;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EstadoEquipo;
+import ar.edu.utn.frc.club.observaciones.factibilidad.ContextoEvaluacion;
+import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
+import ar.edu.utn.frc.club.observaciones.factibilidad.Veredicto;
 
 /**
- * R20, la revisión de equipos y la finalización ya aplican su regla. R19 sigue ACOTADO: después de la revisión, lanza
- * UnsupportedOperationException siempre, y la reevaluación lo atrapa en su paso y sigue. Con @Profile("!fake") y el fake
- * se mantiene (0006-clientes-http-observaciones.md, punto 7).
+ * R19, R20 y el fin de la noche (Anexo A.6, dueña A), que llaman la reevaluación de D y la reasignación de B. Las llamadas
+ * remotas van siempre sin transacción, y cada noche se cambia en una transacción corta con su bloqueo
+ * (0027-noches-r19-r20.md, punto 2). Con @Profile("!fake") y el fake se mantiene (punto 13).
  */
 @Service
 @Profile("!fake")
@@ -30,6 +38,8 @@ public class NochePublicaServiceImpl implements NochePublicaService {
 
     static final String AVISO_VUELVE_A_LA_LISTA = "Se quitó un equipo y bajó el cupo: volviste a la lista de espera, en los primeros lugares";
     static final String AVISO_SIN_EQUIPOS = "La noche se quedó sin equipos y pasó a charla en el salón";
+    static final String AVISO_CLIMA_DESFAVORABLE = "El clima no acompaña: la noche pasó a charla en el salón";
+    static final String AVISO_CLIMA_NO_CONFIRMADO = "Todavía no se pudo confirmar el clima de la noche";
 
     /** Proceso D, paso 6: en CHARLA también termina (0027-noches-r19-r20.md, punto 10). */
     private static final Set<EstadoNoche> PUEDEN_FINALIZAR = Set.of(EstadoNoche.PROGRAMADA, EstadoNoche.CHARLA);
@@ -38,16 +48,25 @@ public class NochePublicaServiceImpl implements NochePublicaService {
     private final InscripcionRepository inscripciones;
     private final AvisoService avisos;
     private final EquipamientoClient equipamiento;
+    private final EvaluadorFactibilidad evaluador;
+    private final NochesProperties parametros;
+    private final Long sitioPorDefecto;
     private final TransactionTemplate transaccion;
     private final Clock reloj;
 
+    /** El sitio, con @Value y de forma provisoria hasta que D responda (0027-noches-r19-r20.md, punto 12). */
     public NochePublicaServiceImpl(NochePublicaRepository repositorio, InscripcionRepository inscripciones,
-                                   AvisoService avisos, EquipamientoClient equipamiento,
+                                   AvisoService avisos, EquipamientoClient equipamiento, EvaluadorFactibilidad evaluador,
+                                   NochesProperties parametros,
+                                   @Value("${reservas.sitio-por-defecto}") Long sitioPorDefecto,
                                    TransactionTemplate transaccion, Clock reloj) {
         this.repositorio = repositorio;
         this.inscripciones = inscripciones;
         this.avisos = avisos;
         this.equipamiento = equipamiento;
+        this.evaluador = evaluador;
+        this.parametros = parametros;
+        this.sitioPorDefecto = sitioPorDefecto;
         this.transaccion = transaccion;
         this.reloj = reloj;
     }
@@ -98,38 +117,105 @@ public class NochePublicaServiceImpl implements NochePublicaService {
                 });
     }
 
-    /** 0027-noches-r19-r20.md, punto 9: las CANCELADA no se enteran. */
+    /** 0027-noches-r19-r20.md, puntos 6 y 9: las CANCELADA no se enteran. */
     private void avisarInscriptos(Long nocheId, String mensaje) {
         inscripciones.findByNocheIdOrderByOrdenAsc(nocheId).stream()
                 .filter(inscripcion -> inscripcion.getEstado() != EstadoInscripcion.CANCELADA)
                 .forEach(inscripcion -> avisos.avisarVisitante(inscripcion, mensaje));
     }
 
+    /**
+     * Proceso B, paso 7 (0027-noches-r19-r20.md, puntos 1 y 3): primero los equipos, y recién después se vuelven a leer
+     * las noches, para que R19 vea lo que R20 cambió. El clima se consulta sin transacción; una noche que falla no corta a
+     * las demás (punto 11).
+     */
     @Override
     public void evaluarNochesProximas() {
-        revisarEquipos(reloj.instant());
-        throw new UnsupportedOperationException(
-                "R19 todavía no está implementada: no se evalúa el clima de las noches próximas");
+        Instant ahora = reloj.instant();
+        Map<Long, Equipo> operativos = revisarEquipos(ahora);
+        repositorio.findByEstadoAndFinAfterOrderByIdAsc(EstadoNoche.PROGRAMADA, ahora).stream()
+                .filter(noche -> faltaEvaluar(noche, ahora))
+                .forEach(noche -> {
+                    try {
+                        evaluarClima(noche, operativos);
+                    } catch (RuntimeException e) {
+                        log.warn("La noche {} queda como estaba en esta pasada: no se pudo evaluar el clima", noche.getId(), e);
+                    }
+                });
     }
 
     /**
-     * Proceso B, paso 7, antes de R19 (0027-noches-r19-r20.md, puntos 1 y 3): una consulta por equipo y por pasada, sin
-     * transacción. Si un equipo no responde, se saltea en esta pasada y no se asume que se rompió (punto 4).
+     * Una consulta por equipo y por pasada, sin transacción (0027-noches-r19-r20.md, punto 3). Devuelve los operativos que
+     * respondieron. Si un equipo no responde, se saltea en esta pasada y no se asume que se rompió (punto 4).
      */
-    private void revisarEquipos(Instant ahora) {
+    private Map<Long, Equipo> revisarEquipos(Instant ahora) {
+        Map<Long, Equipo> operativos = new HashMap<>();
         Set<Long> equipos = repositorio.findByEstadoAndFinAfterOrderByIdAsc(EstadoNoche.PROGRAMADA, ahora).stream()
                 .flatMap(noche -> noche.getEquipos().stream())
                 .map(EquipoAsignado::equipoId)
                 .collect(Collectors.toCollection(TreeSet::new));
         for (Long equipoId : equipos) {
             try {
-                if (equipamiento.obtenerEquipo(equipoId).estado() != EstadoEquipo.OPERATIVO) {
+                Equipo equipo = equipamiento.obtenerEquipo(equipoId);
+                if (equipo.estado() == EstadoEquipo.OPERATIVO) {
+                    operativos.put(equipoId, equipo);
+                } else {
                     quitarEquipo(equipoId);
                 }
             } catch (RuntimeException e) {
                 log.warn("No se pudo revisar el equipo {}: sus noches quedan como estaban en esta pasada", equipoId, e);
             }
         }
+        return operativos;
+    }
+
+    /** 0027-noches-r19-r20.md, punto 5: a 24 h exactas se evalúa (Anexo C.9), y a la hora del inicio ya no. */
+    private boolean faltaEvaluar(NochePublica noche, Instant ahora) {
+        Instant inicio = noche.getFranja().inicio();
+        Instant limite = ahora.plus(Duration.ofHours(parametros.evaluacionClimaHoras()));
+        return !noche.isClimaEvaluado() && ahora.isBefore(inicio) && !inicio.isAfter(limite);
+    }
+
+    /** Si falta el dato de un equipo, no se evalúa con un umbral incompleto (0027-noches-r19-r20.md, punto 4). */
+    private void evaluarClima(NochePublica noche, Map<Long, Equipo> operativos) {
+        Set<Long> equipos = idsDeEquipos(noche);
+        if (!operativos.keySet().containsAll(equipos)) {
+            log.warn("La noche {} no se evalúa en esta pasada: falta el dato de alguno de sus equipos", noche.getId());
+            return;
+        }
+        double umbral = equipos.stream().mapToDouble(id -> operativos.get(id).umbralVientoKmh()).min().orElseThrow();
+        Veredicto veredicto = evaluador.evaluarClima(
+                new ContextoEvaluacion(null, sitioPorDefecto, noche.getFranja(), umbral)).veredicto();
+        transaccion.executeWithoutResult(estado -> aplicarR19(noche.getId(), equipos, veredicto));
+    }
+
+    /** Con el bloqueo, y solo si la noche sigue igual (0027-noches-r19-r20.md, punto 7). */
+    private void aplicarR19(Long nocheId, Set<Long> equiposLeidos, Veredicto veredicto) {
+        repositorio.buscarBloqueada(nocheId)
+                .filter(noche -> noche.getEstado() == EstadoNoche.PROGRAMADA && !noche.isClimaEvaluado()
+                        && idsDeEquipos(noche).equals(equiposLeidos))
+                .ifPresent(noche -> {
+                    switch (veredicto) {
+                        case FACTIBLE -> noche.registrarClimaFavorable();
+                        case NO_FACTIBLE -> {
+                            noche.registrarClimaDesfavorable();
+                            avisarInscriptos(nocheId, AVISO_CLIMA_DESFAVORABLE);
+                        }
+                        default -> avisarUnaVezQueFaltanDatos(noche);
+                    }
+                });
+    }
+
+    /** 0027-noches-r19-r20.md, punto 6: nunca pasa a CHARLA sin un NO_FACTIBLE, y climaEvaluado no se marca. */
+    private void avisarUnaVezQueFaltanDatos(NochePublica noche) {
+        if (!noche.isAvisoClimaNoConfirmado()) {
+            noche.registrarAvisoClimaNoConfirmado();
+            avisarInscriptos(noche.getId(), AVISO_CLIMA_NO_CONFIRMADO);
+        }
+    }
+
+    private static Set<Long> idsDeEquipos(NochePublica noche) {
+        return noche.getEquipos().stream().map(EquipoAsignado::equipoId).collect(Collectors.toSet());
     }
 
     /**

@@ -28,6 +28,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
+import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
 
 /**
  * Lo que la base no permite provocar: que la noche cambie entre la consulta y el bloqueo, y que falle una sola
@@ -48,7 +49,8 @@ class NochePublicaServiceFinalizarFallasTest {
 
     private NochePublicaService servicio() {
         return new NochePublicaServiceImpl(repositorio, mock(InscripcionRepository.class), mock(AvisoService.class),
-                mock(EquipamientoClient.class), new TransactionTemplate(transacciones),
+                mock(EquipamientoClient.class), mock(EvaluadorFactibilidad.class), new NochesProperties(48, 8, 24), 1L,
+                new TransactionTemplate(transacciones),
                 Clock.fixed(AHORA, ZoneOffset.UTC));
     }
 

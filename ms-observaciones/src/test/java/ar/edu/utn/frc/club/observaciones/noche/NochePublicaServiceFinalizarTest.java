@@ -14,6 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -26,6 +27,7 @@ import ar.edu.utn.frc.club.observaciones.PostgresDePrueba;
 import ar.edu.utn.frc.club.observaciones.aviso.Aviso;
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoServiceImpl;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
+import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
 import jakarta.persistence.LockModeType;
 
 /**
@@ -43,6 +45,7 @@ class NochePublicaServiceFinalizarTest {
     private static final int VISITANTES = 8;
 
     @TestConfiguration(proxyBeanMethods = false)
+    @EnableConfigurationProperties(NochesProperties.class)
     static class RelojFijo {
 
         @Bean
@@ -53,6 +56,9 @@ class NochePublicaServiceFinalizarTest {
 
     @MockitoBean
     private EquipamientoClient equipamiento;
+
+    @MockitoBean
+    private EvaluadorFactibilidad evaluador;
 
     @Autowired
     private NochePublicaService servicio;

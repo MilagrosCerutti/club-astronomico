@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -33,6 +34,7 @@ import ar.edu.utn.frc.club.observaciones.PostgresDePrueba;
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoServiceImpl;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
+import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
 import jakarta.persistence.LockModeType;
 
 /**
@@ -54,6 +56,7 @@ class NochePublicaServiceQuitarEquipoTest {
             Instant.parse("2026-11-25T01:00:00Z"));
 
     @TestConfiguration(proxyBeanMethods = false)
+    @EnableConfigurationProperties(NochesProperties.class)
     static class RelojFijo {
 
         @Bean
@@ -82,6 +85,9 @@ class NochePublicaServiceQuitarEquipoTest {
 
     @MockitoBean
     private EquipamientoClient equipamiento;
+
+    @MockitoBean
+    private EvaluadorFactibilidad evaluador;
 
     private static EquipoAsignado equipo(long id) {
         return new EquipoAsignado(id, "instructor-" + id, "Instructor " + id);

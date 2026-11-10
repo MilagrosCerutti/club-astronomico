@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import ar.edu.utn.frc.club.observaciones.PostgresDePrueba;
+import ar.edu.utn.frc.club.observaciones.reevaluacion.ReevaluacionService;
 
 /**
  * 0027-noches-r19-r20.md, punto 2: "una transacción por noche" depende de que quien llama no abra ninguna. Con Spring,
@@ -40,8 +41,32 @@ class NochesSinTransaccionTest {
     @Autowired
     private MockMvc mvc;
 
+    @Autowired
+    private ReevaluacionService reevaluacion;
+
     @MockitoBean
     private NochePublicaService noches;
+
+    @Test
+    void laPasadaLlamaALasNochesSinTransaccion() {
+        boolean[] alEvaluar = new boolean[1];
+        boolean[] alFinalizar = new boolean[1];
+        doAnswer(llamada -> {
+            alEvaluar[0] = TransactionSynchronizationManager.isActualTransactionActive();
+            return null;
+        }).when(noches).evaluarNochesProximas();
+        doAnswer(llamada -> {
+            alFinalizar[0] = TransactionSynchronizationManager.isActualTransactionActive();
+            return null;
+        }).when(noches).finalizarNochesTerminadas();
+
+        reevaluacion.ejecutar();
+
+        verify(noches).evaluarNochesProximas();
+        verify(noches).finalizarNochesTerminadas();
+        assertThat(alEvaluar[0]).isFalse();
+        assertThat(alFinalizar[0]).isFalse();
+    }
 
     @Test
     void quitarEquipoCorreSinTransaccionCuandoLlegaPorElEvento() throws Exception {

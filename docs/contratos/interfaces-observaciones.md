@@ -440,7 +440,7 @@ Ante un 404 de ms-socios lanza `SocioNoEncontradoException`, y cada llamadora de
 
 ## Adiciones (decisión 0028)
 
-No cambian ninguna firma de A.6 (punto 1). Están registradas en `docs/decisiones/0028-noches-r19-r20.md` (estado: propuesta).
+No cambian ninguna firma de A.6 (punto 1). Están registradas en `docs/decisiones/0028-noches-r19-r20.md` (estado: aceptada, MR !66).
 
 ### NochePublicaService
 

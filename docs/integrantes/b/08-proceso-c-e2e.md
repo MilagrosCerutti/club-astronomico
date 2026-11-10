@@ -428,7 +428,7 @@ El 500 que recibió ms-equipamiento en el recorrido 3 no lo ve la colección: es
 
 ## 17. Limitaciones y pendientes
 
-- **Posible bug, que no se arregla en esta rama: el evento recibe un 500 cuando la reevaluación procesa el mismo equipo en el mismo segundo.**
+- **Resuelto en la rama `fix/b-reasignacion-concurrencia` (decisión 0027, documento 12): el evento recibía un 500 cuando la reevaluación procesaba el mismo equipo en el mismo segundo.** Ahora, después de un conflicto de versión, la reserva se relee: si la otra corrida ya la resolvió, el evento responde 202. Además, el aviso va después de guardar y de un `flush`, así que ya no queda en el log la línea de un aviso que no se guardó. Lo prueba `ReasignacionPersistenciaTest.dosCorridasALaVezGanaUnaYLaOtraTerminaSinFalla`, con dos corridas reales contra PostgreSQL. **La fase A de esta colección (de `00-preparacion` a `03-limpieza-fase-a`) se volvió a correr con el arreglo:** pasaron todos los tests, y los dos eventos de daño se entregaron en el intento 1, sin ningún 500. La fase B y el recorrido 6 no se volvieron a correr (documento 12, sección 13). Lo que sigue es el análisis original:
   - **Qué pasó:** en el recorrido 3, el daño se registró a las 00:01:13 UTC (reloj real).
     - El intento 1 del evento `b4a9a082-3b6a-461f-b951-4bbfdfd4850c` (00:02:01) recibió "ms-observaciones respondió 500". ms-observaciones estaba andando y no había ninguna noche creada.
     - Se entregó en el intento 2 (00:03:00). Para entonces, las dos reservas ya estaban reasignadas.
@@ -462,7 +462,7 @@ El 500 que recibió ms-equipamiento en el recorrido 3 no lo ve la colección: es
     - Hace falta una decisión nueva que modifique la 0018, punto 9.
     - Una opción: si una reserva falla por versión, releerla. Si ya no está activa en ese equipo, tratarla como "cambió mientras se buscaba un equivalente" (INFO, sin falla), como hoy hace `aplicar`. Además, escribir el aviso en el log después del commit.
     - Desfasar los crons solo achicaría la probabilidad.
-    - No se toca en esta rama, que no cambia código.
+    - No se tocó en la rama de la colección, que no cambiaba código. Se resolvió con la decisión 0027, que siguió esta opción para la relectura. Para el log, la decisión 0027 adelanta el conflicto con un `flush` antes de avisar, porque la línea la escribe `AvisoServiceImpl`, que es de D.
 - **README (de D):** falta agregar la sección de la colección del proceso C y la fila de la tabla de colecciones, `Proceso C | Hito 2 | B`. Lo hace D, con B como revisora. La sección tiene que decir tres cosas:
   - que se levanta con su propio bloque, con el desfase `PT90000S` y no el de proceso-a;
   - que tiene un salto de reloj a mano;

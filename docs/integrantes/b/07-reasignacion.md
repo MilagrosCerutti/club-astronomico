@@ -179,7 +179,8 @@ Una transacción por reserva, con `TransactionTemplate`. Dentro de ella la entid
 | Rol que no es SERVICIO | `AccessDeniedException` | 403 | `PROHIBIDO` |
 | Falla una consulta de la elección | La atrapa `decidir` | **202** | La reserva queda en REACOMODO_PENDIENTE |
 | Falla `quitarEquipo` (incluida la "R20 no implementada" de A) | La de A (`UnsupportedOperationException`, decisión 0019, punto 3) | 500 | `ERROR_INTERNO` |
-| Falla el guardado de una reserva, incluido un conflicto de versión (desde el MR !35 de D) | `IllegalStateException`, al final | 500 | `ERROR_INTERNO` |
+| Falla el guardado de una reserva, incluido un conflicto de versión (desde el MR !35 de D) si la reserva sigue esperando en ese equipo | `IllegalStateException`, al final | 500 | `ERROR_INTERNO` |
+| Conflicto de versión, y la otra corrida ya resolvió la reserva (decisión 0027, documento 12) | Ninguna: se relee y se registra INFO | **202** | — |
 
 Ejemplo del 400:
 
@@ -289,7 +290,10 @@ Las mutaciones de `@Lazy` se hicieron antes de los MR !32 y !38 de A. Hoy no que
   - **Por qué coinciden:** las dos tareas arrancan en el segundo 0 de cada minuto en el perfil `demo`.
   - **Qué pasa:** gana una sola corrida. Si pierde el evento, `procesarEquipoNoOperativo` termina con `IllegalStateException`, y ms-equipamiento recibe un 500 aunque la reserva ya quedó resuelta por la otra corrida.
   - **Consecuencias:** los datos quedan bien y el reintento se entrega en el minuto siguiente. Queda un 500 falso, un minuto más de demora y, en el log, un aviso que no se guardó.
-  - **Pendiente de B, con D como revisora:** una decisión que modifique la 0018, punto 9.
+  - **Resuelto en la rama `fix/b-reasignacion-concurrencia` (decisión 0027, documento 12, revisora D):**
+    - después de un conflicto de versión, la reserva se relee: si la otra corrida ya la resolvió, no es una falla y el evento responde 202;
+    - el aviso va después de guardar y de un `flush`, así que el conflicto salta antes del aviso y no queda una línea de un aviso que no se guardó.
+    - Lo prueba `ReasignacionPersistenciaTest.dosCorridasALaVezGanaUnaYLaOtraTerminaSinFalla`, con dos corridas reales contra PostgreSQL.
 - **ms-equipamiento espera la respuesta 3 s como máximo.** Con ms-socios caído, procesar tarda más: corta y reintenta aunque el procesamiento siga, y puede haber dos corridas a la vez sobre el mismo equipo. Es seguro por la relectura y, desde el MR !35 de D, también en la ventana entre la relectura y el commit, porque la segunda corrida que guarda falla por versión.
 - **Mientras se consulta, la reserva figura con su estado anterior.** Pasa a REACOMODO_PENDIENTE al final. Un socio que la mire en esos segundos no ve que está en reacomodo. Si la cancela o la modifica, la relectura lo detecta.
 - **Un JSON que este endpoint rechace queda reintentándose para siempre,** porque ms-equipamiento no tiene límite de intentos. Hoy no puede pasar: el JSON sale siempre de `EventoEquipoDTO`.

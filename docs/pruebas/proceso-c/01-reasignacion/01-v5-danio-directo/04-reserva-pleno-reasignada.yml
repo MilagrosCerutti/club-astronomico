@@ -1,0 +1,44 @@
+info:
+  name: "La reserva de socio.pleno pasa al Dobson B (espera 90 s)"
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas/{{idR3PlenoConsulta}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("idR3PlenoConsulta", bru.getVar("idR3Pleno") || 0);
+        // La reasignación llega con el próximo minuto del evento (ReintentoEventosTarea) o de la reevaluación
+        // (cron cada minuto en el demo), lo que pase primero. 90 s alcanzan para eso y para las consultas.
+        await bru.sleep(90000);
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("200 OK", () => expect(res.getStatus(),
+            "No hay id guardado o la reserva no existe: corré antes el pedido que la crea, en la misma sesión de Bruno")
+            .to.equal(200));
+        test("pasó al Dobson B", () => expect(cuerpo.equipoId,
+            "Sigue en el equipo " + cuerpo.equipoId + " (estado " + cuerpo.estado + "). Si está en REACOMODO_PENDIENTE, "
+            + "ms-socios no respondió; si sigue en el 3, el evento todavía no llegó: volvé a enviar este pedido")
+            .to.equal(Number(bru.getEnvVar("equipoDobsonB"))));
+        test("vuelve a su estado anterior: CONDICIONAL", () => expect(cuerpo.estado).to.equal("CONDICIONAL"));
+        test("aviso de la reasignación", () => expect(cuerpo.ultimoAviso.mensaje).to.equal("Tu reserva se reasignó al equipo Dobson 200 mm B"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Proceso C, pasos 5 y 6. Candidatos de C.4, en orden de id: el 1 (AMBAS) no sirve porque pide AVANZADA y
+  socio.pleno tiene BASICA; el 3 está roto; el 4 está libre y lo habilita. La reserva pasa por REACOMODO_PENDIENTE
+  y vuelve al estado que tenía (decisión 0008), con el aviso en ultimoAviso.
+  Espera 90 s antes de salir: la reasignación llega con el evento de ms-equipamiento o con la reevaluación, las dos
+  cada minuto en el demo.

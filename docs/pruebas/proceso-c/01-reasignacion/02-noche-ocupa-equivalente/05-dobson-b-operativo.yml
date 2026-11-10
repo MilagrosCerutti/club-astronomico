@@ -1,0 +1,28 @@
+info:
+  name: "El Dobson B sigue OPERATIVO"
+  type: http
+  seq: 5
+
+http:
+  method: GET
+  url: "{{gateway}}/api/equipos/{{equipoDobsonB}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("OPERATIVO: no se usó por la noche, no por estar roto", () =>
+            expect(res.getBody().estado).to.equal("OPERATIVO"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Cierra el argumento del pedido anterior: el Dobson B funcionaba, así que la única razón para no usarlo es
+  la noche. El Dobson A queda roto a propósito: el recorrido 4 lo necesita así (lo repara 05-limpieza).

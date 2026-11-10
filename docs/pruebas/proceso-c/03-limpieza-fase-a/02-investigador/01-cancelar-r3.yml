@@ -1,0 +1,46 @@
+info:
+  name: "Cancelar la reserva del recorrido 3 (quedó en el principal)"
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas/{{idR3InvestigadorCancelar}}/cancelacion"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Si no hay id guardado, se cancela la reserva 0, que no existe (404): "nada que cancelar".
+        bru.setVar("idR3InvestigadorCancelar", bru.getVar("idR3Investigador") || 0);
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          bru.setVar("idR3Investigador", "");
+        }
+    - type: tests
+      code: |-
+        if (Number(bru.getVar("idR3InvestigadorCancelar")) === 0) {
+          test("no había reserva: 404 RESERVA_NO_ENCONTRADA", () => {
+            expect(res.getStatus()).to.equal(404);
+            expect(res.getBody().codigo).to.equal("RESERVA_NO_ENCONTRADA");
+          });
+        } else {
+          test("200 cancelada", () => expect(res.getStatus(), JSON.stringify(res.getBody())).to.equal(200));
+          test("estado CANCELADA, motivo SOCIO", () => {
+            expect(res.getBody().estado).to.equal("CANCELADA");
+            expect(res.getBody().motivoCancelacion).to.equal("SOCIO");
+          });
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Tiene que ir antes de V6: después de la tercera inasistencia, socio.investigador queda suspendido. Falta
+  más de 3 h para el turno: no genera inasistencia (R15).

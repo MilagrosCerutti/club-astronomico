@@ -1,0 +1,51 @@
+info:
+  name: "Recorrido 1: socio.pleno cierra con asistio true y 1 h"
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas/{{idR1Cierre}}/cierre"
+  body:
+    type: json
+    data: |-
+      {
+        "asistio": true,
+        "horasUso": 1.0
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("idR1Cierre", bru.getVar("idR1") || 0);
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        if (res.getStatus() === 422 && cuerpo.codigo === "R15_FUERA_DE_PLAZO") {
+          test("el reloj está adelantado", () => expect.fail(
+              "422 R15_FUERA_DE_PLAZO: el turno todavía no empezó para ms-observaciones. ¿Adelantaste el reloj? "
+              + "(Docs de la colección, 'Adelantar el reloj')"));
+        }
+        test("200 OK", () => expect(res.getStatus(), JSON.stringify(cuerpo)).to.equal(200));
+        test("estado FINALIZADA, sin cierre automático", () => {
+          expect(cuerpo.estado).to.equal("FINALIZADA");
+          expect(cuerpo.cierreAutomatico).to.equal(false);
+        });
+        test("asistio true, horasUso 1", () => {
+          expect(cuerpo.asistio).to.equal(true);
+          expect(cuerpo.horasUso).to.equal(1);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  POST /api/reservas/{id}/cierre (A.5) por el dueño de la reserva. Las horas van a ms-equipamiento con token
+  de servicio antes de guardar la reserva FINALIZADA (C.3). Después del salto, el reloj está 4,5 h después del
+  inicio de este turno: dentro de la ventana de R15 (hasta 24 h después del fin).

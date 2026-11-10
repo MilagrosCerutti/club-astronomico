@@ -1,0 +1,34 @@
+info:
+  name: 02-manual
+  type: folder
+  seq: 3
+
+request:
+  auth: inherit
+
+docs: |-
+  Recorrido 6, a mano: ms-observaciones detenido. Se corre después de 05-limpieza (necesita los dos Dobson
+  operativos) y tiene su propia limpieza. Fuera de 01-pleno, los pedidos se mandan uno por uno (Send), no con el
+  Runner. Bruno relee el .env solo: no hace falta reabrir la colección al cambiarlo. Pasos:
+
+  1. 01-pleno, con Run: "M42 con el Dobson A, día +5 (socio.pleno)" (ms-observaciones andando).
+  2. docker compose -f docker-compose.yml -f docker-compose.demo.yml stop ms-observaciones
+     y agregar OBSERVACIONES_DETENIDO=si a docs/pruebas/proceso-c/.env
+     (Git Bash: echo "OBSERVACIONES_DETENIDO=si" >> docs/pruebas/proceso-c/.env).
+  3. "Daño en el Dobson A con ms-observaciones detenido": 201 (el Gateway lo enruta a ms-equipamiento, que sigue
+     andando).
+  4. Ver que el evento queda pendiente:
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-equipamiento | grep "sigue pendiente"
+     (en PowerShell: | Select-String "sigue pendiente"). Aparece una línea por minuto, con el intento.
+  5. docker compose -f docker-compose.yml -f docker-compose.demo.yml start ms-observaciones
+     (start, no up: conserva el desfase) y borrar OBSERVACIONES_DETENIDO del .env
+     (Git Bash: sed -i '/^OBSERVACIONES_DETENIDO=/d' docs/pruebas/proceso-c/.env).
+  6. Esperar a que ms-observaciones diga (healthy) y enviar "Con ms-observaciones de vuelta, la reserva pasa al
+     Dobson B (espera 90 s)".
+  7. Ver la entrega en el log: logs ms-equipamiento | grep "entregado". La línea del evento tiene "intento K" con
+     K > 1: estuvo pendiente y se entregó al volver.
+  8. Limpieza: "Limpieza: reparar el Dobson A" (instructor) y, en 05-pleno-cancelar, "Limpieza: cancelar la
+     reserva del recorrido 6" (socio.pleno).
+
+  La reserva puede reasignarse por el evento o por la primera pasada de la reevaluación, la que llegue primero: el
+  resultado es el mismo. La prueba de que el evento pendiente se entregó es la línea "entregado" con K > 1.

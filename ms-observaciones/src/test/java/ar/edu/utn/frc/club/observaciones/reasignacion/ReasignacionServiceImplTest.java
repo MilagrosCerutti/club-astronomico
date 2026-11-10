@@ -42,6 +42,8 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -59,6 +61,8 @@ import ar.edu.utn.frc.club.observaciones.reserva.MotivoCancelacion;
 import ar.edu.utn.frc.club.observaciones.reserva.Reserva;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaComandos;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.OptimisticLockException;
 
 /**
  * Qué hace con cada reserva según lo que responde SelectorEquivalente (decisión 0018), con Clock fijo. La elección está
@@ -81,6 +85,8 @@ class ReasignacionServiceImplTest {
     private NochePublicaService noches;
     @Mock
     private PlatformTransactionManager transacciones;
+    @Mock
+    private EntityManager entityManager;
 
     private ReasignacionServiceImpl servicio;
     private long proximoId = 1;
@@ -92,7 +98,7 @@ class ReasignacionServiceImplTest {
 
     private ReasignacionServiceImpl servicioEn(Instant ahora) {
         return new ReasignacionServiceImpl(consultas, comandos, selector, equipamiento, avisos, noches,
-                new TransactionTemplate(transacciones), Clock.fixed(ahora, ZoneOffset.UTC));
+                new TransactionTemplate(transacciones), entityManager, Clock.fixed(ahora, ZoneOffset.UTC));
     }
 
     /**
@@ -150,9 +156,12 @@ class ReasignacionServiceImplTest {
         verify(comandos).guardar(reserva);
     }
 
-    /** AvisoService no guarda (decisión 0005): se avisa antes de guardar. */
+    /**
+     * Decisión 0027, punto 2: el conflicto de versión salta en el flush, antes del aviso. El aviso se registra
+     * después en la entidad que sigue JPA, y lo guarda el commit.
+     */
     @Test
-    void avisaAntesDeGuardar() {
+    void guardaYEscribeAntesDeAvisar() {
         Reserva reserva = enEstado(EstadoReserva.CONFIRMADA);
         hayReservas(reserva);
         elEquipoEstaRoto();
@@ -160,9 +169,10 @@ class ReasignacionServiceImplTest {
 
         servicio.procesarEquipoNoOperativo(ROTO);
 
-        InOrder orden = inOrder(avisos, comandos);
-        orden.verify(avisos).avisarSocio(any(), any());
+        InOrder orden = inOrder(comandos, entityManager, avisos);
         orden.verify(comandos).guardar(reserva);
+        orden.verify(entityManager).flush();
+        orden.verify(avisos).avisarSocio(reserva, "Tu reserva se reasignó al equipo Dobson 200 mm B");
     }
 
     @Test
@@ -447,6 +457,145 @@ class ReasignacionServiceImplTest {
         verify(transacciones).rollback(any());
         verify(comandos).guardar(siguiente);
         verify(noches).quitarEquipo(ROTO);
+    }
+
+    // --- Conflicto de versión con otra corrida (decisión 0027) --------------------------------------
+
+    /**
+     * La otra corrida (la reevaluación o el evento) confirma entre la relectura de aplicar y el flush: el flush choca
+     * por @Version. relectura es lo que devuelve buscarPorId después del choque.
+     */
+    private Reserva chocaAlEscribirYDespuesQueda(Optional<Reserva> relectura) {
+        Reserva actual = enEstado(EstadoReserva.CONFIRMADA);
+        Reserva leida = leidaDe(actual);
+        when(consultas.futurasActivasDeEquipo(ROTO)).thenReturn(List.of(leida));
+        when(consultas.buscarPorId(leida.getId())).thenReturn(Optional.of(actual), relectura);
+        elEquipoEstaRoto();
+        hayEquivalente();
+        doThrow(new OptimisticLockException("La cambió otra corrida")).when(entityManager).flush();
+        return leida;
+    }
+
+    private static Reserva reasignadaAlDobsonB() {
+        return enEstado(EstadoReserva.CONFIRMADA, DOBSON_B_ID, TURNO);
+    }
+
+    /** El conflicto salta antes del aviso: no queda un aviso, ni su línea en el log, de algo que no se guardó. */
+    @Test
+    void siElFlushChocaNoSeAvisa() {
+        chocaAlEscribirYDespuesQueda(Optional.of(reasignadaAlDobsonB()));
+
+        servicio.procesarEquipoNoOperativo(ROTO);
+
+        verify(avisos, never()).avisarSocio(any(), any());
+        verify(transacciones).rollback(any());
+    }
+
+    /** El caso del documento 08, sección 17: la otra corrida ya la reasignó. Sin excepción, el evento responde 202. */
+    @Test
+    void siLaOtraCorridaYaLaReasignoNoEsUnaFalla() {
+        chocaAlEscribirYDespuesQueda(Optional.of(reasignadaAlDobsonB()));
+
+        assertThatNoException().isThrownBy(() -> servicio.procesarEquipoNoOperativo(ROTO));
+
+        verify(noches).quitarEquipo(ROTO);
+    }
+
+    /** REACOMODO_PENDIENTE en el mismo equipo: la retoma la reevaluación (decisión 0018, punto 10). */
+    @ParameterizedTest
+    @EnumSource(value = EstadoReserva.class, names = { "CANCELADA", "FINALIZADA", "REACOMODO_PENDIENTE" })
+    void siLaOtraCorridaLaDejoEnUnEstadoQueNoNecesitaElEventoNoEsUnaFalla(EstadoReserva estado) {
+        chocaAlEscribirYDespuesQueda(Optional.of(enEstado(estado)));
+
+        assertThatNoException().isThrownBy(() -> servicio.procesarEquipoNoOperativo(ROTO));
+    }
+
+    /** El turno empezó mientras tanto: ya no es de la reasignación (R16; decisión 0018, punto 11). */
+    @Test
+    void siElTurnoYaEmpezoNoEsUnaFalla() {
+        FranjaHoraria empezada = new FranjaHoraria(AHORA.minus(Duration.ofMinutes(30)), AHORA.plus(Duration.ofMinutes(30)));
+        chocaAlEscribirYDespuesQueda(Optional.of(enEstado(EstadoReserva.CONFIRMADA, ROTO, empezada)));
+
+        assertThatNoException().isThrownBy(() -> servicio.procesarEquipoNoOperativo(ROTO));
+    }
+
+    @Test
+    void siYaNoExisteNoEsUnaFalla() {
+        chocaAlEscribirYDespuesQueda(Optional.empty());
+
+        assertThatNoException().isThrownBy(() -> servicio.procesarEquipoNoOperativo(ROTO));
+    }
+
+    /** Lo cambió otra cosa (por ejemplo, el socio) y sigue esperando este evento: 5xx, como pide la 0018, punto 9. */
+    @ParameterizedTest
+    @EnumSource(value = EstadoReserva.class, names = { "CONFIRMADA", "CONDICIONAL" })
+    void siSigueEnElEquipoSinResolverSigueSiendoUnaFalla(EstadoReserva estado) {
+        chocaAlEscribirYDespuesQueda(Optional.of(enEstado(estado)));
+
+        assertThatThrownBy(() -> servicio.procesarEquipoNoOperativo(ROTO)).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("equipo " + ROTO);
+
+        verify(noches).quitarEquipo(ROTO);
+        verify(avisos, never()).avisarSocio(any(), any());
+    }
+
+    /** Si no se puede releer, no se sabe si la resolvió otra corrida: es una falla. */
+    @Test
+    void siLaRelecturaFallaSigueSiendoUnaFalla() {
+        Reserva actual = enEstado(EstadoReserva.CONFIRMADA);
+        Reserva leida = leidaDe(actual);
+        when(consultas.futurasActivasDeEquipo(ROTO)).thenReturn(List.of(leida));
+        when(consultas.buscarPorId(leida.getId())).thenReturn(Optional.of(actual))
+                .thenThrow(new IllegalStateException("Se cayó la base"));
+        elEquipoEstaRoto();
+        hayEquivalente();
+        doThrow(new OptimisticLockException("La cambió otra corrida")).when(entityManager).flush();
+
+        assertThatThrownBy(() -> servicio.procesarEquipoNoOperativo(ROTO)).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("equipo " + ROTO);
+    }
+
+    /** Solo un conflicto de versión hace releer: cualquier otra falla al guardar sigue igual que antes. */
+    @Test
+    void otraFallaAlGuardarNoRelee() {
+        Reserva actual = enEstado(EstadoReserva.CONFIRMADA);
+        hayReservas(actual);
+        elEquipoEstaRoto();
+        hayEquivalente();
+        when(comandos.guardar(actual)).thenThrow(new IllegalStateException("Se cayó la base"));
+
+        assertThatThrownBy(() -> servicio.procesarEquipoNoOperativo(ROTO)).isInstanceOf(IllegalStateException.class);
+
+        verify(consultas, times(1)).buscarPorId(any());
+    }
+
+    /** El commit también puede detectar el conflicto, con la excepción de Spring: se trata igual. */
+    @Test
+    void elConflictoQueDetectaElCommitTambienSeRelee() {
+        Reserva actual = enEstado(EstadoReserva.CONFIRMADA);
+        Reserva leida = leidaDe(actual);
+        when(consultas.futurasActivasDeEquipo(ROTO)).thenReturn(List.of(leida));
+        when(consultas.buscarPorId(leida.getId())).thenReturn(Optional.of(actual), Optional.of(reasignadaAlDobsonB()));
+        elEquipoEstaRoto();
+        hayEquivalente();
+        doThrow(new ObjectOptimisticLockingFailureException(Reserva.class, leida.getId())).when(transacciones).commit(any());
+
+        assertThatNoException().isThrownBy(() -> servicio.procesarEquipoNoOperativo(ROTO));
+    }
+
+    /**
+     * El flush lanza la excepción de JPA, y se traduce a la de Spring: es la que atrapan procesarEquipoNoOperativo y la
+     * reevaluación de D al llamar a reintentar (decisión 0020).
+     */
+    @Test
+    void elConflictoDelFlushSaleComoElDeSpring() {
+        Reserva actual = enEstado(EstadoReserva.REACOMODO_PENDIENTE);
+        Reserva leida = leidaDe(actual);
+        elEquipoEstaRoto();
+        hayEquivalente();
+        doThrow(new OptimisticLockException("La cambió otra corrida")).when(entityManager).flush();
+
+        assertThatThrownBy(() -> servicio.reintentar(leida)).isInstanceOf(OptimisticLockingFailureException.class);
     }
 
     // --- reintentar (punto 11) ----------------------------------------------------------------------

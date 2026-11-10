@@ -1,0 +1,54 @@
+info:
+  name: "Recorrido 4: M42 con el Dobson B, día +2 (la que se cierra con daño)"
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoDobsonB}},
+        "objetoId": {{objetoM42}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoR4CierreInicio}}",
+        "fin": "{{turnoR4CierreFin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("idR4Cierre", res.getBody().id);
+          bru.setVar("idR4CierreInicio", res.getBody().inicio);
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => expect(res.getStatus(), JSON.stringify(cuerpo)).to.equal(201));
+        test("estado CONDICIONAL", () => expect(cuerpo.estado).to.equal("CONDICIONAL"));
+        test("en el equipo pedido", () => expect(cuerpo.equipoId).to.equal(Number(bru.getEnvVar("equipoDobsonB"))));
+        test("es de socio.pleno", () => expect(cuerpo.socioId).to.equal(bru.getEnvVar("socioPlenoSub")));
+        test("el reloj del servidor coincide con DESFASE_SEGUNDOS del .env", () => {
+          const diferencia = Math.abs(Date.parse(cuerpo.creadaEn) - Date.parse(bru.getVar("ahoraServidor")));
+          expect(diferencia,
+              "creadaEn está lejos del 'ahora' que calculó la colección: el .env no coincide con el DEMO_DESFASERELOJ "
+              + "del contenedor (Docs de la colección, 'Levantar el demo' y 'Adelantar el reloj')")
+              .to.be.below(15 * 60 * 1000);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  La sesión que socio.pleno cierra reportando un daño en el Dobson B. Empieza antes de las 07:30 del día +2,
+  así que después del salto ya empezó (R15). socio.pleno tiene dos reservas activas, su cupo (R2): las de los
+  recorridos 3 y 5 ya están canceladas.

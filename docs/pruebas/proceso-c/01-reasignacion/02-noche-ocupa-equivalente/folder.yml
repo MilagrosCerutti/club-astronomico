@@ -1,0 +1,13 @@
+info:
+  name: 02-noche-ocupa-equivalente
+  type: folder
+  seq: 2
+
+request:
+  auth: inherit
+
+docs: |-
+  Recorrido 5: el Dobson B está en una noche PROGRAMADA en la franja de la reserva, así que la reasignación
+  no lo usa, y la reserva queda CANCELADA con EQUIPO_NO_DISPONIBLE. Es el mismo caso que el recorrido 3, salvo la
+  noche. Se rompe el Dobson A, que no está en la noche: quitarEquipo no hace nada y el evento responde 202 (decisión
+  0019). Orden: 01-pleno y después los pedidos sueltos. 03-limpieza-fase-a pasa la noche a CHARLA.

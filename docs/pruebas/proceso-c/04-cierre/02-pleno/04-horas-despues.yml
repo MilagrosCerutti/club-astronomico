@@ -1,0 +1,28 @@
+info:
+  name: "Las horas del Refractor subieron 1"
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{gateway}}/api/equipos/{{equipoRefractor}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("horasUso subió 1,0", () => expect(res.getBody().horasUso)
+            .to.be.closeTo(Number(bru.getVar("horasAntesRefractor")) + 1, 0.0001));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Proceso C, paso 2: ms-equipamiento sumó las horas del cierre (R6). Sigue OPERATIVO: el límite de
+  mantenimiento del Refractor es 60 h.

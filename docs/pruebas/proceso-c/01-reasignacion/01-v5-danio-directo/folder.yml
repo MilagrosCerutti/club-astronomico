@@ -1,0 +1,12 @@
+info:
+  name: 01-v5-danio-directo
+  type: folder
+  seq: 1
+
+request:
+  auth: inherit
+
+docs: |-
+  Recorrido 3 (V5): el instructor reporta un daño en el Dobson A sin cerrar ninguna sesión. Con los datos de
+  C.4, la reserva de socio.pleno (BASICA) pasa al Dobson B, y la de socio.investigador (AVANZADA), al principal.
+  Orden: 01-pleno, 02-investigador y después los pedidos sueltos.

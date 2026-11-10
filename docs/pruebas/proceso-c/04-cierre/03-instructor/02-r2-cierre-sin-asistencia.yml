@@ -1,0 +1,50 @@
+info:
+  name: "Recorrido 2: el instructor cierra la de socio.inicial con asistio false"
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas/{{idR2Cierre}}/cierre"
+  body:
+    type: json
+    data: |-
+      {
+        "asistio": false
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("idR2Cierre", bru.getVar("idR2") || 0);
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        if (res.getStatus() === 422 && cuerpo.codigo === "R15_FUERA_DE_PLAZO") {
+          test("el reloj está adelantado", () => expect.fail(
+              "422 R15_FUERA_DE_PLAZO: el turno todavía no empezó para ms-observaciones. ¿Adelantaste el reloj? "
+              + "(Docs de la colección, 'Adelantar el reloj')"));
+        }
+        test("200 OK", () => expect(res.getStatus(), JSON.stringify(cuerpo)).to.equal(200));
+        test("estado FINALIZADA, sin cierre automático", () => {
+          expect(cuerpo.estado).to.equal("FINALIZADA");
+          expect(cuerpo.cierreAutomatico).to.equal(false);
+        });
+        test("asistio false, sin horas", () => {
+          expect(cuerpo.asistio).to.equal(false);
+          expect(cuerpo.horasUso).to.equal(null);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Solo el instructor puede decir que el socio no asistió (C.3): con el token de un SOCIO sería 403. La
+  inasistencia va a ms-socios con token de servicio y con fecha = inicio del turno (R4), antes de guardar.
+  04-comision la verifica.

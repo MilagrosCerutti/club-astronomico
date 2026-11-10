@@ -1,0 +1,38 @@
+info:
+  name: "V6: suspensión vigente de 30 días"
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{gateway}}/api/socios/{{socioInvestigadorSub}}/suspensiones"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const lista = res.getBody();
+        const DIA = 24 * 60 * 60 * 1000;
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        const suspension = Array.isArray(lista) ? lista.find((s) => s.id === Number(bru.getVar("idSuspensionV6"))) : undefined;
+        test("está la suspensión de las tres inasistencias", () => expect(suspension,
+            "No hay ninguna suspensión con id " + bru.getVar("idSuspensionV6")).to.exist);
+        test("vigente", () => expect(suspension.vigente).to.equal(true));
+        test("hasta = inicio del tercer turno + 30 días", () =>
+            expect(Date.parse(suspension.hasta) - Date.parse(bru.getVar("idV6TerceraInicio"))).to.equal(30 * DIA));
+        test("desde ya pasó para ms-socios (vigente desde que se creó)", () =>
+            expect(Date.parse(suspension.desde)).to.be.at.most(Date.now() + 60 * 1000));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Decisión 0012, puntos 3 y 5: la suspensión va desde min(fecha, ahora) hasta fecha + 30 días, y está vigente
+  si desde <= ahora < hasta. ms-socios usa su reloj real: para él, el turno todavía es futuro (el reloj de
+  ms-observaciones está adelantado), así que desde es el momento en que se registró la tercera inasistencia y no la
+  fecha del turno. Por eso se controla hasta y no desde (documento 08, sección 4.2).

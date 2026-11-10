@@ -1,0 +1,45 @@
+info:
+  name: "V6: reserva nueva de socio.investigador → 422 R1"
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoRefractor}},
+        "objetoId": {{objetoMarte}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoR1InvestigadorInicio}}",
+        "fin": "{{turnoR1InvestigadorFin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        // Si se creó (no debería), queda anotada para cancelarla a mano: GET /api/reservas la muestra.
+        if (res.getStatus() === 201) {
+          bru.setVar("idR1Inesperada", res.getBody().id);
+        }
+    - type: tests
+      code: |-
+        test("422 regla de negocio", () => expect(res.getStatus(), JSON.stringify(res.getBody())).to.equal(422));
+        test("codigo R1_SOCIO_NO_HABILITADO", () => expect(res.getBody().codigo).to.equal("R1_SOCIO_NO_HABILITADO"));
+        test("regla R1", () => expect(res.getBody().regla).to.equal("R1"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Un turno válido (Marte con el Refractor, día +3 a las 10:00 UTC): pasa R13, R17 y el equipo, y al consultar
+  la elegibilidad ms-socios informa suspendidoHasta, así que ms-observaciones rechaza con R1 antes de evaluar el
+  cielo (proceso A, orden R1, R3, R2). No crea nada.

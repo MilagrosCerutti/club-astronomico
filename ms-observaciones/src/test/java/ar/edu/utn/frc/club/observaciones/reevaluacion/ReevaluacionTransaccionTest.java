@@ -24,9 +24,12 @@ import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
@@ -69,6 +72,7 @@ import ar.edu.utn.frc.club.observaciones.reserva.UltimaEvaluacion;
  * un test los hace responder otra cosa.
  */
 @SpringBootTest(properties = "reevaluacion.cron=-")
+@ExtendWith(OutputCaptureExtension.class)
 @ActiveProfiles("fake")
 @Import({ PostgresDePrueba.class, ReevaluacionTransaccionTest.ConfiguracionDelReloj.class })
 class ReevaluacionTransaccionTest {
@@ -649,6 +653,22 @@ class ReevaluacionTransaccionTest {
         assertThat(cerrada.getAsistio()).isNull();
         assertThat(cerrada.getHorasUso()).isNull();
         verify(socios, never()).registrarInasistencia(any(), any(), any(), any());
+    }
+
+    /**
+     * Criterio V7 (documento 10, 4.4), con el CierreServiceImpl real y los ids de la base: la reserva que terminó hace
+     * 25 h queda en el log como cerrada; la que terminó hace 23 h se relee, sigue CONFIRMADA y no aparece.
+     */
+    @Test
+    void laReservaQueCerroElCierreAutomaticoQuedaEnElLogConSuId(CapturedOutput salida) {
+        Reserva vencida = guardada(EstadoReserva.CONFIRMADA, DOBSON_A, Duration.ofHours(-26));
+        Reserva reciente = guardada(EstadoReserva.CONFIRMADA, DOBSON_B, Duration.ofHours(-24));
+
+        servicio.ejecutar();
+
+        assertThat(salida).contains("Reserva " + vencida.getId() + " cerrada automáticamente, sin horas ni inasistencia");
+        assertThat(salida.getOut()).doesNotContain("Reserva " + reciente.getId() + " cerrada automáticamente");
+        assertThat(enLaBase(reciente).getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
     }
 
     /** La pasada llega al cierre automático y a las noches, con el ahora del reloj. */

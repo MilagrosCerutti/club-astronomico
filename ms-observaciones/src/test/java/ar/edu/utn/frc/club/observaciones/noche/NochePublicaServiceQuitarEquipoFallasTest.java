@@ -26,6 +26,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EstadoEquipo;
 
 /**
  * Lo que la base no permite provocar: que la noche cambie entre la consulta y el bloqueo, y que falle una sola
@@ -51,11 +53,14 @@ class NochePublicaServiceQuitarEquipoFallasTest {
     private AvisoService avisos;
 
     @Mock
+    private EquipamientoClient equipamiento;
+
+    @Mock
     private PlatformTransactionManager transacciones;
 
     private NochePublicaService servicio() {
-        return new NochePublicaServiceImpl(repositorio, inscripciones, avisos, new TransactionTemplate(transacciones),
-                Clock.fixed(AHORA, ZoneOffset.UTC));
+        return new NochePublicaServiceImpl(repositorio, inscripciones, avisos, equipamiento,
+                new TransactionTemplate(transacciones), Clock.fixed(AHORA, ZoneOffset.UTC));
     }
 
     private static NochePublica noche(EstadoNoche estado) {
@@ -78,6 +83,22 @@ class NochePublicaServiceQuitarEquipoFallasTest {
         verify(transacciones).rollback(any());
         verify(transacciones).commit(any());
         assertThat(salida).contains("No se pudo quitar el equipo 1 de la noche 1");
+    }
+
+    /** 0027-noches-r19-r20.md, punto 11: la excepción de quitarEquipo no corta la revisión, y la pasada siguiente lo reintenta. */
+    @Test
+    void siFallaQuitarUnEquipoDuranteLaRevisionSeRevisaElSiguiente(CapturedOutput salida) {
+        when(repositorio.findByEstadoAndFinAfterOrderByIdAsc(EstadoNoche.PROGRAMADA, AHORA))
+                .thenReturn(List.of(noche(EstadoNoche.PROGRAMADA)));
+        when(equipamiento.obtenerEquipo(ROTO)).thenReturn(NochesDePrueba.equipo(ROTO, EstadoEquipo.FUERA_DE_SERVICIO, 20.0));
+        when(equipamiento.obtenerEquipo(2L)).thenReturn(NochesDePrueba.equipo(2L, EstadoEquipo.OPERATIVO, 20.0));
+        when(repositorio.idsSinTerminarConEquipo(ROTO, EstadoNoche.PROGRAMADA, AHORA)).thenReturn(List.of(1L));
+        when(repositorio.buscarBloqueada(1L)).thenThrow(new IllegalStateException("se cayó la base"));
+
+        assertThatThrownBy(() -> servicio().evaluarNochesProximas()).isInstanceOf(UnsupportedOperationException.class);
+
+        verify(equipamiento).obtenerEquipo(2L);
+        assertThat(salida).contains("No se pudo revisar el equipo 1");
     }
 
     /** Sin esto, NochePublica.quitarEquipo respondería el 409 de 0024-noches-crear.md, punto 10. */

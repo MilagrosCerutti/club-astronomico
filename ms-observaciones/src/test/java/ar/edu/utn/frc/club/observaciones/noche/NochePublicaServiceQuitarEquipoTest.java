@@ -25,12 +25,14 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.observaciones.PostgresDePrueba;
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoServiceImpl;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
 import jakarta.persistence.LockModeType;
 
 /**
@@ -77,6 +79,9 @@ class NochePublicaServiceQuitarEquipoTest {
 
     @MockitoSpyBean
     private AvisoService avisos;
+
+    @MockitoBean
+    private EquipamientoClient equipamiento;
 
     private static EquipoAsignado equipo(long id) {
         return new EquipoAsignado(id, "instructor-" + id, "Instructor " + id);

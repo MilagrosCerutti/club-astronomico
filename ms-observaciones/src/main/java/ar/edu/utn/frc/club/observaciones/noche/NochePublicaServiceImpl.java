@@ -1,8 +1,11 @@
 package ar.edu.utn.frc.club.observaciones.noche;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,11 +14,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EstadoEquipo;
 
 /**
- * R20 y la finalización ya aplican su regla. R19 sigue ACOTADO: lanza UnsupportedOperationException siempre, y la
- * reevaluación lo atrapa en su paso y sigue. Con @Profile("!fake") y el fake se mantiene
- * (0006-clientes-http-observaciones.md, punto 7).
+ * R20, la revisión de equipos y la finalización ya aplican su regla. R19 sigue ACOTADO: después de la revisión, lanza
+ * UnsupportedOperationException siempre, y la reevaluación lo atrapa en su paso y sigue. Con @Profile("!fake") y el fake
+ * se mantiene (0006-clientes-http-observaciones.md, punto 7).
  */
 @Service
 @Profile("!fake")
@@ -32,14 +37,17 @@ public class NochePublicaServiceImpl implements NochePublicaService {
     private final NochePublicaRepository repositorio;
     private final InscripcionRepository inscripciones;
     private final AvisoService avisos;
+    private final EquipamientoClient equipamiento;
     private final TransactionTemplate transaccion;
     private final Clock reloj;
 
     public NochePublicaServiceImpl(NochePublicaRepository repositorio, InscripcionRepository inscripciones,
-                                   AvisoService avisos, TransactionTemplate transaccion, Clock reloj) {
+                                   AvisoService avisos, EquipamientoClient equipamiento,
+                                   TransactionTemplate transaccion, Clock reloj) {
         this.repositorio = repositorio;
         this.inscripciones = inscripciones;
         this.avisos = avisos;
+        this.equipamiento = equipamiento;
         this.transaccion = transaccion;
         this.reloj = reloj;
     }
@@ -99,8 +107,29 @@ public class NochePublicaServiceImpl implements NochePublicaService {
 
     @Override
     public void evaluarNochesProximas() {
+        revisarEquipos(reloj.instant());
         throw new UnsupportedOperationException(
                 "R19 todavía no está implementada: no se evalúa el clima de las noches próximas");
+    }
+
+    /**
+     * Proceso B, paso 7, antes de R19 (0027-noches-r19-r20.md, puntos 1 y 3): una consulta por equipo y por pasada, sin
+     * transacción. Si un equipo no responde, se saltea en esta pasada y no se asume que se rompió (punto 4).
+     */
+    private void revisarEquipos(Instant ahora) {
+        Set<Long> equipos = repositorio.findByEstadoAndFinAfterOrderByIdAsc(EstadoNoche.PROGRAMADA, ahora).stream()
+                .flatMap(noche -> noche.getEquipos().stream())
+                .map(EquipoAsignado::equipoId)
+                .collect(Collectors.toCollection(TreeSet::new));
+        for (Long equipoId : equipos) {
+            try {
+                if (equipamiento.obtenerEquipo(equipoId).estado() != EstadoEquipo.OPERATIVO) {
+                    quitarEquipo(equipoId);
+                }
+            } catch (RuntimeException e) {
+                log.warn("No se pudo revisar el equipo {}: sus noches quedan como estaban en esta pasada", equipoId, e);
+            }
+        }
     }
 
     /**

@@ -19,11 +19,13 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.observaciones.PostgresDePrueba;
 import ar.edu.utn.frc.club.observaciones.aviso.Aviso;
 import ar.edu.utn.frc.club.observaciones.aviso.AvisoServiceImpl;
+import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
 import jakarta.persistence.LockModeType;
 
 /**
@@ -48,6 +50,9 @@ class NochePublicaServiceFinalizarTest {
             return Clock.fixed(AHORA, ZoneOffset.UTC);
         }
     }
+
+    @MockitoBean
+    private EquipamientoClient equipamiento;
 
     @Autowired
     private NochePublicaService servicio;

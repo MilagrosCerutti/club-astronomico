@@ -34,6 +34,13 @@ public interface NochePublicaRepository extends JpaRepository<NochePublica, Long
     List<Long> idsTerminadas(@Param("estados") Collection<EstadoNoche> estados, @Param("ahora") Instant ahora);
 
     /**
+     * Las noches en ese estado que no terminaron, con sus equipos (0027-noches-r19-r20.md, puntos 3 y 10). Se leen sin
+     * transacción y los equipos son LAZY: sin el EntityGraph, leerlos fallaría. Por id, para que la pasada sea repetible.
+     */
+    @EntityGraph(attributePaths = "equipos")
+    List<NochePublica> findByEstadoAndFinAfterOrderByIdAsc(EstadoNoche estado, Instant ahora);
+
+    /**
      * Las noches que usan el equipo, en esos estados. No filtra por franja: la superposición la decide
      * FranjaHoraria.seSuperpone en NocheConsultasImpl. El distinct evita repetir una noche si el join encuentra
      * más de una fila de la misma noche.

@@ -1,6 +1,6 @@
 # 0026 · Noches públicas: inscripciones, lista de espera y concurrencia
 
-Propone: Trinidad Sivoff (A) · Fecha: 09/11/2026 · Estado: propuesta · Amplía: dominio v4, proceso D, paso 4 (punto 9) · Modifica: `0005-esqueleto-ms-observaciones.md`, punto 5 (guardar antes de avisar)
+Propone: Trinidad Sivoff (A) · Fecha: 09/11/2026 · Estado: aceptada (MR !61) · Amplía: dominio v4, proceso D, paso 4 (punto 9) · Modifica: `0005-esqueleto-ms-observaciones.md`, punto 5 (guardar antes de avisar)
 
 ## Contexto
 

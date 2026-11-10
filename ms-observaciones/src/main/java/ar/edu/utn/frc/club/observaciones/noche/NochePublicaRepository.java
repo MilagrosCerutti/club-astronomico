@@ -54,14 +54,13 @@ public interface NochePublicaRepository extends JpaRepository<NochePublica, Long
                                            @Param("estados") Collection<EstadoNoche> estados);
 
     /**
-     * Hay una noche en ese estado que usa el equipo y todavía no terminó (fin > ahora): incluye las que ya
-     * empezaron. Acá no se comparan dos franjas, solo se pregunta si la noche terminó, así que no hace falta
-     * seSuperpone. El distinct cuenta noches y no filas del join.
+     * Las noches en ese estado que usan el equipo y no terminaron (0027-noches-r19-r20.md, punto 10): incluye las que ya
+     * empezaron. El distinct evita repetir una noche.
      */
     @Query("""
-            select count(distinct n) > 0 from NochePublica n join n.equipos e
+            select distinct n.id from NochePublica n join n.equipos e
             where e.equipoId = :equipoId and n.estado = :estado and n.fin > :ahora
             """)
-    boolean existeSinTerminarConEquipo(@Param("equipoId") Long equipoId, @Param("estado") EstadoNoche estado,
+    List<Long> idsSinTerminarConEquipo(@Param("equipoId") Long equipoId, @Param("estado") EstadoNoche estado,
                                        @Param("ahora") Instant ahora);
 }

@@ -25,6 +25,9 @@ public interface InscripcionRepository extends JpaRepository<Inscripcion, Long> 
     /** La primera de la lista de espera es la de menor orden (Anexo C.7). */
     Optional<Inscripcion> findFirstByNocheIdAndEstadoOrderByOrdenAsc(Long nocheId, EstadoInscripcion estado);
 
+    /** Las de ese estado, por orden: R20 devuelve a la lista las que pasan el cupo nuevo (0027-noches-r19-r20.md, punto 8). */
+    List<Inscripcion> findByNocheIdAndEstadoOrderByOrdenAsc(Long nocheId, EstadoInscripcion estado);
+
     /** Todas las de la noche, también las CANCELADA (decisión 0026, punto 11). */
     List<Inscripcion> findByNocheIdOrderByOrdenAsc(Long nocheId);
 

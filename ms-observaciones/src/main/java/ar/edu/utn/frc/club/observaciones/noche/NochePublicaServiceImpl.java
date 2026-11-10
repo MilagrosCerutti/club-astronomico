@@ -10,11 +10,12 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
+
 /**
- * finalizarNochesTerminadas ya aplica su regla. Los otros dos siguen ACOTADOS (acuerdo con B): quitarEquipo no hace nada
- * si el equipo no está en ninguna noche programada sin terminar, y si está, lanza UnsupportedOperationException en lugar
- * de ignorarlo. R19 lanza siempre: la reevaluación lo atrapa en su paso y sigue. Con @Profile("!fake") y el fake se
- * mantiene (0006-clientes-http-observaciones.md, punto 7).
+ * R20 y la finalización ya aplican su regla. R19 sigue ACOTADO: lanza UnsupportedOperationException siempre, y la
+ * reevaluación lo atrapa en su paso y sigue. Con @Profile("!fake") y el fake se mantiene
+ * (0006-clientes-http-observaciones.md, punto 7).
  */
 @Service
 @Profile("!fake")
@@ -22,31 +23,78 @@ public class NochePublicaServiceImpl implements NochePublicaService {
 
     private static final Logger log = LoggerFactory.getLogger(NochePublicaServiceImpl.class);
 
+    static final String AVISO_VUELVE_A_LA_LISTA = "Se quitó un equipo y bajó el cupo: volviste a la lista de espera, en los primeros lugares";
+    static final String AVISO_SIN_EQUIPOS = "La noche se quedó sin equipos y pasó a charla en el salón";
+
     /** Proceso D, paso 6: en CHARLA también termina (0027-noches-r19-r20.md, punto 10). */
     private static final Set<EstadoNoche> PUEDEN_FINALIZAR = Set.of(EstadoNoche.PROGRAMADA, EstadoNoche.CHARLA);
 
     private final NochePublicaRepository repositorio;
+    private final InscripcionRepository inscripciones;
+    private final AvisoService avisos;
     private final TransactionTemplate transaccion;
     private final Clock reloj;
 
-    public NochePublicaServiceImpl(NochePublicaRepository repositorio, TransactionTemplate transaccion, Clock reloj) {
+    public NochePublicaServiceImpl(NochePublicaRepository repositorio, InscripcionRepository inscripciones,
+                                   AvisoService avisos, TransactionTemplate transaccion, Clock reloj) {
         this.repositorio = repositorio;
+        this.inscripciones = inscripciones;
+        this.avisos = avisos;
         this.transaccion = transaccion;
         this.reloj = reloj;
     }
 
     /**
-     * "Futura" = todavía no terminó (fin > ahora), no "todavía no empezó": como la reevaluación es horaria, una
-     * noche ya empezada puede seguir PROGRAMADA y usar el equipo, y ante la duda tiene que lanzar. R20 no se aplica
-     * a una noche en CHARLA.
+     * R20. Una transacción corta por noche (0027-noches-r19-r20.md, punto 2). Procesa todas y, si alguna falló, lanza al
+     * final para que ms-equipamiento reintente (punto 11). Repetirlo es seguro (punto 8). Alcanza a las noches en curso:
+     * "futura" es fin > ahora (punto 10).
      */
     @Override
     public void quitarEquipo(Long equipoId) {
         Objects.requireNonNull(equipoId, "equipoId");
-        if (repositorio.existeSinTerminarConEquipo(equipoId, EstadoNoche.PROGRAMADA, reloj.instant())) {
-            throw new UnsupportedOperationException("R20 todavía no está implementada: el equipo " + equipoId
-                    + " está asignado a una noche programada que no terminó");
+        boolean huboFallas = false;
+        for (Long id : repositorio.idsSinTerminarConEquipo(equipoId, EstadoNoche.PROGRAMADA, reloj.instant())) {
+            try {
+                transaccion.executeWithoutResult(estado -> aplicarR20(id, equipoId));
+            } catch (RuntimeException e) {
+                log.warn("No se pudo quitar el equipo {} de la noche {}", equipoId, id, e);
+                huboFallas = true;
+            }
         }
+        if (huboFallas) {
+            throw new IllegalStateException("No se pudo quitar el equipo " + equipoId + " de todas sus noches");
+        }
+    }
+
+    /** Con el bloqueo (0026-noches-inscripciones.md, punto 2). Si mientras tanto pasó a CHARLA, R20 ya no se aplica. */
+    private void aplicarR20(Long nocheId, Long equipoId) {
+        repositorio.buscarBloqueada(nocheId)
+                .filter(noche -> noche.getEstado() == EstadoNoche.PROGRAMADA)
+                .ifPresent(noche -> {
+                    noche.quitarEquipo(equipoId);
+                    if (noche.getEstado() == EstadoNoche.CHARLA) {
+                        avisarInscriptos(nocheId, AVISO_SIN_EQUIPOS);
+                    } else {
+                        devolverALaListaLasQueQuedanAfuera(noche);
+                    }
+                });
+    }
+
+    /** 0027-noches-r19-r20.md, punto 8: conservan su orden, y si no sobra nadie no pasa nada. */
+    private void devolverALaListaLasQueQuedanAfuera(NochePublica noche) {
+        inscripciones.findByNocheIdAndEstadoOrderByOrdenAsc(noche.getId(), EstadoInscripcion.CONFIRMADA).stream()
+                .skip(noche.getCupo())
+                .forEach(inscripcion -> {
+                    inscripcion.volverAEspera();
+                    avisos.avisarVisitante(inscripcion, AVISO_VUELVE_A_LA_LISTA);
+                });
+    }
+
+    /** 0027-noches-r19-r20.md, punto 9: las CANCELADA no se enteran. */
+    private void avisarInscriptos(Long nocheId, String mensaje) {
+        inscripciones.findByNocheIdOrderByOrdenAsc(nocheId).stream()
+                .filter(inscripcion -> inscripcion.getEstado() != EstadoInscripcion.CANCELADA)
+                .forEach(inscripcion -> avisos.avisarVisitante(inscripcion, mensaje));
     }
 
     @Override

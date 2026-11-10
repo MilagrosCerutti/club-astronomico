@@ -16,6 +16,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
 import ar.edu.utn.frc.club.observaciones.cierre.CierreService;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
 import ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionService;
@@ -36,7 +37,7 @@ class NochesEnLaReevaluacionTest {
     @Test
     void lasNochesLanzanYLaPasadaSigueHastaElUltimoPaso(CapturedOutput salida) {
         NochePublicaService noches = spy(new NochePublicaServiceImpl(mock(NochePublicaRepository.class),
-                mock(TransactionTemplate.class), RELOJ));
+                mock(InscripcionRepository.class), mock(AvisoService.class), mock(TransactionTemplate.class), RELOJ));
         ReevaluacionService reevaluacion = new ReevaluacionService(mock(ReservaConsultas.class),
                 mock(EquipamientoClient.class), mock(ReevaluadorReserva.class), RELOJ, mock(CierreService.class),
                 mock(ReasignacionService.class), noches);

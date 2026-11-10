@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -25,6 +26,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
+import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
 
 /**
  * Lo que la base no permite provocar: que la noche cambie entre la consulta y el bloqueo, y que falle una sola
@@ -44,7 +46,8 @@ class NochePublicaServiceFinalizarFallasTest {
     private PlatformTransactionManager transacciones;
 
     private NochePublicaService servicio() {
-        return new NochePublicaServiceImpl(repositorio, new TransactionTemplate(transacciones),
+        return new NochePublicaServiceImpl(repositorio, mock(InscripcionRepository.class), mock(AvisoService.class),
+                new TransactionTemplate(transacciones),
                 Clock.fixed(AHORA, ZoneOffset.UTC));
     }
 

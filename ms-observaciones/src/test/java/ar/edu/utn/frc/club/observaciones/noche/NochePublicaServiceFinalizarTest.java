@@ -23,6 +23,7 @@ import org.springframework.context.annotation.Import;
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.observaciones.PostgresDePrueba;
 import ar.edu.utn.frc.club.observaciones.aviso.Aviso;
+import ar.edu.utn.frc.club.observaciones.aviso.AvisoServiceImpl;
 import jakarta.persistence.LockModeType;
 
 /**
@@ -30,7 +31,7 @@ import jakarta.persistence.LockModeType;
  * regla 8). Sin save, el cambio tiene que quedar guardado igual: lo que se compara se relee con flush y clear.
  */
 @DataJpaTest
-@Import({ PostgresDePrueba.class, NochePublicaServiceImpl.class, NochePublicaServiceFinalizarTest.RelojFijo.class })
+@Import({ PostgresDePrueba.class, NochePublicaServiceImpl.class, AvisoServiceImpl.class, NochePublicaServiceFinalizarTest.RelojFijo.class })
 class NochePublicaServiceFinalizarTest {
 
     private static final Instant AHORA = Instant.parse("2026-11-20T23:00:00Z");

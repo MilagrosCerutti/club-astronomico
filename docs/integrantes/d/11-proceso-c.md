@@ -74,7 +74,7 @@ Son decisiones sobre cómo escribir el recorrido. No cambian ningún contrato, r
 | ¿La A.3 (R19, R20) está en `develop`? | Sí: merge 508f300, del que sale esta rama. `NochePublicaServiceImpl.quitarEquipo` aplica R20 completa: bloquea cada noche, baja el cupo, devuelve a la lista de espera o pasa a CHARLA, y avisa | El recorrido describe R20 real. No hay nada "pendiente de la A.3" |
 | Documentos de B sobre `quitarEquipo` | El documento 07 de B (secciones 8, 11 y 17) y la 0018, punto 9, todavía describen la versión acotada que lanzaba "R20 no implementada" | Aviso para B en la sección 17. No se tocan |
 | Numeración de decisiones | La de A se renumeró a `0028-noches-r19-r20.md` (commit 23747ae). Queda una sola 0027 (`0027-reasignacion-concurrente.md`, de B), y la próxima libre es la 0029 | Sin decisión nueva. Mi documento 10, sección 17, todavía dice que hay dos 0027: pendiente para la D.4 (sección 17) |
-| `Reserva.finalizar` con `asistio: false` | `CierreSesionService.cerrar` le pasa `0` como horas, y el documento 06 de B dice que `horasUso` queda en `null` | Se confirma leyendo `Reserva.finalizar` antes de escribir el flujo 1. Si no coincide, aviso para B en la sección 17 |
+| `Reserva.finalizar` con `asistio: false` | `CierreSesionService.cerrar` le pasa `0` como horas, y el documento 06 de B dice que `horasUso` queda en `null`. **Confirmado en el paso 2:** `finalizar` hace `horasUso = asistio ? horasUso : null`, así que el `0` se ignora | Coinciden: no va como aviso |
 | Evidencia de corridas | Documento 10, sección 13 (criterio 5, ms-socios detenido; V7) y documento 08 de B (colección del proceso C) | Es la única evidencia que se cita. Lo demás se marca "leído del código, sin probar" |
 
 ### 4.2 Decisiones
@@ -91,7 +91,18 @@ Son decisiones sobre cómo escribir el recorrido. No cambian ningún contrato, r
 | Idempotencia del reproceso | a) Repetir lo que dicen los documentos; b) comprobarla en el código | **b).** Se sigue `decidir` → `aplicar` → `ReservaComandos.guardar` con la reserva ya en REACOMODO_PENDIENTE. No se afirma que el reproceso no escriba en la base sin leer `guardar` |
 | Commits | Uno al final | **Uno por paso** (cinco), con el alcance `obs-cierre`, el del paquete del proceso C (plan 6.5). El plan no tiene un alcance para `docs/procesos/` |
 
-### 4.3 Consecuencias
+### 4.3 Hallazgos durante la escritura
+
+Van a la sección 17 en el paso 5. Se anotan acá a medida que aparecen, para no perderlos:
+
+- **Aviso para B: el texto "R20 no implementada" en tests simulados de `reasignacion/`.** Corrida de ms-observaciones del 10/11/2026 con la A.3 (1351 tests, 0 fallos): ya no aparece ninguna `UnsupportedOperationException`. Pero cuatro tests de B simulan con `doThrow` una `IllegalStateException("R20 no implementada")`:
+  - `EventoEquipoControllerTest` y `EventoEquipoFlujoTest`: su stack trace sale en el log de la corrida;
+  - `ReasignacionPersistenciaTest` y `ReasignacionServiceImplTest`: no dejaron traza.
+
+  Los tests siguen siendo válidos: prueban que una falla de `quitarEquipo` da 5xx, y con la A.3 `quitarEquipo` todavía puede lanzar (0028, punto 11). Lo único viejo es el texto. No se tocan.
+- **Aviso para B: el documento 08 también describe a `quitarEquipo` antes de la A.3.** En la sección 13, "Lo que NO se probó", dice que romper un equipo que está en una noche PROGRAMADA "daría 5xx hasta que A implemente R20". La sección 4.7 explica que la colección lo evita a propósito. Se suma a lo del documento 07 y la 0018 (4.1).
+
+### 4.4 Consecuencias
 
 - El recorrido queda atado a `develop` al 10/11/2026. Si B o A cambian el cierre, la reasignación o las noches, hay que revisarlo. Las referencias por método hacen que un cambio de nombre se note al buscar.
 - Lo que el recorrido no pueda respaldar con una corrida queda dicho como lectura del código. Para el oral, eso se distingue de lo probado.

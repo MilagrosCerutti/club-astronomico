@@ -128,7 +128,8 @@ docs: |-
      esperar y reenviar, sin volver a correr el bloque.
 
   3. Buscar la línea en el log, con el id que mostró 2.1 en el nombre de su test ("reserva 8 creada…"). El
-     contenedor nuevo empieza con el log vacío.
+     contenedor nuevo empieza con el log vacío. Buscarla (y copiarla, si va como evidencia) antes de pegar el bloque
+     del criterio siguiente: ese reinicio la borra.
 
      PowerShell (la primera línea, una vez por terminal, para que la `ó` no se vea como `├│`):
 

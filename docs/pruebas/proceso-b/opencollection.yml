@@ -87,6 +87,8 @@ docs:
     | `nublado-48h` | 18/10/2026 08:30 UTC | a 48 h | `http://wiremock:8080/open-meteo/nublado` |
     | `nublado-20h` | 19/10/2026 12:30 UTC | a 20 h | `http://wiremock:8080/open-meteo/nublado` |
     | `caido-20h` | 19/10/2026 12:30 UTC | a 20 h | `http://open-meteo-caido:8080` (un host que no existe) |
+    | `turno-empezado` | 20/10/2026 08:45 UTC | empezó hace 15 min | `http://wiremock:8080/open-meteo/despejado` |
+    | `cierre` | 21/10/2026 10:00 UTC | terminó hace 24 h 30 min | `http://wiremock:8080/open-meteo/despejado` |
 
     El bloque de cada configuración, desde la raíz del repositorio:
 
@@ -154,7 +156,8 @@ docs:
        en menos de un minuto.
     3. Buscar la línea que dice el pedido. En `id` va el id de la reserva, que el pedido que la creó muestra en
        el nombre de un test ("reserva 7 creada…"). El contenedor nuevo empieza con el log vacío, así que aparece
-       solo lo de este reinicio.
+       solo lo de este reinicio. **Por lo mismo, la línea de un criterio se busca (y se copia, si va como
+       evidencia) antes de pegar el bloque del criterio siguiente:** ese reinicio la borra.
 
        PowerShell (la primera línea hace falta una vez por terminal; ver "Acentos" abajo):
 
@@ -198,6 +201,11 @@ docs:
     | Dónde se configura la Auth | Usuario | Lo usan |
     |---|---|---|
     | La colección (`tokenConfig.id: socio`) | `socio.pleno` | Todos los pedidos que heredan |
+    | `01-hito-3a/05-reacomodo-vencido/02-instructor-rompe` (`instructor`) | `instructor` | El daño en el Refractor (criterio 5) |
+    | `01-hito-3a/05-reacomodo-vencido/06-instructor-repara` (`instructor`) | `instructor` | La reparación del Refractor (criterio 5) |
+
+    Las dos carpetas del instructor comparten el `tokenConfig.id`: si el token sigue vigente, la segunda no vuelve a
+    pedir el login. Cada una empieza con un ping que controla el `sub`.
 
     ### Cómo se cambia de usuario (comprobado con Bruno 4.3.0 en la colección del proceso A)
 
@@ -225,6 +233,8 @@ docs:
     | 3 | `01-hito-3a/02-clima-desfavorable-mas-de-24h`: 2.1, reinicio, 2.2 y 2.3 | `base` → `nublado-48h` (mismo reloj) | `socio.pleno` |
     | 4 | `01-hito-3a/03-cancelacion-clima-menos-de-24h`: 3.1, reinicio, 3.2 y 3.3 | `base` → `nublado-20h` (reloj nuevo) | `socio.pleno` |
     | 5 | `01-hito-3a/04-open-meteo-caido`: 4.1, reinicio, 4.2, un minuto más, 4.3 y 4.4 | `base` → `caido-20h` (reloj nuevo) | `socio.pleno` |
+    | 6 | `01-hito-3a/05-reacomodo-vencido`: 5.1, detener ms-socios, `02-instructor-rompe`, 5.3, reinicio, 5.4, levantar ms-socios, 5.5 y `06-instructor-repara` (el detalle está en los Docs de 5.1) | `base` → `turno-empezado` (reloj nuevo) | `socio.pleno` e `instructor` |
+    | 7 | `01-hito-3a/06-v7-cierre-automatico`: bloque `base` y el que escribe `proceso-a/.env`, `01-confirmada` en la colección del proceso A (sin su limpieza), 6.1, reinicio y 6.2 (el detalle está en los Docs de 6.1) | `base` → `cierre` (reloj nuevo) | `socio.pleno` |
     | — | `02-manual/01-traceid-reevaluacion`: dentro del criterio 1, entre 1.2 y 1.3 | `base` | `socio.pleno` |
 
     - **Cada criterio deja el turno libre:** su último pedido cancela la reserva, y solo sale después de la

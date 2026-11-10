@@ -1,0 +1,7 @@
+info:
+  name: 06-v7-cierre-automatico
+  type: folder
+  seq: 6
+
+request:
+  auth: inherit

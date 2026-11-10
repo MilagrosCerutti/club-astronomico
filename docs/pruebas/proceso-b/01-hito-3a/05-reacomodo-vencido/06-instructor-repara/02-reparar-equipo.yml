@@ -1,0 +1,62 @@
+info:
+  name: 5.6.2 · Reparar el Refractor (vuelve a OPERATIVO)
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/equipos/{{equipoRefractor}}/reparacion"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        if (bru.getVar("idCriterio5") && bru.getVar("verificadoCriterio5") !== "si") {
+          throw new Error("Primero 5.4: si el equipo vuelve a OPERATIVO antes del turno, la reevaluación reasignaría o "
+              + "devolvería la reserva y el criterio no se cumpliría.");
+        }
+        if (bru.getVar("idCriterio5") && bru.getVar("sociosDisponibleCriterio5") !== "si") {
+          throw new Error("Primero 5.5: comprobar que ms-socios volvió a responder.");
+        }
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          bru.setVar("equipoRotoCriterio5", "");
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        if (res.getStatus() === 409) {
+          test("el Refractor ya estaba reparado: 409 TRANSICION_INVALIDA", () => {
+            expect(cuerpo.codigo).to.equal("TRANSICION_INVALIDA");
+          });
+        } else {
+          test("200 OK", () => {
+            const pistas = { 403: "403: el token de esta carpeta no es de instructor (correr 5.6.1)" };
+            expect(res.getStatus(), pistas[res.getStatus()]).to.equal(200);
+          });
+          test("el Refractor vuelve a OPERATIVO", () => {
+            expect(cuerpo.id).to.equal(Number(bru.getEnvVar("equipoRefractor")));
+            expect(cuerpo.estado, "Si quedó EN_MANTENIMIENTO, cumplió las horas de mantenimiento (decisión 0003): "
+                + "terminarlo con POST /api/equipos/2/mantenimiento/fin").to.equal("OPERATIVO");
+          });
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Criterio 5, paso 7: deja el Refractor como estaba, para los criterios siguientes y para la colección del proceso A.
+  POST /api/equipos/2/reparacion (rol INSTRUCTOR, Anexo A.5) lo pasa de FUERA_DE_SERVICIO a OPERATIVO, sin reiniciar
+  sus horas (C.8).
+
+  Solo sale después de 5.4 (la cancelación) y de 5.5 (ms-socios responde). Si ya estaba reparado, responde 409
+  TRANSICION_INVALIDA, y el test lo acepta.
+
+  Con esto el criterio termina con el turno libre (la reserva quedó CANCELADA), el equipo operativo y ms-socios andando.
+  El criterio siguiente empieza con un bloque de reloj nuevo: el turno-empezado no deja crear reservas en el turno fijo.

@@ -71,14 +71,16 @@ docs: |-
   Resultado esperado: dos líneas de `DispatcherServlet` en ms-equipamiento, `GET "/internal/equipos/2"` y
   `Completed 200 OK`, con el mismo traceId y otro spanId, un poco antes que el aviso.
 
-  **Verificado por D el 10/11/2026** (Bruno 4.3.0, demo con `build-all` y `up --build`, criterio 1, reserva 8). Las
-  líneas de ms-equipamiento están abreviadas: `…` reemplaza las columnas que no cambian.
+  **Verificado por D el 10/11/2026** (Bruno 4.3.0, demo con `build-all` y `up --build`, criterio 1, reserva 8):
 
   ```
-  ms-observaciones  2026-11-10T00:54:04.773Z  INFO 1 --- [ms-observaciones] [   scheduling-1] [6af26b281f04a6804fb11fbba4a3e025-4fb11fbba4a3e025] a.e.u.f.c.o.aviso.AvisoServiceImpl : Aviso al socio 22222222-2222-2222-2222-222222222222 sobre la reserva 8: Tu reserva quedó confirmada
-  ms-equipamiento   2026-11-10T00:54:03.195Z DEBUG … [nio-8082-exec-1] [6af26b281f04a6804fb11fbba4a3e025-ce32d94a4b0107f5] DispatcherServlet : GET "/internal/equipos/2", parameters={}
-  ms-equipamiento   2026-11-10T00:54:03.366Z DEBUG … [6af26b281f04a6804fb11fbba4a3e025-ce32d94a4b0107f5] DispatcherServlet : Completed 200 OK
+  ms-equipamiento-1  | 2026-11-10T00:54:03.195Z DEBUG 1 --- [ms-equipamiento] [nio-8082-exec-1] [6af26b281f04a6804fb11fbba4a3e025-ce32d94a4b0107f5] o.s.web.servlet.DispatcherServlet        : GET "/internal/equipos/2", parameters={}
+  ms-equipamiento-1  | 2026-11-10T00:54:03.366Z DEBUG 1 --- [ms-equipamiento] [nio-8082-exec-1] [6af26b281f04a6804fb11fbba4a3e025-ce32d94a4b0107f5] o.s.web.servlet.DispatcherServlet        : Completed 200 OK
+  ms-observaciones-1 | 2026-11-10T00:54:04.773Z  INFO 1 --- [ms-observaciones] [   scheduling-1] [6af26b281f04a6804fb11fbba4a3e025-4fb11fbba4a3e025] a.e.u.f.c.o.aviso.AvisoServiceImpl : Aviso al socio 22222222-2222-2222-2222-222222222222 sobre la reserva 8: Tu reserva quedó confirmada
   ```
+
+  Hacerlo antes de liberar el turno y de pegar el bloque de otro criterio: cada reinicio crea un contenedor nuevo de
+  ms-observaciones y su log arranca de cero.
 
   - El spanId de ms-observaciones (`4fb11fbba4a3e025`) es la mitad final del traceId: es el span raíz, el que abrió
     la ejecución de la tarea programada. El de ms-equipamiento (`ce32d94a4b0107f5`) es el del pedido que recibió.

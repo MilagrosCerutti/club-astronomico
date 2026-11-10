@@ -121,6 +121,7 @@ docs: |-
 
   3. Buscar la línea en el log. En la primera línea va el id de la reserva que mostró 1.1 en el nombre de su test
      ("reserva 7 creada…"). El contenedor nuevo empieza con el log vacío, así que aparece solo lo de este reinicio.
+     Buscarla (y copiarla, si va como evidencia) antes de pegar el bloque del criterio siguiente: ese reinicio la borra.
 
      PowerShell (la primera línea hace falta una vez por terminal: sin ella, la `ó` se ve como `├│`):
 

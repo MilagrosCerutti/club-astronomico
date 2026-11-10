@@ -1,0 +1,67 @@
+info:
+  name: 5.2.2 · Daño en el Refractor (queda FUERA_DE_SERVICIO)
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/equipos/{{equipoRefractor}}/danios"
+  body:
+    type: json
+    data: |-
+      {
+        "descripcion": "Colección E2E del proceso B, criterio 5: rotura simulada para probar R16"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        if (bru.getProcessEnv("CONFIGURACION") !== "base") {
+          throw new Error("El daño se reporta con la configuración base (turno a 48 h), y el .env dice "
+              + bru.getProcessEnv("CONFIGURACION") + ": la reserva tiene que ser futura para que se pase a reacomodo.");
+        }
+        if (bru.getProcessEnv("SOCIOS_DETENIDO") !== "si") {
+          throw new Error("Primero detener ms-socios y agregar SOCIOS_DETENIDO=si al .env (Docs de 5.1, paso 2). "
+              + "Con ms-socios andando, la reserva se cancelaría enseguida, sin pasar por REACOMODO_PENDIENTE.");
+        }
+        if (!bru.getVar("idCriterio5")) {
+          throw new Error("No hay reserva del criterio 5 en esta sesión de Bruno: primero 5.1.");
+        }
+        if (bru.getVar("equipoRotoCriterio5") === "si") {
+          throw new Error("El Refractor ya se rompió en esta corrida: seguir con 5.3.");
+        }
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("equipoRotoCriterio5", "si");
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => {
+          const pistas = { 403: "403: el token de esta carpeta no es de instructor (correr 5.2.1)" };
+          expect(res.getStatus(), pistas[res.getStatus()]).to.equal(201);
+        });
+        test("el Refractor queda FUERA_DE_SERVICIO", () => {
+          expect(cuerpo.equipoId).to.equal(Number(bru.getEnvVar("equipoRefractor")));
+          expect(cuerpo.estado).to.equal("FUERA_DE_SERVICIO");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  El instructor reporta un daño en el Refractor (POST /api/equipos/2/danios, rol INSTRUCTOR, Anexo A.5). ms-equipamiento
+  lo deja FUERA_DE_SERVICIO y guarda un evento pendiente, en la misma transacción (decisión 0003, punto 2). La tarea de
+  reintento de ms-equipamiento lo entrega a ms-observaciones en el minuto siguiente, y la reasignación (B) intenta
+  reubicar las reservas futuras del equipo (proceso C, paso 6).
+
+  Solo sale con la configuración base y con SOCIOS_DETENIDO=si en el .env (Docs de 5.1, paso 2).
+
+  Después: volver a la carpeta del criterio y seguir con 5.3.

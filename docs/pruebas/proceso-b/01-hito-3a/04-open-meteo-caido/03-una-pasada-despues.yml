@@ -71,4 +71,4 @@ docs: |-
   docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | grep -c "sobre la reserva ${id}:"
   ```
 
-  Resultado esperado: `1`.
+  Resultado esperado: `1`. Contarlo antes de pegar el bloque del criterio siguiente: ese reinicio borra el log.

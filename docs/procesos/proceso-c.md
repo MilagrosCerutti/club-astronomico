@@ -205,7 +205,11 @@ Las dos llegan al mismo método, `ReasignacionServiceImpl.procesarEquipoNoOperat
 | La red de seguridad | `ReevaluacionService.revisarEquipos`, dentro de la pasada de la reevaluación (proceso B, paso 1) | `scheduling-1` | `reevaluacion.cron`: cada hora; cada minuto en el perfil `demo` |
 
 - **El evento:** el endpoint no pasa por el Gateway, que no enruta `/internal/**`, pero igual exige un JWT válido. Primero valida el cuerpo: los cinco campos de A.3 son `@NotNull`, y si falta uno responde 400. Después controla el rol con `@PreAuthorize("hasRole('SERVICIO')")`: otro rol recibe 403. Usa solo `equipoId`: no guarda `eventoId` y no confía en `estadoNuevo`, porque el evento puede llegar tarde y el estado se vuelve a preguntar (0018, puntos 7 y 10). Responde **202 recién después de procesar** (`@ResponseStatus(ACCEPTED)`); si sale una excepción, commons responde 500.
-- **La reevaluación:** `revisarEquipos` toma los equipos con reservas futuras CONFIRMADA o CONDICIONAL (`equiposConReservasFuturas`) y le pregunta a ms-equipamiento por cada uno. Si no está OPERATIVO, llama a `procesarEquipoNoOperativo`. Si eso lanza, escribe el WARN `No se pudo revisar el equipo N: sus reservas quedan como estaban en esta reevaluación` y sigue. Las que ya están en REACOMODO_PENDIENTE se retoman de a una con `reintentar` (2.8).
+- **La reevaluación:** `revisarEquipos` toma los equipos con reservas futuras CONFIRMADA o CONDICIONAL (`equiposConReservasFuturas`) y le pregunta a ms-equipamiento por cada uno. Si no está OPERATIVO, llama a `procesarEquipoNoOperativo`. Las dos fallas escriben WARN distintos, y la pasada sigue con el próximo equipo (documento D 12):
+  - si ms-equipamiento no responde, no se reasigna nada: `No se pudo revisar el equipo N: sus reservas quedan como estaban en esta reevaluación`;
+  - si `procesarEquipoNoOperativo` lanza a mitad de camino, las reservas que ya se reasignaron quedan guardadas, cada una en su transacción: `No se pudieron procesar todas las reservas del equipo N: se vuelve a intentar en la pasada siguiente`.
+
+  Las que ya están en REACOMODO_PENDIENTE se retoman de a una con `reintentar` (2.8).
 
 ### 2.4 `procesarEquipoNoOperativo`: reserva por reserva
 

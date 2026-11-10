@@ -1,0 +1,59 @@
+info:
+  name: 1.20.2 · visitante se inscribe en la noche de clima
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/noches/{{nocheClimaId}}/inscripciones"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const necesarias = ["base"];
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (!necesarias.includes(actual)) {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración "
+              + necesarias.join(" o ") + ", y docs/pruebas/proceso-d/.env dice " + actual
+              + ". El bloque está en los Docs de este pedido o de la colección.");
+        }
+        if (!bru.getVar("nocheClimaId")) {
+          throw new Error("No hay noche de clima en esta sesión de Bruno: primero 1.1.");
+        }
+        if (bru.getVar("inscriptaClima") === "si") {
+          throw new Error("visitante ya se inscribió en esta corrida: seguir con 1.21.");
+        }
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("inscriptaClima", "si");
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => {
+          const pistas = { 403: "403: el token de esta carpeta no tiene el rol VISITANTE", 409: "409: visitante ya está inscripta en esta noche" };
+          expect(res.getStatus(), pistas[res.getStatus()]).to.equal(201);
+        });
+        test("CONFIRMADA con la orden 1", () => {
+          expect(cuerpo.estado).to.equal("CONFIRMADA");
+          expect(cuerpo.orden).to.equal(1);
+        });
+        test("en la noche de clima", () => expect(cuerpo.nocheId).to.equal(Number(bru.getVar("nocheClimaId"))));
+        test("a nombre de visitante", () => expect(cuerpo.visitanteSub).to.equal(bru.getEnvVar("visitanteSub")));
+        test("el reloj del servidor coincide con el .env (fecha del aviso ≈ ahoraServidor)", () => {
+          const diferencia = Math.abs(Date.parse(cuerpo.ultimoAviso.fecha) - Date.parse(bru.getVar("ahoraServidor")));
+          expect(diferencia, "El .env no corresponde al último reinicio de ms-observaciones: repetir el bloque base").to.be.below(15 * 60 * 1000);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Sin inscriptos, R19 no avisa a nadie y no deja línea en el log. Con esta inscripción, el pase a CHARLA de 1.22 se ve también en el aviso y en el log.

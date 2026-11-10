@@ -1,0 +1,43 @@
+info:
+  name: 1.22.2 · Se avisó a la inscripta
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{gateway}}/api/noches/{{nocheClimaId}}/inscripciones"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const necesarias = ["nublado-20h"];
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (!necesarias.includes(actual)) {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración "
+              + necesarias.join(" o ") + ", y docs/pruebas/proceso-d/.env dice " + actual
+              + ". El bloque está en los Docs de este pedido o de la colección.");
+        }
+        if (bru.getVar("r19Verificado") !== "si") {
+          throw new Error("Primero 1.22.1 en verde: la noche tiene que estar en CHARLA.");
+        }
+    - type: tests
+      code: |-
+        const lista = res.getBody();
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("una sola inscripción, todavía CONFIRMADA", () => {
+          expect(lista.map((i) => i.estado)).to.deep.equal(["CONFIRMADA"]);
+          expect(lista[0].visitanteSub).to.equal(bru.getEnvVar("visitanteSub"));
+        });
+        test("aviso de R19", () => expect(lista[0].ultimoAviso.mensaje).to.equal("El clima no acompaña: la noche pasó a charla en el salón"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  R19 no cambia las inscripciones: solo avisa a CONFIRMADA y EN_ESPERA (0028-noches-r19-r20.md, punto 6).

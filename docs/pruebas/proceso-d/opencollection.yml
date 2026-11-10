@@ -181,7 +181,7 @@ docs:
     | 7 | 1.18 y 1.19: el último equipo pasa la noche a CHARLA | `base` | `instructor` |
     | **8** | **PASO MANUAL: `02-manual`, el autorregistro. Va acá, entre 1.19 y 1.20** | `base` | El usuario nuevo |
     | 9 | 1.20 y 1.21: la inscripción en la noche de clima y el 409 antes de R19 | `base` | `visitante` y `socio.pleno` |
-    | 10 | Reinicio `nublado-20h` y 1.22: R19 pasa a CHARLA | `nublado-20h` | `instructor` |
+    | 10 | Reinicio `nublado-20h`, solo con 1.21.2 en verde (409), y 1.22: R19 pasa a CHARLA | `nublado-20h` | `instructor` |
     | 11 | Reinicio `despejado-20h`, 1.23 y 1.24: el 201 después de R19 | `despejado-20h` | `socio.pleno` |
     | 12 | Reinicio `cierre` y 1.25: las dos noches FINALIZADAS | `cierre` | `instructor` |
     | 13 | `03-limpieza` | Cualquiera | `instructor` y `socio.pleno` |

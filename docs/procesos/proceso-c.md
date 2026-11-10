@@ -358,21 +358,176 @@ En el recorrido 3, el evento recibió 500 en el intento 1, antes del arreglo de 
 
 ## Flujo 3 · Cierre automático
 
-_Se completa en el paso 4._
+Dominio: proceso B, paso 6; proceso C, paso 1 ("si nadie cierra, lo resuelve la reevaluación"). Plan: Anexo A.6, A.7 y C.9. Decisiones 0008 (punto 4), 0015 (puntos 3, 10 y 11) y 0020.
+
+**La idea:** una reserva CONFIRMADA o CONDICIONAL que terminó hace **más** de 24 h sin que nadie la cerrara pasa a FINALIZADA con `cierreAutomatico: true`. No se registran horas ni inasistencia, y no se avisa: la omisión fue del cierre, no del socio. No hay ninguna llamada remota.
+
+### 3.1 Quién lo llama: la reevaluación (D)
+
+1. `ReevaluacionTarea.ejecutar`, con `@Scheduled(cron = "${reevaluacion.cron}")`: `0 0 * * * *` (cada hora) en `reservas.yml`, y `0 * * * * *` (cada minuto) en el perfil `demo`. Corre en el hilo `scheduling-1`, sin persona autenticada.
+2. `ReevaluacionService.ejecutar` toma **un solo `ahora`** del `Clock` para toda la pasada y corre cinco pasos, cada uno protegido por `paso(...)`. Si uno falla, escribe `No se pudo … en esta reevaluación` y sigue con los demás. El cierre es el tercero: después de cancelar los reacomodos vencidos y de reevaluar las reservas futuras, y antes de las noches.
+3. El paso propio de D, `ReevaluacionService.cerrarAutomaticamente(ahora)`, envuelve la llamada a B para dejar la línea del criterio V7 (documento 10, 4.4):
+   1. **antes**, `terminadasAntesDelCierre`: `ReservaConsultas.pendientesDeCierre(ahora)` lista los ids de las CONFIRMADA o CONDICIONAL que ya terminaron. Lista con `ahora` y no con `ahora - 24 h`, para no repetir el parámetro de B. Si falla, WARN y lista vacía: el cierre corre igual;
+   2. **la llamada:** `CierreService.cerrarAutomaticamente(ahora)`, de B;
+   3. **después**, `registrarCerradas`: relee cada id y, por cada una que quedó FINALIZADA con `cierreAutomatico`, escribe INFO `Reserva N cerrada automáticamente, sin horas ni inasistencia`. Las que terminaron hace menos de 24 h no cambiaron y no se registran. Una que cerró un instructor en el medio tampoco, porque no tiene el indicador.
+
+   La llamada va **sin transacción propia** (0015, punto 11, y Consecuencias para D). Si hubiera una, el `TransactionTemplate` de B se sumaría a ella: un fallo la marcaría para deshacer toda la pasada, y la relectura devolvería lo que JPA ya tiene en memoria.
+
+### 3.2 `CierreServiceImpl.cerrarAutomaticamente(ahora)` (B)
+
+1. Usa el `ahora` que recibe, no lee el `Clock` (A.6), así que toda la pasada usa el mismo instante.
+2. `finAnteriorA = ahora - reservas.cierre-automatico-horas` (24, `CierreProperties`).
+3. `ReservaConsultas.pendientesDeCierre(finAnteriorA)`: CONFIRMADA o CONDICIONAL con `fin < finAnteriorA`, **estricto**, ordenadas por fin e id. REACOMODO_PENDIENTE no se cierra (§11).
+4. Por cada una, **una transacción** con `TransactionTemplate.executeWithoutResult` (un `@Transactional` en un método de la misma clase no pasaría por el proxy):
+   1. la **relee** con `buscarPorId`, porque la lista se armó al principio y la reserva pudo cambiar;
+   2. `reserva.finalizarAutomaticamente()`: el State pasa a FINALIZADA y marca `cierreAutomatico = true`. `asistio` y `horasUso` quedan en `null`;
+   3. `ReservaComandos.guardar`.
+5. **Qué atrapa:**
+   - `ConflictoException`: el State lanzó el 409 porque ya no está CONFIRMADA ni CONDICIONAL (por ejemplo, la cerraron a mano). No es un error: INFO `La reserva N ya no está pendiente de cierre`;
+   - cualquier otra `RuntimeException`: WARN `No se pudo cerrar automáticamente la reserva N`, y sigue con las demás. Esa reserva vuelve a aparecer en la pasada siguiente.
+   - Si falla la consulta inicial, la excepción sale y el `paso` de D la registra.
+
+**Por qué no se cruza con el cierre manual:** el manual acepta `ahora <= fin + 24 h`, inclusivo (flujo 1, 1.3), y el automático toma `fin < ahora - 24 h`, estricto. Es el mismo número a los dos lados de un borde, así que no hay ningún instante en que se pueda cerrar a mano y a la vez se cierre solo (0008, punto 4; C.9).
+
+**Si igual coinciden** (un cierre manual que leyó la reserva antes del borde y tardó en las llamadas remotas), decide `@Version` (decisión 0020):
+- si el manual se guarda entre la relectura y el commit del automático, el automático falla al confirmar, lo atrapa su `catch` (WARN) y la reserva queda como la cerró el manual;
+- si el automático se guarda primero, el manual recibe 409 `MODIFICACION_CONCURRENTE`. Las horas, el daño o la inasistencia ya llegaron a los otros servicios, y la reserva figura con `cierreAutomatico` y sin esos datos (documento 06 de B, sección 17).
+
+Hoy ese conflicto de versión en el automático sale como WARN con stack trace aunque no sea un error (pendiente opcional en el documento 06 de B, sección 17).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant T as ReevaluacionTarea (D)
+    participant RV as ReevaluacionService (D)
+    participant CI as CierreServiceImpl (B)
+    participant RC as ReservaConsultas (D)
+    participant R as Reserva (State)
+    participant RG as ReservaComandos (D)
+
+    T->>RV: ejecutar(), cada hora (cada minuto en demo)
+    RV->>RV: ahora = reloj.instant(), un solo ahora para la pasada
+    Note over RV: pasos 1 y 2: reacomodos vencidos y reservas futuras
+    RV->>RC: pendientesDeCierre(ahora): ids de las ya terminadas, para la línea de V7
+    RV->>CI: cerrarAutomaticamente(ahora), sin transacción propia
+    CI->>RC: pendientesDeCierre(ahora - 24 h): fin < ahora - 24 h, estricto
+    loop por cada reserva, en su propia transacción
+        CI->>RC: buscarPorId (relectura)
+        CI->>R: finalizarAutomaticamente()
+        alt seguía CONFIRMADA o CONDICIONAL
+            R-->>CI: FINALIZADA, cierreAutomatico = true
+            CI->>RG: guardar
+        else ya estaba cerrada o cambió
+            R-->>CI: 409 sin cambiar nada
+            CI->>CI: INFO, y sigue con la siguiente
+        end
+    end
+    CI-->>RV: sin valor de retorno (A.6)
+    RV->>RC: buscarPorId de cada id listado antes
+    RV->>RV: INFO "Reserva N cerrada automáticamente, sin horas ni inasistencia"
+    Note over RV: pasos 4 y 5: noches próximas y noches terminadas (A)
+```
+
+**Evidencia:** V7 en la colección del proceso B (documento 10, sección 13), por el Gateway, con el reloj del demo en el 21/10/2026 a las 10:00 UTC (fin del turno + 24 h 30 min):
+- la reserva 13 quedó FINALIZADA con `cierreAutomatico: true`, `asistio` y `horasUso` vacíos, y el último aviso siguió siendo el de la creación;
+- la línea del log, en el hilo `scheduling-1` y con el traceId de la pasada:
+
+  ```
+  ms-observaciones-1  | 2026-11-10T03:00:01.106Z  INFO 1 --- [ms-observaciones] [   scheduling-1] [6af288b0d1d03c1dd32a8c13c61bab15-d32a8c13c61bab15] a.e.u.f.c.o.r.ReevaluacionService        : Reserva 13 cerrada automáticamente, sin horas ni inasistencia
+  ```
+
+- en los logs del demo, ningún pedido a `/horas` en ms-equipamiento ni a `/inasistencias` en ms-socios.
+
+Los bordes (23 h, 24 h exactas, 24 h + 1 s) y la carrera con un cierre manual los prueban `CierreAutomaticoTest` y `CierreServiceImplTest` dentro del servicio (documento 06 de B, sección 13).
 
 ## Qué token viaja en cada llamada
 
-_Se completa en el paso 4._
+Hay dos clientes de Keycloak en el realm `club` (plan 2.2):
+- **`club-web`:** las personas, con Authorization Code y PKCE;
+- **`club-servicio`:** los servicios, con client credentials. Su cuenta de servicio tiene el rol SERVICIO, que exigen los `POST` de `/internal/**`.
+
+Los tokens duran 300 s (`accessTokenLifespan` en `infra/keycloak/realm-club.json`).
+
+**Cómo elige el token ms-observaciones: `TokenInterceptor`** (B, decisión 0006). Va en los dos `RestClient` de `ClientesHttpConfig`, el de ms-socios y el de ms-equipamiento:
+- **`GET` con una persona en el pedido actual** (`JwtAuthenticationToken` en el `SecurityContextHolder`): reenvía **el mismo JWT que llegó**;
+- **cualquier otro caso** (todo `POST`, o un `GET` sin persona, como en una tarea programada): pide el de `club-servicio` con `OAuth2ClientHttpRequestInterceptor`. Lo guarda a nombre de un dueño fijo (`SERVICIO`), así hay un solo token de servicio y no uno por persona, y lo reutiliza hasta que vence.
+
+| # | Llamada | Flujo | Token | Por qué |
+|---|---|---|---|---|
+| 1 | Persona → Gateway → `POST /api/reservas/{id}/cierre` | 1 | El de la persona (`club-web`). El Gateway lo valida y lo reenvía sin cambiarlo; ms-observaciones lo vuelve a validar | El rol (SOCIO o INSTRUCTOR) y el `sub` (dueño, `reportadoPor`) salen de ese token |
+| 2 | ms-observaciones → ms-equipamiento `POST …/horas` y `POST …/danios` | 1 | `club-servicio` | Es `POST`. ms-equipamiento pide SERVICIO, y la persona no lo tiene |
+| 3 | ms-observaciones → ms-socios `POST …/inasistencias` | 1 | `club-servicio` | Es `POST`. ms-socios pide SERVICIO |
+| 4 | ms-equipamiento → ms-observaciones `POST /internal/eventos/equipos-no-operativos` | 2 | `club-servicio`, que pide `ClienteObservacionesConfig` con `AuthorizedClientServiceOAuth2AuthorizedClientManager` | Lo manda una tarea programada, sin persona. El endpoint pide SERVICIO |
+| 5 | Reasignación desde el evento → `GET /internal/equipos…` y `GET /internal/socios/{sub}/elegibilidad` | 2 | El JWT que llegó con el evento, **que ya es el de `club-servicio`**: `TokenInterceptor` reenvía el del pedido en los `GET` | ms-socios acepta SERVICIO para cualquier `sub` |
+| 6 | Reasignación desde la reevaluación → los mismos `GET` | 2 | `club-servicio`, que pide ms-observaciones | En `scheduling-1` no hay persona |
+| 7 | `quitarEquipo`, `NocheConsultas`, el cierre automático | 2, 3 | Ninguno | No hay llamadas remotas: leen y escriben la base de ms-observaciones |
+
+**Por qué la reasignación nunca corre dentro del pedido de una persona** (0015, punto 13): si el cierre llamara a la reasignación, la elegibilidad (un `GET`) saldría con el JWT de quien cierra. ms-socios la permite a SERVICIO, INSTRUCTOR y COMISION, pero a SOCIO solo para su propio `sub` (`ElegibilidadInternoController`, `@PreAuthorize`). Un socio que cierra su sesión haría que la consulta por las reservas de otros socios del equipo diera **403**. Por eso el daño de un cierre llega a la reasignación por el evento de ms-equipamiento, con el token de servicio.
+
+**Los timeouts del token:** el pedido del token a Keycloak también tiene 3 s, en los dos servicios (`ClientesHttpConfig.pedidoDeToken` y `ClienteObservacionesConfig.pedidoDeToken`). Sin eso, Spring Security lo pedía con un cliente sin timeouts (decisiones 0003, punto 9, y 0006, punto 9).
+
+**Probado:**
+- `TokenInterceptorTest` (qué token lleva cada método, con y sin persona, y el dueño fijo);
+- `ClientesHttpConfigTest` y `TimeoutTest` en ms-observaciones;
+- `PedidoDeTokenTest` y `ObservacionesClientTest` en ms-equipamiento;
+- de punta a punta, con tokens reales de Keycloak, las colecciones de los procesos B y C (documentos 08 y 10).
 
 ## Qué pasa si cae cada servicio
 
+"Cae" es que el contenedor está detenido o no contesta. En ms-observaciones, cada llamada a ms-socios o a ms-equipamiento pasa por Resilience4j antes de rendirse (`clientes.yml`):
+- hasta 4 intentos, con esperas de 0,5, 1 y 2 s;
+- 3 s de timeout por intento;
+- el circuito se abre con el 50 % de fallas en una ventana de 10 llamadas, y queda abierto 30 s.
+
+Lo que queda se traduce a `ServicioNoDisponibleException` (503) en `SociosClientImpl` y `EquipamientoClientImpl`. Cada llamadora decide qué hacer con eso.
+
 | Servicio caído | Cierre manual (flujo 1) | Evento y reasignación (flujo 2) | Cierre automático (flujo 3) | Evidencia |
 |---|---|---|---|---|
-| ms-socios | | | | |
-| ms-equipamiento | | | | |
-| ms-observaciones | | | | |
-| Keycloak | | | | |
+| **ms-socios** | Con `asistio: false`, `registrarInasistencia` falla: **503** y la reserva queda como estaba. Si también venía un daño, no se llegó a mandar: va después. Con `asistio: true`, no se llama a ms-socios: **el cierre funciona** | La elegibilidad falla, `decidir` devuelve `DEJAR_PENDIENTE`, y la reserva queda en **REACOMODO_PENDIENTE**, sin aviso. Nunca se reasigna sin verificar. El evento **no se entrega mientras dure la caída**: ver abajo. Si llega el turno, la reevaluación la cancela por R16 | No le afecta: no llama a nadie | Criterio 5 del proceso B (documento 10, sección 13), con las líneas de abajo. El 503 del cierre: `CierreConSociosClientRealTest` (A) y `CierreSesionServiceTest`, sin el stack |
+| **ms-equipamiento** | Con `asistio: true` o con daño, la llamada falla: **503** y la reserva queda como estaba. Con `asistio: false` y sin daño, no se llama a ms-equipamiento: **el cierre funciona** | **No nacen eventos:** los cambios de estado de los equipos ocurren en ms-equipamiento. Los ya guardados esperan en su base. En la reevaluación, `revisarEquipos` no puede preguntar por el equipo: WARN, y **se sigue con el último estado conocido**, sin asumir que se rompió (§8). Una REACOMODO_PENDIENTE que se reintenta no puede leer el equipo, y sigue pendiente. R16 la cancela igual al llegar el turno, porque no necesita a nadie | No le afecta | Leído del código. Con tests dentro del servicio: `CierreSesionServiceTest` (503 sin guardar) y `ReasignacionServiceImplTest.siNoSePuedeSaberElEstadoDelEquipoQuedaPendiente`. Sin corrida de punta a punta (documento 08 de B, sección 13, "Lo que NO se probó") |
+| **ms-observaciones** | El Gateway no tiene a quién mandarle el pedido: responde **500** con su cuerpo por defecto, sin el ProblemDetail de A.4 (lo vio la colección del proceso B durante un reinicio; aviso para C en el documento 10, sección 17). No cambia nada | El evento **queda pendiente** en ms-equipamiento: `sigue pendiente (intento K)` cada minuto, sin límite, y se entrega cuando vuelve. Las reservas se reasignan con esa entrega o con la primera pasada de la reevaluación, la que llegue primero (documento 08, 4.9). El equipo ya quedó roto en ms-equipamiento: el daño de un instructor no depende de ms-observaciones | **No corre:** la tarea es de ms-observaciones. Cuando vuelve, la primera pasada cierra todas las que tengan `fin < ahora - 24 h`, porque la consulta es por estado y no por una ventana: no se pierde ninguna | Recorrido 6 de la colección del proceso C (documento 08, sección 13): "sigue pendiente" del intento 1 al 7 y "entregado" en el 8, con la reserva reasignada al Dobson B. El 500 del Gateway: documento 10, secciones 13 y 17. El cierre automático después de una caída: leído del código |
+| **Keycloak** | El **token de la persona** que ya se tiene sigue sirviendo hasta que vence (300 s), siempre que el Gateway y ms-observaciones puedan validar la firma: qué pasa si no pueden bajar las claves de `jwk-set-uri` **no está probado** (documento 02 de A, sección 17). Sin Keycloak no se pueden pedir tokens nuevos. El **token de `club-servicio`** se reutiliza hasta 60 s antes de vencer. Después, el pedido de uno nuevo falla (`OAuth2AuthorizationException`; 3 s por pedido si Keycloak acepta la conexión y no contesta, y el `@Retry` lo intenta 4 veces), y el cliente lo traduce a **503**: la reserva queda como estaba | ms-equipamiento no puede pedir su token y el evento **queda pendiente** (el `OAuth2AuthorizationException` cuenta como fallo), hasta que vuelva. Desde la reevaluación, sin token de servicio, `decidir` falla y la reserva sigue **REACOMODO_PENDIENTE**. Desde el evento, los `GET` reenvían el JWT que llegó y no piden token | No le afecta: no llama a nadie | Con tests dentro del servicio: `EquipamientoClientImplTest` y `SociosClientImplTest` (`sinTokenDeServicioEsServicioNoDisponible`), `TimeoutTest` (el pedido del token falla a los 3 s) y `PedidoDeTokenTest` en ms-equipamiento. Con Keycloak detenido en el stack: sin probar |
+
+### Si cae ms-socios: por qué el evento no se entrega, y por qué igual es seguro
+
+**Qué pasa, leído del código:**
+1. `ReintentoEventosTarea` manda el evento en el segundo 0 y espera la respuesta **3 s** como máximo (`ClienteObservacionesConfig.TIMEOUT`).
+2. `EventoEquipoController` responde recién después de procesar. Para cada reserva, `SelectorEquivalente` llega a `SociosClient.consultarElegibilidad`, y con ms-socios detenido el `@Retry` hace 4 intentos. Solo las esperas suman 0,5 + 1 + 2 = **3,5 s**: más que los 3 s de ms-equipamiento.
+3. ms-equipamiento corta con `Read timed out`, cuenta un fallo y deja el evento pendiente. **ms-observaciones no se entera del corte:** termina de procesar, deja la reserva en REACOMODO_PENDIENTE y responde un 202 que ya nadie escucha.
+4. Al minuto siguiente se repite todo: el evento llega otra vez, y además la reevaluación (cada minuto en el demo) hace lo mismo con la misma reserva, por `reintentar`.
+
+**Por qué el circuit breaker no lo acorta** (lectura de la configuración y del log, sin un test, documento 10, sección 17): el circuito se abre, pero queda abierto 30 s y después pasa a semiabierto. Las llamadas llegan en tandas en el segundo 0 de cada minuto, así que cada tanda lo encuentra semiabierto, sus llamadas pasan a ms-socios, fallan después de los reintentos y lo vuelven a abrir.
+
+**Lo que se vio** (criterio 5 del proceso B, 10/11/2026, documento 10, sección 13): reserva 12 en el Refractor (equipo 2), ms-socios detenido y daño reportado por el instructor. El único equivalente, el telescopio principal, pide una habilitación que solo ms-socios puede confirmar. Las líneas de ms-equipamiento están resumidas en el documento 10; la del aviso está completa:
+
+| Hora (UTC, reloj real) | Servicio | Qué |
+|---|---|---|
+| 02:35:03 a 02:40:03 | ms-equipamiento | Evento `ef8c4f28-a6c3-4e45-b1e9-8debc3ed4ac5`: `sigue pendiente`, intentos 1 a 6, todos con `ResourceAccessException … Read timed out` |
+| 02:35:09.393 en adelante | ms-observaciones | Cada minuto, dos WARN `La reserva 12 queda en REACOMODO_PENDIENTE: no se pudo verificar un equivalente`: uno de `scheduling-1` (la reevaluación) y otro de `nio-8083-exec` (el evento reenviado) |
+| 02:41:00 | ms-equipamiento | Intento 7: `Connection refused`, porque ms-observaciones se estaba reiniciando con el reloj en el turno empezado |
+| 02:42:00.978 | ms-observaciones | La reevaluación cancela por R16 (la línea de abajo) |
+| 02:42:01.246 | ms-equipamiento | Intento 8: `Evento ef8c4f28-… entregado: equipo 2 FUERA_DE_SERVICIO (DANIO), intento 8` |
+
+```
+2026-11-10T02:42:00.978Z INFO 1 --- [ms-observaciones] [   scheduling-1] [6af284780fad5cc784cdde94e44dd688-84cdde94e44dd688] a.e.u.f.c.o.aviso.AvisoServiceImpl : Aviso al socio 22222222-2222-2222-2222-222222222222 sobre la reserva 12: Tu reserva se canceló sin penalidad porque no se pudo reasignar a otro equipo antes del inicio del turno
+```
+
+- **Por qué el intento 8 se entregó enseguida:** la reserva ya estaba CANCELADA. `futurasActivasDeEquipo(2)` volvió vacía, no hubo ninguna consulta a ms-socios, `quitarEquipo(2)` no encontró noches, y el 202 salió en menos de 3 s.
+- **La reserva estuvo bien todo el tiempo:** quedó en REACOMODO_PENDIENTE desde la primera entrega, aunque ms-equipamiento la contara como fallida, y se canceló por R16 al llegar el turno.
+
+**¿El reproceso es idempotente? Sí, según el código** (flujo 2, 2.9). Mientras ms-socios sigue caído, cada reenvío vuelve a encontrar la reserva (REACOMODO_PENDIENTE es activa), `decidir` devuelve `DEJAR_PENDIENTE`, y `aplicar` la relee, no la vuelve a pasar a reacomodo, no avisa y la guarda sin cambios. Lo prueba `ReasignacionServiceImplTest.unaQueYaEstabaPendienteSigueAsiSiVuelveAFallar`. Que el `guardar` no escriba un `UPDATE` es lectura del código, sin test. En la corrida, el pedido 5.3 comprobó por el `GET`, mientras ms-socios seguía detenido, que la reserva seguía en el Refractor, sin motivo y sin un aviso nuevo (documento 10, sección 13).
+
+Si dos reenvíos coinciden con la pasada, el `@Version` y la 0027 dejan que gane uno solo (2.6). Cuando la reserva deja de ser futura y activa en el equipo, el reenvío no hace nada.
+
+**Lo que sí cuesta:** el trabajo repetido. Cada minuto se repiten las consultas a ms-equipamiento y a ms-socios, con sus reintentos, y el log se llena de WARN y de "sigue pendiente". El evento no lleva un id que ms-observaciones guarde (0018, punto 10), así que no distingue un reenvío de un evento nuevo. El documento 10, sección 17, deja tres ajustes posibles para que B evalúe:
+- que el timeout del aviso supere el peor caso de la reasignación;
+- que el endpoint responda 202 antes de consultar;
+- que el circuito quede abierto más que el intervalo entre tandas.
 
 ## Fuentes
 
-_Se completa en el paso 4._
+- **Dominio v4:** §6, procesos B (pasos 1, 5, 6 y 7) y C (pasos 1 a 6); §5 (R4, R6, R7, R15, R16, R17 y R20); §8 (fallas y consistencia del proceso C); §9 (roles); §11 (State).
+- **Plan v2:** 2.2 (tokens), Anexo A.3 (endpoints internos y evento), A.5 (cierre), A.6 (interfaces), A.7 (parámetros y Resilience4j), C.3, C.4, C.8 y C.9.
+- **Decisiones:** `0003-equipamiento.md`, `0006-clientes-http-observaciones.md`, `0008-reserva-state.md`, `0015-cierre-sesion.md`, `0017-reevaluacion-horaria.md`, `0018-reasignacion.md`, `0020-reserva-version.md`, `0027-reasignacion-concurrente.md` y `0028-noches-r19-r20.md`.
+- **Documentos de B:** 04 (ms-equipamiento y el evento pendiente), 05 (clientes HTTP y tokens), 06 (cierre), 07 (reasignación), 08 (colección del proceso C) y 12 (concurrencia de la reasignación). **De A:** 02 (seguridad común) y 12 (R19 y R20). **De D:** 05 (reevaluación) y 10 (colección del proceso B).
+- **Código:** `develop` al 10/11/2026 (508f300). Las clases están en la tabla de [Piezas](#piezas).

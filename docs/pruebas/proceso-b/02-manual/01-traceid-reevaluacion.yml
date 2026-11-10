@@ -1,0 +1,90 @@
+info:
+  name: traceId de la reevaluación · el mismo en ms-observaciones y ms-equipamiento
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas/{{idCriterio1}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        if (bru.getProcessEnv("CONFIGURACION") !== "base" || !bru.getVar("idCriterio1")
+            || bru.getVar("verificadoCriterio1") !== "si") {
+          throw new Error("Este pedido va dentro del criterio 1, entre 1.2 y 1.3: con la reserva ya confirmada por la "
+              + "reevaluación y todavía sin liberar el turno.");
+        }
+    - type: tests
+      code: |-
+        // Lo que se prueba está en los logs (ver Docs). El pedido solo muestra la reserva que confirmó esa pasada.
+        test("200: la reserva que confirmó la pasada", () => expect(res.getStatus()).to.equal(200));
+        test("estado CONFIRMADA", () => expect(res.getBody().estado).to.equal("CONFIRMADA"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Decisión 0025, punto 5 (pendiente del MR !54 de B): una ejecución de la reevaluación (`ReevaluacionTarea`, hilo
+  `scheduling-1`) tiene su propio traceId, y las llamadas que hace a ms-equipamiento llevan ese traceId. B no lo pudo
+  comprobar porque en su demo no había reservas futuras, y sin reservas futuras la reevaluación no consulta ningún
+  equipo.
+
+  Se hace con la pasada que confirma la reserva del criterio 1: en esa pasada, la reevaluación primero consulta el
+  equipo 2 (`GET /internal/equipos/2`, para saber si está operativo y su umbral de viento) y después escribe el aviso.
+  Va entre 1.2 y 1.3; el pedido solo muestra la reserva, lo que se prueba está en los logs.
+
+  Pasos (con el perfil demo, levantado con `--build` después del MR !54):
+
+  1. Copiar el traceId de la línea del aviso: son los 32 caracteres antes del guion, en los corchetes que siguen al
+     hilo (en `id` va el id de la reserva de 1.1).
+
+     ```powershell
+     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+     $id = 8
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | Select-String "sobre la reserva ${id}:"
+     ```
+
+     ```bash
+     id=8
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | grep "sobre la reserva ${id}:"
+     ```
+
+  2. Buscarlo en ms-equipamiento (en `traza`, el traceId copiado):
+
+     ```powershell
+     $traza = '6af26b281f04a6804fb11fbba4a3e025'
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-equipamiento | Select-String $traza
+     ```
+
+     ```bash
+     traza=6af26b281f04a6804fb11fbba4a3e025
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-equipamiento | grep "$traza"
+     ```
+
+  Resultado esperado: dos líneas de `DispatcherServlet` en ms-equipamiento, `GET "/internal/equipos/2"` y
+  `Completed 200 OK`, con el mismo traceId y otro spanId, un poco antes que el aviso.
+
+  **Verificado por D el 10/11/2026** (Bruno 4.3.0, demo con `build-all` y `up --build`, criterio 1, reserva 8). Las
+  líneas de ms-equipamiento están abreviadas: `…` reemplaza las columnas que no cambian.
+
+  ```
+  ms-observaciones  2026-11-10T00:54:04.773Z  INFO 1 --- [ms-observaciones] [   scheduling-1] [6af26b281f04a6804fb11fbba4a3e025-4fb11fbba4a3e025] a.e.u.f.c.o.aviso.AvisoServiceImpl : Aviso al socio 22222222-2222-2222-2222-222222222222 sobre la reserva 8: Tu reserva quedó confirmada
+  ms-equipamiento   2026-11-10T00:54:03.195Z DEBUG … [nio-8082-exec-1] [6af26b281f04a6804fb11fbba4a3e025-ce32d94a4b0107f5] DispatcherServlet : GET "/internal/equipos/2", parameters={}
+  ms-equipamiento   2026-11-10T00:54:03.366Z DEBUG … [6af26b281f04a6804fb11fbba4a3e025-ce32d94a4b0107f5] DispatcherServlet : Completed 200 OK
+  ```
+
+  - El spanId de ms-observaciones (`4fb11fbba4a3e025`) es la mitad final del traceId: es el span raíz, el que abrió
+    la ejecución de la tarea programada. El de ms-equipamiento (`ce32d94a4b0107f5`) es el del pedido que recibió.
+  - La consulta al equipo (00:54:03) va antes que el aviso (00:54:04): la pasada revisa los equipos antes de
+    evaluar las reservas (decisión 0017, punto 2).
+
+  Si las líneas de ms-observaciones salen sin los corchetes del traceId, la imagen del demo es anterior al MR !54:
+  `build-all` y `up --build -d` del demo. Si ms-equipamiento no tiene ninguna línea de `DispatcherServlet`, el demo
+  no se levantó con `docker-compose.demo.yml` (es el que activa esas líneas, decisión 0025, punto 6).

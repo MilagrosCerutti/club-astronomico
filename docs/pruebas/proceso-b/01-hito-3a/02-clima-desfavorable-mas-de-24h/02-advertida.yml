@@ -30,8 +30,14 @@ runtime:
       code: |-
         const cuerpo = res.getBody();
         const HORA = 60 * 60 * 1000;
-        test("200 OK", () => expect(res.getStatus(),
-            res.getStatus() === 403 ? "403: el token de la colección no es de socio.pleno" : undefined).to.equal(200));
+        test("200 OK", () => {
+          const pistas = {
+            403: "403: el token de la colección no es de socio.pleno",
+            500: "500 del Gateway: ms-observaciones todavía no terminó de arrancar. Esperar el (healthy) y reenviar, "
+                + "sin volver a correr el bloque",
+          };
+          expect(res.getStatus(), pistas[res.getStatus()]).to.equal(200);
+        });
         test("advertencia CLIMA_DESFAVORABLE", () => expect(cuerpo.advertencias,
             "Sin la advertencia: ¿ms-observaciones ya está (healthy) con la configuración nublado-48h, y pasó un minuto? "
             + "Buscá la línea del log de los Docs").to.include("CLIMA_DESFAVORABLE"));
@@ -117,7 +123,9 @@ docs: |-
      )
      ```
 
-  2. Esperar el `(healthy)` y, desde ahí, menos de un minuto.
+  2. Esperar el `(healthy)` y, desde ahí, menos de un minuto. Si el pedido sale antes del `(healthy)`, el Gateway
+     responde 500 con su cuerpo por defecto (`timestamp`, `path`, `status`, `error`, `requestId`, sin `codigo`):
+     esperar y reenviar, sin volver a correr el bloque.
 
   3. Buscar la línea en el log, con el id que mostró 2.1 en el nombre de su test ("reserva 8 creada…"). El
      contenedor nuevo empieza con el log vacío.

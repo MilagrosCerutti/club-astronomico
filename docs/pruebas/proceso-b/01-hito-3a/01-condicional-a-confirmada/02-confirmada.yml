@@ -29,8 +29,14 @@ runtime:
     - type: tests
       code: |-
         const cuerpo = res.getBody();
-        test("200 OK", () => expect(res.getStatus(),
-            res.getStatus() === 403 ? "403: el token de la colección no es de socio.pleno" : undefined).to.equal(200));
+        test("200 OK", () => {
+          const pistas = {
+            403: "403: el token de la colección no es de socio.pleno",
+            500: "500 del Gateway: ms-observaciones todavía no terminó de arrancar. Esperar el (healthy) y reenviar, "
+                + "sin volver a correr el bloque",
+          };
+          expect(res.getStatus(), pistas[res.getStatus()]).to.equal(200);
+        });
         test("estado CONFIRMADA", () => expect(cuerpo.estado,
             "Sigue " + cuerpo.estado + ": ¿ms-observaciones ya está (healthy) con la configuración base, y pasó un minuto? "
             + "Buscá la línea del log de los Docs").to.equal("CONFIRMADA"));
@@ -110,6 +116,8 @@ docs: |-
      el reinicio.
 
   2. Esperar el `(healthy)` y, desde ahí, menos de un minuto (la reevaluación corre en el segundo 0 de cada minuto).
+     Si el pedido sale antes del `(healthy)`, el Gateway responde 500 con su cuerpo por defecto (`timestamp`, `path`,
+     `status`, `error`, `requestId`, sin `codigo`): esperar y reenviar, sin volver a correr el bloque.
 
   3. Buscar la línea en el log. En la primera línea va el id de la reserva que mostró 1.1 en el nombre de su test
      ("reserva 7 creada…"). El contenedor nuevo empieza con el log vacío, así que aparece solo lo de este reinicio.
@@ -140,6 +148,8 @@ docs: |-
        (`build-all`) y levantar el demo con `up --build -d` (Docs de la colección, "Arranque desde cero").
 
   4. Enviar este pedido.
+
+  Para verificar el traceId de la reevaluación (decisión 0025), antes de 1.3: `02-manual/01-traceid-reevaluacion`.
 
   La reserva no tenía CIELO_SIN_VERIFICAR, así que la reevaluación no vuelve a pedir el cielo: solo el clima, que ahora
   cubre el turno y cumple R11 (nubosidad 15 %, viento 10 km/h, humedad 60 %). Pasa a CONFIRMADA con `confirmar` (State)

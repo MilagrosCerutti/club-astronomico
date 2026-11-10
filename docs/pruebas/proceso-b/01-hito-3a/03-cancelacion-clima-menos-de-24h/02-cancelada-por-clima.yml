@@ -1,0 +1,132 @@
+info:
+  name: 3.2 · Cancelada por CLIMA (nublado a 20 h)
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas/{{idCriterio3}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const necesarias = ["nublado-20h"];
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (!necesarias.includes(actual)) {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración "
+              + necesarias.join(" o ") + ", y docs/pruebas/proceso-b/.env dice " + actual
+              + ". El bloque está en los Docs de este pedido.");
+        }
+        if (!bru.getVar("idCriterio3")) {
+          throw new Error("No hay reserva del criterio 3 en esta sesión de Bruno: primero 3.1 (crear la CONFIRMADA).");
+        }
+    - type: after-response
+      code: |-
+        // 3.3 solo sale después de esta verificación. Si la reevaluación la canceló, el turno ya quedó libre
+        bru.setVar("verificadoCriterio3", "si");
+        if (res.getStatus() === 200 && res.getBody().estado === "CANCELADA") {
+          bru.setVar("idCriterio3", "");
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        const HORA = 60 * 60 * 1000;
+        const inicio = Date.parse(bru.getEnvVar("turnoFijoInicio"));
+        test("200 OK", () => {
+          const pistas = {
+            403: "403: el token de la colección no es de socio.pleno",
+            500: "500 del Gateway: ms-observaciones todavía no terminó de arrancar. Esperar el (healthy) y reenviar, "
+                + "sin volver a correr el bloque",
+          };
+          expect(res.getStatus(), pistas[res.getStatus()]).to.equal(200);
+        });
+        test("estado CANCELADA con motivo CLIMA (R14)", () => {
+          expect(cuerpo.estado, "Sigue " + cuerpo.estado + ": ¿ms-observaciones ya está (healthy) con la configuración "
+              + "nublado-20h, y pasó un minuto? Buscá la línea del log de los Docs").to.equal("CANCELADA");
+          expect(cuerpo.motivoCancelacion).to.equal("CLIMA");
+        });
+        test("la reserva dice por qué: CLIMA_DESFAVORABLE y NO_FACTIBLE por R11", () => {
+          expect(cuerpo.advertencias).to.include("CLIMA_DESFAVORABLE");
+          expect(cuerpo.ultimaEvaluacion.veredicto).to.equal("NO_FACTIBLE");
+          expect(cuerpo.ultimaEvaluacion.regla).to.equal("R11");
+          expect(cuerpo.ultimaEvaluacion.codigo).to.equal("R11_CLIMA_DESFAVORABLE");
+        });
+        test("aviso al socio: cancelada sin penalidad por el pronóstico", () => {
+          expect(cuerpo.ultimoAviso.mensaje).to.equal("Tu reserva se canceló sin penalidad porque el pronóstico no cumple "
+              + "las condiciones. Podés volver a reservar");
+        });
+        test("se canceló a 24 h o menos del turno, y antes de que empiece (reloj del servidor)", () => {
+          const faltaban = inicio - Date.parse(cuerpo.ultimoAviso.fecha);
+          expect(faltaban, "El aviso es de " + cuerpo.ultimoAviso.fecha + ": a más de 24 h, R14 solo tendría que advertir. "
+              + "¿El reinicio fue con la configuración nublado-20h?").to.be.at.most(24 * HORA);
+          expect(faltaban).to.be.above(0);
+        });
+        test("el aviso es de la reevaluación, después de la creación", () => {
+          expect(Date.parse(cuerpo.ultimoAviso.fecha)).to.be.above(Date.parse(cuerpo.creadaEn));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Criterio 3, segunda parte: el pronóstico sigue malo a 20 h del turno.
+
+  1. Reiniciar ms-observaciones con la configuración `nublado-20h`, con **reloj nuevo**: el 19/10 a las 12:30 UTC,
+     20 h antes del turno. Adelanta el reloj más de un día con respecto a la creación, así que el "ahora" nuevo
+     queda después de `creadaEn`. Desde la raíz del repo:
+
+     ```powershell
+     $configuracion = 'nublado-20h'
+     $reloj = '2026-10-19T12:30:00Z'
+     $env:DEMO_HORIZONS_URL = 'http://wiremock:8080/horizons/despejado'
+     $env:DEMO_OPENMETEO_URL = 'http://wiremock:8080/open-meteo/nublado'
+     $segundos = [long]([datetimeoffset]$reloj - [datetimeoffset]::UtcNow).TotalSeconds
+     $env:DEMO_DESFASERELOJ = "PT${segundos}S"
+     Set-Content -Path docs/pruebas/proceso-b/.env -Value "DESFASE_SEGUNDOS=$segundos", "CONFIGURACION=$configuracion" -Encoding ascii
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+     ```
+
+     ```bash
+     configuracion=nublado-20h
+     reloj=2026-10-19T12:30:00Z
+     export DEMO_HORIZONS_URL=http://wiremock:8080/horizons/despejado
+     export DEMO_OPENMETEO_URL=http://wiremock:8080/open-meteo/nublado
+     segundos=$(( $(date -u -d "$reloj" +%s) - $(date -u +%s) ))
+     export DEMO_DESFASERELOJ="PT${segundos}S"
+     printf 'DESFASE_SEGUNDOS=%s\nCONFIGURACION=%s\n' "$segundos" "$configuracion" >| docs/pruebas/proceso-b/.env
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+     ```
+
+  2. Esperar el `(healthy)` y, desde ahí, menos de un minuto. Si el pedido sale antes del `(healthy)`, el Gateway
+     responde 500 con su cuerpo por defecto (sin `codigo`): esperar y reenviar, sin volver a correr el bloque.
+
+  3. Buscar la línea en el log, con el id que mostró 3.1 en el nombre de su test:
+
+     ```powershell
+     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+     $id = 10
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | Select-String "sobre la reserva ${id}:"
+     ```
+
+     ```bash
+     id=10
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | grep "sobre la reserva ${id}:"
+     ```
+
+     Línea esperada (hilo `scheduling-1`, con el traceId de la pasada; la hora es la real):
+
+     `… [   scheduling-1] [<traceId>-<spanId>] a.e.u.f.c.o.aviso.AvisoServiceImpl : Aviso al socio 22222222-2222-2222-2222-222222222222 sobre la reserva 10: Tu reserva se canceló sin penalidad porque el pronóstico no cumple las condiciones. Podés volver a reservar`
+
+  4. Enviar este pedido.
+
+  Faltan unas 20 h, menos que las 24 de `reevaluacion.cancelacion-clima-horas`: ReevaluadorReserva.climaNoCumple
+  registra la evaluación (para que la reserva diga por qué) y cancela con motivo CLIMA, sin llamar a ms-socios: no es
+  una cancelación del socio y no cuenta como inasistencia. El borde exacto (24 h cancela, 24 h y 1 s advierte) no se
+  puede mostrar con el reloj del demo, que avanza al ritmo real: lo cubren ReevaluadorReservaTest y
+  ReevaluacionTransaccionTest (documento 05).

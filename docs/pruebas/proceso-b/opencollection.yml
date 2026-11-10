@@ -85,6 +85,8 @@ docs:
     | `base` | 18/10/2026 08:30 UTC | a 48 h | `http://wiremock:8080/open-meteo/despejado` |
     | `fuera-de-alcance` | 18/10/2026 08:30 UTC | a 48 h | `http://wiremock:8080/open-meteo/fuera-de-alcance` |
     | `nublado-48h` | 18/10/2026 08:30 UTC | a 48 h | `http://wiremock:8080/open-meteo/nublado` |
+    | `nublado-20h` | 19/10/2026 12:30 UTC | a 20 h | `http://wiremock:8080/open-meteo/nublado` |
+    | `caido-20h` | 19/10/2026 12:30 UTC | a 20 h | `http://open-meteo-caido:8080` (un host que no existe) |
 
     El bloque de cada configuración, desde la raíz del repositorio:
 
@@ -145,6 +147,9 @@ docs:
 
     1. Esperar a que ms-observaciones diga `(healthy)` (un minuto o un poco más):
        `docker compose -f docker-compose.yml -f docker-compose.demo.yml ps ms-observaciones`
+       - **Un pedido antes del `(healthy)` da 500 del Gateway**, con su cuerpo por defecto (`timestamp`, `path`,
+         `status`, `error`, `requestId`, sin `codigo`): ms-observaciones todavía no atiende. Esperar el `(healthy)` y
+         reenviar el pedido, **sin volver a correr el bloque** (un bloque de reloj nuevo correría el reloj otra vez).
     2. La reevaluación corre en el segundo 0 de cada minuto: después del `(healthy)`, la primera pasada llega
        en menos de un minuto.
     3. Buscar la línea que dice el pedido. En `id` va el id de la reserva, que el pedido que la creó muestra en
@@ -218,6 +223,9 @@ docs:
     | 1 | `00-preparacion` | Cualquiera | `socio.pleno` |
     | 2 | `01-hito-3a/01-condicional-a-confirmada`: 1.1, reinicio, 1.2 y 1.3 | `fuera-de-alcance` (reloj nuevo) → `base` (mismo reloj) | `socio.pleno` |
     | 3 | `01-hito-3a/02-clima-desfavorable-mas-de-24h`: 2.1, reinicio, 2.2 y 2.3 | `base` → `nublado-48h` (mismo reloj) | `socio.pleno` |
+    | 4 | `01-hito-3a/03-cancelacion-clima-menos-de-24h`: 3.1, reinicio, 3.2 y 3.3 | `base` → `nublado-20h` (reloj nuevo) | `socio.pleno` |
+    | 5 | `01-hito-3a/04-open-meteo-caido`: 4.1, reinicio, 4.2, un minuto más, 4.3 y 4.4 | `base` → `caido-20h` (reloj nuevo) | `socio.pleno` |
+    | — | `02-manual/01-traceid-reevaluacion`: dentro del criterio 1, entre 1.2 y 1.3 | `base` | `socio.pleno` |
 
     - **Cada criterio deja el turno libre:** su último pedido cancela la reserva, y solo sale después de la
       verificación. Los pedidos de verificación tampoco salen antes del reinicio. Por eso el Runner sobre la

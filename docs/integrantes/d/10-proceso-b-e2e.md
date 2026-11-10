@@ -133,4 +133,51 @@ El `GET` sigue siendo la verificación principal (FINALIZADA, `cierreAutomatico:
 - **En Windows PowerShell 5.1, los acentos del log se ven mal** (`ó` como `├│`): el servicio escribe UTF-8 (bytes `c3 b3`, comprobado en el log del contenedor) y la consola lo lee con su página de códigos. Los Docs indican `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8`. Se revisa con los avisos en el paso 5.
 - Si Bruno se cierra a mitad de una corrida, los ids de las variables de ejecución se pierden: hay que cancelar a mano (el pedido de `00-preparacion` muestra los ids) o empezar de cero con `down -v`.
 
-*Secciones 5 a 17: se completan al terminar la tarea (paso 5).*
+*Secciones 5 a 12 y 14 a 16: se completan al terminar la tarea (paso 5). Las secciones 13 y 17 se van completando con cada corrida.*
+
+## 13. Pruebas (en curso)
+
+Corridas en Bruno 4.3.0 contra el perfil `demo`, por el Gateway. Ningún criterio se da por verificado sin la corrida.
+
+### Criterios 1 y 2 (10/11/2026, demo con `build-all` y `up --build`)
+
+| Pedido | Resultado |
+|---|---|
+| 1.1 Crear la CONDICIONAL (`fuera-de-alcance`) | 7/7. Reserva 8, CONDICIONAL, `CLIMA_FUERA_DE_ALCANCE`, sin advertencias |
+| 1.2 La reevaluación la confirma (`base`, mismo reloj) | 7/7, incluido "el aviso es de la reevaluación" |
+| 1.3 Liberar el turno | 2/2, CANCELADA con motivo SOCIO |
+| 2.1 Crear la CONFIRMADA (`base`, sin reiniciar: venía de 1.3) | 7/7. Reserva 9, CONFIRMADA, `FACTIBLE` |
+| 2.2 Sigue CONFIRMADA con `CLIMA_DESFAVORABLE` (`nublado-48h`, mismo reloj) | 7/7 |
+| 2.3 Liberar el turno | 2/2, CANCELADA con motivo SOCIO |
+
+Líneas del log (PowerShell, con `[Console]::OutputEncoding` en UTF-8):
+
+```
+2026-11-10T00:54:04.773Z  INFO 1 --- [ms-observaciones] [   scheduling-1] [6af26b281f04a6804fb11fbba4a3e025-4fb11fbba4a3e025] a.e.u.f.c.o.aviso.AvisoServiceImpl : Aviso al socio 22222222-2222-2222-2222-222222222222 sobre la reserva 8: Tu reserva quedó confirmada
+2026-11-10T01:01:01.236Z  INFO … [   scheduling-1] [6af26ccc9a5d73af73bf9859c1ea94b2-73bf9859c1ea94b2] … sobre la reserva 9: Cambiaron las advertencias de tu reserva: [CLIMA_DESFAVORABLE]
+```
+
+**Primera corrida del criterio 1, antes de los arreglos** (sirvió para corregir la colección):
+
+- 1.2 falló en "el aviso es de la reevaluación": el aviso quedó 25,6 s antes de `creadaEn`. El bloque de `base` recalculaba el desfase hasta el 18/10 08:30, y entre los dos reinicios habían pasado unos 2 minutos reales: el reloj del servidor retrocedió. Se arregló con los bloques de "mismo reloj" (4.2 y 4.3).
+- La línea del log salía sin traceId: la imagen del demo era del 08/11, anterior al MR !54 (4.3, "Imagen del demo").
+- En PowerShell, la `ó` se veía como `├│` (4.5).
+- La primera vez, 1.1 salió antes de que ms-observaciones terminara de arrancar y el Gateway respondió 500 (sección 17). Reenviado con el servicio `(healthy)`, dio 201.
+
+### traceId de la reevaluación (decisión 0025, punto 5; pendiente del MR !54 de B)
+
+**Verificado** con la pasada que confirmó la reserva 8 del criterio 1. La ejecución de `ReevaluacionTarea` (hilo `scheduling-1`) y el pedido que recibió ms-equipamiento tienen el mismo traceId, `6af26b281f04a6804fb11fbba4a3e025`:
+
+```
+ms-equipamiento   2026-11-10T00:54:03.195Z DEBUG … [nio-8082-exec-1] … DispatcherServlet : GET "/internal/equipos/2", parameters={}   (span ce32d94a4b0107f5)
+ms-equipamiento   2026-11-10T00:54:03.366Z DEBUG … DispatcherServlet : Completed 200 OK                                            (span ce32d94a4b0107f5)
+ms-observaciones  2026-11-10T00:54:04.773Z  INFO … [   scheduling-1] [6af26b281f04a6804fb11fbba4a3e025-4fb11fbba4a3e025] … sobre la reserva 8: Tu reserva quedó confirmada
+```
+
+- El spanId de ms-observaciones es la mitad final del traceId: el span raíz que abrió la tarea programada. ms-equipamiento tiene su propio span, el del pedido que recibió.
+- La consulta al equipo va antes que el aviso, como el orden de la pasada (decisión 0017, punto 2).
+- La instrucción para repetirlo está en `02-manual/01-traceid-reevaluacion`. No hace falta repetirlo en el criterio 5.
+
+## 17. Limitaciones y pendientes (en curso)
+
+- **El Gateway responde 500 cuando ms-observaciones todavía no atiende** (por ejemplo, durante el reinicio), con su cuerpo de error por defecto (`timestamp`, `path`, `status`, `error`, `requestId`), sin el ProblemDetail de A.4. Un servicio de destino no disponible tendría que ser 503 `SERVICIO_NO_DISPONIBLE`. **Es del Gateway (C):** se lo aviso para que lo evalúe. En la colección, los pedidos que van después de un reinicio dicen que hay que esperar el `(healthy)`, y sus tests explican el 500 si aparece.

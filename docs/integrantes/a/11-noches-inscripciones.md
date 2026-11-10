@@ -1,5 +1,5 @@
 # 11 · Inscripciones y lista de espera de las noches públicas
-Autora: Trinidad Sivoff (A) · MR: pendiente · Estado: implementado y probado (1237 tests de ms-observaciones en verde) · Decisiones que usa: `0005-esqueleto-ms-observaciones.md` (punto 5), `0013-proceso-a-reservas.md` (punto 9), `0014-consulta-y-cancelacion-reservas.md` (puntos 1 y 6), `0020-reserva-version.md`, `0024-noches-crear.md` (puntos 1, 7, 8 y 9) y `0026-noches-inscripciones.md` (propuesta)
+Autora: Trinidad Sivoff (A) · MR: !61 · Estado: implementado y probado (1237 tests de ms-observaciones en verde) · Decisiones que usa: `0005-esqueleto-ms-observaciones.md` (punto 5), `0013-proceso-a-reservas.md` (punto 9), `0014-consulta-y-cancelacion-reservas.md` (puntos 1 y 6), `0020-reserva-version.md`, `0024-noches-crear.md` (puntos 1, 7, 8 y 9) y `0026-noches-inscripciones.md` (propuesta)
 
 ## 1. Objetivo funcional
 

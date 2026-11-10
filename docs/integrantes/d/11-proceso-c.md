@@ -1,5 +1,5 @@
 # 11 · Recorrido del proceso C: cierre de sesión y reasignación
-Autora: Valentina Bolaño (D) · MR: se completa al abrirlo · Revisora: Milagros Cerutti (B), autora principal del proceso C (plan 7.4) · Estado: escrito y verificado contra el código de `develop` (508f300). Sin corridas nuevas: la evidencia es la ya registrada. Falta la revisión de B · Rama: `docs/d-proceso-c` · Decisiones: no hay una decisión nueva (sección 4). Recorre las decisiones 0015, 0018, 0020, 0027 y 0028 · Entregable: `docs/procesos/proceso-c.md`
+Autora: Valentina Bolaño (D) · MR: !68 · Revisora: Milagros Cerutti (B), autora principal del proceso C (plan 7.4) · Estado: escrito y verificado contra el código de `develop` (508f300). Sin corridas nuevas: la evidencia es la ya registrada. Falta la revisión de B · Rama: `docs/d-proceso-c` · Decisiones: no hay una decisión nueva (sección 4). Recorre las decisiones 0015, 0018, 0020, 0027 y 0028 · Entregable: `docs/procesos/proceso-c.md`
 
 ## 1. Objetivo funcional
 

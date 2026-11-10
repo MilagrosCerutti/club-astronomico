@@ -282,10 +282,10 @@ Lo prueba `ReasignacionPersistenciaTest.dosCorridasALaVezGanaUnaYLaOtraTerminaSi
 
 **La misma R20 corre también desde la reevaluación:** `NochePublicaServiceImpl.evaluarNochesProximas` revisa los equipos de las noches PROGRAMADAS y llama a `quitarEquipo` con los que no están operativos (proceso B, paso 7). Es la red de seguridad de las noches, como `revisarEquipos` lo es de las reservas.
 
-**Un caso abierto, compartido entre A y B:** `procesarEquipoNoOperativo` llama a `quitarEquipo` aunque el equipo ya haya vuelto a estar operativo. Con las reservas no pasa nada (`NO_TOCAR`), pero un evento atrasado de un equipo ya reparado lo saca de la noche, y no hay vuelta atrás.
+**Una limitación conocida, compartida entre A y B:** `procesarEquipoNoOperativo` llama a `quitarEquipo` aunque el equipo ya haya vuelto a estar operativo. Con las reservas no pasa nada (`NO_TOCAR`), pero un evento atrasado de un equipo ya reparado lo saca de la noche, y no hay vuelta atrás.
 - Lo detectó A, en la 0028 (Consecuencias, "Queda para hablar con B").
-- El arreglo natural, según el documento 12 de A, está en `ReasignacionServiceImpl`, que es de B.
-- Consultado a A el 10/11/2026.
+- **Respuesta de A, 10/11/2026:** es una limitación conocida. Si se resuelve, sería en `ReasignacionServiceImpl` (B), no en R20 (0028, Alternativas, "Comprobar el equipo en `quitarEquipo`"; documento 12 de A, secciones 4.4 y 17).
+- **Por qué no en R20:** `quitarEquipo` no consulta a ms-equipamiento: recibe la orden y la cumple. `ReasignacionServiceImpl` podría comprobar el estado del equipo antes de llamar a R20, como ya hace con las reservas (0018, punto 7).
 
 ### 2.8 Desde la reevaluación: las pendientes y R16
 

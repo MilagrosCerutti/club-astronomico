@@ -152,7 +152,7 @@ En tiempo de ejecución, ninguna: la tarea no agrega llamadas. Con las demás in
 | Con | Qué | Estado |
 |---|---|---|
 | B | Revisora del recorrido (plan 7.4). Recibe los avisos y las preguntas de la sección 17 | Pendiente de la revisión |
-| A | Las piezas de A que recorre: `SociosClient`, ms-socios (R4), `NocheConsultas` y `quitarEquipo` (R20). Lo que dice el documento 12 de A coincide con el código. Un aviso para A y B: el caso abierto de `quitarEquipo` con un evento atrasado, compartido entre las dos (sección 17) | Consultado a A el 10/11/2026 |
+| A | Las piezas de A que recorre: `SociosClient`, ms-socios (R4), `NocheConsultas` y `quitarEquipo` (R20). Lo que dice el documento 12 de A coincide con el código. Un aviso para A y B: el caso de `quitarEquipo` con un evento atrasado. Limitación conocida; si se resuelve, sería en `ReasignacionServiceImpl` (B), no en R20 (sección 17) | A respondió el 10/11/2026 |
 | C | El 500 del Gateway con ms-observaciones caído ya está avisado en el documento 10, sección 17. Acá solo se cita | — |
 
 ## 9. Persistencia
@@ -277,11 +277,11 @@ Sin cambios. Valores que cita el recorrido, todos leídos de su archivo:
 1. **El reenvío del evento con ms-socios caído.** ¿Confirmás la lectura del circuit breaker (abierto 30 s, semiabierto en cada tanda del segundo 0)? ¿Querés evaluar alguno de los tres ajustes del documento 10, sección 17? El recorrido los menciona sin elegir ninguno.
 2. **El conflicto de versión en el cierre automático** sigue como WARN con stack trace (pendiente opcional de tu documento 06, sección 17). El recorrido lo describe así; si lo cambiás, hay que actualizar 3.2.
 
-**Aviso para A y B (consultado a A el 10/11/2026): el caso abierto de `quitarEquipo`.**
+**Aviso para A y B: el caso de `quitarEquipo` con un evento atrasado. A respondió el 10/11/2026: queda como limitación conocida.**
 - **Qué pasa:** `ReasignacionServiceImpl.procesarEquipoNoOperativo` llama a `quitarEquipo` aunque el equipo ya haya vuelto a estar operativo. Con las reservas no pasa nada (`NO_TOCAR`), pero un evento atrasado de un equipo ya reparado lo saca de la noche, sin vuelta atrás.
-- **Por qué es compartido:**
-  - lo detectó A, en su decisión 0028 (Consecuencias, "Queda para hablar con B"), y R20 es suya;
-  - el arreglo natural, según el documento 12 de A (secciones 4.4 y 17), está en `ReasignacionServiceImpl`, que es de B.
+- **Por qué es compartido:** lo detectó A, en su decisión 0028 (Consecuencias, "Queda para hablar con B"). R20 es de A, y el lugar para filtrarlo es de B.
+- **La respuesta de A:** limitación conocida. Si se resuelve, sería en `ReasignacionServiceImpl` (B), no en R20 (0028, Alternativas, "Comprobar el equipo en `quitarEquipo`"; documento 12 de A, secciones 4.4 y 17). En la 0028, A decidió que `quitarEquipo` no consulta a ms-equipamiento: recibe la orden y la cumple. A ya se lo comentó a B.
+- **Pregunta para B:** ¿lo querés filtrar en `ReasignacionServiceImpl`? Por ejemplo, comprobando el estado del equipo antes de llamar a `quitarEquipo`, como ya se hace con las reservas (0018, punto 7). Si no, queda como limitación conocida, como está en el recorrido.
 - **En el recorrido** está en `proceso-c.md`, 2.7.
 
 **Pendiente para la D.4 (mío):**

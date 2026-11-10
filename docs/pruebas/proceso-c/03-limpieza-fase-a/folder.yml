@@ -1,0 +1,12 @@
+info:
+  name: 03-limpieza-fase-a
+  type: folder
+  seq: 4
+
+request:
+  auth: inherit
+
+docs: |-
+  Se corre antes de adelantar el reloj. Pasa la noche a CHARLA (exige ahora < inicio) y cancela las dos
+  reservas que quedaron activas del recorrido 3. No repara el Dobson A: el recorrido 4 lo necesita roto.
+  Orden: los pedidos sueltos, 01-pleno y 02-investigador.

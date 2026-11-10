@@ -1,0 +1,43 @@
+info:
+  name: "Daño en el Dobson A con ms-observaciones detenido"
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/equipos/{{equipoDobsonA}}/danios"
+  body:
+    type: json
+    data: |-
+      {
+        "descripcion": "Montura trabada (colección E2E, recorrido 6)"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        if (bru.getProcessEnv("OBSERVACIONES_DETENIDO") !== "si") {
+          throw new Error("Este pedido se corre a mano: detené ms-observaciones y agregá OBSERVACIONES_DETENIDO=si al .env "
+              + "de la colección (Docs de 02-manual).");
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => expect(res.getStatus(), JSON.stringify(cuerpo)).to.equal(201));
+        test("el equipo queda FUERA_DE_SERVICIO", () => expect(cuerpo.estado).to.equal("FUERA_DE_SERVICIO"));
+        test("es el equipo pedido", () => expect(cuerpo.equipoId).to.equal(Number(bru.getEnvVar("equipoDobsonA"))));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  ms-equipamiento registra el daño y el evento en la misma transacción, y responde 201 aunque
+  ms-observaciones esté detenido: el aviso no se manda en este pedido, lo manda ReintentoEventosTarea cada minuto
+  (decisión 0003). Mientras ms-observaciones no responda, el evento sigue pendiente (dominio §8).
+  El pedido no sale si falta OBSERVACIONES_DETENIDO=si en el .env, así el Runner no lo manda por error.

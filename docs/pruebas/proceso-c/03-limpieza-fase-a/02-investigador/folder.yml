@@ -1,0 +1,25 @@
+info:
+  name: 02-investigador
+  type: folder
+  seq: 2
+
+request:
+  auth:
+    type: oauth2
+    flow: authorization_code
+    authorizationUrl: http://localhost:8180/realms/club/protocol/openid-connect/auth?prompt=login&login_hint=socio.investigador
+    accessTokenUrl: http://localhost:8180/realms/club/protocol/openid-connect/token
+    callbackUrl: https://oauth.usebruno.com/callback
+    credentials:
+      clientId: club-web
+      placement: body
+    scope: openid
+    pkce: {}
+    tokenConfig:
+      id: investigador
+      placement:
+        header: Bearer
+      source: access_token
+    settings:
+      autoFetchToken: true
+      autoRefreshToken: false

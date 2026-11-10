@@ -1,0 +1,42 @@
+info:
+  name: "Recorrido 4: la reserva futura del Dobson B queda CANCELADA (espera 90 s)"
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas/{{idR4FuturaConsulta}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("idR4FuturaConsulta", bru.getVar("idR4Futura") || 0);
+        // La reasignación llega con el próximo minuto del evento (ReintentoEventosTarea) o de la reevaluación
+        // (cron cada minuto en el demo), lo que pase primero. 90 s alcanzan para eso y para las consultas.
+        await bru.sleep(90000);
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("200 OK", () => expect(res.getStatus(),
+            "No hay id guardado o la reserva no existe: corré antes el pedido que la crea, en la misma sesión de Bruno")
+            .to.equal(200));
+        test("CANCELADA", () => expect(cuerpo.estado,
+            "Estado " + cuerpo.estado + " en el equipo " + cuerpo.equipoId + ". Si sigue CONDICIONAL en el 4, el evento "
+            + "todavía no llegó: volvé a enviar este pedido")
+            .to.equal("CANCELADA"));
+        test("motivo EQUIPO_NO_DISPONIBLE", () => expect(cuerpo.motivoCancelacion).to.equal("EQUIPO_NO_DISPONIBLE"));
+        test("aviso de la cancelación", () => expect(cuerpo.ultimoAviso.mensaje).to.equal("Tu reserva se canceló sin penalidad: no hay un equipo equivalente disponible"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  V5, segunda parte: con el Dobson A roto (recorrido 5) y el Dobson B roto por el cierre, el único candidato
+  es el 1, que pide AVANZADA, y socio.pleno tiene BASICA. CANCELADA sin penalidad, con motivo EQUIPO_NO_DISPONIBLE y
+  aviso (proceso C, paso 6). El instructor puede ver cualquier reserva (A.5).

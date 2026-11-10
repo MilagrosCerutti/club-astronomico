@@ -1,0 +1,12 @@
+info:
+  name: 01-reservas
+  type: folder
+  seq: 1
+
+request:
+  auth: inherit
+
+docs: |-
+  Las seis reservas que se cierran después del salto, todas el día +2 antes de las 07:30 UTC. Correr las tres
+  subcarpetas en orden, cada una con Run (no Recursive Run, que no cambia de usuario entre una y otra): 01-pleno,
+  02-inicial y 03-investigador.

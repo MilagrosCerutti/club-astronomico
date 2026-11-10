@@ -1,0 +1,75 @@
+info:
+  name: 1.14 · El cupo baja a 2 y queda un solo equipo
+  type: http
+  seq: 14
+
+http:
+  method: GET
+  url: "{{gateway}}/api/noches/{{nocheV8Id}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (actual !== "base") {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración base, y "
+              + "docs/pruebas/proceso-d/.env dice " + actual + ". El bloque está en los Docs de la colección.");
+        }
+        if (bru.getVar("danioDobsonB") !== "si") {
+          throw new Error("Primero el daño en el Dobson B (1.13).");
+        }
+    - type: after-response
+      code: |-
+        const cuerpo = res.getBody();
+        // 1.16 solo sale si R20 ya llegó: una cancelación antes de R20 promovería a la orden 6 y cambiaría el resultado
+        if (res.getStatus() === 200 && cuerpo.cupo === 2) {
+          bru.setVar("r20Llego", "si");
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        const pista = "R20 todavía no llegó: esperá al segundo 0 del minuto siguiente y reenviá este pedido";
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("noche " + cuerpo.id + ": es el id para buscar en el log", () => expect(cuerpo.id).to.be.a("number"));
+        test("el cupo bajó de 4 a 2", () => expect(cuerpo.cupo, pista).to.equal(2));
+        test("queda solo el Dobson A", () => {
+          expect(cuerpo.equipos.map((e) => e.equipoId), pista).to.deep.equal([Number(bru.getEnvVar("equipoDobsonA"))]);
+        });
+        test("sigue PROGRAMADA: todavía tiene un equipo", () => expect(cuerpo.estado).to.equal("PROGRAMADA"));
+        test("2 confirmadas y 3 en espera", () => {
+          expect(cuerpo.confirmadas).to.equal(2);
+          expect(cuerpo.enEspera).to.equal(3);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  R20: se quita el equipo y el cupo baja lo que ese equipo aportó al crear la noche (2 visitantes en el demo).
+
+  Si los tests del cupo y del equipo fallan, R20 todavía no llegó: esperar al segundo 0 del minuto siguiente y reenviar. No seguir con 1.15 hasta que este pedido esté en verde.
+
+  Línea del log (en `id`, el id de la noche V8, que muestra el nombre de un test de 1.14). Git Bash:
+
+  ```bash
+  id=2
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | grep "de la noche ${id}:"
+  ```
+
+  PowerShell (la primera línea, una vez por terminal, para que la `ó` no se vea como `├│`):
+
+  ```powershell
+  [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+  $id = 2
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | Select-String "de la noche ${id}:"
+  ```
+
+  La hora de la línea es la real, no la del reloj desplazado.
+
+  Se esperan dos líneas, una por cada persona que vuelve a la lista: `Aviso al visitante <sub> sobre la inscripción <id> de la noche <id>: Se quitó un equipo y bajó el cupo: volviste a la lista de espera, en los primeros lugares`.

@@ -1,0 +1,50 @@
+info:
+  name: 1.17 · La promovida es la orden 4 y no la 6
+  type: http
+  seq: 17
+
+http:
+  method: GET
+  url: "{{gateway}}/api/noches/{{nocheV8Id}}/inscripciones"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (actual !== "base") {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración base, y "
+              + "docs/pruebas/proceso-d/.env dice " + actual + ". El bloque está en los Docs de la colección.");
+        }
+        if (bru.getVar("canceladaVisitante") !== "si") {
+          throw new Error("Primero la cancelación de visitante (1.16).");
+        }
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          bru.setVar("promocionVerificada", "si");
+        }
+    - type: tests
+      code: |-
+        const lista = res.getBody();
+        const orden = (n) => lista.find((i) => i.orden === n);
+        const enEstado = (estado) => lista.filter((i) => i.estado === estado).map((i) => i.orden);
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("la orden 4 pasó a CONFIRMADA y recibió el aviso", () => {
+          expect(orden(4).estado).to.equal("CONFIRMADA");
+          expect(orden(4).ultimoAviso.mensaje).to.equal("Se liberó un lugar: tu inscripción quedó confirmada");
+        });
+        test("confirmadas: 3 y 4", () => expect(enEstado("CONFIRMADA")).to.deep.equal([3, 4]));
+        test("en espera: 5 y 6", () => expect(enEstado("EN_ESPERA")).to.deep.equal([5, 6]));
+        test("canceladas: 1 y 2", () => expect(enEstado("CANCELADA")).to.deep.equal([1, 2]));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  La promoción toma la EN_ESPERA de menor orden, sin comparar con el cupo. Después de R20 sigue funcionando porque las que volvieron conservan su número (0026-noches-inscripciones.md, punto 8).

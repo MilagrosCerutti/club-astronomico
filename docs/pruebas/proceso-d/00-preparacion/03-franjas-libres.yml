@@ -1,0 +1,51 @@
+info:
+  name: Las franjas de las noches están libres
+  type: http
+  seq: 3
+
+http:
+  method: GET
+  url: "{{gateway}}/api/noches"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        // Solo estas dos ocupan equipos o instructores. Las FINALIZADAS de una corrida anterior no molestan.
+        const OCUPAN = ["PROGRAMADA", "CHARLA"];
+        const noches = res.getBody();
+        const ocupan = (inicioVar, finVar) => {
+          const inicio = Date.parse(bru.getEnvVar(inicioVar));
+          const fin = Date.parse(bru.getEnvVar(finVar));
+          return noches
+              .filter((n) => OCUPAN.includes(n.estado) && Date.parse(n.inicio) < fin && inicio < Date.parse(n.fin))
+              .map((n) => "noche " + n.id + " (" + n.estado + ")");
+        };
+        const pista = (lista) => "La franja está ocupada por " + lista.join(", ") + ". Si quedó de una corrida anterior, "
+            + "reiniciá ms-observaciones con la configuración cierre (Docs de 1.25), esperá la pasada y volvé a la "
+            + "configuración base; o empezá de cero con down -v";
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("ninguna noche PROGRAMADA o en CHARLA en la franja de la noche de clima", () => {
+          const lista = ocupan("nocheClimaInicio", "nocheClimaFin");
+          expect(lista, pista(lista)).to.be.empty;
+        });
+        test("ninguna noche PROGRAMADA o en CHARLA en la franja de la noche V8", () => {
+          const lista = ocupan("nocheV8Inicio", "nocheV8Fin");
+          expect(lista, pista(lista)).to.be.empty;
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  La colección crea siempre las mismas dos noches, con fechas fijas en UTC (Docs de la colección). Una noche PROGRAMADA
+  ocupa sus equipos e instructores, y una en CHARLA sigue ocupando a sus instructores (R18). Si quedó alguna de una
+  corrida anterior, crear las noches respondería 409 SOLAPAMIENTO. Este pedido lo muestra antes, con el id de la noche.
+
+  Las FINALIZADAS no ocupan nada: se ignoran, y por eso la colección se puede correr de nuevo sin down -v.
+  La comparación es la de FranjaHoraria.seSuperpone: dos franjas contiguas no se superponen.

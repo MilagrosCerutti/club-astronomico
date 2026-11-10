@@ -1,0 +1,25 @@
+info:
+  name: 23-socio-pleno-libre
+  type: folder
+  seq: 23
+
+request:
+  auth:
+    type: oauth2
+    flow: authorization_code
+    authorizationUrl: http://localhost:8180/realms/club/protocol/openid-connect/auth?prompt=login&login_hint=socio.pleno
+    accessTokenUrl: http://localhost:8180/realms/club/protocol/openid-connect/token
+    callbackUrl: https://oauth.usebruno.com/callback
+    credentials:
+      clientId: club-web
+      placement: body
+    scope: openid
+    pkce: {}
+    tokenConfig:
+      id: pleno
+      placement:
+        header: Bearer
+      source: access_token
+    settings:
+      autoFetchToken: true
+      autoRefreshToken: false

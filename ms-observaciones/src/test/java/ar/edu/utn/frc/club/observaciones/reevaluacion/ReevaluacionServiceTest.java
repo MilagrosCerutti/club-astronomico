@@ -258,9 +258,14 @@ class ReevaluacionServiceTest {
         verify(reasignacion, never()).procesarEquipoNoOperativo(any());
         verify(reevaluador).reevaluar(10L, Map.of(4L, otro), AHORA);
         cierreYNochesSeEjecutaron();
-        assertThat(salida).contains("No se pudo revisar el equipo 3");
+        assertThat(salida).contains("No se pudo revisar el equipo 3: sus reservas quedan como estaban")
+                .doesNotContain("No se pudieron procesar todas las reservas del equipo 3");
     }
 
+    /**
+     * Documento 12, sección 4: si la reasignación falla a mitad de camino, algunas reservas pudieron quedar guardadas,
+     * así que el WARN no dice que quedaron como estaban.
+     */
     @Test
     void unaFallaDeLaReasignacionNoCortaLaPasada(CapturedOutput salida) {
         hay(List.of(3L, 4L), List.of(10L));
@@ -272,7 +277,8 @@ class ReevaluacionServiceTest {
         servicio.ejecutar();
 
         verify(reevaluador).reevaluar(10L, Map.of(4L, otro), AHORA);
-        assertThat(salida).contains("No se pudo revisar el equipo 3");
+        assertThat(salida).contains("No se pudieron procesar todas las reservas del equipo 3: se vuelve a intentar en la pasada siguiente")
+                .doesNotContain("quedan como estaban");
     }
 
     /** Un error en una reserva no puede cortar toda la pasada, y queda en el log. */

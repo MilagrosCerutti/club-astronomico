@@ -1,0 +1,49 @@
+info:
+  name: 1.16.2 · visitante cancela y libera un lugar
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/noches/{{nocheV8Id}}/inscripciones/{{inscripcionVisitante}}/cancelacion"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (actual !== "base") {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración base, y "
+              + "docs/pruebas/proceso-d/.env dice " + actual + ". El bloque está en los Docs de la colección.");
+        }
+        if (bru.getVar("r20Llego") !== "si") {
+          throw new Error("Primero 1.14 en verde: si R20 no llegó, esta cancelación promovería a la orden 6.");
+        }
+        if (!bru.getVar("inscripcionVisitante")) {
+          throw new Error("No hay inscripción de visitante en esta sesión de Bruno: primero 1.4.");
+        }
+        if (bru.getVar("canceladaVisitante") === "si") {
+          throw new Error("visitante ya canceló en esta corrida: seguir con 1.17.");
+        }
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          bru.setVar("canceladaVisitante", "si");
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("200 OK", () => expect(res.getStatus(), res.getStatus() === 403 ? "403: el token no es de visitante" : undefined).to.equal(200));
+        test("estado CANCELADA", () => expect(cuerpo.estado).to.equal("CANCELADA"));
+        test("conserva el orden 1", () => expect(cuerpo.orden).to.equal(1));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Se cancela una CONFIRMADA después de R20. La primera en espera es la orden 4, que volvió a la lista: es la que tiene que pasar a CONFIRMADA, y no la 6. Lo comprueba 1.17.

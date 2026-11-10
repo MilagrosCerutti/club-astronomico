@@ -1,0 +1,94 @@
+info:
+  name: 1.25 · Al terminar la franja, las dos noches quedan FINALIZADAS
+  type: http
+  seq: 25
+
+http:
+  method: GET
+  url: "{{gateway}}/api/noches"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const necesarias = ["cierre"];
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (!necesarias.includes(actual)) {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración "
+              + necesarias.join(" o ") + ", y docs/pruebas/proceso-d/.env dice " + actual
+              + ". El bloque está en los Docs de este pedido o de la colección.");
+        }
+        if (!bru.getVar("nocheClimaId") || !bru.getVar("nocheV8Id")) {
+          throw new Error("No hay noches en esta sesión de Bruno: primero 1.1 y 1.2.");
+        }
+    - type: tests
+      code: |-
+        const noches = res.getBody();
+        const noche = (variable) => noches.find((n) => n.id === Number(bru.getVar(variable)));
+        const pista = "La pasada todavía no corrió: esperá al segundo 0 del minuto siguiente y reenviá";
+        test("200 OK", () => {
+          const pistas = { 500: "500 del Gateway: ms-observaciones todavía no terminó de arrancar. Esperar el (healthy) y reenviar, sin volver a correr el bloque" };
+          expect(res.getStatus(), pistas[res.getStatus()]).to.equal(200);
+        });
+        test("la noche de clima, que estaba en CHARLA, queda FINALIZADA", () => expect(noche("nocheClimaId").estado, pista).to.equal("FINALIZADA"));
+        test("la noche V8, que estaba en CHARLA, queda FINALIZADA", () => expect(noche("nocheV8Id").estado, pista).to.equal("FINALIZADA"));
+        test("las inscripciones no cambian al finalizar", () => {
+          expect(noche("nocheClimaId").confirmadas).to.equal(1);
+          expect(noche("nocheV8Id").confirmadas).to.equal(2);
+          // 3 con el paso manual (orden 7), que guarda autorregistroHecho; 2 sin él
+          const esperadas = bru.getVar("autorregistroHecho") === "si" ? 3 : 2;
+          expect(noche("nocheV8Id").enEspera, esperadas === 3 ? "con el paso manual" : "sin el paso manual").to.equal(esperadas);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Proceso D, paso 6: al terminar la franja, la noche queda FINALIZADA, desde PROGRAMADA o desde CHARLA. Las inscripciones no cambian, porque el dominio no define ningún estado para eso, y no se avisa (0028-noches-r19-r20.md, punto 10).
+
+  Además deja libres a los instructores y a los equipos: las FINALIZADAS no cuentan para R17 ni para R18, y por eso la colección se puede volver a correr sin `down -v`.
+
+  1. Antes, el paso manual tiene que estar hecho, o quedar para otra corrida: en una noche FINALIZADA la inscripción responde 422. La reserva de 1.23.2 tiene que estar cancelada (1.24).
+
+  **No corras este bloque hasta que 1.24 haya dado 200 en verde.** El bloque no puede ver las variables de Bruno, así que no lo controla. Con el reloj en `cierre`, el turno de la reserva ya pasó y la reserva no se puede cancelar por la API.
+
+  2. Reiniciar ms-observaciones con la configuración `cierre`: reloj nuevo, en el 23/10/2026 02:00 UTC, después del fin de las dos noches.
+
+  Desde la raíz del repositorio, en PowerShell:
+
+  ```powershell
+  $configuracion = 'cierre'
+  $reloj = '2026-10-23T02:00:00Z'
+  $env:DEMO_HORIZONS_URL = 'http://wiremock:8080/horizons/despejado'
+  $env:DEMO_OPENMETEO_URL = 'http://wiremock:8080/open-meteo/despejado'
+  $segundos = [long]([datetimeoffset]$reloj - [datetimeoffset]::UtcNow).TotalSeconds
+  $env:DEMO_DESFASERELOJ = "PT${segundos}S"
+  Set-Content -Path docs/pruebas/proceso-d/.env -Value "DESFASE_SEGUNDOS=$segundos", "CONFIGURACION=$configuracion" -Encoding ascii
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+  while (-not (docker compose -f docker-compose.yml -f docker-compose.demo.yml ps ms-observaciones | Select-String -SimpleMatch '(healthy)')) { Start-Sleep -Seconds 5 }; 'ms-observaciones (healthy)'
+  ```
+
+  En Git Bash:
+
+  ```bash
+  configuracion=cierre
+  reloj=2026-10-23T02:00:00Z
+  export DEMO_HORIZONS_URL=http://wiremock:8080/horizons/despejado
+  export DEMO_OPENMETEO_URL=http://wiremock:8080/open-meteo/despejado
+  segundos=$(( $(date -u -d "$reloj" +%s) - $(date -u +%s) ))
+  export DEMO_DESFASERELOJ="PT${segundos}S"
+  printf 'DESFASE_SEGUNDOS=%s\nCONFIGURACION=%s\n' "$segundos" "$configuracion" >| docs/pruebas/proceso-d/.env
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+  until docker compose -f docker-compose.yml -f docker-compose.demo.yml ps ms-observaciones | grep -q '(healthy)'; do sleep 5; done; echo 'ms-observaciones (healthy)'
+  ```
+
+  3. La última línea del bloque espera hasta que ms-observaciones diga `(healthy)`. Desde ahí, esperar menos de un minuto: la reevaluación corre en el segundo 0 de cada minuto. Un pedido antes del `(healthy)` da 500 del Gateway, sin `codigo`: reenviarlo sin volver a correr el bloque.
+
+  4. Enviar este pedido. Si alguna noche no está FINALIZADA, esperar al segundo 0 del minuto siguiente y reenviar.
+
+  Para volver a la configuración base (por ejemplo, para `03-limpieza` o para una corrida nueva), correr el bloque `base` de los Docs de la colección.

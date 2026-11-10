@@ -1,0 +1,42 @@
+info:
+  name: 3.2 · Reparar el Dobson A
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/equipos/{{equipoDobsonA}}/reparacion"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        if (res.getStatus() === 409) {
+          test("el Dobson A ya estaba OPERATIVO: 409 TRANSICION_INVALIDA", () => {
+            expect(cuerpo.codigo).to.equal("TRANSICION_INVALIDA");
+            expect(cuerpo.detail).to.include("está OPERATIVO");
+          });
+        } else {
+          test("200 OK", () => {
+            const pistas = { 403: "403: el token de la colección no es de instructor (correr 00-preparacion/01-ping)" };
+            expect(res.getStatus(), pistas[res.getStatus()]).to.equal(200);
+          });
+          test("el Dobson A vuelve a OPERATIVO", () => {
+            expect(cuerpo.id).to.equal(Number(bru.getEnvVar("equipoDobsonA")));
+            expect(cuerpo.estado, "Si quedó EN_MANTENIMIENTO, cumplió las horas de mantenimiento (decisión 0003)").to.equal("OPERATIVO");
+          });
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Repara el Dobson A (POST /api/equipos/{id}/reparacion, rol INSTRUCTOR), roto por R20 en la corrida. Repararlo no lo devuelve a la noche: R20 no se deshace (0028-noches-r19-r20.md, punto 8).
+
+  Si ya estaba OPERATIVO, responde 409 TRANSICION_INVALIDA y el test pasa igual.

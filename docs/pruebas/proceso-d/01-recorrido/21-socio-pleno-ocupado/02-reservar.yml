@@ -1,0 +1,65 @@
+info:
+  name: 1.21.2 · Reservar el Refractor de la noche PROGRAMADA da 409
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoRefractor}},
+        "objetoId": {{objetoMarte}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{nocheClimaInicio}}",
+        "fin": "{{nocheClimaFin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const necesarias = ["base"];
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (!necesarias.includes(actual)) {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración "
+              + necesarias.join(" o ") + ", y docs/pruebas/proceso-d/.env dice " + actual
+              + ". El bloque está en los Docs de este pedido o de la colección.");
+        }
+        if (bru.getVar("inscriptaClima") !== "si") {
+          throw new Error("Primero la inscripción de 1.20.");
+        }
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 409) {
+          bru.setVar("ocupadoAntesDeR19", "si");
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("409 Conflict", () => {
+          const pistas = {
+            201: "201: la reserva se creó. ¿La noche de clima sigue PROGRAMADA? Cancelar esta reserva con 03-limpieza",
+            403: "403: el token de esta carpeta no es de socio.pleno",
+          };
+          expect(res.getStatus(), pistas[res.getStatus()]).to.equal(409);
+        });
+        test("codigo SOLAPAMIENTO (R17)", () => expect(cuerpo.codigo).to.equal("SOLAPAMIENTO"));
+        test("lo ocupa una noche pública, no otra reserva", () => {
+          expect(cuerpo.detail).to.equal("El equipo está asignado a una noche pública en esa franja");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  R17: mientras la noche de clima está PROGRAMADA, su Refractor no se puede reservar en esa franja. Marte con el Refractor en ese turno es la única reserva que el demo puede confirmar (README, "Las respuestas guardadas tienen fecha fija"), y por eso la noche de clima usa la misma franja.
+
+  El detail distingue los dos casos de SOLAPAMIENTO: otra reserva activa del equipo, o una noche pública.

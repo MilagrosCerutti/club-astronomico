@@ -1,0 +1,36 @@
+info:
+  name: "La reserva de socio.investigador pasa al principal"
+  type: http
+  seq: 5
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas/{{idR3InvestigadorConsulta}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("idR3InvestigadorConsulta", bru.getVar("idR3Investigador") || 0);
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("200 OK", () => expect(res.getStatus(),
+            "No hay id guardado o la reserva no existe: corré antes el pedido que la crea, en la misma sesión de Bruno")
+            .to.equal(200));
+        test("pasó al principal (el primer candidato con AVANZADA)", () =>
+            expect(cuerpo.equipoId).to.equal(Number(bru.getEnvVar("equipoPrincipal"))));
+        test("vuelve a su estado anterior: CONDICIONAL", () => expect(cuerpo.estado).to.equal("CONDICIONAL"));
+        test("aviso de la reasignación", () => expect(cuerpo.ultimoAviso.mensaje).to.equal("Tu reserva se reasignó al equipo Telescopio principal 300 mm"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Mismo evento que el pedido anterior: las dos reservas se procesan en la misma pasada, así que no hace
+  falta esperar otra vez. Para socio.investigador, el 1 está libre y lo habilita: gana el de menor id (C.4).

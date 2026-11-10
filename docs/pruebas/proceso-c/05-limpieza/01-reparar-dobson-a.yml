@@ -1,0 +1,31 @@
+info:
+  name: "Reparar el Dobson A"
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{gateway}}/api/equipos/{{equipoDobsonA}}/reparacion"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        if (res.getStatus() === 409) {
+          test("ya estaba operativo: 409 TRANSICION_INVALIDA", () =>
+              expect(res.getBody().codigo).to.equal("TRANSICION_INVALIDA"));
+        } else {
+          test("200 OK", () => expect(res.getStatus(), JSON.stringify(res.getBody())).to.equal(200));
+          test("vuelve a OPERATIVO", () => expect(res.getBody().estado).to.equal("OPERATIVO"));
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Lo rompió el recorrido 5. Si ya estaba operativo, 409 TRANSICION_INVALIDA: nada que reparar.

@@ -1,0 +1,33 @@
+info:
+  name: "Ping con el token de socio.pleno"
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas/ping"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("el token es de socio.pleno", () => {
+          expect(res.getBody().usuario,
+              "El token no es de socio.pleno: en la Auth de 02-manual/01-pleno borrá el token, pedilo de nuevo y en el login "
+              + "tocá ↻ (Restart login) para entrar como socio.pleno / club123")
+              .to.equal(bru.getEnvVar("socioPlenoSub"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Comprueba que el token de 02-manual/01-pleno es de socio.pleno antes de seguir: si Keycloak entregó el de otro
+  usuario, los pedidos que siguen probarían otra cosa. Si falla, el mensaje del test dice cómo pedirlo de nuevo
+  (Docs de la colección, "Usuarios y carpetas").

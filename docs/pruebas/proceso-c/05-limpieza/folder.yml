@@ -1,0 +1,11 @@
+info:
+  name: 05-limpieza
+  type: folder
+  seq: 6
+
+request:
+  auth: inherit
+
+docs: |-
+  Repara los dos Dobson. Las reservas de 04-cierre quedaron FINALIZADAS o CANCELADAS: no hay nada que cancelar.
+  La suspensión, las inasistencias y el reloj adelantado no se deshacen: para repetir la colección, down -v.

@@ -1,0 +1,55 @@
+info:
+  name: "Equipos 1 a 4 operativos"
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{gateway}}/api/equipos"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const equipos = res.getBody();
+        const buscar = (variable) => equipos.find((e) => e.id === Number(bru.getEnvVar(variable)));
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        for (const variable of ["equipoPrincipal", "equipoRefractor", "equipoDobsonA", "equipoDobsonB"]) {
+          test(variable + " está OPERATIVO", () => {
+            const equipo = buscar(variable);
+            expect(equipo, "No existe el equipo " + bru.getEnvVar(variable) + " (data.sql de ms-equipamiento)").to.exist;
+            expect(equipo.estado,
+                "El equipo " + equipo.id + " está " + equipo.estado + ": la corrida anterior no terminó la limpieza. "
+                + "Corré 05-limpieza, o levantá el demo de nuevo con down -v")
+                .to.equal("OPERATIVO");
+          });
+        }
+        test("los dos Dobson son TELESCOPIO, CIELO_PROFUNDO y BASICA (C.4)", () => {
+          for (const variable of ["equipoDobsonA", "equipoDobsonB"]) {
+            const dobson = buscar(variable);
+            expect(dobson.tipo).to.equal("TELESCOPIO");
+            expect(dobson.aptitud).to.equal("CIELO_PROFUNDO");
+            expect(dobson.habilitacionRequerida).to.equal("BASICA");
+          }
+        });
+        test("el principal es TELESCOPIO, AMBAS y AVANZADA (C.4)", () => {
+          const principal = buscar("equipoPrincipal");
+          expect(principal.tipo).to.equal("TELESCOPIO");
+          expect(principal.aptitud).to.equal("AMBAS");
+          expect(principal.habilitacionRequerida).to.equal("AVANZADA");
+        });
+        test("el Refractor es PLANETARIA (no entra en ninguna reasignación)", () =>
+            expect(buscar("equipoRefractor").aptitud).to.equal("PLANETARIA"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Los recorridos dependen de los equipos de data.sql (plan 2.8): los dos Dobson son equivalentes entre sí, y
+  el principal es el primer candidato de C.4 para quien tiene AVANZADA. Si un equipo quedó roto de una corrida
+  anterior, un daño nuevo no genera evento (C.8) y la reasignación no ocurre: por eso se controla antes de empezar.

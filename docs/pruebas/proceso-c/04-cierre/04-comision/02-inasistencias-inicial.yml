@@ -1,0 +1,34 @@
+info:
+  name: "Recorrido 2: la inasistencia de socio.inicial"
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{gateway}}/api/socios/{{socioInicialSub}}/inasistencias"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const lista = res.getBody();
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        const nueva = Array.isArray(lista) ? lista.find((i) => i.reservaId === Number(bru.getVar("idR2"))) : undefined;
+        test("está la inasistencia de la reserva cerrada", () => expect(nueva,
+            "No hay ninguna inasistencia con reservaId " + bru.getVar("idR2")).to.exist);
+        test("motivo NO_ASISTIO", () => expect(nueva.motivo).to.equal("NO_ASISTIO"));
+        test("fecha = inicio del turno (R4)", () =>
+            expect(Date.parse(nueva.fecha)).to.equal(Date.parse(bru.getVar("idR2Inicio"))));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  GET /api/socios/{id}/inasistencias (decisión 0023, punto 4). La fecha es el inicio del turno, no el momento
+  del cierre (R4, decisión 0015). Si la colección se repitió sin down -v, la lista tiene también las de corridas
+  anteriores: el test busca la de esta reserva.

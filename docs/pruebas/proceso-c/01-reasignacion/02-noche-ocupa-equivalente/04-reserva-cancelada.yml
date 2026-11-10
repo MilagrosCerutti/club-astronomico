@@ -1,0 +1,44 @@
+info:
+  name: "La reserva queda CANCELADA con EQUIPO_NO_DISPONIBLE (espera 90 s)"
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas/{{idR5Consulta}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("idR5Consulta", bru.getVar("idR5") || 0);
+        // La reasignación llega con el próximo minuto del evento (ReintentoEventosTarea) o de la reevaluación
+        // (cron cada minuto en el demo), lo que pase primero. 90 s alcanzan para eso y para las consultas.
+        await bru.sleep(90000);
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("200 OK", () => expect(res.getStatus(),
+            "No hay id guardado o la reserva no existe: corré antes el pedido que la crea, en la misma sesión de Bruno")
+            .to.equal(200));
+        test("CANCELADA", () => expect(cuerpo.estado,
+            "Estado " + cuerpo.estado + " en el equipo " + cuerpo.equipoId + ". Si pasó al Dobson B, la noche no lo "
+            + "comprometió; si sigue CONDICIONAL en el 3, el evento todavía no llegó: volvé a enviar este pedido")
+            .to.equal("CANCELADA"));
+        test("motivo EQUIPO_NO_DISPONIBLE", () => expect(cuerpo.motivoCancelacion).to.equal("EQUIPO_NO_DISPONIBLE"));
+        test("sigue en el Dobson A: no se reasignó", () =>
+            expect(cuerpo.equipoId).to.equal(Number(bru.getEnvVar("equipoDobsonA"))));
+        test("aviso de la cancelación", () => expect(cuerpo.ultimoAviso.mensaje).to.equal("Tu reserva se canceló sin penalidad: no hay un equipo equivalente disponible"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Candidatos de C.4, en orden de id: el 1 (AMBAS) está libre, pero pide AVANZADA y socio.pleno tiene BASICA;
+  el 3 está roto; el 4 está en la noche PROGRAMADA (R17). No queda ninguno: CANCELADA sin penalidad, con motivo
+  EQUIPO_NO_DISPONIBLE y aviso (proceso C, paso 6). En el recorrido 3 la misma reserva pasaba al 4.

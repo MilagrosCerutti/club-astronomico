@@ -144,6 +144,34 @@ class InscripcionTest {
         assertThat(inscripcion.getEstado()).isEqualTo(EstadoInscripcion.CANCELADA);
     }
 
+    // volverAEspera (R20, 0027-noches-r19-r20.md, punto 8)
+
+    /** Anexo C.7: conserva el orden, y por eso queda delante de las que ya esperaban. */
+    @Test
+    void unaConfirmadaVuelveAEsperaYConservaSuOrden() {
+        Inscripcion inscripcion = Inscripcion.confirmada(NOCHE, VISITANTE, 4);
+
+        inscripcion.volverAEspera();
+
+        assertThat(inscripcion.getEstado()).isEqualTo(EstadoInscripcion.EN_ESPERA);
+        assertThat(inscripcion.getOrden()).isEqualTo(4);
+    }
+
+    @Test
+    void unaEnEsperaNoVuelveAEspera() {
+        Inscripcion inscripcion = Inscripcion.enEspera(NOCHE, VISITANTE, 9);
+
+        esTransicionInvalida(inscripcion::volverAEspera);
+    }
+
+    @Test
+    void unaCanceladaNoVuelveAEspera() {
+        Inscripcion inscripcion = cancelada();
+
+        esTransicionInvalida(inscripcion::volverAEspera);
+        assertThat(inscripcion.getEstado()).isEqualTo(EstadoInscripcion.CANCELADA);
+    }
+
     // Aviso (decisión 0005, punto 5)
 
     @Test

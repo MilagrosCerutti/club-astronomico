@@ -77,6 +77,74 @@ class NochePublicaTest {
         esTransicionInvalida(noche::finalizar);
     }
 
+    // Clima (R19, 0027-noches-r19-r20.md, punto 6)
+
+    @Test
+    void conClimaFavorableQuedaEvaluadaYSigueProgramada() {
+        NochePublica noche = conEquipos(8, UNO, DOS);
+
+        noche.registrarClimaFavorable();
+
+        assertThat(noche.isClimaEvaluado()).isTrue();
+        assertThat(noche.getEstado()).isEqualTo(EstadoNoche.PROGRAMADA);
+        assertThat(noche.isAvisoClimaNoConfirmado()).isFalse();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = EstadoNoche.class, names = { "CHARLA", "FINALIZADA" })
+    void noSeRegistraElClimaFavorableSiNoEstaProgramada(EstadoNoche estado) {
+        NochePublica noche = enEstado(estado);
+
+        esTransicionInvalida(noche::registrarClimaFavorable);
+
+        assertThat(noche.isClimaEvaluado()).isFalse();
+    }
+
+    /** R19 y Anexo C.7: pasa a CHARLA y queda evaluada, sin reprogramar, y el cupo y los equipos no cambian. */
+    @Test
+    void conClimaDesfavorablePasaACharlaYQuedaEvaluada() {
+        NochePublica noche = conEquipos(8, UNO, DOS);
+
+        noche.registrarClimaDesfavorable();
+
+        assertThat(noche.getEstado()).isEqualTo(EstadoNoche.CHARLA);
+        assertThat(noche.isClimaEvaluado()).isTrue();
+        assertThat(noche.getCupo()).isEqualTo(16);
+        assertThat(noche.getEquipos()).containsExactly(UNO, DOS);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = EstadoNoche.class, names = { "CHARLA", "FINALIZADA" })
+    void noSeRegistraElClimaDesfavorableSiNoEstaProgramada(EstadoNoche estado) {
+        NochePublica noche = enEstado(estado);
+
+        esTransicionInvalida(noche::registrarClimaDesfavorable);
+
+        assertThat(noche.isClimaEvaluado()).isFalse();
+    }
+
+    /** Anexo C.7: sin datos no se marca climaEvaluado, para que la pasada siguiente reintente. */
+    @Test
+    void elAvisoDeClimaNoConfirmadoNoMarcaElClimaEvaluado() {
+        NochePublica noche = conEquipos(8, UNO, DOS);
+
+        noche.registrarAvisoClimaNoConfirmado();
+
+        assertThat(noche.isAvisoClimaNoConfirmado()).isTrue();
+        assertThat(noche.isClimaEvaluado()).isFalse();
+        assertThat(noche.getEstado()).isEqualTo(EstadoNoche.PROGRAMADA);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = EstadoNoche.class, names = { "CHARLA", "FINALIZADA" })
+    void noSeRegistraElAvisoDeClimaSiNoEstaProgramada(EstadoNoche estado) {
+        NochePublica noche = enEstado(estado);
+
+        esTransicionInvalida(noche::registrarAvisoClimaNoConfirmado);
+
+        assertThat(noche.isAvisoClimaNoConfirmado()).isFalse();
+    }
+
     // quitarEquipo (R20)
 
     @Test

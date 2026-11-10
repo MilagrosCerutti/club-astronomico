@@ -1,0 +1,276 @@
+opencollection: 1.0.0
+
+info:
+  name: Proceso C · Cierre y reasignación (Hito 2)
+config:
+  proxy:
+    inherit: true
+    config:
+      protocol: http
+      hostname: ""
+      port: ""
+      auth:
+        username: ""
+        password: ""
+      bypassProxy: ""
+
+request:
+  auth:
+    type: oauth2
+    flow: authorization_code
+    authorizationUrl: http://localhost:8180/realms/club/protocol/openid-connect/auth?prompt=login&login_hint=instructor
+    accessTokenUrl: http://localhost:8180/realms/club/protocol/openid-connect/token
+    callbackUrl: https://oauth.usebruno.com/callback
+    credentials:
+      clientId: club-web
+      placement: body
+    scope: openid
+    pkce: {}
+    tokenConfig:
+      id: instructor
+      placement:
+        header: Bearer
+      source: access_token
+    settings:
+      autoFetchToken: true
+      autoRefreshToken: false
+  scripts:
+    - type: before-request
+      code: |-
+        // Turnos relativos al "ahora" de ms-observaciones: reloj real + DEMO_DESFASERELOJ, en segundos.
+        // DESFASE_SEGUNDOS se lee de docs/pruebas/proceso-c/.env, que no se sube (Docs de la colección, "Levantar el demo").
+        const desfase = Number(bru.getProcessEnv("DESFASE_SEGUNDOS"));
+        if (bru.getProcessEnv("DESFASE_SEGUNDOS") === undefined || !Number.isFinite(desfase)) {
+          throw new Error("No se pudo leer DESFASE_SEGUNDOS de docs/pruebas/proceso-c/.env. "
+              + "Levantá el demo con el bloque de la colección (Docs, 'Levantar el demo'): también escribe ese archivo.");
+        }
+        const HORA = 60 * 60 * 1000;
+        const DIA = 24 * HORA;
+        const ahora = Date.now() + desfase * 1000;
+        const iso = (ms) => new Date(ms).toISOString().replace(".000Z", "Z");
+        // Turnos de 1 h que empiezan en punto: minuto exacto (decisión 0013, punto 4) y duración válida para R13
+        const fijar = (nombre, inicio) => {
+          bru.setVar(nombre + "Inicio", iso(inicio));
+          bru.setVar(nombre + "Fin", iso(inicio + HORA));
+        };
+        // Día +n: el inicio del día UTC de "ahora", más n días. Desde el día +2, siempre hay más de 24 h (R13)
+        const dia = (n) => Math.floor(ahora / DIA) * DIA + n * DIA;
+
+        // M42 (data-catalogo.sql) desde el sitio del club. R8 lo calcula el servicio, sin Horizons: el turno tiene que
+        // tenerlo alto, o la reserva da 422 R8 al crearse y la reevaluación la cancela. Tiempo sidéreo de Greenwich con
+        // la fórmula estándar desde J2000; alcanza para elegir la hora, no para medir.
+        const RAD = Math.PI / 180;
+        const SITIO = { lat: -34.6037, lon: -58.3816 };
+        const M42 = { ar: 83.82083333, dec: -5.38333333 };
+        const elevacionM42 = (ms) => {
+          const dias = (ms - Date.UTC(2000, 0, 1, 12)) / DIA;
+          const tiempoSidereo = 280.46061837 + 360.98564736629 * dias;
+          const angulo = (tiempoSidereo + SITIO.lon - M42.ar) * RAD;
+          const seno = Math.sin(SITIO.lat * RAD) * Math.sin(M42.dec * RAD)
+              + Math.cos(SITIO.lat * RAD) * Math.cos(M42.dec * RAD) * Math.cos(angulo);
+          return Math.asin(seno) / RAD;
+        };
+        // La hora del día (entre desde y hasta, en UTC) con la elevación mínima más alta en sus muestras de 30 minutos,
+        // las mismas que usa el evaluador (factibilidad.muestreo-minutos). Exige 30°: R8 pide 25. excluir: horas que
+        // ya usa el mismo socio en otro equipo.
+        const horaDeM42 = (diaMs, desde, hasta, horas, excluir = []) => {
+          let mejor = null;
+          for (let h = desde; h <= hasta; h++) {
+            if (excluir.includes(h)) {
+              continue;
+            }
+            const inicio = diaMs + h * HORA;
+            let minima = 90;
+            for (let t = inicio; t <= inicio + horas * HORA; t += HORA / 2) {
+              minima = Math.min(minima, elevacionM42(t));
+            }
+            if (mejor === null || minima > mejor.minima) {
+              mejor = { inicio, minima };
+            }
+          }
+          if (mejor.minima < 30) {
+            throw new Error("M42 no supera 30° en ningún turno posible del " + iso(diaMs).slice(0, 10)
+                + ": R8 lo rechazaría. Revisá el cálculo de horaDeM42 en el script de la colección.");
+          }
+          return mejor.inicio;
+        };
+
+        bru.setVar("ahoraServidor", iso(ahora));
+
+        // Fase A (reloj base). Recorrido 3: dos reservas de M42 con el Dobson A, una detrás de la otra
+        const turnoR3 = horaDeM42(dia(3), 0, 21, 2);
+        fijar("turnoR3Pleno", turnoR3);
+        fijar("turnoR3Investigador", turnoR3 + HORA);
+        // Recorrido 5: la noche se crea con 48 h o más (R18), y cubre la reserva con una hora de margen a cada lado
+        const turnoR5 = horaDeM42(dia(4), 1, 21, 1);
+        fijar("turnoR5", turnoR5);
+        bru.setVar("nocheR5Inicio", iso(turnoR5 - HORA));
+        bru.setVar("nocheR5Fin", iso(turnoR5 + 2 * HORA));
+
+        // Reservas que se cierran después del salto: todas el día +2, antes de las 07:30 UTC
+        const dia2 = dia(2);
+        fijar("turnoR1", dia2 + 3 * HORA);
+        fijar("turnoR2", dia2 + 4 * HORA);
+        fijar("turnoV6Primera", dia2 + 5 * HORA);
+        fijar("turnoV6Segunda", dia2 + 6 * HORA);
+        fijar("turnoV6Tercera", dia2 + 7 * HORA);
+        // R17 es por equipo y lo permitiría, pero socio.pleno no tiene dos sesiones a la vez: se saltea la del recorrido 1
+        fijar("turnoR4Cierre", horaDeM42(dia2, 0, 7, 1, [3]));
+        // 30 minutos después del inicio de la tercera de V6: todas empezaron y siguen dentro de R15 (fin + 24 h)
+        bru.setVar("objetivoReloj", iso(dia2 + 7 * HORA + 30 * 60 * 1000));
+
+        // Fase B (reloj adelantado): la reserva futura del recorrido 4 y la reserva nueva de V6
+        fijar("turnoR4Futura", horaDeM42(dia(3), 0, 22, 1));
+        fijar("turnoR1Investigador", dia(3) + 10 * HORA);
+
+        // Recorrido 6 (02-manual), con el reloj de ese momento
+        fijar("turnoManual", horaDeM42(dia(5), 0, 22, 1));
+
+docs:
+  content: |-
+    # Proceso C · Hito 2 (plan 8.2, etapa 7), V5 y V6
+
+    Cierre de sesión, reasignación y sanción por inasistencias, por el Gateway y con tokens reales de
+    Keycloak. Se corre contra el perfil `demo`. El diseño completo está en `docs/integrantes/b/08-proceso-c-e2e.md`.
+
+    | # | Recorrido | Dónde |
+    |---|---|---|
+    | 1 | Cierre normal: las horas se suman al equipo | `04-cierre/02-pleno` |
+    | 2 | El instructor cierra con `asistio: false`: inasistencia en ms-socios | `04-cierre/03-instructor` y `04-comision` |
+    | 3 | V5: daño directo en el Dobson A → reservas al Dobson B y al principal | `01-reasignacion/01-v5-danio-directo` |
+    | 4 | V5 y etapa 7: daño en un cierre en el Dobson B, con el A roto → CANCELADA `EQUIPO_NO_DISPONIBLE` | `04-cierre/02-pleno` y `03-instructor` |
+    | 5 | El equivalente está en una noche → CANCELADA `EQUIPO_NO_DISPONIBLE` | `01-reasignacion/02-noche-ocupa-equivalente` |
+    | 6 | ms-observaciones detenido: el evento queda pendiente y se entrega al volver | `02-manual` (a mano) |
+    | 7 | V6: tres inasistencias → suspensión de 30 días → 422 R1 | `04-cierre/03-instructor`, `04-comision` y `05-investigador` |
+
+    ## Levantar el demo
+
+    El proceso C usa su propio desfase: **25 h hacia adelante** (`PT90000S`), y no el reloj en el 18/10/2026 de
+    proceso-a. ms-socios mide la suspensión de V6 con su reloj real; con turnos de octubre, vencería a los 30 días
+    del turno y V6 dejaría de dar 422 (documento 08, sección 4.2). Las reservas quedan CONDICIONALES: no hace falta
+    la fecha fija de WireMock.
+
+    Desde la raíz del repositorio, con el demo apagado (`down -v` si ya se corrió esta colección o proceso-a):
+
+    ```powershell
+    # PowerShell
+    $segundos = 90000
+    $env:DEMO_DESFASERELOJ = "PT${segundos}S"
+    Set-Content -Path docs/pruebas/proceso-c/.env -Value "DESFASE_SEGUNDOS=$segundos" -Encoding ascii
+    docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d
+    ```
+    ```bash
+    # bash o Git Bash
+    segundos=90000
+    export DEMO_DESFASERELOJ="PT${segundos}S"
+    echo "DESFASE_SEGUNDOS=$segundos" >| docs/pruebas/proceso-c/.env
+    docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d
+    ```
+
+    - El desfase se fija explícito aunque `PT25H` sea el valor por defecto: si en la terminal quedó el
+      `DEMO_DESFASERELOJ` negativo de proceso-a, el `up` lo usaría.
+    - Esperar a que los siete contenedores digan `(healthy)`.
+    - Los escenarios de WireMock dan lo mismo: ningún turno cae el 20/10 de 08:30 a 09:30 UTC. Se usan los de por
+      defecto.
+
+    ## Adelantar el reloj (entre las fases A y B)
+
+    El último pedido de `04-cierre/01-reservas/03-investigador` muestra en el nombre de un test el instante al que
+    hay que llevar el reloj: el día +2 a las 07:30 UTC, media hora después del inicio de la tercera reserva de V6.
+    Reemplazar `<instante>` por ese valor:
+
+    ```powershell
+    # PowerShell
+    $objetivo = '<instante>'
+    $segundos = [long]([datetimeoffset]$objetivo - [datetimeoffset]::UtcNow).TotalSeconds
+    $env:DEMO_DESFASERELOJ = "PT${segundos}S"
+    Set-Content -Path docs/pruebas/proceso-c/.env -Value "DESFASE_SEGUNDOS=$segundos" -Encoding ascii
+    docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps ms-observaciones
+    ```
+    ```bash
+    # bash o Git Bash (en macOS: date -j -u -f '%Y-%m-%dT%H:%M:%SZ' "$objetivo" +%s)
+    objetivo='<instante>'
+    segundos=$(( $(date -u -d "$objetivo" +%s) - $(date -u +%s) ))
+    export DEMO_DESFASERELOJ="PT${segundos}S"
+    echo "DESFASE_SEGUNDOS=$segundos" >| docs/pruebas/proceso-c/.env
+    docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps ms-observaciones
+    ```
+
+    Compose recrea solo ms-observaciones, porque cambió su variable; la base se conserva. Esperar a que diga
+    `(healthy)` antes de seguir. Bruno relee el `.env` solo cuando cambia: no hace falta reabrir la colección, y
+    las variables de ejecución (los ids) se conservan. Si "Recorrido 4: reserva futura de M42 con el Dobson B"
+    (`04-cierre/02-pleno`) falla en "el reloj del servidor coincide", el `.env` no coincide con el desfase del
+    contenedor.
+
+    ## Usuarios y carpetas
+
+    Todos con contraseña `club123`. Cada token se pide con OAuth 2.0 y PKCE contra `club-web`, igual que en
+    proceso-a (ver sus Docs, "Cómo se cambia de usuario"):
+
+    | Dónde se configura la Auth | Usuario | Lo usan |
+    |---|---|---|
+    | La colección (`tokenConfig.id: instructor`) | `instructor` | Daños, reparaciones, la noche, los cierres con `asistio: false` y las verificaciones |
+    | Carpetas `pleno` (`pleno`) | `socio.pleno` (BASICA, cupo 2) | Sus reservas, el cierre normal, el cierre con daño y sus cancelaciones |
+    | Carpetas `investigador` (`investigador`) | `socio.investigador` (AVANZADA, cupo 4) | Recorrido 3, las tres de V6, el 422 R1 y su cancelación |
+    | `04-cierre/01-reservas/02-inicial` (`inicial`) | `socio.inicial` (cupo 1) | La reserva del recorrido 2 |
+    | `04-cierre/04-comision` (`comision`) | `comision` | Inasistencias y suspensiones |
+
+    Las carpetas que usan el mismo usuario tienen el mismo `tokenConfig.id`, y Bruno comparte el token mientras siga
+    vigente. El primer pedido de cada carpeta con su propio usuario es un ping que compara el `sub`; si falla, el
+    mensaje dice qué hacer. Los tokens duran 5 minutos: si uno venció, Bruno abre el login al llegar a esa carpeta.
+
+    ## Orden
+
+    Cada carpeta se corre con el Runner (clic derecho → Run). En Bruno 4.3 el Runner abre un diálogo con dos
+    botones: **Run** corre solo los pedidos sueltos de la carpeta, y **Recursive Run** también los de sus
+    subcarpetas. **Usar siempre Run:** con Recursive Run se mezclarían usuarios y se mandarían pedidos de
+    `02-manual` fuera de orden. Las subcarpetas van aparte, en este orden:
+
+    | # | Carpeta | Usuario |
+    |---|---|---|
+    | 1 | `00-preparacion` | `instructor` (y un pedido sin token) |
+    | 2 | `01-reasignacion/01-v5-danio-directo/01-pleno` | `socio.pleno` |
+    | 3 | `01-reasignacion/01-v5-danio-directo/02-investigador` | `socio.investigador` |
+    | 4 | `01-reasignacion/01-v5-danio-directo` (pedidos sueltos: de "Daño directo en el Dobson A → FUERA_DE_SERVICIO" a "Reparar el Dobson A") | `instructor` |
+    | 5 | `01-reasignacion/02-noche-ocupa-equivalente/01-pleno` | `socio.pleno` |
+    | 6 | `01-reasignacion/02-noche-ocupa-equivalente` (pedidos sueltos: de "Noche con el Dobson B en la franja de la reserva" a "El Dobson B sigue OPERATIVO") | `instructor` |
+    | 7 | `03-limpieza-fase-a` ("La noche del recorrido 5 pasa a CHARLA") | `instructor` |
+    | 8 | `03-limpieza-fase-a/01-pleno` y `03-limpieza-fase-a/02-investigador` | `socio.pleno`, `socio.investigador` |
+    | 9 | `04-cierre/01-reservas/01-pleno`, `02-inicial` y `03-investigador` | los tres socios |
+    | — | **Adelantar el reloj** (sección de arriba) | — |
+    | 10 | `04-cierre/02-pleno` | `socio.pleno` |
+    | 11 | `04-cierre/03-instructor` | `instructor` |
+    | 12 | `04-cierre/04-comision` | `comision` |
+    | 13 | `04-cierre/05-investigador` | `socio.investigador` |
+    | 14 | `05-limpieza` | `instructor` |
+    | 15 | `02-manual` (recorrido 6), a mano: ver sus Docs | `socio.pleno`, `instructor` |
+
+    - Los ids y los instantes que se reutilizan quedan en variables de ejecución: correr todo en la misma sesión de
+      Bruno.
+    - Tres pedidos esperan 90 s antes de salir (`bru.sleep`): la reasignación llega con el próximo minuto del evento
+      de ms-equipamiento o de la reevaluación, lo que pase primero.
+    - El 5 es el último recorrido que rompe un equipo antes del salto, y `03-limpieza-fase-a` pasa la noche a CHARLA
+      enseguida. El 4 rompe el Dobson B después, pero con la noche en CHARLA: ningún recorrido rompe un equipo que esté
+      en una noche PROGRAMADA (hasta A.3 daría 5xx, decisión 0019, punto 3).
+    - **`03-limpieza-fase-a` no repara el Dobson A a propósito:** el recorrido 4 lo necesita roto. Lo repara `05-limpieza`.
+
+    ## Volver a correrla
+
+    **Hace falta `docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v`** y levantar el demo de
+    nuevo con el bloque de arriba. La limpieza deja los equipos operativos y la noche en CHARLA, pero hay cosas que
+    no se pueden deshacer:
+
+    - la suspensión de `socio.investigador` (V6), vigente unos 30 días reales: su reserva del recorrido 3 y las de
+      V6 darían 422 R1;
+    - las inasistencias no se borran: `socio.inicial` suma una por corrida, y a la tercera queda suspendido;
+    - el reloj adelantado: los turnos de la fase A se calcularían desde el reloj nuevo;
+    - la noche en CHARLA: repetir en la misma hora da 409 `SOLAPAMIENTO` al crear la noche (el mismo instructor en
+      dos noches superpuestas, R18);
+    - las horas de uso del Refractor y del Dobson B (una por corrida).
+  type: text/markdown
+bundled: false
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git

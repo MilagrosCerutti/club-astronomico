@@ -1,0 +1,54 @@
+info:
+  name: "Recorrido 4: reserva futura de M42 con el Dobson B"
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoDobsonB}},
+        "objetoId": {{objetoM42}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoR4FuturaInicio}}",
+        "fin": "{{turnoR4FuturaFin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("idR4Futura", res.getBody().id);
+          bru.setVar("idR4FuturaInicio", res.getBody().inicio);
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => expect(res.getStatus(), JSON.stringify(cuerpo)).to.equal(201));
+        test("estado CONDICIONAL", () => expect(cuerpo.estado).to.equal("CONDICIONAL"));
+        test("en el equipo pedido", () => expect(cuerpo.equipoId).to.equal(Number(bru.getEnvVar("equipoDobsonB"))));
+        test("es de socio.pleno", () => expect(cuerpo.socioId).to.equal(bru.getEnvVar("socioPlenoSub")));
+        test("el reloj del servidor coincide con DESFASE_SEGUNDOS del .env", () => {
+          const diferencia = Math.abs(Date.parse(cuerpo.creadaEn) - Date.parse(bru.getVar("ahoraServidor")));
+          expect(diferencia,
+              "creadaEn está lejos del 'ahora' que calculó la colección: el .env no coincide con el DEMO_DESFASERELOJ "
+              + "del contenedor (Docs de la colección, 'Levantar el demo' y 'Adelantar el reloj')")
+              .to.be.below(15 * 60 * 1000);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  La reserva futura que se cancela cuando se rompe el Dobson B. Se crea después de cerrar la del recorrido 1:
+  así socio.pleno tiene dos activas, su cupo (R2). Es la primera reserva después del salto: el test del reloj
+  comprueba que el .env y el contenedor tienen el mismo desfase.

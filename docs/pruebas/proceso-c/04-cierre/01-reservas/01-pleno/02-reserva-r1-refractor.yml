@@ -1,0 +1,53 @@
+info:
+  name: "Recorrido 1: Marte con el Refractor, día +2 03:00"
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoRefractor}},
+        "objetoId": {{objetoMarte}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoR1Inicio}}",
+        "fin": "{{turnoR1Fin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("idR1", res.getBody().id);
+          bru.setVar("idR1Inicio", res.getBody().inicio);
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => expect(res.getStatus(), JSON.stringify(cuerpo)).to.equal(201));
+        test("estado CONDICIONAL", () => expect(cuerpo.estado).to.equal("CONDICIONAL"));
+        test("en el equipo pedido", () => expect(cuerpo.equipoId).to.equal(Number(bru.getEnvVar("equipoRefractor"))));
+        test("es de socio.pleno", () => expect(cuerpo.socioId).to.equal(bru.getEnvVar("socioPlenoSub")));
+        test("el reloj del servidor coincide con DESFASE_SEGUNDOS del .env", () => {
+          const diferencia = Math.abs(Date.parse(cuerpo.creadaEn) - Date.parse(bru.getVar("ahoraServidor")));
+          expect(diferencia,
+              "creadaEn está lejos del 'ahora' que calculó la colección: el .env no coincide con el DEMO_DESFASERELOJ "
+              + "del contenedor (Docs de la colección, 'Levantar el demo' y 'Adelantar el reloj')")
+              .to.be.below(15 * 60 * 1000);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  La reserva del cierre normal. El Refractor (PLANETARIA) no entra en ninguna reasignación, y Marte (Horizons)
+  queda CONDICIONAL a cualquier hora en el demo.

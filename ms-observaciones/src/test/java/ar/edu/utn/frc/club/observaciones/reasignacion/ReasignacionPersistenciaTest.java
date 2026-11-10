@@ -11,6 +11,7 @@ import static ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionDePrueb
 import static ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionDePrueba.habilitado;
 import static ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionDePrueba.turnoSiguiente;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -24,14 +25,19 @@ import static org.mockito.Mockito.when;
 import java.time.Clock;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
@@ -41,6 +47,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import ar.edu.utn.frc.club.commons.error.ServicioNoDisponibleException;
 import ar.edu.utn.frc.club.observaciones.PostgresDePrueba;
+import ar.edu.utn.frc.club.observaciones.aviso.Aviso;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.Aptitud;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.TipoEquipo;
@@ -61,6 +68,7 @@ import ar.edu.utn.frc.club.observaciones.reserva.ReservaRepository;
  */
 @SpringBootTest(properties = "reevaluacion.cron=-")
 @ActiveProfiles("fake")
+@ExtendWith(OutputCaptureExtension.class)
 @Import({ PostgresDePrueba.class, ReasignacionPersistenciaTest.RelojFijo.class })
 class ReasignacionPersistenciaTest {
 
@@ -255,5 +263,76 @@ class ReasignacionPersistenciaTest {
         assertThat(reserva.getMotivoCancelacion()).isEqualTo(MotivoCancelacion.SOCIO);
         assertThat(reserva.getEquipoId()).isEqualTo(ROTO);
         assertThat(reserva.getUltimoAviso()).isNull();
+    }
+
+    // --- Dos corridas sobre la misma reserva (decisión 0027) ---------------------------------------
+
+    /**
+     * Antes del primer guardado, en otro hilo y con su propia transacción, corre lo que se le pida y espera a que
+     * confirme. Así la otra corrida confirma entre la relectura de aplicar y el flush, que es la ventana de la carrera.
+     * Los guardados que vienen después (incluidos los de la otra corrida) no hacen nada extra.
+     */
+    private AtomicReference<Throwable> otraCorridaAntesDelPrimerGuardado(Runnable otraCorrida) {
+        AtomicBoolean primera = new AtomicBoolean(true);
+        AtomicReference<Throwable> falloDeLaOtra = new AtomicReference<>();
+        doAnswer(invocacion -> {
+            if (primera.compareAndSet(true, false)) {
+                Thread hilo = new Thread(otraCorrida);
+                hilo.setUncaughtExceptionHandler((h, e) -> falloDeLaOtra.set(e));
+                hilo.start();
+                hilo.join();
+            }
+            return invocacion.callRealMethod();
+        }).when(comandos).guardar(any());
+        return falloDeLaOtra;
+    }
+
+    private static long lineasDeAviso(CapturedOutput salida, Long reservaId) {
+        return salida.getOut().lines().filter(linea -> linea.contains("sobre la reserva " + reservaId + ":")).count();
+    }
+
+    /**
+     * El caso del documento 08, sección 17, con dos corridas reales: la reevaluación y el evento procesan el mismo
+     * equipo a la vez. Gana la que confirma primero, y la otra choca por @Version, relee, ve la reserva en el Dobson B y
+     * termina sin excepción (el evento respondería 202). Queda una sola línea de aviso: la del aviso que se guardó.
+     */
+    @Test
+    void dosCorridasALaVezGanaUnaYLaOtraTerminaSinFalla(CapturedOutput salida) {
+        Long id = guardada(EstadoReserva.CONFIRMADA);
+        AtomicReference<Throwable> falloDeLaOtra =
+                otraCorridaAntesDelPrimerGuardado(() -> servicio.procesarEquipoNoOperativo(ROTO));
+
+        assertThatNoException().isThrownBy(() -> servicio.procesarEquipoNoOperativo(ROTO));
+
+        assertThat(falloDeLaOtra.get()).isNull();
+        Reserva reserva = leida(id);
+        assertThat(reserva.getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
+        assertThat(reserva.getEquipoId()).isEqualTo(DOBSON_B_ID);
+        assertThat(reserva.getUltimoAviso().mensaje()).isEqualTo("Tu reserva se reasignó al equipo Dobson 200 mm B");
+        assertThat(lineasDeAviso(salida, id)).isEqualTo(1);
+        assertThat(salida.getOut()).contains("La reserva " + id + " ya la resolvió otra corrida");
+    }
+
+    /**
+     * Lo que cambió la reserva no la resolvió: sigue CONFIRMADA en el equipo roto. El flush choca antes del aviso, así
+     * que no hay aviso ni línea en el log, y sale la excepción para que ms-equipamiento reintente (0018, punto 9).
+     */
+    @Test
+    void siOtroCambioLaDejaEnElEquipoRotoSigueSiendoUnaFallaYNoQuedaLineaDeAviso(CapturedOutput salida) {
+        Long id = guardada(EstadoReserva.CONFIRMADA);
+        otraCorridaAntesDelPrimerGuardado(() -> {
+            Reserva otra = leida(id);
+            otra.registrarAviso(new Aviso("Otro cambio de la reserva", AHORA));
+            repositorio.save(otra);
+        });
+
+        assertThatThrownBy(() -> servicio.procesarEquipoNoOperativo(ROTO)).isInstanceOf(IllegalStateException.class);
+
+        Reserva reserva = leida(id);
+        assertThat(reserva.getEquipoId()).isEqualTo(ROTO);
+        assertThat(reserva.getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
+        assertThat(reserva.getUltimoAviso().mensaje()).isEqualTo("Otro cambio de la reserva");
+        assertThat(lineasDeAviso(salida, id)).isZero();
+        verify(nochesPublicas).quitarEquipo(ROTO);
     }
 }

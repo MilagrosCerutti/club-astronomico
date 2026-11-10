@@ -1,0 +1,55 @@
+info:
+  name: "Recorrido 4: socio.pleno cierra la sesión del Dobson B reportando un daño"
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas/{{idR4CierreCierre}}/cierre"
+  body:
+    type: json
+    data: |-
+      {
+        "asistio": true,
+        "horasUso": 1.0,
+        "danio": {
+          "descripcion": "Se cayó el buscador y golpeó el tubo (colección E2E, recorrido 4)"
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("idR4CierreCierre", bru.getVar("idR4Cierre") || 0);
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        if (res.getStatus() === 422 && cuerpo.codigo === "R15_FUERA_DE_PLAZO") {
+          test("el reloj está adelantado", () => expect.fail(
+              "422 R15_FUERA_DE_PLAZO: el turno todavía no empezó para ms-observaciones. ¿Adelantaste el reloj? "
+              + "(Docs de la colección, 'Adelantar el reloj')"));
+        }
+        test("200 OK", () => expect(res.getStatus(), JSON.stringify(cuerpo)).to.equal(200));
+        test("estado FINALIZADA, sin cierre automático", () => {
+          expect(cuerpo.estado).to.equal("FINALIZADA");
+          expect(cuerpo.cierreAutomatico).to.equal(false);
+        });
+        test("asistio true, horasUso 1", () => {
+          expect(cuerpo.asistio).to.equal(true);
+          expect(cuerpo.horasUso).to.equal(1);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Daño en un cierre (plan 8.2, etapa 7). El cierre manda las horas y después el daño a
+  /internal/equipos/4/danios, con token de servicio, y recién después guarda la reserva FINALIZADA (C.3). En
+  ms-equipamiento es el mismo registro que un daño directo: FUERA_DE_SERVICIO y evento pendiente (R7).
+  La noche del recorrido 5 está en CHARLA, así que quitarEquipo(4) no hace nada y el evento responde 202.

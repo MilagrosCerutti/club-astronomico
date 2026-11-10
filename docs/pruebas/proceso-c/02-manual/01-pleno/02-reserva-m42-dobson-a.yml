@@ -1,0 +1,53 @@
+info:
+  name: "M42 con el Dobson A, día +5 (socio.pleno)"
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoDobsonA}},
+        "objetoId": {{objetoM42}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoManualInicio}}",
+        "fin": "{{turnoManualFin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("idManual", res.getBody().id);
+          bru.setVar("idManualInicio", res.getBody().inicio);
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => expect(res.getStatus(), JSON.stringify(cuerpo)).to.equal(201));
+        test("estado CONDICIONAL", () => expect(cuerpo.estado).to.equal("CONDICIONAL"));
+        test("en el equipo pedido", () => expect(cuerpo.equipoId).to.equal(Number(bru.getEnvVar("equipoDobsonA"))));
+        test("es de socio.pleno", () => expect(cuerpo.socioId).to.equal(bru.getEnvVar("socioPlenoSub")));
+        test("el reloj del servidor coincide con DESFASE_SEGUNDOS del .env", () => {
+          const diferencia = Math.abs(Date.parse(cuerpo.creadaEn) - Date.parse(bru.getVar("ahoraServidor")));
+          expect(diferencia,
+              "creadaEn está lejos del 'ahora' que calculó la colección: el .env no coincide con el DEMO_DESFASERELOJ "
+              + "del contenedor (Docs de la colección, 'Levantar el demo' y 'Adelantar el reloj')")
+              .to.be.below(15 * 60 * 1000);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  La reserva futura que se reasigna cuando ms-observaciones vuelve. Se crea con ms-observaciones andando,
+  antes de detenerlo.

@@ -1,0 +1,49 @@
+info:
+  name: "V6: el instructor cierra la tercera con asistio false"
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas/{{idV6TerceraCierre}}/cierre"
+  body:
+    type: json
+    data: |-
+      {
+        "asistio": false
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("idV6TerceraCierre", bru.getVar("idV6Tercera") || 0);
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        if (res.getStatus() === 422 && cuerpo.codigo === "R15_FUERA_DE_PLAZO") {
+          test("el reloj está adelantado", () => expect.fail(
+              "422 R15_FUERA_DE_PLAZO: el turno todavía no empezó para ms-observaciones. ¿Adelantaste el reloj? "
+              + "(Docs de la colección, 'Adelantar el reloj')"));
+        }
+        test("200 OK", () => expect(res.getStatus(), JSON.stringify(cuerpo)).to.equal(200));
+        test("estado FINALIZADA, sin cierre automático", () => {
+          expect(cuerpo.estado).to.equal("FINALIZADA");
+          expect(cuerpo.cierreAutomatico).to.equal(false);
+        });
+        test("asistio false, sin horas", () => {
+          expect(cuerpo.asistio).to.equal(false);
+          expect(cuerpo.horasUso).to.equal(null);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  La tercera inasistencia en 90 días: ms-socios crea la suspensión de 30 días y consume las tres (R4,
+  decisiones 0012 y 0016). 04-comision la verifica y 05-investigador prueba que ya no puede reservar.

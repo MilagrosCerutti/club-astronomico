@@ -4,6 +4,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,6 +14,7 @@ import ar.edu.utn.frc.club.commons.error.ConflictoException;
 import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
 import ar.edu.utn.frc.club.commons.error.ReglaNegocioException;
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
+import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EstadoEquipo;
 import ar.edu.utn.frc.club.observaciones.noche.dto.NocheDTO;
@@ -32,15 +35,20 @@ public class NocheService {
     private static final String NOCHE_INICIADA = "R18_NOCHE_INICIADA";
 
     private final NochePublicaRepository repositorio;
+    private final InscripcionRepository inscripciones;
+    private final AvisoService avisos;
     private final EquipamientoClient equipamiento;
     private final ReservaConsultas reservas;
     private final NocheConsultas noches;
     private final NochesProperties parametros;
     private final Clock reloj;
 
-    public NocheService(NochePublicaRepository repositorio, EquipamientoClient equipamiento, ReservaConsultas reservas,
-                        NocheConsultas noches, NochesProperties parametros, Clock reloj) {
+    public NocheService(NochePublicaRepository repositorio, InscripcionRepository inscripciones, AvisoService avisos,
+                        EquipamientoClient equipamiento, ReservaConsultas reservas, NocheConsultas noches,
+                        NochesProperties parametros, Clock reloj) {
         this.repositorio = repositorio;
+        this.inscripciones = inscripciones;
+        this.avisos = avisos;
         this.equipamiento = equipamiento;
         this.reservas = reservas;
         this.noches = noches;
@@ -64,7 +72,8 @@ public class NocheService {
         equipos.forEach(equipo -> controlarEquipoLibre(equipo.equipoId(), franja));
         equipos.forEach(equipo -> controlarInstructorLibre(equipo.instructorSub(), franja));
 
-        return aDTO(repositorio.save(new NochePublica(franja, equipos, parametros.visitantesPorEquipo())));
+        // Recién creada no tiene inscripciones: 0 es el valor real, sin preguntarle a la base
+        return NocheDTO.desde(repositorio.save(new NochePublica(franja, equipos, parametros.visitantesPorEquipo())), 0, 0);
     }
 
     /**
@@ -74,7 +83,14 @@ public class NocheService {
      */
     @Transactional(readOnly = true)
     public List<NocheDTO> listar() {
-        return repositorio.findAllByOrderByIdAsc().stream().map(NocheService::aDTO).toList();
+        Map<Long, Map<EstadoInscripcion, Long>> conteos = inscripciones.contarPorNocheYEstado().stream()
+                .collect(Collectors.groupingBy(ConteoInscripciones::nocheId,
+                        Collectors.toMap(ConteoInscripciones::estado, ConteoInscripciones::cantidad)));
+        return repositorio.findAllByOrderByIdAsc().stream().map(noche -> {
+            Map<EstadoInscripcion, Long> deLaNoche = conteos.getOrDefault(noche.getId(), Map.of());
+            return NocheDTO.desde(noche, deLaNoche.getOrDefault(EstadoInscripcion.CONFIRMADA, 0L).intValue(),
+                    deLaNoche.getOrDefault(EstadoInscripcion.EN_ESPERA, 0L).intValue());
+        }).toList();
     }
 
     @Transactional(readOnly = true)
@@ -84,22 +100,34 @@ public class NocheService {
 
     /**
      * Proceso D, paso 4, en el orden de la decisión 0024, punto 7: primero el estado y después la hora. La hora se mira
-     * solo si está PROGRAMADA; si no, pasarACharla responde el 409, también en una noche que ya empezó. Sin llamadas
-     * remotas, así que la transacción es corta y no hace falta save: la entidad está administrada.
+     * solo si está PROGRAMADA; si no, pasarACharla responde el 409, también en una noche que ya empezó. Toma el bloqueo
+     * de la noche (decisión 0026, punto 1): quien se inscribe en ese momento recibe el aviso o ve la noche ya en CHARLA.
+     * Sin llamadas remotas, así que la transacción es corta y no hace falta save: las entidades están administradas.
      */
     @Transactional
     public NocheDTO pasarACharla(Long id) {
-        NochePublica noche = buscar(id);
+        NochePublica noche = repositorio.buscarBloqueada(id).orElseThrow(() -> nocheNoEncontrada(id));
         if (noche.getEstado() == EstadoNoche.PROGRAMADA && !reloj.instant().isBefore(noche.getFranja().inicio())) {
             throw new ReglaNegocioException(REGLA, NOCHE_INICIADA, "La noche ya empezó: no se puede pasar a charla");
         }
         noche.pasarACharla();
+        avisarInscriptos(id);
         return aDTO(noche);
     }
 
+    /** Decisión 0026, punto 9: amplía el dominio, que pide este aviso solo para R19. Las CANCELADA no se enteran. */
+    private void avisarInscriptos(Long nocheId) {
+        inscripciones.findByNocheIdOrderByOrdenAsc(nocheId).stream()
+                .filter(inscripcion -> inscripcion.getEstado() != EstadoInscripcion.CANCELADA)
+                .forEach(inscripcion -> avisos.avisarVisitante(inscripcion, "La noche pasó a charla en el salón"));
+    }
+
     private NochePublica buscar(Long id) {
-        return repositorio.findById(id).orElseThrow(
-                () -> new RecursoNoEncontradoException(NOCHE_NO_ENCONTRADA, "No existe la noche " + id));
+        return repositorio.findById(id).orElseThrow(() -> nocheNoEncontrada(id));
+    }
+
+    private static RecursoNoEncontradoException nocheNoEncontrada(Long id) {
+        return new RecursoNoEncontradoException(NOCHE_NO_ENCONTRADA, "No existe la noche " + id);
     }
 
     /** R18: 48 h exactas pasan; un instante menos, no. */
@@ -151,8 +179,12 @@ public class NocheService {
         return new ReglaNegocioException(REGLA, NOCHE_INVALIDA, mensaje);
     }
 
-    /** Todavía no hay inscripciones (tarea A.2): 0 es el valor real. */
-    private static NocheDTO aDTO(NochePublica noche) {
-        return NocheDTO.desde(noche, 0, 0);
+    /** Para una sola noche alcanza con dos conteos. Las CANCELADA no cuentan (decisión 0026, punto 11). */
+    private NocheDTO aDTO(NochePublica noche) {
+        return NocheDTO.desde(noche, contar(noche, EstadoInscripcion.CONFIRMADA), contar(noche, EstadoInscripcion.EN_ESPERA));
+    }
+
+    private int contar(NochePublica noche, EstadoInscripcion estado) {
+        return (int) inscripciones.countByNocheIdAndEstado(noche.getId(), estado);
     }
 }

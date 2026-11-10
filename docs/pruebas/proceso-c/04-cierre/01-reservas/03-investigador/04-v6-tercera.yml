@@ -1,0 +1,54 @@
+info:
+  name: "V6: tercera reserva, día +2 07:00"
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoRefractor}},
+        "objetoId": {{objetoMarte}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoV6TerceraInicio}}",
+        "fin": "{{turnoV6TerceraFin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("idV6Tercera", res.getBody().id);
+          bru.setVar("idV6TerceraInicio", res.getBody().inicio);
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => expect(res.getStatus(), JSON.stringify(cuerpo)).to.equal(201));
+        test("estado CONDICIONAL", () => expect(cuerpo.estado).to.equal("CONDICIONAL"));
+        test("en el equipo pedido", () => expect(cuerpo.equipoId).to.equal(Number(bru.getEnvVar("equipoRefractor"))));
+        test("es de socio.investigador", () => expect(cuerpo.socioId).to.equal(bru.getEnvVar("socioInvestigadorSub")));
+        test("el reloj del servidor coincide con DESFASE_SEGUNDOS del .env", () => {
+          const diferencia = Math.abs(Date.parse(cuerpo.creadaEn) - Date.parse(bru.getVar("ahoraServidor")));
+          expect(diferencia,
+              "creadaEn está lejos del 'ahora' que calculó la colección: el .env no coincide con el DEMO_DESFASERELOJ "
+              + "del contenedor (Docs de la colección, 'Levantar el demo' y 'Adelantar el reloj')")
+              .to.be.below(15 * 60 * 1000);
+        });
+        test("Siguiente paso: adelantar el reloj a " + bru.getVar("objetivoReloj"), () => {});
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  La tercera reserva de V6. El último test muestra el instante al que hay que adelantar el reloj: el día +2
+  a las 07:30 UTC, media hora después del inicio de esta reserva (Docs de la colección, "Adelantar el reloj").

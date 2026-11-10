@@ -1,0 +1,57 @@
+info:
+  name: "Noche con el Dobson B en la franja de la reserva"
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/noches"
+  body:
+    type: json
+    data: |-
+      {
+        "inicio": "{{nocheR5Inicio}}",
+        "fin": "{{nocheR5Fin}}",
+        "equipos": [
+          {
+            "equipoId": {{equipoDobsonB}},
+            "instructorSub": "{{instructorSub}}",
+            "instructorNombre": "{{instructorNombre}}"
+          }
+        ]
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("idNoche", res.getBody().id);
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => expect(res.getStatus(),
+            res.getStatus() === 409
+                ? "409: si repetiste la colección en la misma hora, la noche vieja (en CHARLA) tiene la misma franja y el "
+                  + "mismo instructor (R18). Esperá a la hora siguiente o levantá el demo con down -v"
+                : JSON.stringify(cuerpo))
+            .to.equal(201));
+        test("estado PROGRAMADA", () => expect(cuerpo.estado).to.equal("PROGRAMADA"));
+        test("con el Dobson B", () => {
+          expect(cuerpo.equipos).to.have.lengthOf(1);
+          expect(cuerpo.equipos[0].equipoId).to.equal(Number(bru.getEnvVar("equipoDobsonB")));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  POST /api/noches (A.5, decisión 0024) con el instructor como responsable del Dobson B. La noche va de una
+  hora antes a dos horas después de la reserva del pedido anterior, así que el Dobson B queda comprometido en esa
+  franja (R17: NocheConsultas.equipoComprometido cuenta las noches PROGRAMADAS).

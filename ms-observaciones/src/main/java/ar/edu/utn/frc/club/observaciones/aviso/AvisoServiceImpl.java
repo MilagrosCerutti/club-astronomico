@@ -31,10 +31,11 @@ public class AvisoServiceImpl implements AvisoService {
         log.info("Aviso al socio {} sobre la reserva {}: {}", reserva.getSocioId(), reserva.getId(), mensaje);
     }
 
-    /** PENDIENTE: sumar al log el visitante y el id de la inscripción cuando A agregue esos campos. */
+    /** El id es null si la inscripción todavía no se guardó: InscripcionService guarda antes de avisar (0026-noches-inscripciones.md, punto 8). */
     @Override
     public void avisarVisitante(Inscripcion inscripcion, String mensaje) {
         inscripcion.registrarAviso(new Aviso(mensaje, reloj.instant()));
-        log.info("Aviso al visitante: {}", mensaje);
+        log.info("Aviso al visitante {} sobre la inscripción {} de la noche {}: {}", inscripcion.getVisitanteSub(),
+                inscripcion.getId(), inscripcion.getNocheId(), mensaje);
     }
 }

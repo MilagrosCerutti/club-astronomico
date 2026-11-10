@@ -1,0 +1,40 @@
+info:
+  name: "La noche del recorrido 5 pasa a CHARLA"
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{gateway}}/api/noches/{{idNocheCharla}}/charla"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Si no hay id guardado, se usa la noche 0, que no existe (404): "nada que limpiar".
+        bru.setVar("idNocheCharla", bru.getVar("idNoche") || 0);
+    - type: tests
+      code: |-
+        if (Number(bru.getVar("idNocheCharla")) === 0) {
+          test("no había noche: 404 NOCHE_NO_ENCONTRADA", () => {
+            expect(res.getStatus()).to.equal(404);
+            expect(res.getBody().codigo).to.equal("NOCHE_NO_ENCONTRADA");
+          });
+        } else {
+          test("200 OK", () => expect(res.getStatus(), JSON.stringify(res.getBody())).to.equal(200));
+          test("estado CHARLA", () => expect(res.getBody().estado).to.equal("CHARLA"));
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  POST /api/noches/{id}/charla (decisión 0024, puntos 6 a 8). Las noches no se pueden borrar. En CHARLA,
+  la noche ya no compromete al Dobson B (R17) y quitarEquipo ya no la encuentra, así que el recorrido 4 puede romper
+  el Dobson B sin el 5xx de la decisión 0019. Tiene que ir antes de adelantar el reloj: si la noche ya empezó, 422
+  R18_NOCHE_INICIADA.

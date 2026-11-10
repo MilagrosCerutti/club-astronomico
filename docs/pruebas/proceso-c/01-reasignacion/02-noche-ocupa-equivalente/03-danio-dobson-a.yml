@@ -1,0 +1,36 @@
+info:
+  name: "Daño directo en el Dobson A"
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{gateway}}/api/equipos/{{equipoDobsonA}}/danios"
+  body:
+    type: json
+    data: |-
+      {
+        "descripcion": "Ocular roto (colección E2E, recorrido 5)"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => expect(res.getStatus(), JSON.stringify(cuerpo)).to.equal(201));
+        test("el equipo queda FUERA_DE_SERVICIO", () => expect(cuerpo.estado).to.equal("FUERA_DE_SERVICIO"));
+        test("es el equipo pedido", () => expect(cuerpo.equipoId).to.equal(Number(bru.getEnvVar("equipoDobsonA"))));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  El Dobson A no está en la noche: quitarEquipo(3) no encuentra ninguna noche PROGRAMADA con ese equipo y no
+  hace nada, así que el evento responde 202. Romper el Dobson B, que sí está en la noche, daría 5xx hasta A.3
+  (decisión 0019, punto 3): ningún pedido de la colección lo hace mientras la noche siga PROGRAMADA.

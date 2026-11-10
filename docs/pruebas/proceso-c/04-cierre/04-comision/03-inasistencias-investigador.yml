@@ -1,0 +1,44 @@
+info:
+  name: "V6: las tres inasistencias de socio.investigador"
+  type: http
+  seq: 3
+
+http:
+  method: GET
+  url: "{{gateway}}/api/socios/{{socioInvestigadorSub}}/inasistencias"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const lista = res.getBody();
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        const de = (variable) => Array.isArray(lista) ? lista.find((i) => i.reservaId === Number(bru.getVar(variable))) : undefined;
+        const tercera = de("idV6Tercera");
+        test("están las tres, con motivo NO_ASISTIO", () => {
+          for (const variable of ["idV6Primera", "idV6Segunda", "idV6Tercera"]) {
+            expect(de(variable), "Falta la inasistencia de la reserva " + bru.getVar(variable)).to.exist;
+            expect(de(variable).motivo).to.equal("NO_ASISTIO");
+          }
+        });
+        test("la tercera contó 3 en la ventana", () => expect(tercera.inasistenciasEnVentana).to.equal(3));
+        test("las tres quedaron consumidas por la misma suspensión", () => {
+          expect(tercera.suspensionId).to.not.equal(null);
+          expect(de("idV6Primera").suspensionId).to.equal(tercera.suspensionId);
+          expect(de("idV6Segunda").suspensionId).to.equal(tercera.suspensionId);
+        });
+        if (tercera) {
+          bru.setVar("idSuspensionV6", tercera.suspensionId);
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  R4 con la ventana de la decisión 0016: la tercera cuenta 3 (incluida ella), se crea la suspensión y se
+  consumen las tres. inasistenciasEnVentana es el número que se calculó al registrar cada una.

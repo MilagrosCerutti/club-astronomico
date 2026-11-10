@@ -2,6 +2,10 @@ package ar.edu.utn.frc.club.observaciones.noche;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -22,6 +26,7 @@ import ar.edu.utn.frc.club.commons.error.ConflictoException;
 import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
 import ar.edu.utn.frc.club.commons.error.ReglaNegocioException;
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
+import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
 import ar.edu.utn.frc.club.observaciones.noche.dto.NocheDTO;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
@@ -35,9 +40,16 @@ class NocheServiceCharlaTest {
     private static final Instant ANTES = INICIO.minus(Duration.ofHours(5));
     private static final Instant DESPUES = INICIO.plus(Duration.ofMinutes(1));
     private static final FranjaHoraria FRANJA = new FranjaHoraria(INICIO, INICIO.plus(Duration.ofHours(3)));
+    private static final String AVISO = "La noche pasó a charla en el salón";
 
     @Mock
     private NochePublicaRepository repositorio;
+
+    @Mock
+    private InscripcionRepository inscripciones;
+
+    @Mock
+    private AvisoService avisos;
 
     @Mock
     private EquipamientoClient equipamiento;
@@ -49,14 +61,14 @@ class NocheServiceCharlaTest {
     private NocheConsultas noches;
 
     private NocheService servicioA(Instant ahora) {
-        return new NocheService(repositorio, equipamiento, reservas, noches, new NochesProperties(48, 8, 24),
+        return new NocheService(repositorio, inscripciones, avisos, equipamiento, reservas, noches, new NochesProperties(48, 8, 24),
                 Clock.fixed(ahora, ZoneOffset.UTC));
     }
 
     private NochePublica guardada(EstadoNoche estado) {
         NochePublica noche = NochesDePrueba.enEstado(estado, FRANJA,
                 List.of(new EquipoAsignado(1L, "instructor-1", "Instructor Uno")), 8);
-        when(repositorio.findById(ID)).thenReturn(Optional.of(noche));
+        when(repositorio.buscarBloqueada(ID)).thenReturn(Optional.of(noche));
         return noche;
     }
 
@@ -114,10 +126,55 @@ class NocheServiceCharlaTest {
 
     @Test
     void unaNocheInexistenteEs404() {
-        when(repositorio.findById(ID)).thenReturn(Optional.empty());
+        when(repositorio.buscarBloqueada(ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> servicioA(ANTES).pasarACharla(ID))
                 .isInstanceOf(RecursoNoEncontradoException.class)
                 .extracting("codigo").isEqualTo("NOCHE_NO_ENCONTRADA");
+    }
+
+    // Aviso a los inscriptos (decisión 0026, punto 9)
+
+    @Test
+    void avisaAConfirmadasYEnEsperaPeroNoACanceladas() {
+        guardada(EstadoNoche.PROGRAMADA);
+        Inscripcion confirmada = Inscripcion.confirmada(ID, "una", 1);
+        Inscripcion enEspera = Inscripcion.enEspera(ID, "dos", 2);
+        Inscripcion cancelada = Inscripcion.confirmada(ID, "tres", 3);
+        cancelada.cancelar();
+        when(inscripciones.findByNocheIdOrderByOrdenAsc(ID)).thenReturn(List.of(confirmada, enEspera, cancelada));
+
+        servicioA(ANTES).pasarACharla(ID);
+
+        verify(avisos).avisarVisitante(confirmada, AVISO);
+        verify(avisos).avisarVisitante(enEspera, AVISO);
+        verify(avisos, never()).avisarVisitante(cancelada, AVISO);
+    }
+
+    /**
+     * Con la lista vacía, avisar antes de los controles pasaría desapercibido. Es lenient porque el código correcto
+     * corta antes de leerla: el dato solo se usa si alguien avisa antes de tiempo.
+     */
+    private void hayUnaInscripcionParaAvisar() {
+        lenient().when(inscripciones.findByNocheIdOrderByOrdenAsc(ID)).thenReturn(List.of(Inscripcion.confirmada(ID, "una", 1)));
+    }
+
+    @Test
+    void siYaEmpezoNoAvisaANadie() {
+        hayUnaInscripcionParaAvisar();
+
+        esNocheIniciada(guardada(EstadoNoche.PROGRAMADA), INICIO);
+
+        verifyNoInteractions(avisos);
+    }
+
+    @Test
+    void siNoEstaProgramadaNoAvisaANadie() {
+        hayUnaInscripcionParaAvisar();
+        guardada(EstadoNoche.CHARLA);
+
+        esTransicionInvalida(ANTES);
+
+        verifyNoInteractions(avisos);
     }
 }

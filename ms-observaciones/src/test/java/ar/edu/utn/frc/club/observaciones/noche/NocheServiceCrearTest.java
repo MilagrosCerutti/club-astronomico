@@ -32,6 +32,7 @@ import ar.edu.utn.frc.club.commons.error.ServicioNoDisponibleException;
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHorariaInvalidaException;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.Aptitud;
+import ar.edu.utn.frc.club.observaciones.aviso.AvisoService;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.Equipo;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EstadoEquipo;
@@ -66,6 +67,12 @@ class NocheServiceCrearTest {
     private NochePublicaRepository repositorio;
 
     @Mock
+    private InscripcionRepository inscripciones;
+
+    @Mock
+    private AvisoService avisos;
+
+    @Mock
     private EquipamientoClient equipamiento;
 
     @Mock
@@ -85,7 +92,7 @@ class NocheServiceCrearTest {
     }
 
     private NocheService servicioCon(int visitantesPorEquipo) {
-        return new NocheService(repositorio, equipamiento, reservas, noches,
+        return new NocheService(repositorio, inscripciones, avisos, equipamiento, reservas, noches,
                 new NochesProperties(48, visitantesPorEquipo, 24), Clock.fixed(AHORA, ZoneOffset.UTC));
     }
 

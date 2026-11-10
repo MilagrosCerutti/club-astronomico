@@ -1,0 +1,46 @@
+info:
+  name: "Limpieza: cancelar la reserva del recorrido 6"
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas/{{idManualCancelar}}/cancelacion"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Si no hay id guardado, se cancela la reserva 0, que no existe (404): "nada que cancelar".
+        bru.setVar("idManualCancelar", bru.getVar("idManual") || 0);
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          bru.setVar("idManual", "");
+        }
+    - type: tests
+      code: |-
+        if (Number(bru.getVar("idManualCancelar")) === 0) {
+          test("no había reserva: 404 RESERVA_NO_ENCONTRADA", () => {
+            expect(res.getStatus()).to.equal(404);
+            expect(res.getBody().codigo).to.equal("RESERVA_NO_ENCONTRADA");
+          });
+        } else {
+          test("200 cancelada", () => expect(res.getStatus(), JSON.stringify(res.getBody())).to.equal(200));
+          test("estado CANCELADA, motivo SOCIO", () => {
+            expect(res.getBody().estado).to.equal("CANCELADA");
+            expect(res.getBody().motivoCancelacion).to.equal("SOCIO");
+          });
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Cancela la reserva del recorrido 6, que quedó en el Dobson B. Falta más de 3 h para el turno, así que no
+  genera inasistencia (R15). Solo la puede cancelar su dueño: por eso va en una carpeta con el token de socio.pleno.

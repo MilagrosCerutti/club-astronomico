@@ -1,0 +1,71 @@
+info:
+  name: 1.1 · Crear la noche de clima (20/10 08:30 UTC)
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{gateway}}/api/noches"
+  body:
+    type: json
+    data: |-
+      {
+        "inicio": "{{nocheClimaInicio}}",
+        "fin": "{{nocheClimaFin}}",
+        "equipos": [
+          { "equipoId": {{equipoPrincipal}}, "instructorSub": "{{instructorSub}}", "instructorNombre": "Instructor Uno" },
+          { "equipoId": {{equipoRefractor}}, "instructorSub": "{{instructor2Sub}}", "instructorNombre": "Instructor Dos" }
+        ]
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (actual !== "base") {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración base, y "
+              + "docs/pruebas/proceso-d/.env dice " + actual + ". El bloque está en los Docs de la colección.");
+        }
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("nocheClimaId", res.getBody().id);
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => {
+          const pistas = {
+            403: "403: el token de la colección no es de instructor (correr 00-preparacion/01-ping)",
+            409: "409: un equipo o un instructor ya está ocupado en esa franja. Si esta noche ya se creó en esta corrida, seguir con el pedido siguiente",
+            422: "422: si el motivo es la anticipación, pasaron más de 2 h 30 desde el bloque base. Volver a correrlo y reenviar",
+            500: "500 del Gateway: ms-observaciones todavía no terminó de arrancar. Esperar el (healthy) y reenviar, sin volver a correr el bloque",
+          };
+          expect(res.getStatus(), pistas[res.getStatus()]).to.equal(201);
+        });
+        test("Location con su URL", () => expect(res.getHeader("location")).to.equal("/api/noches/" + cuerpo.id));
+        test("estado PROGRAMADA", () => expect(cuerpo.estado).to.equal("PROGRAMADA"));
+        test("cupo 4: 2 equipos por 2 visitantes del perfil demo", () => expect(cuerpo.cupo).to.equal(4));
+        test("sin inscriptos", () => {
+          expect(cuerpo.confirmadas).to.equal(0);
+          expect(cuerpo.enEspera).to.equal(0);
+        });
+        test("inicio en UTC", () => expect(Date.parse(cuerpo.inicio)).to.equal(Date.parse(bru.getEnvVar("nocheClimaInicio"))));
+        test("los dos equipos con su instructor", () => {
+          expect(cuerpo.equipos.map((e) => e.equipoId)).to.deep.equal([Number(bru.getEnvVar("equipoPrincipal")), Number(bru.getEnvVar("equipoRefractor"))]);
+          expect(cuerpo.equipos.map((e) => e.instructorSub)).to.deep.equal([bru.getEnvVar("instructorSub"), bru.getEnvVar("instructor2Sub")]);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  La noche que después evalúa R19. Es del 20/10/2026 de 08:30 a 09:30 UTC (05:30 a 06:30 en Argentina), las horas que cubren las respuestas de WireMock (Docs de la colección).
+
+  Con la configuración base, faltan 50 h 30 cuando corre el bloque. Hay que crearla en las 2 h 30 siguientes: después faltarían menos de 48 h y R18 la rechazaría.

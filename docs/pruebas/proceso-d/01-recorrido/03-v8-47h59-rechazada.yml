@@ -1,0 +1,76 @@
+info:
+  name: 1.3 · Una noche a 47 h 59 min es rechazada (V8)
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{gateway}}/api/noches"
+  body:
+    type: json
+    data: |-
+      {
+        "inicio": "{{inicio47h59}}",
+        "fin": "{{fin47h59}}",
+        "equipos": [
+          { "equipoId": {{equipoDobsonA}}, "instructorSub": "{{instructorSub}}", "instructorNombre": "Instructor Uno" },
+          { "equipoId": {{equipoDobsonB}}, "instructorSub": "{{instructor2Sub}}", "instructorNombre": "Instructor Dos" }
+        ]
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (actual !== "base") {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración base, y "
+              + "docs/pruebas/proceso-d/.env dice " + actual + ". El bloque está en los Docs de la colección.");
+        }
+        // V8: desde el "ahora" de ms-observaciones (hora real + desfase), no desde la hora real.
+        const ahora = Date.now() + Number(bru.getProcessEnv("DESFASE_SEGUNDOS")) * 1000;
+        const inicio = ahora + (47 * 60 + 59) * 60 * 1000;
+        const fin = ahora + 48 * 60 * 60 * 1000;
+        // La franja tiene que terminar antes de la noche de clima, para que los instructores estén libres.
+        if (fin > Date.parse(bru.getEnvVar("nocheClimaInicio"))) {
+          throw new Error("Pasaron más de 2 h 30 desde el bloque base: la franja de este pedido se superpondría con la "
+              + "noche de clima. Repetí el bloque base (Docs de la colección), esperá el (healthy) y reenviá.");
+        }
+        bru.setVar("inicio47h59", new Date(inicio).toISOString());
+        bru.setVar("fin47h59", new Date(fin).toISOString());
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("422 Unprocessable Entity", () => {
+          const pistas = {
+            201: "201: la noche se creó. El .env no corresponde al último reinicio de ms-observaciones: repetir el bloque base y borrar esta noche con down -v",
+            403: "403: el token de la colección no es de instructor (correr 00-preparacion/01-ping)",
+            500: "500 del Gateway: ms-observaciones todavía no terminó de arrancar. Esperar el (healthy) y reenviar, sin volver a correr el bloque",
+          };
+          expect(res.getStatus(), pistas[res.getStatus()]).to.equal(422);
+        });
+        test("codigo R18_NOCHE_INVALIDA", () => expect(cuerpo.codigo).to.equal("R18_NOCHE_INVALIDA"));
+        test("regla R18", () => expect(cuerpo.regla).to.equal("R18"));
+        // R18_NOCHE_INVALIDA también se usa para la lista de equipos y para un equipo no operativo: el detail los distingue.
+        test("el motivo es la anticipación de 48 h", () => {
+          expect(cuerpo.detail).to.equal("La noche se crea con al menos 48 h de anticipación");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  V8: crear una noche a 47 h 59 min responde 422 R18_NOCHE_INVALIDA.
+
+  El script calcula el inicio desde el "ahora" de ms-observaciones: hora real + DESFASE_SEGUNDOS del .env.
+
+  El único motivo de rechazo posible es la anticipación:
+  - La anticipación es el primer control al crear (NocheService.crear).
+  - Los Dobson A y B están libres y operativos en esa franja: su noche es la V8, del 22/10.
+  - Los dos instructores están libres: la franja dura 1 minuto y termina antes de la noche de clima, y el script lo controla.
+  - El test compara el detail completo, porque R18_NOCHE_INVALIDA también se usa para la lista de equipos y para un equipo no operativo. Un equipo o un instructor ocupado responde otra cosa: 409 SOLAPAMIENTO.

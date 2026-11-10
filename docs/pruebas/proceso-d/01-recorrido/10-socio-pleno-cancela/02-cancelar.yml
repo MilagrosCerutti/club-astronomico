@@ -1,0 +1,47 @@
+info:
+  name: 1.10.2 · socio.pleno cancela su inscripción
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/noches/{{nocheV8Id}}/inscripciones/{{inscripcionSocioPleno}}/cancelacion"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (actual !== "base") {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración base, y "
+              + "docs/pruebas/proceso-d/.env dice " + actual + ". El bloque está en los Docs de la colección.");
+        }
+        if (!bru.getVar("inscripcionSocioPleno")) {
+          throw new Error("No hay inscripción de socio.pleno en esta sesión de Bruno: primero 1.5.");
+        }
+        if (bru.getVar("canceladaV8") === "si") {
+          throw new Error("socio.pleno ya canceló en esta corrida: seguir con 1.11.");
+        }
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          bru.setVar("canceladaV8", "si");
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("200 OK", () => expect(res.getStatus(), res.getStatus() === 403 ? "403: el token no es de socio.pleno" : undefined).to.equal(200));
+        test("estado CANCELADA", () => expect(cuerpo.estado).to.equal("CANCELADA"));
+        test("conserva el orden 2", () => expect(cuerpo.orden).to.equal(2));
+        test("quien cancela no recibe aviso nuevo", () => expect(cuerpo.ultimoAviso.mensaje).to.equal("Tu inscripción quedó confirmada"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  V8: se cancela una CONFIRMADA. La primera en espera tiene que pasar a CONFIRMADA: lo comprueba 1.11.

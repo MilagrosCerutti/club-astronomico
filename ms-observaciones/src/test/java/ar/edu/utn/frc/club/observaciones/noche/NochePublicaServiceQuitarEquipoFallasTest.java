@@ -62,7 +62,7 @@ class NochePublicaServiceQuitarEquipoFallasTest {
 
     private NochePublicaService servicio() {
         return new NochePublicaServiceImpl(repositorio, inscripciones, avisos, equipamiento, mock(EvaluadorFactibilidad.class),
-                new NochesProperties(48, 8, 24), 1L, new TransactionTemplate(transacciones), Clock.fixed(AHORA, ZoneOffset.UTC));
+                new NochesProperties(48, 8, 24), NochesDePrueba.sitioPorDefecto(), new TransactionTemplate(transacciones), Clock.fixed(AHORA, ZoneOffset.UTC));
     }
 
     private static NochePublica noche(EstadoNoche estado) {

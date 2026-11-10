@@ -67,7 +67,7 @@ class NochePublicaServiceConcurrenciaTest {
             AHORA.plus(Duration.ofHours(75)));
 
     @TestConfiguration(proxyBeanMethods = false)
-    @EnableConfigurationProperties(NochesProperties.class)
+    @EnableConfigurationProperties({ NochesProperties.class, SitioNochesProperties.class })
     static class Configuracion {
 
         @Bean

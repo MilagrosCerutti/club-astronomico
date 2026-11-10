@@ -60,7 +60,7 @@ class NochePublicaServiceClimaTest {
     private static final FranjaHoraria PROXIMA = empiezaEn(12 * UNA_HORA);
 
     @TestConfiguration(proxyBeanMethods = false)
-    @EnableConfigurationProperties(NochesProperties.class)
+    @EnableConfigurationProperties({ NochesProperties.class, SitioNochesProperties.class })
     static class Configuracion {
 
         @Bean

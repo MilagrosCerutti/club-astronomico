@@ -1,5 +1,5 @@
 # 12 · Clima de las noches (R19), equipos que se rompen (R20) y fin de la noche
-Autora: Trinidad Sivoff (A) · MR: pendiente · Estado: implementado y probado (1342 tests de ms-observaciones en verde) · Decisiones que usa: `0017-reevaluacion-horaria.md` (puntos 2 y 4, y Pendientes), `0018-reasignacion.md` (puntos 7 y 9), `0019-noche-consultas-y-quitar-equipo-acotado.md` (puntos 2 y 4), `0020-reserva-version.md` (punto 5), `0021-socios-client-fake.md`, `0024-noches-crear.md` (punto 10), `0026-noches-inscripciones.md` (puntos 1, 2, 3, 8 y 9, y Consecuencias) y `0028-noches-r19-r20.md` (propuesta)
+Autora: Trinidad Sivoff (A) · MR: pendiente · Estado: implementado y probado (1344 tests de ms-observaciones en verde) · Decisiones que usa: `0015-cierre-sesion.md` (punto 10), `0017-reevaluacion-horaria.md` (puntos 2 y 4, y Pendientes), `0018-reasignacion.md` (puntos 7 y 9), `0019-noche-consultas-y-quitar-equipo-acotado.md` (puntos 2 y 4), `0020-reserva-version.md` (punto 5), `0021-socios-client-fake.md`, `0024-noches-crear.md` (punto 10), `0026-noches-inscripciones.md` (puntos 1, 2, 3, 8 y 9, y Consecuencias) y `0028-noches-r19-r20.md` (propuesta)
 
 ## 1. Objetivo funcional
 
@@ -47,7 +47,7 @@ Con esta tarea:
   - a B, el estado y el umbral de viento de cada equipo, por `EquipamientoClient.obtenerEquipo` (`N --> EQ`);
   - a C, el clima, por `EvaluadorFactibilidad.evaluarClima`, sin objeto (`N --> F`);
   - a D, avisar, por `AvisoService.avisarVisitante` (`N --> AV`), y el bean `Clock`.
-- **El sitio de observación:** las noches no llevan `sitioId` y se evalúan siempre desde `reservas.sitio-por-defecto` (Anexo A.5 y Anexo C.7). La clave y su valor están en el Anexo A.7. Se lee con `@Value`, de forma **provisoria hasta que D responda** (`0028-noches-r19-r20.md`, punto 12).
+- **El sitio de observación:** las noches no llevan `sitioId` y se evalúan siempre desde `reservas.sitio-por-defecto` (Anexo A.5 y Anexo C.7). La clave y su valor están en el Anexo A.7. Se lee con `SitioNochesProperties`, un record propio que exige la clave al arrancar, porque `ReservasProperties` es de D y no es una flecha del grafo (`0028-noches-r19-r20.md`, punto 12).
 - **La regla que se hereda:** ninguna llamada remota con el bloqueo de la noche tomado (`0026-noches-inscripciones.md`, punto 1). Por eso, ms-equipamiento y Open-Meteo se consultan antes de abrir la transacción.
 - **Lo ajeno que cambia en este MR (D es revisora):** son solo textos que dejan de ser ciertos. No cambia código ni tests de D.
   - el comentario de `ArranqueTest` que dice que R19 todavía lanza una excepción;
@@ -126,7 +126,7 @@ La `0026-noches-inscripciones.md` (punto 2) obliga a que R19, R20 y finalizar to
 
 | Tema | Alternativas | Elegida y por qué |
 |---|---|---|
-| Sitio por defecto | Inyectar `ReservasProperties` | **`@Value("${reservas.sitio-por-defecto}")`, provisorio hasta que D responda** (punto 12). La clave es un contrato del Anexo A.7, no agrega una flecha al grafo (CLAUDE.md, regla 4) y si falta el servicio no arranca. Su costo es repetir el nombre de la clave como texto. Si D prefiere inyectar el record, cambia un solo parámetro del constructor |
+| Sitio por defecto | `@Value("${reservas.sitio-por-defecto}")`; inyectar `ReservasProperties` | **Un record propio, `SitioNochesProperties`, acordado con D** (punto 12), como `CierreProperties` de B (`0015-cierre-sesion.md`, punto 10). Con `@Validated` y `@NotNull`, si falta la clave el servicio no arranca. El `@Value` también validaba, pero repetía la clave como texto. `ReservasProperties` no es una flecha del grafo (CLAUDE.md, regla 4) y no valida: sin la clave, el sitio quedaría nulo y el error aparecería recién en R19 |
 | `FakeNochePublicaService` y `FakeNocheConsultas` | Borrarlos, como dice el plan (sección 2.5) | **Se mantienen** (punto 13), como en `0019-noche-consultas-y-quitar-equipo-acotado.md`, punto 2, y `0021-socios-client-fake.md`. Borrarlos obliga a cambiar `PerfilFakeTest` de D y hace correr el servicio real en los tests de B y D con perfil `fake`. Su costo es que las pruebas de R19 y R20 no pueden usar ese perfil |
 
 ## 5. Estructura de archivos
@@ -140,17 +140,18 @@ La `0026-noches-inscripciones.md` (punto 2) obliga a que R19, R20 y finalizar to
 | `…/Inscripcion.java` | Modificado | Agrega `volverAEspera` |
 | `…/NochePublicaRepository.java` | Modificado | Agrega `idsTerminadas` y `findByEstadoAndFinAfterOrderByIdAsc`. `existeSinTerminarConEquipo` pasa a ser `idsSinTerminarConEquipo` |
 | `…/InscripcionRepository.java` | Modificado | Agrega `findByNocheIdAndEstadoOrderByOrdenAsc` |
+| `…/SitioNochesProperties.java` | Nuevo | El sitio de R19, leído de `reservas.yml` y obligatorio al arrancar |
 | `docs/decisiones/0028-noches-r19-r20.md` | Nuevo | Lo que el plan y el dominio no definen |
 | `docs/decisiones/0019-noche-consultas-y-quitar-equipo-acotado.md` | Modificado (propio; D revisa) | Una nota en el punto 5: la versión acotada ya no existe |
 | `docs/decisiones/0017-reevaluacion-horaria.md` | Modificado (de D; D revisa) | Una nota en "Pendientes": la red de seguridad quedó resuelta |
 | `docs/contratos/interfaces-observaciones.md` | Modificado (de D; D revisa) | Tres notas "Modificado por `0028-noches-r19-r20.md`", sin borrar texto, y la sección "Adiciones (decisión 0028)" |
 | `ms-observaciones/src/main/java/…/reevaluacion/ReevaluacionService.java` | Modificado (de D; D revisa) | Solo el comentario de la línea 57, que decía que la red de seguridad estaba pendiente |
 | test: `ArranqueTest` (de D; D revisa) | Modificado | Solo el comentario que decía que R19 todavía lanzaba una excepción |
-| test: `NochePublicaServiceQuitarEquipoTest`, `NochePublicaServiceQuitarEquipoFallasTest`, `NochePublicaServiceRevisarEquiposTest`, `NochePublicaServiceClimaTest`, `NochePublicaServiceClimaFallasTest`, `NochePublicaServiceFinalizarTest`, `NochePublicaServiceFinalizarFallasTest`, `NochePublicaServiceConcurrenciaTest`, `EquipoLibreEnCharlaTest`, `NochesLlamadasRemotasSinTransaccionTest`, `NochesSinTransaccionTest` | Nuevos | Sección 13 |
+| test: `NochePublicaServiceQuitarEquipoTest`, `NochePublicaServiceQuitarEquipoFallasTest`, `NochePublicaServiceRevisarEquiposTest`, `NochePublicaServiceClimaTest`, `NochePublicaServiceClimaFallasTest`, `NochePublicaServiceFinalizarTest`, `NochePublicaServiceFinalizarFallasTest`, `NochePublicaServiceConcurrenciaTest`, `EquipoLibreEnCharlaTest`, `NochesLlamadasRemotasSinTransaccionTest`, `NochesSinTransaccionTest`, `SitioNochesPropertiesTest` | Nuevos | Sección 13 |
 | test: `NochePublicaTest`, `InscripcionTest`, `NochePublicaPersistenciaTest` | Modificados | Casos nuevos (sección 13) |
 | test: `NochePublicaServiceImplTest` | Borrado | Probaba la versión acotada (sección 13) |
 | test: `NochesEnLaReevaluacionTest` | Modificado (propio) | El mismo caso: ahora comprueba que la pasada no lanza |
-| test: `NochesDePrueba` | Modificado (propio) | Agrega `equipo`, que arma un equipo como lo informaría ms-equipamiento |
+| test: `NochesDePrueba` | Modificado (propio) | Agrega `equipo`, que arma un equipo como lo informaría ms-equipamiento, y `sitioPorDefecto`, que arma el record del sitio para los tests sin Spring |
 | `docs/integrantes/a/12-noches-r19-r20.md` | Nuevo | Este documento |
 
 **Commits de la tarea,** de `git log` desde `a95eaa3`, el merge de la tarea A.2 en develop:
@@ -167,7 +168,8 @@ La `0026-noches-inscripciones.md` (punto 2) obliga a que R19, R20 y finalizar to
 | 8 | `76b12c1` | `test(obs-noches): prueba R20 con hilos reales y el equipo libre en CHARLA` | `NochePublicaServiceConcurrenciaTest` y `EquipoLibreEnCharlaTest` |
 | 9 | `1a3afc7` | `docs(obs-noches): actualiza el contrato y los comentarios por R19 y R20` | El contrato, los dos comentarios de D y la nota en `0019-noche-consultas-y-quitar-equipo-acotado.md` |
 | 10 | `21c6664` | `docs(obs-noches): completa el documento 12 con las secciones 5 a 17` | Las secciones 5 a 17 |
-| 11 | Este commit | `docs(obs-noches): renumera la decisión de R19 y R20 a 0028` | La decisión pasa a `0028-noches-r19-r20.md`, con todas sus referencias, y los ajustes de este documento por el merge de develop |
+| 11 | `23747ae` | `docs(obs-noches): renumera la decisión de R19 y R20 a 0028` | La decisión pasa a `0028-noches-r19-r20.md`, con todas sus referencias, y los ajustes de este documento por el merge de develop |
+| 12 | Este commit | `refactor(obs-noches): lee el sitio de R19 de un record propio validado` | `SitioNochesProperties` en lugar del `@Value`, con su test, la decisión y este documento |
 
 ## 6. Explicación del código
 
@@ -175,7 +177,7 @@ La `0026-noches-inscripciones.md` (punto 2) obliga a que R19, R20 y finalizar to
 - **Por qué existe:** es la implementación del contrato del Anexo A.6. Junta lo que la entidad no conoce: el `Clock`, los equipos, el clima y las inscripciones.
 - **Por qué no usa `@Transactional`:** una transacción en todo el método mantendría los bloqueos durante las llamadas remotas. Por eso abre una transacción corta por noche con `TransactionTemplate` (`0028-noches-r19-r20.md`, punto 2).
 - **Por qué no llama a `save`:** dentro de la transacción las entidades están administradas, y JPA guarda los cambios al confirmar.
-- **El constructor** recibe el sitio con `@Value`, de forma provisoria (`0028-noches-r19-r20.md`, punto 12).
+- **El constructor** recibe `SitioNochesProperties` y de ahí lee el sitio (`0028-noches-r19-r20.md`, punto 12).
 - **`quitarEquipo`:** busca los ids de las noches sin terminar que usan el equipo y procesa cada una en su transacción. Si una falla, registra un WARN y sigue; al final, lanza. Así ms-equipamiento reintenta y las demás noches ya quedaron hechas (`0028-noches-r19-r20.md`, punto 11).
 - **`aplicarR20`:** el primer paso es tomar el bloqueo. Después vuelve a mirar el estado, porque la noche pudo pasar a CHARLA desde la consulta. Si quedó en CHARLA al quitar el equipo, era el último y avisa a las inscriptas. Si no, devuelve a la lista a las que sobran.
 - **`devolverALaListaLasQueQuedanAfuera`:** ordena las CONFIRMADA por `orden`, saltea tantas como el cupo nuevo y a las demás las devuelve y les avisa. Si no sobra nadie, no hace nada. Por eso repetirlo es seguro.
@@ -195,6 +197,8 @@ La `0026-noches-inscripciones.md` (punto 2) obliga a que R19, R20 y finalizar to
 - **`quitarEquipo` no cambió** (`0024-noches-crear.md`, punto 10). Su control de "el equipo no está en la noche" es lo que hace segura la repetición: un segundo aviso que ya tenía el id de la noche entra, toma el bloqueo y no encuentra el equipo.
 
 **`Inscripcion.volverAEspera`:** solo sale de CONFIRMADA y no cambia el `orden`. Como ese número es menor que el de las que ya esperaban, la inscripción queda adelante sin renumerar a nadie (Anexo C.7).
+
+**`SitioNochesProperties`:** guarda el sitio de `reservas.yml`. Con `@Validated` y `@NotNull`, si falta la clave falla al arrancar, y no recién en R19.
 
 **`NochePublicaRepository`** (lo que cambia)
 - **`idsTerminadas` e `idsSinTerminarConEquipo`:** devuelven solo ids, porque cada noche se vuelve a leer con el bloqueo.
@@ -394,9 +398,9 @@ Esta tarea no agrega endpoints, y `SeguridadConfig`, que es de D, no cambió. El
 
 ## 13. Pruebas
 
-**1327 tests de ms-observaciones, todos en verde,** al final del commit 9 (`1a3afc7`). Después del merge de develop (`57ab766`), 1342 en verde, con 15 casos de B. Docker tiene que estar corriendo: los tests de persistencia levantan PostgreSQL 17 con Testcontainers.
+**1327 tests de ms-observaciones, todos en verde,** al final del commit 9 (`1a3afc7`). Después del merge de develop (`57ab766`), 1342 en verde, con 15 casos de B, y 1344 con el record del sitio. Docker tiene que estar corriendo: los tests de persistencia levantan PostgreSQL 17 con Testcontainers.
 
-Esta rama agrega **90 casos** respecto de develop al salir la rama (1237): suma 101 y quita 11.
+Esta rama agrega **92 casos** respecto de develop al salir la rama (1237): suma 103 y quita 11.
 
 | Clase | Casos | Cómo | Qué prueba |
 |---|---|---|---|
@@ -413,6 +417,7 @@ Esta rama agrega **90 casos** respecto de develop al salir la rama (1237): suma 
 | `NochePublicaServiceFinalizarFallasTest` | 2 | Mockito, sin Spring, repositorio simulado | La noche ya finalizó antes del bloqueo y falla una sola noche |
 | `NochesLlamadasRemotasSinTransaccionTest` | 2 | `@DataJpaTest` sin la transacción del test | Equipos y clima se consultan sin transacción abierta |
 | `NochesSinTransaccionTest` | 2 | `@SpringBootTest`, perfil `fake`, `NochePublicaService` simulado | La reevaluación y el evento llaman a las noches sin transacción. Va con Spring porque, sin contexto, pasaría siempre |
+| `SitioNochesPropertiesTest` | 2 | `ApplicationContextRunner` | Sin la clave falla al arrancar, y lee el sitio del `reservas.yml` real |
 | `NochePublicaPersistenciaTest` | +1 (de 19 a 20) | `@DataJpaTest` y PostgreSQL | Los dos indicadores de clima en `true` llegan a la base |
 | `NochePublicaServiceImplTest` | −11 | Borrada | Abajo |
 
@@ -507,7 +512,7 @@ Ningún caso quedó sin cubrir. Los nuevos comprueban más: antes solo se miraba
 |---|---|---|---|
 | `noches.evaluacion-clima-horas` | `noches.yml` | 24 | Ventana de R19 |
 | `noches.visitantes-por-equipo` | `noches.yml` | 8 (perfil `demo`: 2) | Cupo al crear la noche. R20 no lo vuelve a leer: baja lo que aportó el equipo (`0024-noches-crear.md`, punto 10) |
-| `reservas.sitio-por-defecto` | `reservas.yml` (de D) | 1 | Sitio de R19, leído con `@Value` de forma provisoria (`0028-noches-r19-r20.md`, punto 12) |
+| `reservas.sitio-por-defecto` | `reservas.yml` (de D) | 1 | Sitio de R19, leído con `SitioNochesProperties`. Si falta, el servicio no arranca (`0028-noches-r19-r20.md`, punto 12) |
 | `reevaluacion.cron` | `reservas.yml` (de D) | Cada hora (perfil `demo`: cada minuto) | Cuándo corre la pasada |
 
 Sin claves, dependencias, variables ni puertos nuevos: estas ya existían y esta tarea solo las usa.
@@ -520,10 +525,10 @@ Comandos: `cd ms-observaciones && ./mvnw clean test`, con Docker corriendo.
 - **Usa:**
   - `EquipamientoClient.obtenerEquipo` (B);
   - `EvaluadorFactibilidad.evaluarClima` (C);
-  - `AvisoService.avisarVisitante`, el bean `Clock` y la clave `reservas.sitio-por-defecto` (D).
+  - `AvisoService.avisarVisitante`, el bean `Clock` y la clave `reservas.sitio-por-defecto` (D), que se lee con el record propio `SitioNochesProperties`.
 - **Cambia en los contratos:** los Anexos A.2, A.4, A.5, A.6 y A.7 no cambian. En `docs/contratos/interfaces-observaciones.md` se suman notas, sin borrar texto (sección 5).
 - **Sin flechas nuevas entre integrantes** en el grafo del plan (sección 1): `N --> EQ`, `N --> F` y `N --> AV` ya existen.
-- **Para D, que revisa:** las tres notas y la sección nueva del contrato, los comentarios de `ArranqueTest` y `ReevaluacionService`, y las notas en `0017-reevaluacion-horaria.md` y `0019-noche-consultas-y-quitar-equipo-acotado.md`. Además, tiene que responder `0028-noches-r19-r20.md`, punto 12.
+- **Para D, que revisa:** las tres notas y la sección nueva del contrato, los comentarios de `ArranqueTest` y `ReevaluacionService`, y las notas en `0017-reevaluacion-horaria.md` y `0019-noche-consultas-y-quitar-equipo-acotado.md`.
 - **Para B:** no cambia nada de su código. Queda para hablar el evento atrasado (sección 17).
 - **Para la tarea A.4:** el recorrido de punta a punta del proceso D.
 - **No le corresponde:** decidir si un evento atrasado tiene que llegar a `quitarEquipo` (B), y las reglas del clima (C).
@@ -544,7 +549,6 @@ Las frases entre comillas son de `docs/enunciado.pdf`.
 - **Evento atrasado (para hablar con B).** Si el aviso de equipo no operativo llega cuando el equipo ya está reparado, `ReasignacionServiceImpl` igual llama a `quitarEquipo`. La noche baja el cupo, o pasa a CHARLA si era el último equipo, y no hay vuelta atrás. Las reservas sí están protegidas de ese caso (`0018-reasignacion.md`, punto 7). No se comprueba en R20 (sección 4.4): el arreglo natural está en el método de B (`0028-noches-r19-r20.md`, Consecuencias).
 - **`avisoClimaNoConfirmado` es por noche.** Quien se inscribe después de ese aviso no lo recibe (`0028-noches-r19-r20.md`, punto 6).
 - **Cada aviso reemplaza al anterior en `ultimoAviso`.** La inscripción muestra solo el último. Los anteriores quedan únicamente en el log.
-- **Sitio por defecto, provisorio.** Se lee con `@Value("${reservas.sitio-por-defecto}")`. Está pendiente con D si se inyecta `ReservasProperties` (`0028-noches-r19-r20.md`, punto 12).
 - **Una noche que ya empezó y no terminó puede bajar el cupo.** También puede pasar a CHARLA si pierde el último equipo. Quien vuelve a la lista recibe el aviso, pero nadie se promueve (`0028-noches-r19-r20.md`, punto 10).
 - **Un equipo que da 404 siempre deja sus noches sin evaluar.** `0028-noches-r19-r20.md`, punto 4, dice de su regla: "También vale para cualquier otro error al consultar un equipo, incluido un 404. ms-equipamiento no tiene baja de equipos, así que un 404 no debería ocurrir." Si ocurriera en todas las pasadas, el equipo no se quita, sus noches no se marcan ni se avisa y, como dice ese punto, "la noche queda sin evaluar y sigue PROGRAMADA" cuando la falla dura hasta el inicio. Hay un WARN en cada pasada. Que un 404 deje la noche sin cambios en la revisión lo prueba `NochePublicaServiceRevisarEquiposTest`.
 - **Ningún test llega por el evento con el `quitarEquipo` real.** Los tres que pasan por `POST /internal/eventos/equipos-no-operativos` lo simulan: `EventoEquipoControllerTest` simula `ReasignacionService`, y `EventoEquipoFlujoTest` y `NochesSinTransaccionTest` simulan `NochePublicaService`.

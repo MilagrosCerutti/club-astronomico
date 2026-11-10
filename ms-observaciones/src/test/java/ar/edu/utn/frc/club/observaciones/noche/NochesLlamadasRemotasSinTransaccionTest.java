@@ -51,7 +51,7 @@ class NochesLlamadasRemotasSinTransaccionTest {
             Instant.parse("2026-11-21T23:00:00Z"));
 
     @TestConfiguration(proxyBeanMethods = false)
-    @EnableConfigurationProperties(NochesProperties.class)
+    @EnableConfigurationProperties({ NochesProperties.class, SitioNochesProperties.class })
     static class RelojFijo {
 
         @Bean

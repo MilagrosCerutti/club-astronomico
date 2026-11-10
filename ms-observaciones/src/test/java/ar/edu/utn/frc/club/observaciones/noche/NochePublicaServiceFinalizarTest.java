@@ -45,7 +45,7 @@ class NochePublicaServiceFinalizarTest {
     private static final int VISITANTES = 8;
 
     @TestConfiguration(proxyBeanMethods = false)
-    @EnableConfigurationProperties(NochesProperties.class)
+    @EnableConfigurationProperties({ NochesProperties.class, SitioNochesProperties.class })
     static class RelojFijo {
 
         @Bean

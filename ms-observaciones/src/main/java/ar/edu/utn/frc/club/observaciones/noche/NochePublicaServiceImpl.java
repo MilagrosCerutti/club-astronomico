@@ -12,7 +12,6 @@ import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -54,11 +53,11 @@ public class NochePublicaServiceImpl implements NochePublicaService {
     private final TransactionTemplate transaccion;
     private final Clock reloj;
 
-    /** El sitio, con @Value y de forma provisoria hasta que D responda (0028-noches-r19-r20.md, punto 12). */
+    /** El sitio sale de un record propio, que exige la clave al arrancar (0028-noches-r19-r20.md, punto 12). */
     public NochePublicaServiceImpl(NochePublicaRepository repositorio, InscripcionRepository inscripciones,
                                    AvisoService avisos, EquipamientoClient equipamiento, EvaluadorFactibilidad evaluador,
                                    NochesProperties parametros,
-                                   @Value("${reservas.sitio-por-defecto}") Long sitioPorDefecto,
+                                   SitioNochesProperties sitio,
                                    TransactionTemplate transaccion, Clock reloj) {
         this.repositorio = repositorio;
         this.inscripciones = inscripciones;
@@ -66,7 +65,7 @@ public class NochePublicaServiceImpl implements NochePublicaService {
         this.equipamiento = equipamiento;
         this.evaluador = evaluador;
         this.parametros = parametros;
-        this.sitioPorDefecto = sitioPorDefecto;
+        this.sitioPorDefecto = sitio.sitioPorDefecto();
         this.transaccion = transaccion;
         this.reloj = reloj;
     }

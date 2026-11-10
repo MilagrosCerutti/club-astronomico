@@ -48,7 +48,7 @@ class EquipoLibreEnCharlaTest {
             AHORA.plus(Duration.ofHours(15)));
 
     @TestConfiguration(proxyBeanMethods = false)
-    @EnableConfigurationProperties(NochesProperties.class)
+    @EnableConfigurationProperties({ NochesProperties.class, SitioNochesProperties.class })
     static class Configuracion {
 
         @Bean

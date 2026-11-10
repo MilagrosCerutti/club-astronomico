@@ -49,7 +49,7 @@ class NochePublicaServiceFinalizarFallasTest {
 
     private NochePublicaService servicio() {
         return new NochePublicaServiceImpl(repositorio, mock(InscripcionRepository.class), mock(AvisoService.class),
-                mock(EquipamientoClient.class), mock(EvaluadorFactibilidad.class), new NochesProperties(48, 8, 24), 1L,
+                mock(EquipamientoClient.class), mock(EvaluadorFactibilidad.class), new NochesProperties(48, 8, 24), NochesDePrueba.sitioPorDefecto(),
                 new TransactionTemplate(transacciones),
                 Clock.fixed(AHORA, ZoneOffset.UTC));
     }

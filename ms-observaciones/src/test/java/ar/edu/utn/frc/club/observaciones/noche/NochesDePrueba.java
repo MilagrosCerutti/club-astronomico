@@ -30,4 +30,9 @@ final class NochesDePrueba {
         return new Equipo(id, "Equipo " + id, TipoEquipo.TELESCOPIO, estado, Aptitud.AMBAS, TipoHabilitacion.BASICA,
                 umbralVientoKmh, 0.0, 40.0);
     }
+
+    /** El sitio para armar NochePublicaServiceImpl sin Spring. En un @DataJpaTest sale del reservas.yml real. */
+    static SitioNochesProperties sitioPorDefecto() {
+        return new SitioNochesProperties(1L);
+    }
 }

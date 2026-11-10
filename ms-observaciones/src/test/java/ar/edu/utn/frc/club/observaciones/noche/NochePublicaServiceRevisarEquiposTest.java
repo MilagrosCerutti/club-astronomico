@@ -55,7 +55,7 @@ class NochePublicaServiceRevisarEquiposTest {
             Instant.parse("2026-11-25T01:00:00Z"));
 
     @TestConfiguration(proxyBeanMethods = false)
-    @EnableConfigurationProperties(NochesProperties.class)
+    @EnableConfigurationProperties({ NochesProperties.class, SitioNochesProperties.class })
     static class RelojFijo {
 
         @Bean

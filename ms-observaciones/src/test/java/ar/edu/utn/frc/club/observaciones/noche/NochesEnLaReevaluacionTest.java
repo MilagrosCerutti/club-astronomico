@@ -39,7 +39,7 @@ class NochesEnLaReevaluacionTest {
     void lasNochesCorrenEnLaPasadaSinLanzar(CapturedOutput salida) {
         NochePublicaService noches = spy(new NochePublicaServiceImpl(mock(NochePublicaRepository.class),
                 mock(InscripcionRepository.class), mock(AvisoService.class), mock(EquipamientoClient.class),
-                mock(EvaluadorFactibilidad.class), new NochesProperties(48, 8, 24), 1L,
+                mock(EvaluadorFactibilidad.class), new NochesProperties(48, 8, 24), NochesDePrueba.sitioPorDefecto(),
                 mock(TransactionTemplate.class), RELOJ));
         ReevaluacionService reevaluacion = new ReevaluacionService(mock(ReservaConsultas.class),
                 mock(EquipamientoClient.class), mock(ReevaluadorReserva.class), RELOJ, mock(CierreService.class),

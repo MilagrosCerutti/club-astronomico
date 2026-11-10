@@ -25,6 +25,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import ar.edu.utn.frc.club.commons.error.ConflictoException;
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.observaciones.PostgresDePrueba;
+import ar.edu.utn.frc.club.observaciones.aviso.AvisoServiceImpl;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.Aptitud;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.Equipo;
@@ -41,7 +42,7 @@ import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
  * consulta es un valor escrito a mano. Cada test hace rollback al terminar.
  */
 @DataJpaTest
-@Import({ PostgresDePrueba.class, NocheService.class, NocheConsultasImpl.class, NocheServicePersistenciaTest.Configuracion.class })
+@Import({ PostgresDePrueba.class, NocheService.class, NocheConsultasImpl.class, AvisoServiceImpl.class, NocheServicePersistenciaTest.Configuracion.class })
 class NocheServicePersistenciaTest {
 
     private static final Instant AHORA = Instant.parse("2026-11-20T12:00:00Z");

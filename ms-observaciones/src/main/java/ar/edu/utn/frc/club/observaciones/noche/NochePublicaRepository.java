@@ -3,14 +3,27 @@ package ar.edu.utn.frc.club.observaciones.noche;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import jakarta.persistence.LockModeType;
+
 /** Acceso a la tabla de noches públicas (dueña A). Lo usan NocheConsultasImpl y NochePublicaServiceImpl. */
 public interface NochePublicaRepository extends JpaRepository<NochePublica, Long> {
+
+    /**
+     * La noche con su fila bloqueada hasta que termine la transacción (decisión 0026, punto 1): quien la pide después
+     * espera, y lee lo que el primero guardó. Es aparte de findById para que las lecturas no bloqueen. Sin @EntityGraph:
+     * PostgreSQL no admite el bloqueo sobre el lado opcional de un join. Nunca con una llamada remota en curso.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select n from NochePublica n where n.id = :id")
+    Optional<NochePublica> buscarBloqueada(@Param("id") Long id);
 
     /** Todas, por id (decisión 0024, punto 9). El EntityGraph trae los equipos en la misma consulta: sin él, serían una más por noche. */
     @EntityGraph(attributePaths = "equipos")

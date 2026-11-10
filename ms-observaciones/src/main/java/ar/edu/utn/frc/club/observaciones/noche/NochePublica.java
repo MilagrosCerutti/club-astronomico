@@ -49,7 +49,7 @@ public class NochePublica {
     @Column(nullable = false)
     private int cupo;
 
-    /** Anexo C.7. Sin uso hasta R19 (tarea A.3). El default completa las filas que ya existan al agregar la columna. */
+    /** Se marca al aplicar R19 (Anexo C.7). El default completa las filas que ya existan al agregar la columna. */
     @Column(nullable = false)
     @ColumnDefault("false")
     private boolean climaEvaluado;
@@ -129,6 +129,27 @@ public class NochePublica {
         }
         cupo -= cupo / equipos.size();
         equipos.removeIf(equipo -> equipo.equipoId().equals(equipoId));
+    }
+
+    /** R19, el clima cumple (0028-noches-r19-r20.md, punto 6): sigue PROGRAMADA y no se vuelve a evaluar. */
+    public void registrarClimaFavorable() {
+        exigirProgramada("registrar el clima");
+        climaEvaluado = true;
+    }
+
+    /** R19, el clima no cumple (0028-noches-r19-r20.md, punto 6, y Anexo C.7): pasa a CHARLA y queda evaluada. */
+    public void registrarClimaDesfavorable() {
+        pasarACharla();
+        climaEvaluado = true;
+    }
+
+    /**
+     * R19 sin datos (0028-noches-r19-r20.md, punto 6): el aviso salió una vez y no se repite. climaEvaluado no se marca,
+     * porque se reintenta en cada pasada.
+     */
+    public void registrarAvisoClimaNoConfirmado() {
+        exigirProgramada("registrar el aviso de clima");
+        avisoClimaNoConfirmado = true;
     }
 
     private void exigirProgramada(String operacion) {

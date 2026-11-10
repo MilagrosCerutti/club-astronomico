@@ -29,6 +29,17 @@ public interface NochePublicaRepository extends JpaRepository<NochePublica, Long
     @EntityGraph(attributePaths = "equipos")
     List<NochePublica> findAllByOrderByIdAsc();
 
+    /** Los ids de las noches en esos estados que ya terminaron (0028-noches-r19-r20.md, punto 10): con fin == ahora, ya terminó. */
+    @Query("select n.id from NochePublica n where n.estado in :estados and n.fin <= :ahora")
+    List<Long> idsTerminadas(@Param("estados") Collection<EstadoNoche> estados, @Param("ahora") Instant ahora);
+
+    /**
+     * Las noches en ese estado que no terminaron, con sus equipos (0028-noches-r19-r20.md, puntos 3 y 10). Se leen sin
+     * transacción y los equipos son LAZY: sin el EntityGraph, leerlos fallaría. Por id, para que la pasada sea repetible.
+     */
+    @EntityGraph(attributePaths = "equipos")
+    List<NochePublica> findByEstadoAndFinAfterOrderByIdAsc(EstadoNoche estado, Instant ahora);
+
     /**
      * Las noches que usan el equipo, en esos estados. No filtra por franja: la superposición la decide
      * FranjaHoraria.seSuperpone en NocheConsultasImpl. El distinct evita repetir una noche si el join encuentra
@@ -50,14 +61,13 @@ public interface NochePublicaRepository extends JpaRepository<NochePublica, Long
                                            @Param("estados") Collection<EstadoNoche> estados);
 
     /**
-     * Hay una noche en ese estado que usa el equipo y todavía no terminó (fin > ahora): incluye las que ya
-     * empezaron. Acá no se comparan dos franjas, solo se pregunta si la noche terminó, así que no hace falta
-     * seSuperpone. El distinct cuenta noches y no filas del join.
+     * Las noches en ese estado que usan el equipo y no terminaron (0028-noches-r19-r20.md, punto 10): incluye las que ya
+     * empezaron. El distinct evita repetir una noche.
      */
     @Query("""
-            select count(distinct n) > 0 from NochePublica n join n.equipos e
+            select distinct n.id from NochePublica n join n.equipos e
             where e.equipoId = :equipoId and n.estado = :estado and n.fin > :ahora
             """)
-    boolean existeSinTerminarConEquipo(@Param("equipoId") Long equipoId, @Param("estado") EstadoNoche estado,
+    List<Long> idsSinTerminarConEquipo(@Param("equipoId") Long equipoId, @Param("estado") EstadoNoche estado,
                                        @Param("ahora") Instant ahora);
 }

@@ -106,6 +106,19 @@ class NochePublicaPersistenciaTest {
         assertThat(leida.isAvisoClimaNoConfirmado()).isFalse();
     }
 
+    /** Una noche sin datos que después se pudo evaluar: los dos indicadores quedan en true (0028-noches-r19-r20.md, punto 6). */
+    @Test
+    void losIndicadoresDeClimaEnTrueLleganALaBase() {
+        NochePublica noche = new NochePublica(FRANJA, List.of(new EquipoAsignado(1L, INSTRUCTOR, NOMBRE)), VISITANTES);
+        noche.registrarAvisoClimaNoConfirmado();
+        noche.registrarClimaFavorable();
+
+        NochePublica leida = releida(noche);
+
+        assertThat(leida.isClimaEvaluado()).isTrue();
+        assertThat(leida.isAvisoClimaNoConfirmado()).isTrue();
+    }
+
     /** R18: el cupo es la cantidad de equipos por los visitantes por equipo. */
     @ParameterizedTest(name = "{0} equipos × {1} visitantes = {2}")
     @CsvSource({ "1, 8, 8", "2, 8, 16", "3, 2, 6" })

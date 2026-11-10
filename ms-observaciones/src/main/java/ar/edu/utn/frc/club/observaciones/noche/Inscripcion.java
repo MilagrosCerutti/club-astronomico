@@ -105,6 +105,17 @@ public class Inscripcion {
         estado = EstadoInscripcion.CONFIRMADA;
     }
 
+    /**
+     * R20 y Anexo C.7 (0028-noches-r19-r20.md, punto 8). Solo desde CONFIRMADA, y sin cambiar el orden: así queda delante
+     * de las que ya esperaban.
+     */
+    public void volverAEspera() {
+        if (estado != EstadoInscripcion.CONFIRMADA) {
+            throw transicionInvalida("volver a la lista de espera");
+        }
+        estado = EstadoInscripcion.EN_ESPERA;
+    }
+
     /** 409 con ProblemDetail, con el mismo armado que la noche: lo responde el manejador global de commons. */
     private ConflictoException transicionInvalida(String operacion) {
         return new ConflictoException(TRANSICION_INVALIDA, "No se puede " + operacion + ": la inscripción está " + estado);

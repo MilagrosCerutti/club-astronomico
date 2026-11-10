@@ -201,8 +201,8 @@ class ArranqueTest {
     }
 
     /**
-     * Sin el perfil fake, NochePublicaServiceImpl todavía lanza UnsupportedOperationException en R19 y en el proceso D,
-     * paso 6: esos pasos se registran y la pasada no se corta.
+     * Sin el perfil fake, NochePublicaServiceImpl aplica R19 y el proceso D, paso 6 (0028-noches-r19-r20.md, puntos 3
+     * y 10). Si alguno de esos pasos falla, se registra y la pasada no se corta.
      */
     @Test
     void sinPerfilFakeUnaPasadaNoLanzaNada() {

@@ -1,5 +1,5 @@
 # 12 · Clima de las noches (R19), equipos que se rompen (R20) y fin de la noche
-Autora: Trinidad Sivoff (A) · MR: pendiente · Estado: implementado y probado (1344 tests de ms-observaciones en verde) · Decisiones que usa: `0015-cierre-sesion.md` (punto 10), `0017-reevaluacion-horaria.md` (puntos 2 y 4, y Pendientes), `0018-reasignacion.md` (puntos 7 y 9), `0019-noche-consultas-y-quitar-equipo-acotado.md` (puntos 2 y 4), `0020-reserva-version.md` (punto 5), `0021-socios-client-fake.md`, `0024-noches-crear.md` (punto 10), `0026-noches-inscripciones.md` (puntos 1, 2, 3, 8 y 9, y Consecuencias) y `0028-noches-r19-r20.md` (propuesta)
+Autora: Trinidad Sivoff (A) · MR: !66 · Estado: implementado y probado (1351 tests de ms-observaciones en verde) · Decisiones que usa: `0015-cierre-sesion.md` (punto 10), `0017-reevaluacion-horaria.md` (puntos 2 y 4, y Pendientes), `0018-reasignacion.md` (puntos 7 y 9), `0019-noche-consultas-y-quitar-equipo-acotado.md` (puntos 2 y 4), `0020-reserva-version.md` (punto 5), `0021-socios-client-fake.md`, `0024-noches-crear.md` (punto 10), `0026-noches-inscripciones.md` (puntos 1, 2, 3, 8 y 9, y Consecuencias) y `0028-noches-r19-r20.md` (propuesta)
 
 ## 1. Objetivo funcional
 
@@ -145,7 +145,7 @@ La `0026-noches-inscripciones.md` (punto 2) obliga a que R19, R20 y finalizar to
 | `docs/decisiones/0019-noche-consultas-y-quitar-equipo-acotado.md` | Modificado (propio; D revisa) | Una nota en el punto 5: la versión acotada ya no existe |
 | `docs/decisiones/0017-reevaluacion-horaria.md` | Modificado (de D; D revisa) | Una nota en "Pendientes": la red de seguridad quedó resuelta |
 | `docs/contratos/interfaces-observaciones.md` | Modificado (de D; D revisa) | Tres notas "Modificado por `0028-noches-r19-r20.md`", sin borrar texto, y la sección "Adiciones (decisión 0028)" |
-| `ms-observaciones/src/main/java/…/reevaluacion/ReevaluacionService.java` | Modificado (de D; D revisa) | Solo el comentario de la línea 57, que decía que la red de seguridad estaba pendiente |
+| `ms-observaciones/src/main/java/…/reevaluacion/ReevaluacionService.java` | Modificado (de D; D revisa) | Solo el comentario del Javadoc de `ejecutar()`, que decía que la red de seguridad estaba pendiente |
 | test: `ArranqueTest` (de D; D revisa) | Modificado | Solo el comentario que decía que R19 todavía lanzaba una excepción |
 | test: `NochePublicaServiceQuitarEquipoTest`, `NochePublicaServiceQuitarEquipoFallasTest`, `NochePublicaServiceRevisarEquiposTest`, `NochePublicaServiceClimaTest`, `NochePublicaServiceClimaFallasTest`, `NochePublicaServiceFinalizarTest`, `NochePublicaServiceFinalizarFallasTest`, `NochePublicaServiceConcurrenciaTest`, `EquipoLibreEnCharlaTest`, `NochesLlamadasRemotasSinTransaccionTest`, `NochesSinTransaccionTest`, `SitioNochesPropertiesTest` | Nuevos | Sección 13 |
 | test: `NochePublicaTest`, `InscripcionTest`, `NochePublicaPersistenciaTest` | Modificados | Casos nuevos (sección 13) |
@@ -169,7 +169,8 @@ La `0026-noches-inscripciones.md` (punto 2) obliga a que R19, R20 y finalizar to
 | 9 | `1a3afc7` | `docs(obs-noches): actualiza el contrato y los comentarios por R19 y R20` | El contrato, los dos comentarios de D y la nota en `0019-noche-consultas-y-quitar-equipo-acotado.md` |
 | 10 | `21c6664` | `docs(obs-noches): completa el documento 12 con las secciones 5 a 17` | Las secciones 5 a 17 |
 | 11 | `23747ae` | `docs(obs-noches): renumera la decisión de R19 y R20 a 0028` | La decisión pasa a `0028-noches-r19-r20.md`, con todas sus referencias, y los ajustes de este documento por el merge de develop |
-| 12 | Este commit | `refactor(obs-noches): lee el sitio de R19 de un record propio validado` | `SitioNochesProperties` en lugar del `@Value`, con su test, la decisión y este documento |
+| 12 | `16a973c` | `refactor(obs-noches): lee el sitio de R19 de un record propio validado` | `SitioNochesProperties` en lugar del `@Value`, con su test, la decisión y este documento |
+| 13 | Este commit | `docs(obs-noches): documento 12 con el número de MR` | El número de MR y el total de tests después del merge de develop |
 
 ## 6. Explicación del código
 
@@ -398,7 +399,7 @@ Esta tarea no agrega endpoints, y `SeguridadConfig`, que es de D, no cambió. El
 
 ## 13. Pruebas
 
-**1327 tests de ms-observaciones, todos en verde,** al final del commit 9 (`1a3afc7`). Después del merge de develop (`57ab766`), 1342 en verde, con 15 casos de B, y 1344 con el record del sitio. Docker tiene que estar corriendo: los tests de persistencia levantan PostgreSQL 17 con Testcontainers.
+**1327 tests de ms-observaciones, todos en verde,** al final del commit 9 (`1a3afc7`). Después del merge de develop (`57ab766`), 1342 en verde, con 15 casos de B, y 1344 con el record del sitio. Después del merge de develop con la D.2 de D (`6474500`), 1351 en verde. Docker tiene que estar corriendo: los tests de persistencia levantan PostgreSQL 17 con Testcontainers.
 
 Esta rama agrega **92 casos** respecto de develop al salir la rama (1237): suma 103 y quita 11.
 

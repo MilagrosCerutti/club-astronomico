@@ -56,7 +56,7 @@ El documento `docs/integrantes/a/10-noches-crear.md`, sección 17, dejó para es
    - **La promoción no compara con el cupo.** Depende de esta regla: si hay alguien EN_ESPERA, las CONFIRMADA son exactamente el cupo. Así, una CONFIRMADA que cancela siempre deja un lugar para la primera de la lista.
    - Se avisa también al inscribirse, con el resultado: confirmada o en lista de espera.
    - Quien cancela no recibe aviso, como en las reservas (`0014-consulta-y-cancelacion-reservas.md`, punto 6). Su inscripción conserva el `ultimoAviso` anterior, y el estado que vale es el del campo `estado`.
-   - **Modifica `0005-esqueleto-ms-observaciones.md`, punto 5 (guardar antes de avisar).** Su sección Consecuencias, punto de A, decía que A guarda después de avisar. Primero se guarda, así el log puede llevar el id, y después se avisa sobre la entidad administrada, en la misma transacción. Es el mismo ajuste que hizo D en `0013-proceso-a-reservas.md`, punto 9. Si algo falla, el rollback deshace los dos.
+   - **Modifica `0005-esqueleto-ms-observaciones.md`, punto 5 (guardar antes de avisar).** Su sección Consecuencias, punto de A, decía que A guarda después de avisar. Primero se guarda, así el log puede llevar el id, y después se avisa sobre la entidad administrada, en la misma transacción. Es el mismo ajuste que hizo D en `0013-proceso-a-reservas.md`, punto 9. Si algo falla, el rollback deshace la inscripción y el aviso guardado; la línea del log ya escrita queda (documento 11, sección 17).
 
 9. **Se avisa a los inscriptos al pasar a CHARLA a mano. Amplía el dominio,** que pide ese aviso solo para R19; el proceso D, paso 4, no dice nada para el pase manual.
    - **Por qué:** para quien pensaba usar un telescopio, el cambio es el mismo que en R19.
@@ -83,7 +83,7 @@ El documento `docs/integrantes/a/10-noches-crear.md`, sección 17, dejó para es
   - Si la base o la JVM se cuelgan, un timeout no resuelve nada, porque todo el servicio está afectado.
   - La protección es la regla del punto 1: `InscripcionService` no inyecta ningún cliente, y `NocheService.pasarACharla` no llama a ninguno.
 - **Alternativas de timeout descartadas:**
-  - **`jakarta.persistence.lock.timeout` con un valor positivo:** Hibernate 6.6.53, la versión de Spring Boot 3.5.16, lo ignora en PostgreSQL. Se comprobó leyendo la clase `PostgreSQLDialect`: `supportsWait()` devuelve `false`, y el `FOR UPDATE` sale sin espera máxima. Parecería protegido sin estarlo.
+  - **`jakarta.persistence.lock.timeout` con un valor positivo:** Hibernate 6.6.53, la versión de Spring Boot 3.5.16, lo ignora en PostgreSQL. Se comprobó leyendo la clase `PostgreSQLDialect`: `supportsWait()` devuelve `false`, y el `FOR NO KEY UPDATE` sale sin espera máxima. Parecería protegido sin estarlo. Hibernate genera `FOR NO KEY UPDATE` (visto en el log de la suite). Dos pedidos sobre la misma noche se excluyen igual que con `FOR UPDATE`; solo deja pasar el `FOR KEY SHARE` de una clave foránea que apunta a esa fila.
   - **`NOWAIT` (timeout 0):** falla apenas hay otro pedido en curso, con el mismo rechazo falso de `OPTIMISTIC_FORCE_INCREMENT` (ver "Alternativas").
   - **`SET LOCAL lock_timeout` o `@Transactional(timeout = …)`:** acotan la espera, pero hoy ese error saldría como 500, porque commons no lo traduce. Responderlo bien exige un código nuevo en el Anexo A.4 y otro manejador, para un caso que no ocurre en el funcionamiento normal.
 
@@ -92,7 +92,7 @@ El documento `docs/integrantes/a/10-noches-crear.md`, sección 17, dejó para es
 - **`@Version` común en `NochePublica`** (punto 1): no detecta la carrera, porque la noche no cambia.
 - **`OPTIMISTIC_FORCE_INCREMENT`** (punto 1): cierra la carrera, pero de varios pedidos simultáneos gana uno, y los demás reciben 409 aunque haya lugar. El choque sale al confirmar, después de avisar, así que cada perdedor deja en el log un aviso de algo que no se guardó: la ventana que `0020-reserva-version.md` aceptó por mínima acá sería el caso normal. Además, habría que ampliar la fila del 409 del Anexo A.4.
 - **Contador en la noche con `UPDATE` condicional** (punto 1): cierra solo el cupo, y es otro dato para mantener sincronizado, también en R20.
-- **Aislamiento `SERIALIZABLE`** (punto 1): la base aborta a uno de los dos y hay que reintentar, con el mismo 409 falso.
+- **Aislamiento `SERIALIZABLE`** (punto 1): la base aborta a uno de los dos y hay que reintentar, con el mismo rechazo falso.
 - **Índice único parcial sobre las no canceladas** (punto 1): solo evita los duplicados. JPA no lo puede declarar, y haría falta tocar `data-catalogo.sql` (C) o `application.yml` (D).
 - **`@Version` además del bloqueo** (punto 2): con todas las operaciones serializadas por el bloqueo, no agrega protección.
 - **`orden` con una secuencia o con el id** (punto 3): cerraría la carrera, pero no sería un número por noche.

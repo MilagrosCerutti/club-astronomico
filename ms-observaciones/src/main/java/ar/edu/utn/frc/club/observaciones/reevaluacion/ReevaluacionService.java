@@ -54,7 +54,8 @@ public class ReevaluacionService {
     /**
      * Una pasada, con un solo ahora. Cada paso está protegido por separado: que falle uno, por ejemplo porque no se
      * puede leer la base o falta un bean, no impide los demás. Sin transacción: el cierre automático abre la suya por
-     * cada reserva (decisión 0015, punto 11). R20 como red de seguridad está pendiente con A (0017).
+     * cada reserva (decisión 0015, punto 11). R20 como red de seguridad va dentro de evaluarNochesProximas
+     * (0027-noches-r19-r20.md, punto 1).
      */
     public void ejecutar() {
         Instant ahora = reloj.instant();

@@ -338,6 +338,8 @@ Las usa la reevaluación horaria (D). A y B no tienen que cambiar nada.
 
 R20 como red de seguridad necesita un método nuevo en `NochePublicaService`, que todavía no existe ni forma parte de este contrato (sección "Pendientes" de la decisión 0017).
 
+**Modificado por `0027-noches-r19-r20.md`, punto 1:** la revisión de los equipos de las noches va dentro de `evaluarNochesProximas()`, sin método nuevo ni cambio en A.6.
+
 ---
 
 ## Adiciones (decisión 0018)
@@ -359,6 +361,15 @@ No forman parte de A.6, y sus firmas no cambian. Están registradas en `docs/dec
 **Modificado por la decisión 0019, punto 6:** `NocheConsultas` y `NochePublicaService` ya tienen implementación real, y `SelectorEquivalente` y `ReasignacionServiceImpl` los reciben sin `@Lazy`. Solo `SociosClient` sigue con `@Lazy`. Sin el perfil `fake`, las reservas de un equipo roto siguen quedando en REACOMODO_PENDIENTE mientras falte `SociosClient`, pero el evento responde 202: `quitarEquipo` existe y no encuentra noches.
 
 **Modificado por la decisión 0021:** `SelectorEquivalente` también recibe `SociosClient` sin `@Lazy`. En ms-observaciones ya no queda ningún `@Lazy`.
+
+**Modificado por `0027-noches-r19-r20.md`, punto 11:** `quitarEquipo` aplica R20, y `POST /internal/eventos/equipos-no-operativos` responde según lo que pase:
+
+| Qué pasa en `quitarEquipo` | Respuesta |
+|---|---|
+| No encuentra noches, o las procesa todas | 202 sin cuerpo, si además ninguna reserva falló al guardarse (decisión 0018, punto 9) |
+| Falla alguna noche: sigue con las demás y lanza una excepción al final | 500 `ERROR_INTERNO`. Lo ya procesado queda guardado, ms-equipamiento reintenta, y repetirlo es seguro (punto 8) |
+
+Una reserva que queda en REACOMODO_PENDIENTE no cambia la respuesta (decisión 0018, punto 10).
 
 ---
 
@@ -388,6 +399,8 @@ No excluyen ninguna noche: a diferencia de `equipoTieneReservaActiva`, no tienen
 | `finalizarNochesTerminadas()` | Lanza siempre `UnsupportedOperationException` ("El proceso D, paso 6, todavía no está implementado: …") |
 
 La reevaluación atrapa las dos últimas en su `paso` y sigue: sin el perfil `fake`, dos WARN por hora en el log.
+
+**Modificado por `0027-noches-r19-r20.md`, puntos 1, 3, 8 y 10:** la versión acotada ya no existe. Lo que hace hoy está en "Adiciones (decisión 0027)".
 
 ---
 
@@ -422,6 +435,22 @@ No cambian ninguna firma de A.6. Están registradas en `docs/decisiones/0021-soc
 `SociosClientImpl` lleva `@Profile("!fake")`. `FakeSociosClient` **no se borra**: sigue con `@Profile("fake")`, como `FakeEquipamientoClient` (decisión 0006, punto 7) y los dos fakes de noches (decisión 0019, punto 2). Modifica, para esta interfaz, el "su dueña borra el fake en el mismo MR" de "Adiciones (decisión 0005)".
 
 Ante un 404 de ms-socios lanza `SocioNoEncontradoException`, y cada llamadora decide qué hacer: la tabla está en `docs/contratos/socios.md`.
+
+---
+
+## Adiciones (decisión 0027)
+
+No cambian ninguna firma de A.6 (punto 1). Están registradas en `docs/decisiones/0027-noches-r19-r20.md` (estado: propuesta).
+
+### NochePublicaService
+
+| Método | Qué hace |
+|---|---|
+| `quitarEquipo(equipoId)` | Aplica R20 en cada noche PROGRAMADA con ese equipo y `fin > ahora`, también si ya empezó (punto 10). Si es el último equipo, la noche pasa a CHARLA, el cupo no baja y se avisa a CONFIRMADA y EN_ESPERA (punto 9). Si no, baja el cupo, y las CONFIRMADA que pasan el cupo nuevo vuelven a EN_ESPERA con su `orden`; solo a ellas se les avisa (punto 8). Repetirlo es seguro (punto 8). Si falla una noche, sigue con las demás y lanza una excepción al final (punto 11) |
+| `evaluarNochesProximas()` | Con un solo `ahora`, consulta una vez cada equipo de las PROGRAMADAS con `fin > ahora`, aplica R20 a los que no están operativos, vuelve a leer las noches y aplica R19 a las que corresponde (puntos 1, 3 y 5). Cada veredicto hace lo que dice el punto 6. Si un equipo no responde, se saltea en esa pasada y sus noches no se evalúan (punto 4). Una noche que falla se registra con un WARN y se sigue (punto 11) |
+| `finalizarNochesTerminadas()` | Pasa a FINALIZADA las PROGRAMADAS o en CHARLA con `fin <= ahora`. Las inscripciones no cambian y no se avisa (punto 10). Una noche que falla se registra con un WARN y se sigue (punto 11) |
+
+Cada noche se cambia en una transacción corta, con la noche bloqueada y sin llamadas remotas. `ReevaluacionService` y `ReasignacionServiceImpl` no abren ninguna transacción al llamarlos (punto 2). Ya no salen los dos WARN por hora de la versión acotada.
 
 ---
 

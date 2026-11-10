@@ -1,0 +1,52 @@
+info:
+  name: Equipos que usa la colección
+  type: http
+  seq: 3
+
+http:
+  method: GET
+  url: "{{gateway}}/api/equipos"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const equipos = res.getBody();
+        const buscar = (id) => equipos.find((e) => e.id === Number(bru.getEnvVar(id)));
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("equipoRefractor es PLANETARIA, BASICA y OPERATIVO", () => {
+          const refractor = buscar("equipoRefractor");
+          expect(refractor.estado,
+              "El Refractor no está OPERATIVO: si quedó así del criterio 5, repararlo con 03-limpieza (instructor)")
+              .to.equal("OPERATIVO");
+          expect(refractor.aptitud).to.equal("PLANETARIA");
+          expect(refractor.habilitacionRequerida, "socio.pleno tiene BASICA: con otra, R3 rechazaría todas las reservas")
+              .to.equal("BASICA");
+        });
+        test("equipoPrincipal es AMBAS, AVANZADA y OPERATIVO (criterio 5)", () => {
+          const principal = buscar("equipoPrincipal");
+          expect(principal.estado,
+              "El principal no está OPERATIVO: en el criterio 5 la reasignación no tendría ningún candidato y "
+              + "cancelaría enseguida, sin pasar por REACOMODO_PENDIENTE")
+              .to.equal("OPERATIVO");
+          expect(principal.aptitud).to.equal("AMBAS");
+          expect(principal.habilitacionRequerida,
+              "El principal tiene que pedir AVANZADA, así la reasignación tiene que consultar a ms-socios")
+              .to.equal("AVANZADA");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Comprueba que los ids del entorno coinciden con el data.sql de ms-equipamiento (plan 8.4).
+  - Refractor (2): el equipo de todas las reservas. PLANETARIA sirve para Marte (R5) y BASICA alcanza para socio.pleno (R3).
+  - Principal (1): en el criterio 5 es el único equivalente que la reasignación puede ofrecer (buscarOperativos con
+    TELESCOPIO y PLANETARIA incluye a los AMBAS). Como pide AVANZADA, la reasignación tiene que preguntarle a ms-socios
+    si el socio lo puede usar; con ms-socios detenido no puede verificarlo y la reserva queda en REACOMODO_PENDIENTE
+    (decisión 0018, punto 4).

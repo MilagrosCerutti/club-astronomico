@@ -1,0 +1,45 @@
+info:
+  name: El turno fijo está libre
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const ACTIVAS = ["CONFIRMADA", "CONDICIONAL", "REACOMODO_PENDIENTE"];
+        const inicioFijo = Date.parse(bru.getEnvVar("turnoFijoInicio"));
+        test("200 OK", () => expect(res.getStatus(),
+            res.getStatus() === 403 ? "403: el token de la colección no es de socio.pleno (ver el ping)" : undefined)
+            .to.equal(200));
+        test("socio.pleno no tiene ninguna reserva activa en el turno fijo", () => {
+          const ocupan = res.getBody()
+              .filter((r) => Date.parse(r.inicio) === inicioFijo && ACTIVAS.includes(r.estado))
+              .map((r) => "reserva " + r.id + " (" + r.estado + ", equipo " + r.equipoId + ")");
+          expect(ocupan,
+              "El turno fijo está ocupado por " + ocupan.join(", ") + ". Si es de esta colección, correr 03-limpieza con "
+              + "la configuración base. Si es la CONFIRMADA de la colección del proceso A, cancelarla con su 03-limpieza "
+              + "o esperar a usarla en el criterio V7. Si no, cancelarla a mano con POST /api/reservas/{id}/cancelacion "
+              + "y la configuración base, o empezar de cero con down -v")
+              .to.be.empty;
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Todas las reservas de la colección usan el turno fijo con el Refractor. Si ya hay una activa ahí, el primer pedido
+  que crea una reserva responde 409 SOLAPAMIENTO (R17). Este pedido lo muestra antes, con el id de la que ocupa el turno.
+  GET /api/reservas devuelve solo las reservas del socio del token (decisión 0014, punto 4): las de socio.pleno, que
+  son las únicas que crea esta colección y la CONFIRMADA de la colección del proceso A.
+  Para cancelar a mano sin generar una inasistencia (R15), el reloj del servidor tiene que estar a más de 3 h del
+  turno: la configuración base lo deja a 48 h.

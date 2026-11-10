@@ -1,0 +1,39 @@
+info:
+  name: Marte en el catálogo
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{gateway}}/api/catalogo/objetos"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const objetos = res.getBody();
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("objetoMarte es Marte, de Horizons (499), BRILLANTE", () => {
+          const marte = objetos.find((o) => o.id === Number(bru.getEnvVar("objetoMarte")));
+          expect(marte, "No existe el objeto " + bru.getEnvVar("objetoMarte") + " en el catálogo").to.exist;
+          expect(marte.nombre).to.equal("Marte");
+          expect(marte.fuente).to.equal("HORIZONS");
+          expect(marte.horizonsId,
+              "WireMock solo responde Horizons para COMMAND '499' (Marte), '10' (Sol) y '301' (Luna)")
+              .to.equal("499");
+          expect(marte.categoria, "Marte tiene que ser BRILLANTE para que el Refractor (PLANETARIA) sea apto (R5)")
+              .to.equal("BRILLANTE");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Comprueba que el id del entorno coincide con data-catalogo.sql (plan 8.4).
+  Todas las reservas de la colección son de Marte: es el único objeto para el que WireMock tiene las posiciones del
+  turno fijo (mappings de horizons-despejado, COMMAND '499'). Es BRILLANTE, así que el Refractor (PLANETARIA) es apto.

@@ -1,0 +1,188 @@
+opencollection: 1.0.0
+
+info:
+  name: Proceso B · Reevaluación horaria (Hito 3a)
+config:
+  proxy:
+    inherit: true
+    config:
+      protocol: http
+      hostname: ""
+      port: ""
+      auth:
+        username: ""
+        password: ""
+      bypassProxy: ""
+
+request:
+  auth:
+    type: oauth2
+    flow: authorization_code
+    authorizationUrl: http://localhost:8180/realms/club/protocol/openid-connect/auth?prompt=login&login_hint=socio.pleno
+    accessTokenUrl: http://localhost:8180/realms/club/protocol/openid-connect/token
+    callbackUrl: https://oauth.usebruno.com/callback
+    credentials:
+      clientId: club-web
+      placement: body
+    scope: openid
+    pkce: {}
+    tokenConfig:
+      id: socio
+      placement:
+        header: Bearer
+      source: access_token
+    settings:
+      autoFetchToken: true
+      autoRefreshToken: false
+  scripts:
+    - type: before-request
+      code: |-
+        // docs/pruebas/proceso-b/.env lo escribe el bloque de cada configuración (Docs de la colección), y no se sube.
+        // DESFASE_SEGUNDOS: el DEMO_DESFASERELOJ con el que se reinició ms-observaciones, en segundos.
+        // CONFIGURACION: el nombre de la configuración. Cada pedido controla en su propio script que sea la que necesita.
+        const textoDesfase = bru.getProcessEnv("DESFASE_SEGUNDOS");
+        const configuracion = bru.getProcessEnv("CONFIGURACION");
+        if (textoDesfase === undefined || !Number.isFinite(Number(textoDesfase)) || !configuracion) {
+          throw new Error("No se pudo leer DESFASE_SEGUNDOS y CONFIGURACION de docs/pruebas/proceso-b/.env. "
+              + "Reiniciá ms-observaciones con el bloque de la configuración base (Docs de la colección): "
+              + "también escribe ese archivo.");
+        }
+        // "Ahora" de ms-observaciones = reloj real + desfase. Sirve para controlar que el .env coincide con el servidor.
+        const ahora = Date.now() + Number(textoDesfase) * 1000;
+        bru.setVar("ahoraServidor", new Date(ahora).toISOString().replace(".000Z", "Z"));
+        bru.setVar("configuracion", configuracion);
+
+docs:
+  content: |-
+    # Proceso B · Hito 3a (plan 8.2, etapa 8, y criterio V7)
+
+    La reevaluación horaria de punta a punta, por el Gateway y con tokens reales de Keycloak, contra el perfil
+    `demo`: cron cada minuto, reloj de ms-observaciones desplazado y respuestas guardadas de WireMock.
+    Documento: `docs/integrantes/d/10-proceso-b-e2e.md`.
+
+    ## Por qué todo usa el mismo turno
+
+    Las respuestas de WireMock son del **20/10/2026, de 08:30 a 09:30 UTC** (README, "Las respuestas guardadas
+    tienen fecha fija"). Es el único turno que el evaluador puede verificar, así que todas las reservas de la
+    colección son Marte con el Refractor (2) en ese turno, de `socio.pleno`. Lo que cambia en cada criterio es
+    dónde está el reloj de ms-observaciones con respecto al turno y qué escenario responde WireMock.
+
+    - **Una reserva a la vez.** R17 no deja dos reservas activas del mismo equipo en el mismo turno, y el otro
+      equipo que sirve para Marte (el principal) pide AVANZADA. Por eso **cada criterio deja el turno libre al
+      terminar**: cancela su reserva si sigue activa, y el criterio 5 repara el equipo que rompe.
+    - **Las cancelaciones se hacen a más de 3 h del turno.** Así no generan una inasistencia en ms-socios (R15),
+      que podría terminar suspendiendo a `socio.pleno` (R4). Los pedidos que cancelan solo salen con una
+      configuración en la que el reloj está a 20 h o más del turno.
+
+    ## Configuraciones
+
+    Cada criterio reinicia **solo ms-observaciones** con un reloj y un escenario. Horizons siempre responde
+    `despejado`: el cielo de Marte se verifica al crear la reserva y la reevaluación no lo vuelve a pedir
+    (decisión 0017, punto 5).
+
+    | Configuración | Reloj de ms-observaciones | Turno | Open-Meteo (`DEMO_OPENMETEO_URL`) |
+    |---|---|---|---|
+    | `base` | 18/10/2026 08:30 UTC | a 48 h | `http://wiremock:8080/open-meteo/despejado` |
+
+    El bloque de cada configuración, desde la raíz del repositorio:
+
+    1. fija las tres variables del demo, siempre las tres, porque quedan guardadas en la terminal;
+    2. escribe `docs/pruebas/proceso-b/.env` con `DESFASE_SEGUNDOS` y `CONFIGURACION`;
+    3. vuelve a crear el contenedor de ms-observaciones:
+       - `--no-deps`: no toca los demás servicios (en el criterio 5, ms-socios sigue detenido);
+       - `--force-recreate`: lo crea de nuevo aunque las variables no cambien, así también se vacía la caché
+         de Horizons y Open-Meteo, que vive en memoria.
+
+    Configuración `base`, en PowerShell:
+
+    ```powershell
+    $configuracion = 'base'
+    $reloj = '2026-10-18T08:30:00Z'
+    $env:DEMO_HORIZONS_URL = 'http://wiremock:8080/horizons/despejado'
+    $env:DEMO_OPENMETEO_URL = 'http://wiremock:8080/open-meteo/despejado'
+    $segundos = [long]([datetimeoffset]$reloj - [datetimeoffset]::UtcNow).TotalSeconds
+    $env:DEMO_DESFASERELOJ = "PT${segundos}S"
+    Set-Content -Path docs/pruebas/proceso-b/.env -Value "DESFASE_SEGUNDOS=$segundos", "CONFIGURACION=$configuracion" -Encoding ascii
+    docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+    ```
+
+    En Git Bash:
+
+    ```bash
+    configuracion=base
+    reloj=2026-10-18T08:30:00Z
+    export DEMO_HORIZONS_URL=http://wiremock:8080/horizons/despejado
+    export DEMO_OPENMETEO_URL=http://wiremock:8080/open-meteo/despejado
+    segundos=$(( $(date -u -d "$reloj" +%s) - $(date -u +%s) ))
+    export DEMO_DESFASERELOJ="PT${segundos}S"
+    printf 'DESFASE_SEGUNDOS=%s\nCONFIGURACION=%s\n' "$segundos" "$configuracion" >| docs/pruebas/proceso-b/.env
+    docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+    ```
+
+    - El desfase sale negativo (por ejemplo `PT-1830000S`), y Java lo acepta así. Se calcula en el momento del
+      comando; desde ahí, el reloj del servicio avanza al ritmo real.
+    - El bloque de bash escribe con `>|`, que pisa el `.env` aunque la terminal tenga `noclobber`.
+    - Los bloques de las demás configuraciones están en los Docs del pedido que las necesita.
+
+    ## Esperar a la reevaluación y leer el log
+
+    1. Esperar a que ms-observaciones diga `(healthy)` (un minuto o un poco más):
+       `docker compose -f docker-compose.yml -f docker-compose.demo.yml ps ms-observaciones`
+    2. La reevaluación corre en el segundo 0 de cada minuto: después del `(healthy)`, la primera pasada llega
+       en menos de un minuto.
+    3. Buscar la línea que dice el pedido, con el id de la reserva (está en el nombre de un test del pedido
+       que la creó):
+       - Git Bash: `docker compose -f docker-compose.yml -f docker-compose.demo.yml logs --since 5m ms-observaciones | grep "sobre la reserva 12:"`
+       - PowerShell: `docker compose -f docker-compose.yml -f docker-compose.demo.yml logs --since 5m ms-observaciones | Select-String "sobre la reserva 12:"`
+
+    En cada pasada aparecen dos `WARN` de las noches ("No se pudo evaluar las noches próximas…" y "No se pudo
+    finalizar las noches terminadas…"): las noches públicas todavía no tienen R19 ni la finalización
+    (decisión 0019). Son esperados y no afectan a las reservas.
+
+    ## Usuarios
+
+    Todos con contraseña `club123`. Cada token se pide con OAuth 2.0 y PKCE contra `club-web`:
+
+    | Dónde se configura la Auth | Usuario | Lo usan |
+    |---|---|---|
+    | La colección (`tokenConfig.id: socio`) | `socio.pleno` | Todos los pedidos que heredan |
+
+    ### Cómo se cambia de usuario (comprobado con Bruno 4.3.0 en la colección del proceso A)
+
+    - **`prompt=login`** obliga a Keycloak a mostrar el formulario siempre, aunque haya una sesión abierta.
+    - **`login_hint`** deja escrito el usuario de la carpeta, pero **solo si no hay una sesión abierta**. Con
+      una sesión, Keycloak muestra fijo el usuario anterior ("Please re-authenticate to continue").
+    - **Para entrar con otro usuario,** tocar ↻ ("Restart login") al lado del usuario y escribir el que
+      corresponde.
+    - **El token de la colección puede quedar con el último usuario que inició sesión,** aunque cada carpeta
+      tenga su `tokenConfig.id`. Lo detecta el ping de `00-preparacion`; los pedidos que crean o consultan
+      reservas también avisan si responden 403. Arreglo: en la Auth de la colección, borrar el token, pedirlo
+      de nuevo y entrar como `socio.pleno` con ↻.
+    - Los tokens duran 5 minutos. Si uno venció, Bruno abre el login cuando llega al pedido.
+
+    ## Orden
+
+    **El Runner de una carpeta no entra a sus subcarpetas** (Bruno 4.3.0): cada una se corre aparte, con clic
+    derecho → Run, o pedido por pedido con Send cuando hay que reiniciar ms-observaciones en el medio. Si un
+    pedido necesita otra configuración, no sale: su script lo frena y dice cuál falta.
+
+    | # | Carpeta | Configuración | Usuario |
+    |---|---|---|---|
+    | 1 | `00-preparacion` | Cualquiera | `socio.pleno` |
+
+    ## Arranque desde cero
+
+    1. `docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v`, compilar (`build-all`) y
+       levantar el demo completo: `docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d`.
+       Esperar los siete contenedores `(healthy)`.
+    2. Correr el bloque de la configuración `base` (arriba).
+    3. En Bruno, *Open Collection* sobre `docs/pruebas/proceso-b/`, elegir el entorno `demo` y pedir el token
+       de la colección como `socio.pleno`.
+    4. Correr `00-preparacion`.
+  type: text/markdown
+bundled: false
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git

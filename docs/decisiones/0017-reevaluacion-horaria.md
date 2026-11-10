@@ -73,6 +73,7 @@ El dominio v4 (proceso B, R12, R14, R16, §8 y la tabla de estados de §11) y el
 ## Pendientes
 
 - **R20 como red de seguridad (A).** `NochePublicaService` no tiene ningún método para revisar los equipos de las noches, la reevaluación no sabe cuáles son (A.6 no tiene esa lectura) y `NocheConsultas` no es una flecha del grafo para ella. D le pide a A un método nuevo, por ejemplo `revisarEquiposDeNochesProgramadas()`; A ya tiene la flecha `N --> EQ`. Es un cambio de contrato de A.6, así que va por MR con las consumidoras como revisoras. **Hasta entonces,** solo quedan cubiertos los equipos que además tienen reservas futuras, si la reasignación real de B llama a `quitarEquipo` como pide el plan. El aviso de ms-equipamiento sigue siendo el camino principal.
+  - **Resuelto en `0027-noches-r19-r20.md`, punto 1:** la revisión va dentro de `evaluarNochesProximas()`, sin método nuevo ni cambio en el Anexo A.6.
 - **`@Version` en `Reserva`: resuelto en la decisión 0020.** El socio y la reevaluación ya no se pisan: si la reserva cambia mientras se evalúa, el guardado de la reevaluación falla, se registra con nivel info y la reserva se revisa en la pasada siguiente. Una reserva cancelada ya no vuelve a quedar activa.
 - **Transacción abierta durante Horizons y Open-Meteo: resuelto en la decisión 0020, que modifica el punto 1.** El evaluador corre sin transacción, y la reserva se guarda al final en una transacción corta.
 

@@ -1,5 +1,5 @@
 # 13 · Colección E2E del proceso D: noches públicas (Hito 3b) y V8
-Autora: Trinidad Sivoff (A) · MR: pendiente · Estado: probado (colección completa en verde por el Gateway, con el perfil `demo` y Bruno 4.3.0, el 10/11/2026: una corrida desde cero, de 15:58 a 16:17, y una corrida completa sin `down -v`, con el paso manual y la limpieza, de 16:25 a 16:45, hora de Argentina) · Rama: `test/a-noches-e2e` · Decisiones: no hay una decisión nueva; las de esta tarea son de cómo probar (sección 4). Usa `0017-reevaluacion-horaria.md`, `0024-noches-crear.md`, `0026-noches-inscripciones.md` y `0028-noches-r19-r20.md` · Modelo: la colección del proceso B (`docs/pruebas/proceso-b/`, D)
+Autora: Trinidad Sivoff (A) · MR: !69 · Estado: probado (colección completa en verde por el Gateway, con el perfil `demo` y Bruno 4.3.0, el 10/11/2026: una corrida desde cero, de 15:58 a 16:17, y una corrida completa sin `down -v`, con el paso manual y la limpieza, de 16:25 a 16:45, hora de Argentina) · Rama: `test/a-noches-e2e` · Decisiones: no hay una decisión nueva; las de esta tarea son de cómo probar (sección 4). Usa `0017-reevaluacion-horaria.md`, `0024-noches-crear.md`, `0026-noches-inscripciones.md` y `0028-noches-r19-r20.md` · Modelo: la colección del proceso B (`docs/pruebas/proceso-b/`, D)
 
 ## 1. Objetivo funcional
 
@@ -158,7 +158,8 @@ Todo es nuevo y está en `docs/pruebas/proceso-d/`.
 | 3 | `09f297d` | `test(obs-noches): R20 y el último equipo en la colección del proceso D` | 1.13 a 1.19, y la nota de los Docs sobre el usuario equivocado |
 | 4 | `88e3985` | `test(obs-noches): R19, la liberación del equipo y el cierre en la colección del proceso D` | 1.20 a 1.25, con los bloques de reinicio y sus advertencias |
 | 5 | `fbe74a4` | `test(obs-noches): autorregistro y limpieza en la colección del proceso D` | `02-manual`, `03-limpieza`, 1.25 exacto y la espera del `(healthy)` en cada bloque |
-| 6 | Este commit | `docs(obs-noches): documento 13 de la colección del proceso D` | Este documento |
+| 6 | `a915523` | `docs(obs-noches): documento 13 de la colección del proceso D` | Este documento |
+| 7 | Este commit | `docs(obs-noches): documento 13 con el número de MR` | El número de MR (!69) |
 
 ## 6. Explicación del código
 

@@ -1,0 +1,212 @@
+opencollection: 1.0.0
+
+info:
+  name: Proceso D · Noches públicas (Hito 3b)
+config:
+  proxy:
+    inherit: true
+    config:
+      protocol: http
+      hostname: ""
+      port: ""
+      auth:
+        username: ""
+        password: ""
+      bypassProxy: ""
+
+request:
+  auth:
+    type: oauth2
+    flow: authorization_code
+    authorizationUrl: http://localhost:8180/realms/club/protocol/openid-connect/auth?prompt=login&login_hint=instructor
+    accessTokenUrl: http://localhost:8180/realms/club/protocol/openid-connect/token
+    callbackUrl: https://oauth.usebruno.com/callback
+    credentials:
+      clientId: club-web
+      placement: body
+    scope: openid
+    pkce: {}
+    tokenConfig:
+      id: instructor
+      placement:
+        header: Bearer
+      source: access_token
+    settings:
+      autoFetchToken: true
+      autoRefreshToken: false
+  scripts:
+    - type: before-request
+      code: |-
+        // docs/pruebas/proceso-d/.env lo escribe el bloque de cada configuración (Docs de la colección), y no se sube.
+        // DESFASE_SEGUNDOS: el DEMO_DESFASERELOJ con el que se reinició ms-observaciones, en segundos.
+        // CONFIGURACION: el nombre de la configuración. Cada pedido controla en su propio script que sea la que necesita.
+        const textoDesfase = bru.getProcessEnv("DESFASE_SEGUNDOS");
+        const configuracion = bru.getProcessEnv("CONFIGURACION");
+        if (textoDesfase === undefined || !Number.isFinite(Number(textoDesfase)) || !configuracion) {
+          throw new Error("No se pudo leer DESFASE_SEGUNDOS y CONFIGURACION de docs/pruebas/proceso-d/.env. "
+              + "Reiniciá ms-observaciones con el bloque de la configuración base (Docs de la colección): "
+              + "también escribe ese archivo.");
+        }
+        // "Ahora" de ms-observaciones = reloj real + desfase. Con esto se calcula la noche a 47 h 59 min (V8).
+        const ahora = Date.now() + Number(textoDesfase) * 1000;
+        bru.setVar("ahoraServidor", new Date(ahora).toISOString().replace(".000Z", "Z"));
+        bru.setVar("configuracion", configuracion);
+
+docs:
+  content: |-
+    # Proceso D · Hito 3b (plan 8.2, etapa 9, y criterio V8)
+
+    Las noches públicas de punta a punta, por el Gateway y con tokens reales de Keycloak, contra el perfil `demo`:
+    cron cada minuto, reloj de ms-observaciones desplazado, respuestas guardadas de WireMock y 2 visitantes por equipo.
+    Documento: `docs/integrantes/a/13-noches-e2e.md`.
+
+    ## Todas las horas son UTC
+
+    Las fechas de los pedidos, de las respuestas y de esta documentación están en UTC (`Z`). **La noche de clima es
+    del 20/10/2026 de 08:30 a 09:30 UTC, es decir, de 05:30 a 06:30 en Argentina.**
+
+    - **De dónde sale esa fecha:** el 20/10/2026 a las 08:30 UTC (05:30 hora local) es la fecha de la prueba técnica
+      de la sección 14 del dominio v4: Marte desde las coordenadas de Buenos Aires.
+    - **Por qué a esa hora:** las respuestas de WireMock de Open-Meteo solo tienen las horas del 20/10/2026 de 08:00 a
+      10:00 UTC. R19 necesita las horas que cubren toda la franja de la noche. Si falta alguna, el veredicto es
+      `CLIMA_FUERA_DE_ALCANCE`: la noche sigue PROGRAMADA y nunca pasa a CHARLA.
+    - **Por qué se puede crear a esa hora:** R18 no pone ningún límite de horario. Al crear una noche se controla la
+      anticipación de 48 h, los equipos y los instructores (`NocheService.crear`), y `FranjaHoraria` solo exige que
+      el inicio sea anterior al fin. No es un horario realista para una noche: es el que permite probar R19 con datos
+      controlados.
+    - **Por qué no sirve el `PT25H` por defecto del demo:** ese reloj está un día adelante de la fecha real, y el
+      20/10/2026 ya pasó. Hay que mover el reloj de ms-observaciones hacia atrás, con los bloques de abajo.
+
+    ## Noches y configuraciones
+
+    | Noche | Franja (UTC) | Equipos e instructores | Cupo inicial |
+    |---|---|---|---|
+    | De clima | 20/10/2026 de 08:30 a 09:30 | Principal (`instructor`) y Refractor (`instructor2`) | 4 |
+    | V8 | 22/10/2026 22:00 a 23/10/2026 01:00 | Dobson A (`instructor`) y Dobson B (`instructor2`) | 4 |
+
+    | Configuración | Reloj de ms-observaciones | Noche de clima | Noche V8 | Open-Meteo (`DEMO_OPENMETEO_URL`) |
+    |---|---|---|---|---|
+    | `base` | 18/10/2026 06:00 UTC | Faltan 50 h 30: se puede crear y R19 no la evalúa | Faltan 112 h | `http://wiremock:8080/open-meteo/despejado` |
+    | `nublado-20h` | 19/10/2026 12:30 UTC | Faltan 20 h: R19 la evalúa | Faltan 81 h 30: R19 no la evalúa | `http://wiremock:8080/open-meteo/nublado` |
+    | `despejado-20h` | El de `nublado-20h` (mismo reloj) | CHARLA | Sin cambios | `http://wiremock:8080/open-meteo/despejado` |
+    | `cierre` | 23/10/2026 02:00 UTC | Terminada | Terminada | `http://wiremock:8080/open-meteo/despejado` |
+
+    La noche a 47 h 59 min de V8 se calcula en su pedido, desde el "ahora" de ms-observaciones
+    (`hora real + DESFASE_SEGUNDOS`), no desde la hora real. Esa noche se rechaza y no llega a existir.
+
+    Cada bloque, desde la raíz del repositorio:
+
+    1. fija las tres variables del demo, siempre las tres, porque quedan guardadas en la terminal;
+    2. escribe `docs/pruebas/proceso-d/.env` con `DESFASE_SEGUNDOS` y `CONFIGURACION`;
+    3. vuelve a crear solo el contenedor de ms-observaciones. `--force-recreate` también vacía la caché de Open-Meteo,
+       que vive en memoria. **No recompila.**
+
+    Configuración `base`, en PowerShell:
+
+    ```powershell
+    $configuracion = 'base'
+    $reloj = '2026-10-18T06:00:00Z'
+    $env:DEMO_HORIZONS_URL = 'http://wiremock:8080/horizons/despejado'
+    $env:DEMO_OPENMETEO_URL = 'http://wiremock:8080/open-meteo/despejado'
+    $segundos = [long]([datetimeoffset]$reloj - [datetimeoffset]::UtcNow).TotalSeconds
+    $env:DEMO_DESFASERELOJ = "PT${segundos}S"
+    Set-Content -Path docs/pruebas/proceso-d/.env -Value "DESFASE_SEGUNDOS=$segundos", "CONFIGURACION=$configuracion" -Encoding ascii
+    docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+    ```
+
+    En Git Bash:
+
+    ```bash
+    configuracion=base
+    reloj=2026-10-18T06:00:00Z
+    export DEMO_HORIZONS_URL=http://wiremock:8080/horizons/despejado
+    export DEMO_OPENMETEO_URL=http://wiremock:8080/open-meteo/despejado
+    segundos=$(( $(date -u -d "$reloj" +%s) - $(date -u +%s) ))
+    export DEMO_DESFASERELOJ="PT${segundos}S"
+    printf 'DESFASE_SEGUNDOS=%s\nCONFIGURACION=%s\n' "$segundos" "$configuracion" >| docs/pruebas/proceso-d/.env
+    docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
+    ```
+
+    - El desfase sale negativo, y Java lo acepta así. Desde el reinicio, el reloj avanza al ritmo real.
+    - **La noche de clima se crea en las 2 h 30 siguientes al bloque `base`:** después faltarían menos de 48 h y
+      R18 la rechazaría. Por eso es el primer pedido del recorrido.
+    - Los bloques de las demás configuraciones están en los Docs del pedido que los necesita.
+    - Después de cada reinicio, esperar el `(healthy)`. Un pedido anterior da 500 del Gateway, sin `codigo`: reenviarlo
+      sin volver a correr el bloque.
+
+    ## Usuarios
+
+    Todos con contraseña `club123`, salvo el del autorregistro. Cada token se pide con OAuth 2.0 y PKCE contra `club-web`.
+    Todos tienen el rol VISITANTE, que es el rol por defecto del realm, y por eso todos se pueden inscribir.
+
+    | Usuario | Rol en el recorrido |
+    |---|---|
+    | `instructor` | Auth de la colección. Crea las noches, consulta los inscriptos, reporta los daños |
+    | `visitante` | Orden 1 en la noche V8; se inscribe en la noche de clima |
+    | `socio.pleno` | Orden 2: un socio también se inscribe. Cancela y libera el lugar. Hace la reserva del 409 y del 201 |
+    | `socio.inicial` | Orden 3 |
+    | `socio.investigador` | Orden 4: llena el cupo |
+    | `comision` | Orden 5: queda EN_ESPERA y es promovida |
+    | `socio.moroso` | Orden 6: ya espera cuando llega R20. Inscribirse no depende de la cuota |
+    | El del autorregistro | Orden 7 (`02-manual`) |
+
+    `instructor2` no inicia sesión: solo figura en el cuerpo de los pedidos que crean las noches.
+
+    ### Cómo se cambia de usuario (comprobado con Bruno 4.3.0 en las colecciones de los procesos A y B)
+
+    - **`prompt=login`** obliga a Keycloak a mostrar el formulario siempre.
+    - **`login_hint`** deja escrito el usuario de la carpeta, pero solo si no hay una sesión abierta. Con una sesión,
+      Keycloak muestra el usuario anterior: tocar ↻ ("Restart login") y escribir el que corresponde.
+    - **El token de la colección puede quedar con el último usuario que inició sesión.** Lo detecta el ping. Arreglo: en
+      la Auth de la colección, borrar el token, pedirlo de nuevo y entrar como `instructor` con ↻.
+    - Los tokens duran 5 minutos. Si uno venció, Bruno abre el login cuando llega al pedido.
+
+    ## Orden
+
+    **El Runner de una carpeta no entra a sus subcarpetas** (Bruno 4.3.0). Como en el medio hay reinicios y logins, lo
+    práctico es Send pedido por pedido, en este orden:
+
+    | # | Paso | Configuración | Usuario |
+    |---|---|---|---|
+    | 1 | `00-preparacion` | Cualquiera | `instructor` |
+    | 2 | 1.1 a 1.3: crear las dos noches y el rechazo de 47 h 59 min | `base` | `instructor` |
+    | 3 | 1.4 a 1.8: las cinco inscripciones (la quinta queda EN_ESPERA) | `base` | Cada uno el suyo |
+    | 4 | 1.9 a 1.11: consultar, cancelar y ver la promoción | `base` | `instructor` y `socio.pleno` |
+    | 5 | 1.12: la orden 6 | `base` | `socio.moroso` |
+    | 6 | 1.13 a 1.17: R20 con el daño en el Dobson B | `base` | `instructor` y `visitante` |
+    | 7 | 1.18 y 1.19: el último equipo pasa la noche a CHARLA | `base` | `instructor` |
+    | **8** | **PASO MANUAL: `02-manual`, el autorregistro. Va acá, entre 1.19 y 1.20** | `base` | El usuario nuevo |
+    | 9 | 1.20 y 1.21: la inscripción en la noche de clima y el 409 antes de R19 | `base` | `visitante` y `socio.pleno` |
+    | 10 | Reinicio `nublado-20h` y 1.22: R19 pasa a CHARLA | `nublado-20h` | `instructor` |
+    | 11 | Reinicio `despejado-20h`, 1.23 y 1.24: el 201 después de R19 | `despejado-20h` | `socio.pleno` |
+    | 12 | Reinicio `cierre` y 1.25: las dos noches FINALIZADAS | `cierre` | `instructor` |
+    | 13 | `03-limpieza` | Cualquiera | `instructor` y `socio.pleno` |
+
+    **El paso manual va una sola vez, entre 1.19 y 1.20.** Para ese momento la noche V8 está en CHARLA y con el cupo
+    lleno, así que el usuario nuevo queda EN_ESPERA con la orden 7 siempre. La prueba de R20 no depende de él: las que
+    vuelven a la lista se comparan con la orden 6. No puede ir después del reinicio `cierre`: en una noche FINALIZADA
+    la inscripción responde 422.
+
+    ## Arranque desde cero
+
+    1. `docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v`, compilar (`build-all`) y levantar el
+       demo completo: `docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d`. Esperar los siete
+       contenedores `(healthy)`.
+       - **El demo tiene sus propias imágenes.** Después de traer `develop` o de compilar, hay que levantarlo con `--build`:
+         los reinicios con `--force-recreate` no recompilan.
+    2. Correr el bloque de la configuración `base` (arriba) y esperar el `(healthy)`.
+    3. En Bruno, *Open Collection* sobre `docs/pruebas/proceso-d/`, elegir el entorno `demo` y pedir el token de la
+       colección como `instructor`.
+    4. Correr `00-preparacion`.
+
+    ## Volver a correrla
+
+    No hace falta `down -v` si la corrida anterior llegó al reinicio `cierre`: las noches quedan FINALIZADAS, y esas ya
+    no ocupan equipos ni instructores. Las noches no se pueden borrar por la API, así que quedan en la lista.
+  type: text/markdown
+bundled: false
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git

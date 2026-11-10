@@ -1,0 +1,32 @@
+name: demo
+variables:
+  - name: gateway
+    value: http://localhost:8080
+    description: "Gateway: el único puerto de los servicios publicado al host (plan 2.3)"
+  - name: instructorSub
+    value: 66666666-6666-6666-6666-666666666666
+    description: "sub de instructor (rol INSTRUCTOR, no es socio; plan 2.8). Crea las noches y reporta los daños"
+  - name: equipoPrincipal
+    value: "1"
+    description: Telescopio principal 300 mm (data.sql de ms-equipamiento). Noche de clima
+  - name: equipoRefractor
+    value: "2"
+    description: Refractor 80 mm (data.sql de ms-equipamiento). Noche de clima, y la reserva que muestra que R19 libera el equipo
+  - name: equipoDobsonA
+    value: "3"
+    description: Dobson 200 mm A (data.sql de ms-equipamiento). Noche V8; es el último equipo que se rompe
+  - name: equipoDobsonB
+    value: "4"
+    description: Dobson 200 mm B (data.sql de ms-equipamiento). Noche V8; es el primer equipo que se rompe (R20)
+  - name: nocheClimaInicio
+    value: 2026-10-20T08:30:00Z
+    description: "Inicio de la noche de clima, en UTC (05:30 en Argentina). Las respuestas de WireMock solo cubren el 20/10 de 08:00 a 10:00 UTC"
+  - name: nocheClimaFin
+    value: 2026-10-20T09:30:00Z
+    description: "Fin de la noche de clima, en UTC (06:30 en Argentina)"
+  - name: nocheV8Inicio
+    value: 2026-10-22T22:00:00Z
+    description: "Inicio de la noche V8, en UTC. Queda a más de 24 h con todas las configuraciones anteriores a cierre: R19 no la evalúa"
+  - name: nocheV8Fin
+    value: 2026-10-23T01:00:00Z
+    description: "Fin de la noche V8, en UTC"

@@ -1,0 +1,41 @@
+info:
+  name: Equipos que usan las noches
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{gateway}}/api/equipos"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const equipos = res.getBody();
+        const estadoDe = (variable) => equipos.find((e) => e.id === Number(bru.getEnvVar(variable))).estado;
+        const pista = "Si quedó roto de una corrida anterior, repararlo con 03-limpieza (instructor)";
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("el Telescopio principal está OPERATIVO (noche de clima)", () => {
+          expect(estadoDe("equipoPrincipal"), pista).to.equal("OPERATIVO");
+        });
+        test("el Refractor está OPERATIVO (noche de clima)", () => {
+          expect(estadoDe("equipoRefractor"), pista).to.equal("OPERATIVO");
+        });
+        test("el Dobson A está OPERATIVO (noche V8)", () => {
+          expect(estadoDe("equipoDobsonA"), pista).to.equal("OPERATIVO");
+        });
+        test("el Dobson B está OPERATIVO (noche V8)", () => {
+          expect(estadoDe("equipoDobsonB"), pista).to.equal("OPERATIVO");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  R18 exige equipos operativos al crear una noche. Este pedido lo muestra antes, con el nombre del equipo que falla.
+  También comprueba que el token llega a ms-equipamiento: es el servicio que después recibe los daños de R20.

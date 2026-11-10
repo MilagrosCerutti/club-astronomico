@@ -1,0 +1,56 @@
+info:
+  name: 1.15 · Las que vuelven quedan delante de la orden 6
+  type: http
+  seq: 15
+
+http:
+  method: GET
+  url: "{{gateway}}/api/noches/{{nocheV8Id}}/inscripciones"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const actual = bru.getProcessEnv("CONFIGURACION");
+        if (actual !== "base") {
+          throw new Error("Este pedido necesita ms-observaciones reiniciado con la configuración base, y "
+              + "docs/pruebas/proceso-d/.env dice " + actual + ". El bloque está en los Docs de la colección.");
+        }
+        if (bru.getVar("r20Llego") !== "si") {
+          throw new Error("Primero 1.14 en verde: R20 tiene que haber llegado.");
+        }
+    - type: tests
+      code: |-
+        const lista = res.getBody();
+        const orden = (n) => lista.find((i) => i.orden === n);
+        const enEstado = (estado) => lista.filter((i) => i.estado === estado).map((i) => i.orden);
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("siguen confirmadas las de menor orden: 1 y 3", () => expect(enEstado("CONFIRMADA")).to.deep.equal([1, 3]));
+        test("en espera, por orden: 4, 5 y 6", () => expect(enEstado("EN_ESPERA")).to.deep.equal([4, 5, 6]));
+        test("las que vuelven conservan su número, menor que el de la 6, así que quedan delante", () => {
+          expect(orden(4).visitanteSub).to.equal(bru.getEnvVar("socioInvestigadorSub"));
+          expect(orden(5).visitanteSub).to.equal(bru.getEnvVar("comisionSub"));
+          expect(orden(6).visitanteSub).to.equal(bru.getEnvVar("socioMorosoSub"));
+        });
+        test("se avisó a las que vuelven", () => {
+          expect(orden(4).ultimoAviso.mensaje).to.equal("Se quitó un equipo y bajó el cupo: volviste a la lista de espera, en los primeros lugares");
+          expect(orden(5).ultimoAviso.mensaje).to.equal("Se quitó un equipo y bajó el cupo: volviste a la lista de espera, en los primeros lugares");
+        });
+        test("a las demás no se les avisó nada nuevo", () => {
+          expect(orden(1).ultimoAviso.mensaje).to.equal("Tu inscripción quedó confirmada");
+          expect(orden(3).ultimoAviso.mensaje).to.equal("Tu inscripción quedó confirmada");
+          expect(orden(6).ultimoAviso.mensaje).to.equal("No hay lugar: quedaste en la lista de espera con el número 6");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  R20 y Anexo C.7: las confirmadas de mayor orden que pasan el cupo nuevo vuelven a EN_ESPERA y conservan su número. Como ese número es menor que el de la orden 6, que ya esperaba, quedan delante sin renumerar a nadie (0028-noches-r19-r20.md, punto 8). Solo ellas reciben el aviso.
+
+  La orden 6 está dentro del recorrido a propósito: así esta prueba no depende del paso manual.

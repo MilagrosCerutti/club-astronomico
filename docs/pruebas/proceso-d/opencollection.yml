@@ -160,6 +160,10 @@ docs:
     - **El token de la colección puede quedar con el último usuario que inició sesión.** Lo detecta el ping. Arreglo: en
       la Auth de la colección, borrar el token, pedirlo de nuevo y entrar como `instructor` con ↻.
     - Los tokens duran 5 minutos. Si uno venció, Bruno abre el login cuando llega al pedido.
+    - **Si en una carpeta se entra con el usuario equivocado, Bruno guarda ese token y no vuelve a pedir el login.**
+      Para cambiarlo: clic derecho en la carpeta → Settings → Auth, borrar el token, Get Access Token y, si Keycloak
+      entra solo con otro usuario, ↻ ("Restart login"). Un ping con el usuario equivocado no cambia nada, pero una
+      inscripción sí: queda a nombre de otra persona y corre los números de orden, y para repetirla hace falta `down -v`.
 
     ## Orden
 

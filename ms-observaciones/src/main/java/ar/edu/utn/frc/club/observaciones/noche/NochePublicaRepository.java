@@ -29,6 +29,10 @@ public interface NochePublicaRepository extends JpaRepository<NochePublica, Long
     @EntityGraph(attributePaths = "equipos")
     List<NochePublica> findAllByOrderByIdAsc();
 
+    /** Los ids de las noches en esos estados que ya terminaron (0027-noches-r19-r20.md, punto 10): con fin == ahora, ya terminó. */
+    @Query("select n.id from NochePublica n where n.estado in :estados and n.fin <= :ahora")
+    List<Long> idsTerminadas(@Param("estados") Collection<EstadoNoche> estados, @Param("ahora") Instant ahora);
+
     /**
      * Las noches que usan el equipo, en esos estados. No filtra por franja: la superposición la decide
      * FranjaHoraria.seSuperpone en NocheConsultasImpl. El distinct evita repetir una noche si el join encuentra

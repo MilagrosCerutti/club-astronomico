@@ -127,19 +127,12 @@ class NochePublicaServiceImplTest {
         assertThatThrownBy(() -> servicio.quitarEquipo(null)).isInstanceOf(NullPointerException.class);
     }
 
-    // Los otros dos métodos todavía no tienen su regla
+    // R19 todavía no tiene su regla
 
     @Test
     void evaluarLasNochesProximasLanzaPorqueR19NoEstaImplementada() {
         assertThatThrownBy(() -> servicio.evaluarNochesProximas())
                 .isInstanceOf(UnsupportedOperationException.class)
                 .hasMessageContaining("R19 todavía no está implementada");
-    }
-
-    @Test
-    void finalizarLasNochesTerminadasLanzaPorqueElPasoNoEstaImplementado() {
-        assertThatThrownBy(() -> servicio.finalizarNochesTerminadas())
-                .isInstanceOf(UnsupportedOperationException.class)
-                .hasMessageContaining("proceso D, paso 6, todavía no está implementado");
     }
 }

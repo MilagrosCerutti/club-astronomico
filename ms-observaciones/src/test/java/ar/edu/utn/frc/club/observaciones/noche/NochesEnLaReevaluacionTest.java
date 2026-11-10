@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import ar.edu.utn.frc.club.observaciones.cierre.CierreService;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
@@ -23,7 +24,7 @@ import ar.edu.utn.frc.club.observaciones.reevaluacion.ReevaluadorReserva;
 import ar.edu.utn.frc.club.observaciones.reserva.ReservaConsultas;
 
 /**
- * La reevaluación de D con el NochePublicaServiceImpl real: sus dos métodos lanzan UnsupportedOperationException y
+ * La reevaluación de D con el NochePublicaServiceImpl real: R19 todavía lanza UnsupportedOperationException y
  * la pasada sigue igual. Todo lo demás es un mock vacío. No compara el texto de los WARN, que es de D: verifica las
  * llamadas con un spy y del log solo que la excepción quedó registrada.
  */
@@ -34,7 +35,8 @@ class NochesEnLaReevaluacionTest {
 
     @Test
     void lasNochesLanzanYLaPasadaSigueHastaElUltimoPaso(CapturedOutput salida) {
-        NochePublicaService noches = spy(new NochePublicaServiceImpl(mock(NochePublicaRepository.class), RELOJ));
+        NochePublicaService noches = spy(new NochePublicaServiceImpl(mock(NochePublicaRepository.class),
+                mock(TransactionTemplate.class), RELOJ));
         ReevaluacionService reevaluacion = new ReevaluacionService(mock(ReservaConsultas.class),
                 mock(EquipamientoClient.class), mock(ReevaluadorReserva.class), RELOJ, mock(CierreService.class),
                 mock(ReasignacionService.class), noches);

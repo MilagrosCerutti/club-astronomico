@@ -237,7 +237,7 @@ Al programar verifico cada nombre de test contra el código antes de escribir la
 - **Por qué "no se sabe" no llama a `quitarEquipo`, al revés que con las reservas.** En la 0018, punto 7, una reserva sin dato queda en REACOMODO_PENDIENTE, que se puede deshacer: la reevaluación la retoma. Quitar un equipo de una noche no se deshace. Ante la duda, se espera al reintento: el evento sigue pendiente en ms-equipamiento, y la revisión horaria de A (0028, punto 1) también aplica R20 si el equipo sigue roto.
 - **No puede ver el estado viejo:** ms-equipamiento manda el evento desde la tarea programada, después de confirmar el cambio del equipo (4.1).
 - **Una consulta más por evento.** Con ms-equipamiento detenido no hay costo extra: si está detenido, el evento tampoco llega.
-- **Desde la reevaluación de D:** D llama a `procesarEquipoNoOperativo` justo después de ver el equipo no operativo, así que la consulta casi siempre lo confirma. Si en ese momento ms-equipamiento falla, `procesarEquipoNoOperativo` lanza y D escribe su WARN de siempre; la pasada siguiente lo repite. D es revisora por esto.
+- **Desde la reevaluación de D:** D llama a `procesarEquipoNoOperativo` justo después de ver el equipo no operativo, así que la consulta casi siempre lo confirma. Si en ese momento ms-equipamiento falla, `procesarEquipoNoOperativo` lanza y D escribe su WARN; la pasada siguiente lo repite. Desde el MR !70 de D, ese WARN es "No se pudieron procesar todas las reservas del equipo N: se vuelve a intentar en la pasada siguiente". D es revisora por esto.
 - **Lo que no resuelve:** si el equipo se rompió, se reparó y se volvió a romper, el evento viejo encuentra el equipo roto y aplica R20. Es correcto: el equipo está roto de nuevo.
 - **Un test de A cambia (lo autorizó la autora el 10/11/2026; A lo revisa en el MR).**
   - `NochesSinTransaccionTest.quitarEquipoCorreSinTransaccionCuandoLlegaPorElEvento` corre con el perfil `fake`, donde el equipo 3 está OPERATIVO. Con el filtro, `quitarEquipo` ya no se llamaba y el test fallaba.
@@ -443,6 +443,8 @@ Sin cambios.
 
 Suite completa de ms-observaciones, el 10/11/2026: **1366 tests, 0 fallas, 0 errores** (`./mvnw test`). ms-equipamiento no cambió y no se volvió a correr.
 
+Después de mergear develop con el !70 de D: 1379 tests, 0 fallas (los 13 nuevos son del !70).
+
 | Qué | Tests |
 |---|---|
 | Parte 1: del evento al `quitarEquipo` real, con PostgreSQL | `EventoEquipoNocheTest`: `conDosEquiposLaNocheSigueProgramadaConLaMitadDelCupo` (16 → 8), `conElUltimoEquipoLaNochePasaACharla`, `unEventoAtrasadoDeUnEquipoReparadoNoCambiaLaNoche`, `siNoSePuedeSaberElEstadoDelEquipoLaNocheNoCambiaYElEventoNoSeEntrega` (503) |
@@ -587,9 +589,12 @@ Antes hubo una primera corrida que se descartó, por un error de orden: se corri
 ### 17.2 Para D
 
 - **`docs/procesos/proceso-c.md`** (de D, B revisa) describe dos cosas que cambian:
-  - **2.4 (línea 231, "Se llama siempre") y la limitación de la línea 285:** desde la 0029, `quitarEquipo` se llama solo si el equipo sigue no operativo. Si no se puede saber, la excepción sale y el evento responde 5xx;
-  - **3.2 (líneas 396 y 399):** el conflicto de versión del cierre automático ya no sale como WARN con stack trace, sino como INFO "La reserva N cambió mientras se cerraba automáticamente: …".
-- **Un caso nuevo en la reevaluación** (0029, Consecuencias): si ms-equipamiento falla justo en la consulta del final, `procesarEquipoNoOperativo` lanza y `revisarEquipos` escribe su WARN de siempre. La pasada siguiente lo repite. D revisa la 0029 por esto.
+  - **2.4, el párrafo que empieza "Al terminar todas las reservas, `NochePublicaService.quitarEquipo(equipoId)`"**, que termina con "Se llama siempre, aunque la decisión haya sido `NO_TOCAR`": desde la 0029, `quitarEquipo` se llama solo si el equipo sigue no operativo. Si no se puede saber, la excepción sale y el evento responde 5xx;
+  - **2.7, el párrafo "Una limitación conocida, compartida entre A y B"** (`procesarEquipoNoOperativo` llama a `quitarEquipo` aunque el equipo haya vuelto): queda resuelta por la 0029;
+  - **3.2, la viñeta "si el manual se guarda entre la relectura y el commit del automático…"**, que dice "lo atrapa su `catch` (WARN)", **y el párrafo "Hoy ese conflicto de versión en el automático sale como WARN con stack trace…"**: ahora sale como INFO, sin stack trace: "La reserva N cambió mientras se cerraba automáticamente: …".
+  - Revisado contra la versión de `proceso-c.md` del MR !70 de D, que cambió la viñeta de la reevaluación en 2.3. Esa viñeta no hay que cambiarla por la 0029: el caso nuevo ya entra en su segundo WARN (siguiente punto).
+- **Un caso nuevo en la reevaluación** (0029, Consecuencias): si ms-equipamiento falla justo en la consulta del final, `procesarEquipoNoOperativo` lanza. Desde el MR !70, `revisarEquipos` escribe para ese caso el WARN "No se pudieron procesar todas las reservas del equipo N: se vuelve a intentar en la pasada siguiente". La pasada siguiente lo repite. D revisa la 0029 por esto.
+- **Resuelto en el MR !70 de D: el texto del WARN de la reevaluación** (sugerencia de la 0027 y del documento 12, sección 17). Ahora `revisarEquipos` separa las dos fallas, con un WARN para cada una.
 - **README (de D):** al agregar la sección de la colección del proceso C (documento 08, sección 17), sumar el recorrido 8 y la carpeta manual `06-manual-servicios-caidos`, que detiene ms-observaciones y ms-socios.
 
 ### 17.3 Para C
@@ -613,6 +618,14 @@ Antes hubo una primera corrida que se descartó, por un error de orden: se corri
 - **Cada 503 con ms-socios detenido tardó unos 7,5 s en el demo** (13.3). La hipótesis del DNS de Docker no se comprobó. No cambia el comportamiento, solo el tiempo.
 - **El paso 4 del recorrido 10 depende de que ms-socios arranque en menos de 30 s.** En esta corrida no alcanzó. Se podría ver deteniendo ms-socios con `pause` en vez de `stop`, pero entonces las llamadas esperan el tiempo de espera completo y no fallan enseguida. No lo cambié.
 - **Cierres con un servicio detenido:** probados solo con tests (13.4).
+
+### 17.6 Pendiente mío: `CierreProperties` sin validar
+
+- **Lo marcó D en el MR !70** (documento 12 de D, sección 17).
+- **El hueco:** `CierreProperties` lee `reservas.cierre-automatico-horas` con un `int`, sin `@Validated`. Si falta la clave, vale 0.
+- **La consecuencia:** una reserva se podría cerrar a mano solo hasta su fin, y se cerraría sola apenas termina (decisión 0015, punto 10). Hoy no pasa, porque la clave está en `reservas.yml` (24); el problema aparece si alguien la borra o la escribe mal.
+- **El arreglo propuesto:** el mismo que hizo D con `ReservasProperties` (`@Validated` y `@NotNull Integer`), con su test.
+- **No se arregló en esta rama:** queda para una tarea mía aparte.
 
 ### 17.5 Riesgos de la colección
 

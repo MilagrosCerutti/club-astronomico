@@ -592,6 +592,10 @@ Copias del Anexo A del plan, con lo que agregaron las decisiones. Tienen que coi
 | [`eventos.md`](docs/contratos/eventos.md) | B | Aviso de equipos no operativos a ms-observaciones |
 | [`interfaces-observaciones.md`](docs/contratos/interfaces-observaciones.md) | Cada interfaz, la suya (el archivo es de D) | Interfaces Java de ms-observaciones (A.6) y sus adiciones; también los cuerpos del catálogo (C) |
 
+### Catálogo de errores
+
+[`docs/errores.md`](docs/errores.md): cada `codigo` de ProblemDetail del Gateway y de los tres servicios, con su HTTP, quién lo responde, cuándo y qué test o pedido de colección lo prueba. Marca los que no están en el Anexo A.4 y los que no tienen prueba. Cada dueña confirma sus filas.
+
 ### Recorridos de los procesos
 
 Recorridos de punta a punta en `docs/procesos/`. Cada uno lo escribe alguien que no programó ese proceso y lo revisa su autora principal (plan 7.4).

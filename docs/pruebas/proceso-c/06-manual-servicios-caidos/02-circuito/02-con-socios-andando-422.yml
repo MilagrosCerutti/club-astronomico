@@ -1,0 +1,41 @@
+info:
+  name: "Con ms-socios andando: 422 R8"
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoDobsonA}},
+        "objetoId": {{objetoM42}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoCircuitoInicio}}",
+        "fin": "{{turnoCircuitoFin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("tardó " + res.getResponseTime() + " ms", () => {});
+        test("422 R8_ALTURA_MINIMA", () => {
+          expect(res.getStatus(), res.getStatus() === 503
+              ? "503: ms-socios no responde o el circuito sigue abierto (esperá 30 s desde la línea OPEN)"
+              : JSON.stringify(res.getBody())).to.equal(422);
+          expect(res.getBody().codigo).to.equal("R8_ALTURA_MINIMA");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  ms-socios respondió (la habilitación pasa) y R8 rechaza el turno: M42 no llega a 25°. No se guarda nada.

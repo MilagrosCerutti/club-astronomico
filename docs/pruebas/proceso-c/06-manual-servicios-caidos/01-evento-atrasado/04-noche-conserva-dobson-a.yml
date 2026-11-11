@@ -1,0 +1,43 @@
+info:
+  name: "La noche conserva el Dobson A (espera 90 s)"
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{gateway}}/api/noches/{{idNocheR9Consulta}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        if (bru.getProcessEnv("OBSERVACIONES_DETENIDO") === "si") {
+          throw new Error("Levantá ms-observaciones (start) y borrá OBSERVACIONES_DETENIDO del .env antes de este pedido.");
+        }
+        bru.setVar("idNocheR9Consulta", bru.getVar("idNocheR9") || 0);
+        // El evento pendiente sale en el próximo minuto de ReintentoEventosTarea
+        await bru.sleep(90000);
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("200 OK", () => expect(res.getStatus(),
+            "Si es 500 o 503, ms-observaciones todavía no está (healthy). Si es 404, el id es de otra sesión de Bruno")
+            .to.equal(200));
+        test("sigue PROGRAMADA", () => expect(cuerpo.estado,
+            "En CHARLA, el evento atrasado quitó el equipo: la decisión 0029 no está en el JAR (build-all y up --build)")
+            .to.equal("PROGRAMADA"));
+        test("conserva el Dobson A", () =>
+            expect(cuerpo.equipos.map((e) => e.equipoId)).to.eql([Number(bru.getEnvVar("equipoDobsonA"))]));
+        test("el cupo no baja: 2", () => expect(cuerpo.cupo).to.equal(2));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Decisión 0029: el evento llega, se entrega (202), y la reasignación consulta el equipo antes de quitarEquipo.
+  Lo encuentra OPERATIVO y no lo quita. La prueba de que el evento sí llegó está en los logs (Docs de la carpeta).

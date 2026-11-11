@@ -1,0 +1,40 @@
+info:
+  name: "Daño en el Dobson A con ms-observaciones detenido"
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/equipos/{{equipoDobsonA}}/danios"
+  body:
+    type: json
+    data: |-
+      {
+        "descripcion": "Buscador desalineado (colección E2E, recorrido 9)"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        if (bru.getProcessEnv("OBSERVACIONES_DETENIDO") !== "si") {
+          throw new Error("Este pedido se corre a mano: detené ms-observaciones y agregá OBSERVACIONES_DETENIDO=si al .env "
+              + "de la colección (Docs de 06-manual-servicios-caidos/01-evento-atrasado).");
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => expect(res.getStatus(), JSON.stringify(cuerpo)).to.equal(201));
+        test("el equipo queda FUERA_DE_SERVICIO", () => expect(cuerpo.estado).to.equal("FUERA_DE_SERVICIO"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  ms-equipamiento guarda el daño y el evento en la misma transacción y responde 201. El evento queda pendiente:
+  ms-observaciones está detenido (dominio §8).

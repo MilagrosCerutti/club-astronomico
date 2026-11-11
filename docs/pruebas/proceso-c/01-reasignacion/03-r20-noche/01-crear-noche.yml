@@ -1,0 +1,57 @@
+info:
+  name: "Noche del día +6 con el principal y el refractor"
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{gateway}}/api/noches"
+  body:
+    type: json
+    data: |-
+      {
+        "inicio": "{{nocheR8Inicio}}",
+        "fin": "{{nocheR8Fin}}",
+        "equipos": [
+          {
+            "equipoId": {{equipoPrincipal}},
+            "instructorSub": "{{instructorSub}}",
+            "instructorNombre": "{{instructorNombre}}"
+          },
+          {
+            "equipoId": {{equipoRefractor}},
+            "instructorSub": "{{instructor2Sub}}",
+            "instructorNombre": "Instructor 2"
+          }
+        ]
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("idNocheR8", res.getBody().id);
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => expect(res.getStatus(), JSON.stringify(cuerpo)).to.equal(201));
+        test("estado PROGRAMADA", () => expect(cuerpo.estado).to.equal("PROGRAMADA"));
+        test("con el principal y el refractor", () =>
+            expect(cuerpo.equipos.map((e) => e.equipoId)).to.eql([Number(bru.getEnvVar("equipoPrincipal")),
+                Number(bru.getEnvVar("equipoRefractor"))]));
+        test("cupo 4: dos equipos por 2 visitantes en el demo", () => expect(cuerpo.cupo,
+            "Si no es 4, ms-observaciones no corre con el perfil demo (noches.visitantes-por-equipo: 2)").to.equal(4));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  POST /api/noches (A.5, decisión 0024). R18 no deja un instructor con dos equipos, así que el refractor queda a
+  cargo de instructor2 (no se valida contra Keycloak). El cupo es equipos × noches.visitantes-por-equipo: 2 × 2 = 4.

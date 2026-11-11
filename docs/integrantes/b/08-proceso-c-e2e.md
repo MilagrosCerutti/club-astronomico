@@ -47,7 +47,7 @@ La reasignación con equivalente ya la muestra el recorrido 3, así que en el 4 
   - de B: los daños, la reparación, `GET /api/equipos/{id}`, el cierre, la reasignación y el evento.
 - **Lo que no le corresponde:**
   - R4 y la suspensión (de A): V6 los usa tal cual, y A tiene que revisar ese recorrido (va a quedar en la sección 17);
-  - R20 completa (A.3, de A): hasta entonces, romper un equipo que está en una noche PROGRAMADA da 5xx, y la colección lo evita (sección 4.7);
+  - R20 completa (A.3, de A): hasta entonces, romper un equipo que está en una noche PROGRAMADA daba 5xx, y la colección lo evitaba (sección 4.7). **Actualizado en el documento 09:** con la A.3 en `develop`, la colección prueba R20 (recorrido 8 y el final del recorrido 4);
   - el README (de D): lo que hay que agregar (la sección del proceso C y la fila de la tabla de colecciones) va a quedar anotado en la sección 17, para que lo haga D.
 
 ## 4. Decisiones de diseño
@@ -56,8 +56,8 @@ La reasignación con equivalente ya la muestra el recorrido 3, así que en el 4 
 
 | Qué | Qué hace hoy | Consecuencia para la colección |
 |---|---|---|
-| `NochePublicaServiceImpl.quitarEquipo` | Lanza `UnsupportedOperationException` **solo** si el equipo está en una noche PROGRAMADA que no terminó (`fin > ahora`). Si no, no hace nada | Romper el Dobson A (3) con una noche que tiene el Dobson B (4) responde 202. El 5xx aparecería solo si se rompe el 4 mientras la noche siga PROGRAMADA |
-| `POST /api/noches/{id}/charla` | INSTRUCTOR. 409 `TRANSICION_INVALIDA` si no está PROGRAMADA; 422 `R18_NOCHE_INICIADA` si `ahora >= inicio`; si no, 200 con la noche en CHARLA | La noche pasa a CHARLA **antes** de adelantar el reloj y antes de romper el 4. Una noche en CHARLA ya no compromete equipos (R17) ni dispara el 5xx de `quitarEquipo` |
+| `NochePublicaServiceImpl.quitarEquipo` | Lanza `UnsupportedOperationException` **solo** si el equipo está en una noche PROGRAMADA que no terminó (`fin > ahora`). Si no, no hace nada | Romper el Dobson A (3) con una noche que tiene el Dobson B (4) responde 202. El 5xx aparecería solo si se rompe el 4 mientras la noche siga PROGRAMADA. **Desde la A.3 (MR !66)** aplica R20 y responde 202 (documento 09) |
+| `POST /api/noches/{id}/charla` | INSTRUCTOR. 409 `TRANSICION_INVALIDA` si no está PROGRAMADA; 422 `R18_NOCHE_INICIADA` si `ahora >= inicio`; si no, 200 con la noche en CHARLA | La noche pasa a CHARLA **antes** de adelantar el reloj y antes de romper el 4. Una noche en CHARLA ya no compromete equipos (R17) ni dispara el 5xx de `quitarEquipo`. **Desde el documento 09** la colección ya no lo usa: la noche pasa sola a CHARLA por R20 en el recorrido 4 |
 | Noche en CHARLA y R18 | `instructorComprometido` cuenta PROGRAMADA y CHARLA | Repetir la colección **en la misma hora** da 409 `SOLAPAMIENTO` al crear la noche (mismo instructor, misma franja) |
 | `POST /api/noches` | INSTRUCTOR; `inicio >= ahora + 48 h`; equipos OPERATIVOS y libres; cuerpo `{ inicio, fin, equipos: [{ equipoId, instructorSub, instructorNombre }] }` | La reserva del recorrido 5 va a 4 días |
 | Recorrido 5 con los datos de 2.8 | Candidatos `TELESCOPIO` aptos para cielo profundo y OPERATIVOS, por id: 1 (AMBAS, pide AVANZADA) y 4. El 1 está libre, pero socio.pleno tiene BASICA; el 4 está en la noche. El 2 es PLANETARIA y el 5 es CAMARA | **CANCELADA con `EQUIPO_NO_DISPONIBLE`.** Contrasta con el recorrido 3, donde una reserva igual va al 4 porque no hay noche |
@@ -153,7 +153,8 @@ Escenario de WireMock: **los de por defecto** (`despejado` y `despejado`). Da lo
 |---|---|---|---|---|
 | 3 | `01-reasignacion/01-v5-danio-directo` | pleno e investigador crean; instructor rompe, verifica y repara | Base | Daño en el 3: 201, `FUERA_DE_SERVICIO`. La reserva de pleno pasa al equipo 4, CONDICIONAL, con el aviso "Tu reserva se reasignó al equipo Dobson 200 mm B". La de investigador pasa al 1. Después repara el 3: 200, `OPERATIVO` |
 | 5 | `01-reasignacion/02-noche-ocupa-equivalente` | pleno crea; instructor crea la noche, rompe y verifica | Base | Noche: 201, PROGRAMADA, con el 4. Daño en el 3: 201. La reserva queda CANCELADA con `EQUIPO_NO_DISPONIBLE` y el aviso. El 4 sigue OPERATIVO: no se usó por la noche, no por estar roto. **El 3 queda roto a propósito,** para el recorrido 4 |
-| — | `03-limpieza-fase-a` | instructor, pleno, investigador | Base | La noche pasa a CHARLA (200). pleno cancela la del recorrido 3 (que quedó en el 4) e investigador la suya (que quedó en el 1) |
+| — | `03-limpieza-fase-a` | pleno, investigador | Base | pleno cancela la del recorrido 3 (que quedó en el 4) e investigador la suya (que quedó en el 1) |
+| 8 | `01-reasignacion/03-r20-noche` (documento 09) | instructor | Base | Noche del día +6 con el principal y el refractor: 201, cupo 4. Daño en el refractor: la noche sigue PROGRAMADA, solo con el principal, cupo 2. Daño en el principal: CHARLA, cupo 2, el principal registrado. Reparados los dos, la noche no cambia |
 | 1, 2, 4, 7 | `04-cierre/01-reservas` | pleno, inicial, investigador | Base | Las seis reservas del día +2: 201, CONDICIONALES. El último test muestra el instante para el salto |
 | — | **Salto del reloj, a mano** | — | Base → nuevo | — |
 | 1 | `04-cierre/02-pleno` | pleno | Nuevo | `horasUso` del 2 antes; cierre `{ asistio: true, horasUso: 1.0 }`: 200 FINALIZADA; `horasUso` del 2 sube 1,0 |
@@ -180,23 +181,23 @@ En Bruno 4.3, el Runner de una carpeta (clic derecho → Run) abre un diálogo c
 8. `05-limpieza`.
 9. `02-manual` (recorrido 6), a mano, después de la limpieza: necesita los Dobson operativos y tiene su propia limpieza.
 
-**El 5 es el último recorrido que rompe un equipo en la fase A,** y la limpieza pasa la noche a CHARLA enseguida. El recorrido 4 rompe el Dobson B después, en la fase B, pero la noche ya está en CHARLA: `quitarEquipo` busca solo noches PROGRAMADAS, así que el evento responde 202. **Ningún recorrido rompe un equipo que esté en una noche PROGRAMADA.**
+**Actualizado en el documento 09 (A.3).** Antes, la limpieza pasaba la noche del recorrido 5 a CHARLA a mano, para que el recorrido 4 no diera 5xx al romper el Dobson B con la versión acotada de `quitarEquipo`. Con la A.3, ese pedido se borró: el recorrido 4 rompe el Dobson B, la noche pierde su único equipo y pasa sola a CHARLA por R20, y lo verifica el último pedido de `04-cierre/03-instructor`. El recorrido 8 rompe a propósito los dos equipos de su noche, después de la limpieza.
 
 Los cierres van al final por dos razones:
 
 - V6 suspende a socio.investigador, y él necesita crear la reserva del recorrido 3;
-- el salto tiene que ir después de pasar la noche a CHARLA, porque `/charla` exige `ahora < inicio`.
+- las noches de los recorridos 5 y 8 se crean antes del salto: R18 pide 48 h o más, contadas con el reloj base (desde el documento 09 ya no hay un `/charla` que exija `ahora < inicio`).
 
 ### 4.8 Limpieza y repetición
 
-- **`03-limpieza-fase-a`:** la noche en CHARLA y ninguna reserva activa de la fase A. **No repara el Dobson A:** el recorrido 4 lo necesita roto.
+- **`03-limpieza-fase-a`:** ninguna reserva activa de la fase A (desde el documento 09, la noche queda PROGRAMADA hasta el recorrido 4). **No repara el Dobson A:** el recorrido 4 lo necesita roto.
 - **`05-limpieza`:** repara el 3 y el 4. Las reservas de la fase B quedan FINALIZADAS o CANCELADAS: no hay nada que cancelar.
 - **Lo que no se puede deshacer:**
   - la suspensión de investigador (V6), vigente unos 30 días reales: en otra corrida, su reserva del recorrido 3 y las de V6 dan 422 R1;
   - las inasistencias (no se borran): inicial suma una por corrida, y a la tercera queda suspendido;
   - las horas de uso: una por corrida en el Refractor (límite de mantenimiento: 60 h) y otra en el Dobson B (límite: 40 h);
   - el reloj adelantado: para volver al desfase base hay que recrear ms-observaciones;
-  - la noche en CHARLA: repetir en la misma hora da 409 `SOLAPAMIENTO` al crear la noche (R18).
+  - las noches en CHARLA: repetir en la misma hora da 409 `SOLAPAMIENTO` al crear la noche (R18).
 - **Para repetir la colección hace falta `docker compose … down -v`** y levantar el demo de nuevo con el bloque de la colección. Queda escrito en la documentación de la colección y en la de `04-cierre`.
 
 ### 4.9 Recorrido 6: ms-observaciones detenido
@@ -225,7 +226,7 @@ La colección y este documento son nuevos. Fuera de ellos, solo se modificaron l
 | `docs/pruebas/proceso-c/00-preparacion/` | Nuevo (4) | Ping del instructor, los equipos 1 a 4 OPERATIVOS y el 401 sin token |
 | `docs/pruebas/proceso-c/01-reasignacion/` | Nuevo (24) | Recorridos 3 (`01-v5-danio-directo`) y 5 (`02-noche-ocupa-equivalente`), con sus subcarpetas `pleno` e `investigador` |
 | `docs/pruebas/proceso-c/02-manual/` | Nuevo (10) | Recorrido 6, con su limpieza (`05-pleno-cancelar`) |
-| `docs/pruebas/proceso-c/03-limpieza-fase-a/` | Nuevo (8) | La noche a CHARLA y las cancelaciones del recorrido 3 |
+| `docs/pruebas/proceso-c/03-limpieza-fase-a/` | Nuevo (8) | La noche a CHARLA y las cancelaciones del recorrido 3. El pedido de la noche se borró en el documento 09 |
 | `docs/pruebas/proceso-c/04-cierre/` | Nuevo (31) | Las seis reservas del día +2 (`01-reservas`), los cierres (`02-pleno`, `03-instructor`), las consultas de comisión (`04-comision`) y el 422 R1 (`05-investigador`) |
 | `docs/pruebas/proceso-c/05-limpieza/` | Nuevo (3) | Repara el Dobson A y el Dobson B |
 | `docs/integrantes/b/08-proceso-c-e2e.md` | Nuevo | Este documento |
@@ -279,7 +280,7 @@ sequenceDiagram
     Note over O: solo queda el 1, libre
     O->>S: GET /internal/socios/{pleno}/elegibilidad
     S-->>O: no habilitado para AVANZADA (tiene BASICA)
-    O->>O: reserva 10 CANCELADA EQUIPO_NO_DISPONIBLE, con aviso; quitarEquipo(4) no hace nada (noche en CHARLA)
+    O->>O: reserva 10 CANCELADA EQUIPO_NO_DISPONIBLE, con aviso; quitarEquipo(4) pasa la noche del recorrido 5 a CHARLA (R20, desde el documento 09)
     O-->>E: 202, evento entregado
     B->>G: GET /api/reservas/10 (instructor, después de 90 s)
     G->>O: mismo pedido
@@ -378,11 +379,15 @@ El 500 que recibió ms-equipamiento en el recorrido 3 no lo ve la colección: es
 - **El salto del reloj** dejó a ms-observaciones en el 13/11 a las 07:30 UTC. Bruno releyó el `.env` solo: el test "el reloj del servidor coincide" pasó en el primer pedido después del salto, sin reabrir la colección.
 - **Las tres esperas de 90 s alcanzaron.** También en el recorrido 3, donde el evento necesitó dos intentos: la reevaluación ya había reasignado las reservas.
 - **Cómo ejecutarlo:** está en la documentación de la colección (`opencollection.yml`: secciones "Levantar el demo", "Orden" y "Adelantar el reloj") y en la de `02-manual`.
+- **Segunda corrida completa, el 10/11/2026, con los cambios del documento 09:** todos los tests en verde.
+  - **Lo que cambió:** el recorrido 8 (R20 desde el evento), el borrado de `03-noche-a-charla` y el pedido nuevo al final de `04-cierre/03-instructor`, donde la noche del recorrido 5 pasó sola a CHARLA por R20.
+  - **Mismos resultados que la primera** en los recorridos 1 a 7. En el recorrido 6, el evento `6ce24b89…` se entregó otra vez en el intento 8.
+  - **Detalle:** documento 09, sección 13.3.
 
 **Lo que NO se probó:**
 
 - **El caso con equivalente desde un cierre.** El recorrido 4 prueba el cierre con daño sin equivalente, y la etapa 7 pide "reasignada y avisada". A partir del evento, el camino que reasigna es el mismo del recorrido 3 (sección 2), pero ningún recorrido cierra con daño y reasigna.
-- **Romper un equipo que está en una noche PROGRAMADA.** Daría 5xx hasta que A implemente R20 (A.3). La colección lo evita a propósito (4.7).
+- **Romper un equipo que está en una noche PROGRAMADA.** Daba 5xx hasta que A implementara R20 (A.3), y la colección lo evitaba (4.7). **Se prueba desde el documento 09** (recorrido 8 y final del recorrido 4).
 - **ms-socios detenido durante la reasignación (REACOMODO_PENDIENTE) y ms-equipamiento detenido durante un cierre (503).** Están probados con tests dentro del servicio (documentos 06 y 07), no con la colección.
 - **El cierre automático** (24 h después del turno): la colección cierra todo a mano antes.
 - **Qué camino reasignó cada reserva** (el evento o la reevaluación). La colección verifica el resultado, que es el mismo por los dos caminos. Solo el recorrido 6 prueba la entrega del evento, y lo hace con el log.
@@ -413,7 +418,7 @@ El 500 que recibió ms-equipamiento en el recorrido 3 no lo ve la colección: es
 **No le corresponde:**
 
 - R4, la suspensión y R1 (A): V6 los usa tal cual y comprueba lo que devuelven;
-- R20 completa (A): la colección evita su caso;
+- R20 completa (A): la prueba el documento 09 (recorrido 8 y final del recorrido 4);
 - el README (D): ver la sección 17.
 
 ## 16. Relación con el enunciado

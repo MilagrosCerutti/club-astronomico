@@ -1,0 +1,30 @@
+info:
+  name: 01-evento-atrasado
+  type: folder
+  seq: 1
+
+request:
+  auth: inherit
+
+docs: |-
+  Recorrido 9 (decisión 0029): un evento que llega cuando el equipo ya está reparado no lo saca de la noche.
+  Con el token del instructor. Necesita el Dobson A operativo (02-manual lo repara en su limpieza). Pasos:
+
+  1. "Noche del día +8 con el Dobson A": 201, PROGRAMADA, cupo 2 (ms-observaciones andando).
+  2. docker compose -f docker-compose.yml -f docker-compose.demo.yml stop ms-observaciones
+     y agregar OBSERVACIONES_DETENIDO=si a docs/pruebas/proceso-c/.env
+     (Git Bash: echo "OBSERVACIONES_DETENIDO=si" >> docs/pruebas/proceso-c/.env).
+  3. "Daño en el Dobson A con ms-observaciones detenido": 201 FUERA_DE_SERVICIO. El evento queda pendiente.
+  4. "Reparar el Dobson A con ms-observaciones detenido": 200 OPERATIVO. Reparar no genera evento.
+  5. docker compose -f docker-compose.yml -f docker-compose.demo.yml start ms-observaciones
+     (start, no up: conserva el desfase) y borrar OBSERVACIONES_DETENIDO del .env
+     (Git Bash: sed -i '/^OBSERVACIONES_DETENIDO=/d' docs/pruebas/proceso-c/.env).
+  6. Esperar a que ms-observaciones diga (healthy) y enviar "La noche conserva el Dobson A (espera 90 s)":
+     PROGRAMADA, con el Dobson A y cupo 2.
+  7. En los logs:
+     - ms-equipamiento: "Evento ... entregado: equipo 3 FUERA_DE_SERVICIO (DANIO), intento K", con K > 1;
+     - ms-observaciones: "El equipo 3 volvió a estar operativo: no se quita de sus noches".
+  8. Limpieza: "Limpieza: la noche del recorrido 9 pasa a CHARLA".
+
+  Sin la decisión 0029, en el paso 6 la noche estaría en CHARLA: el evento viejo habría quitado su único equipo.
+  La revisión de equipos de la reevaluación de A no lo hace, porque consulta el equipo y lo ve operativo.

@@ -133,10 +133,10 @@ class EventoEquipoControllerTest {
 
     // --- 5xx: ms-equipamiento reintenta (decisión 0018, punto 9) ---------------------------------------
 
-    /** La versión acotada de quitarEquipo que integra A, si el equipo está en una noche programada. */
+    /** quitarEquipo lanza si falla alguna noche (decisión 0028, punto 11). */
     @Test
     void siFallaQuitarEquipoEs500() throws Exception {
-        doThrow(new IllegalStateException("R20 no implementada")).when(servicio).procesarEquipoNoOperativo(any());
+        doThrow(new IllegalStateException("falla simulada de quitarEquipo")).when(servicio).procesarEquipoNoOperativo(any());
 
         avisar("SERVICIO", EVENTO)
                 .andExpect(status().isInternalServerError())

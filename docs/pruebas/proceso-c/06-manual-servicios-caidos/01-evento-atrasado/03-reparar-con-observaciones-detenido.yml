@@ -1,0 +1,32 @@
+info:
+  name: "Reparar el Dobson A con ms-observaciones detenido"
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{gateway}}/api/equipos/{{equipoDobsonA}}/reparacion"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        if (bru.getProcessEnv("OBSERVACIONES_DETENIDO") !== "si") {
+          throw new Error("Este pedido se corre a mano: detené ms-observaciones y agregá OBSERVACIONES_DETENIDO=si al .env "
+              + "de la colección (Docs de 06-manual-servicios-caidos/01-evento-atrasado).");
+        }
+    - type: tests
+      code: |-
+        test("200 OK", () => expect(res.getStatus(), JSON.stringify(res.getBody())).to.equal(200));
+        test("vuelve a OPERATIVO", () => expect(res.getBody().estado).to.equal("OPERATIVO"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Se repara antes de que el evento se entregue: cuando ms-observaciones vuelva, el evento va a estar atrasado.

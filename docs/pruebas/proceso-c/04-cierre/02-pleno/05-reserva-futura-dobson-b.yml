@@ -20,6 +20,12 @@ http:
 
 runtime:
   scripts:
+    - type: before-request
+      code: |-
+        if (!bru.getVar("idR4Cierre")) {
+          throw new Error("Falta la reserva de 04-cierre/01-reservas/01-pleno: primero corré 04-cierre/01-reservas y el "
+              + "salto del reloj. Si no, esta reserva le llena el cupo (R2) a socio.pleno (Docs de la colección, 'Orden').");
+        }
     - type: after-response
       code: |-
         if (res.getStatus() === 201) {

@@ -1,0 +1,46 @@
+info:
+  name: "Con ms-socios detenido o el circuito abierto: 503"
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoDobsonA}},
+        "objetoId": {{objetoM42}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoCircuitoInicio}}",
+        "fin": "{{turnoCircuitoFin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        if (bru.getProcessEnv("CIRCUITO") !== "si") {
+          throw new Error("Este pedido se corre a mano: detené ms-socios y agregá CIRCUITO=si al .env de la colección "
+              + "(Docs de 06-manual-servicios-caidos/02-circuito).");
+        }
+    - type: tests
+      code: |-
+        test("tardó " + res.getResponseTime() + " ms", () => {});
+        test("503 SERVICIO_NO_DISPONIBLE", () => {
+          expect(res.getStatus(), JSON.stringify(res.getBody())).to.equal(503);
+          expect(res.getBody().codigo).to.equal("SERVICIO_NO_DISPONIBLE");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Dominio §8: sin ms-socios no se puede saber si el socio está habilitado, así que no se crea la reserva. Con el
+  circuito cerrado tarda unos 3,5 s (cuatro intentos, esperas de 0,5, 1 y 2 s); con el circuito abierto, milisegundos.

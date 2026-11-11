@@ -219,9 +219,9 @@ class ReasignacionPersistenciaTest {
     @Test
     void siFallaQuitarEquipoLasReservasYaProcesadasQuedanGuardadas() {
         Long id = guardada(EstadoReserva.CONFIRMADA);
-        doThrow(new IllegalStateException("R20 no implementada")).when(nochesPublicas).quitarEquipo(ROTO);
+        doThrow(new IllegalStateException("falla simulada de quitarEquipo")).when(nochesPublicas).quitarEquipo(ROTO);
 
-        assertThatThrownBy(() -> servicio.procesarEquipoNoOperativo(ROTO)).hasMessage("R20 no implementada");
+        assertThatThrownBy(() -> servicio.procesarEquipoNoOperativo(ROTO)).hasMessage("falla simulada de quitarEquipo");
 
         assertThat(leida(id).getEquipoId()).isEqualTo(DOBSON_B_ID);
         assertThat(leida(id).getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);

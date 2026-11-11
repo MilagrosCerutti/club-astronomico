@@ -1,0 +1,18 @@
+info:
+  name: 06-manual-servicios-caidos
+  type: folder
+  seq: 7
+
+request:
+  auth: inherit
+
+docs: |-
+  Servicios internos detenidos (tarea B.2, documento 09 de B). Todo a mano, pedido por pedido (Send), nunca con
+  el Runner: en el medio hay que detener y levantar contenedores. Se corre al final, después de 02-manual:
+
+  1. 01-evento-atrasado (recorrido 9): el evento de un equipo que ya se reparó no lo saca de su noche
+     (decisión 0029).
+  2. 02-circuito (recorrido 10): con ms-socios detenido el circuito se abre, responde 503 sin esperar y se recupera
+     a los 30 s. Va último porque detiene ms-socios.
+
+  Los pasos de cada uno están en los Docs de su carpeta. Los comandos, desde la raíz del repositorio.

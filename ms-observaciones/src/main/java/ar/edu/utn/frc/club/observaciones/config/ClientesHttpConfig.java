@@ -1,7 +1,10 @@
 package ar.edu.utn.frc.club.observaciones.config;
 
 import java.time.Duration;
+import java.util.Set;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,6 +20,12 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.core.http.converter.OAuth2AccessTokenResponseHttpMessageConverter;
 import org.springframework.web.client.RestClient;
 
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.core.registry.EntryAddedEvent;
+import io.github.resilience4j.core.registry.EntryRemovedEvent;
+import io.github.resilience4j.core.registry.EntryReplacedEvent;
+import io.github.resilience4j.core.registry.RegistryEventConsumer;
+
 /**
  * Clientes HTTP hacia ms-socios y ms-equipamiento (plan 2.1 y 2.2, dueña B). Los usan SociosClient (A) y
  * EquipamientoClient (B): inyectan RestClient clienteSocios o clienteEquipamiento y no manejan tokens.
@@ -25,7 +34,40 @@ import org.springframework.web.client.RestClient;
 @Configuration
 public class ClientesHttpConfig {
 
+    private static final Logger log = LoggerFactory.getLogger(ClientesHttpConfig.class);
+
     static final Duration TIMEOUT = Duration.ofSeconds(3);
+
+    /** Las instancias de clientes.yml. Las de C (horizons, openmeteo, en factibilidad.yml) no se tocan. */
+    static final Set<String> CIRCUITOS = Set.of("socios", "equipamiento");
+
+    /**
+     * Una línea INFO en cada cambio de estado del circuito (documento 09 de B, 4.7). Sin esto el circuito no deja
+     * rastro: el actuator expone solo health, y un 503 rápido hay que deducirlo por el tiempo. Resilience4j suma este
+     * bean a su registro y lo llama al crear cada instancia, antes de la primera llamada.
+     */
+    @Bean
+    public RegistryEventConsumer<CircuitBreaker> cambiosDeEstadoDelCircuito() {
+        return new RegistryEventConsumer<>() {
+            @Override
+            public void onEntryAddedEvent(EntryAddedEvent<CircuitBreaker> evento) {
+                CircuitBreaker circuito = evento.getAddedEntry();
+                if (CIRCUITOS.contains(circuito.getName())) {
+                    circuito.getEventPublisher().onStateTransition(cambio -> log.info("Circuito {}: {} -> {}",
+                            cambio.getCircuitBreakerName(), cambio.getStateTransition().getFromState(),
+                            cambio.getStateTransition().getToState()));
+                }
+            }
+
+            @Override
+            public void onEntryRemovedEvent(EntryRemovedEvent<CircuitBreaker> evento) {
+            }
+
+            @Override
+            public void onEntryReplacedEvent(EntryReplacedEvent<CircuitBreaker> evento) {
+            }
+        };
+    }
 
     /**
      * Plan 2.2: AuthorizedClientServiceOAuth2AuthorizedClientManager y no DefaultOAuth2AuthorizedClientManager.

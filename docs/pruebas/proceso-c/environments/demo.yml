@@ -15,6 +15,9 @@ variables:
   - name: instructorSub
     value: 66666666-6666-6666-6666-666666666666
     description: "sub de instructor: token de la colección (plan 2.8)"
+  - name: instructor2Sub
+    value: 88888888-8888-8888-8888-888888888888
+    description: "sub de instructor2: segundo responsable en la noche del recorrido 8, porque R18 no deja un instructor con dos equipos (plan 2.8)"
   - name: instructorNombre
     value: Instructor
     description: "Nombre del instructor a cargo del equipo en la noche del recorrido 5 (no se valida contra Keycloak)"

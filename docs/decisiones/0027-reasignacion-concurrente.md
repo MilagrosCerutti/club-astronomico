@@ -1,6 +1,6 @@
 # 0027 · Reasignación: el evento y la reevaluación sobre la misma reserva
 
-Propone: Milagros Cerutti (B) · Fecha: 09/11/2026 · Estado: propuesta · Revisora: D (reevaluación y decisión 0020) · Modifica: `0018-reasignacion.md`, puntos 8 y 9
+Propone: Milagros Cerutti (B) · Fecha: 09/11/2026 · Estado: aceptada (MR !63) · Revisora: D (reevaluación y decisión 0020) · Modifica: `0018-reasignacion.md`, puntos 8 y 9
 
 ## Contexto
 
@@ -43,7 +43,7 @@ Los datos quedan bien, pero el 500 es falso: la reserva no falló, la resolvió 
 ## Consecuencias
 
 - **Para el evento:** en la carrera responde 202. Sigue respondiendo 5xx para las fallas de verdad y para `quitarEquipo` (punto 9).
-- **Para la reevaluación de D:** en la carrera, `procesarEquipoNoOperativo` ya no lanza, así que su WARN "quedan como estaban" no sale. No cambia ninguna firma ni ningún contrato. `reintentar` sigue lanzando `OptimisticLockingFailureException` ante un conflicto (ahora también si lo detecta el `flush`), y la reevaluación lo atrapa como antes. **Sugerencia para D:** cuando ese WARN sale por una falla real, el texto no es exacto, porque las reservas que sí se procesaron quedaron guardadas.
+- **Para la reevaluación de D:** en la carrera, `procesarEquipoNoOperativo` ya no lanza, así que su WARN "quedan como estaban" no sale. No cambia ninguna firma ni ningún contrato. `reintentar` sigue lanzando `OptimisticLockingFailureException` ante un conflicto (ahora también si lo detecta el `flush`), y la reevaluación lo atrapa como antes. **Sugerencia para D:** cuando ese WARN sale por una falla real, el texto no es exacto, porque las reservas que sí se procesaron quedaron guardadas. **Resuelto en el MR !70 de D:** para ese caso, `revisarEquipos` escribe ahora "No se pudieron procesar todas las reservas del equipo N: se vuelve a intentar en la pasada siguiente".
 - **Un `UPDATE` más por reserva reasignada o cancelada:** el del aviso, en el commit. La versión sube 2 en lugar de 1, y nadie depende del número.
 - **Lo que no resuelve:** si el commit falla después del `flush` (por ejemplo, se cae la base en ese instante), la línea del aviso ya escrita queda. Es la ventana que aceptaron la 0020 y la 0026, y ya no es la del caso normal de esta carrera.
 - **`docs/plan-v2.md` y el Anexo A no cambian.** Cambian solo los textos de la 0018, puntos 8 y 9, que esta decisión modifica.

@@ -169,7 +169,7 @@ class EventoEquipoFlujoTest {
     @Test
     void siFallaQuitarEquipoResponde500YLaReservaQuedaGuardada() throws Exception {
         Long id = guardada();
-        doThrow(new IllegalStateException("R20 no implementada")).when(noches).quitarEquipo(ROTO);
+        doThrow(new IllegalStateException("falla simulada de quitarEquipo")).when(noches).quitarEquipo(ROTO);
 
         avisar("SERVICIO")
                 .andExpect(status().isInternalServerError())

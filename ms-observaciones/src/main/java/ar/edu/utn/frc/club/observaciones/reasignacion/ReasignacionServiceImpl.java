@@ -66,6 +66,7 @@ public class ReasignacionServiceImpl implements ReasignacionService {
      * Repetirlo es seguro: las ya reasignadas no están más en este equipo, y las canceladas no son activas (dominio §8).
      * Si algo falla, lo ya procesado queda guardado y la excepción sale, para que ms-equipamiento reintente (punto 9).
      * Un conflicto de versión no es una falla si la otra corrida ya resolvió la reserva (decisión 0027, punto 1).
+     * R20 solo si el equipo sigue sin estar operativo: un evento atrasado no lo saca de sus noches (decisión 0029).
      */
     @Override
     public void procesarEquipoNoOperativo(Long equipoId) {
@@ -81,10 +82,23 @@ public class ReasignacionServiceImpl implements ReasignacionService {
                 huboFallas = true;
             }
         }
-        noches.quitarEquipo(equipoId);
+        if (sigueNoOperativo(equipoId)) {
+            noches.quitarEquipo(equipoId);
+        } else {
+            log.info("El equipo {} volvió a estar operativo: no se quita de sus noches", equipoId);
+        }
         if (huboFallas) {
             throw new IllegalStateException("No se pudieron procesar todas las reservas del equipo " + equipoId);
         }
+    }
+
+    /**
+     * Decisión 0029. Se consulta recién ahora, después de las reservas, para tener el estado más actual. Si no se puede
+     * saber, la excepción sale y el evento responde 5xx: quitar un equipo de una noche no tiene vuelta atrás, así que no
+     * se hace sin el dato. Es al revés que en decidir, donde la reserva queda pendiente y eso sí se puede retomar.
+     */
+    private boolean sigueNoOperativo(Long equipoId) {
+        return equipamiento.obtenerEquipo(equipoId).estado() != EstadoEquipo.OPERATIVO;
     }
 
     /** Si el turno ya empezó, no hace nada: esa cancelación es de la reevaluación (R16; punto 11). */

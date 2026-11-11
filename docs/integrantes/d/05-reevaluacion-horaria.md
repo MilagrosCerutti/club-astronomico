@@ -1,5 +1,5 @@
 # 05 · Reevaluación horaria (proceso B)
-Autora: Valentina Bolaño (D) · MR: !27 y !31 (reintentar fuera de la transacción) · Estado: implementado y probado contra fakes y con el cierre automático y la reasignación reales de B (sin integrar: faltan las noches reales de A y el `SociosClient` real) · Decisiones: `docs/decisiones/0017-reevaluacion-horaria.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
+Autora: Valentina Bolaño (D) · MR: !27 y !31 (reintentar fuera de la transacción) · Estado: implementado, integrado y probado de punta a punta: con el cierre automático y la reasignación reales de B, el `SociosClient` real de A (MR !38) y las noches reales de A (MR !66, `0028-noches-r19-r20.md`), y con la colección del proceso B (MR !65, documento 10) · Decisiones: `docs/decisiones/0017-reevaluacion-horaria.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
 
 > **Actualizado por la decisión 0020 (documento 06):** `reevaluar` y `cancelarReacomodoVencido` ya no tienen `@Transactional`; el evaluador corre sin transacción y la reserva se guarda y se avisa al final, en una transacción corta. Lo que sigue describe la versión de los MR !27 y !31.
 
@@ -433,8 +433,10 @@ Ningún test hace llamadas HTTP de verdad ni depende de la hora o del clima: usa
 ## 17. Limitaciones y pendientes
 
 - **R20 como red de seguridad, pendiente con A.** `NochePublicaService` no tiene ningún método para revisar los equipos de las noches. Hasta que A agregue uno, solo quedan cubiertos los equipos que además tienen reservas futuras, si la reasignación real de B llama a `quitarEquipo` como pide el plan. El aviso de ms-equipamiento sigue siendo el camino principal.
+  - **Resuelto en `0028-noches-r19-r20.md`, punto 1 (MR !66 de A):** la revisión de los equipos de las noches va dentro de `evaluarNochesProximas()`, que la reevaluación ya llama en cada pasada, sin método nuevo ni cambio en el Anexo A.6.
 - **`@Version` en `Reserva`: resuelto en el documento 06 (decisión 0020).** Si la reserva cambió mientras se evaluaba, el guardado falla, la reserva queda como la dejó el socio y se revisa en la pasada siguiente.
 - **`@Lazy` temporal.** Sin el perfil `fake`, las noches no tienen bean, así que esos pasos registran un error con stack trace en cada pasada: cada minuto en el perfil `demo`. La pasada sigue. Lo quita A al integrar su implementación (decisión 0017, punto 11). El de la reasignación ya no está (MR !28).
+  - **Resuelto en el MR !66 de A:** `ReevaluacionService` ya no tiene `@Lazy` ni su `TODO`, y en el código de ms-observaciones no queda ninguna `UnsupportedOperationException`. Lo prueban `NochesEnLaReevaluacionTest`, que corre una pasada con el `NochePublicaServiceImpl` real y controla que el log no tenga esa excepción, y `ArranqueTest.sinPerfilFakeUnaPasadaNoLanzaNada`.
 - **Tests de B con el cron activo: resuelto.** B puso `reevaluacion.cron=-` en `CierreAutomaticoTest`, `CierreFlujoTest`, `CierreSesionPersistenciaTest` y `CierreSinSociosClientTest` (MR !28).
 - **Cierre automático: 24 h exactas.** Una reserva que terminó hace exactamente 24 h se cierra en la vuelta siguiente, como dice la decisión 0008, punto 4. El pedido original citaba C.9, que es inclusivo.
 - **`RIESGO_ROCIO` cuando R11 rechaza.** El evaluador no la informa en un rechazo, así que se quita aunque la humedad siga alta. Es coherente con cómo evalúa C, y no se corrige en esta tarea.
@@ -442,4 +444,5 @@ Ningún test hace llamadas HTTP de verdad ni depende de la hora o del clima: usa
 - **Una pasada lenta atrasa la siguiente.** Si las APIs tardan, la pasada puede durar más que el intervalo, sobre todo en `demo`. Spring no las superpone: la siguiente espera, porque hay un solo hilo de tareas.
 - **Una reserva queda sin evaluar si su equipo no figura operativo.** Si ms-equipamiento está caído mucho tiempo, R14 no se aplica a esas reservas hasta que vuelva. Nunca se cancela por eso.
 - **Colección E2E.** Los recorridos del Hito 3a quedan para cuando estén las implementaciones reales de A y B (plan 8.2, etapa 8).
+  - **Resuelto en el MR !65 ([documento 10](10-proceso-b-e2e.md)):** la colección `docs/pruebas/proceso-b/` recorre los seis criterios, incluido V7, por el Gateway y con el perfil `demo`, en verde el 10/11/2026.
 - **Plan 10.1, fila 16.** Sigue como "Pendiente": se actualiza en el hito.

@@ -1,5 +1,5 @@
 # 02 · Reserva con patrón State
-Autora: Valentina Bolaño (D) · MR: pendiente · Estado: implementado y probado (sin integrar: todavía nadie llama a estos métodos; los usan las tareas 3 a 5 de D y el cierre y la reasignación de B) · Decisiones: `docs/decisiones/0008-reserva-state.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
+Autora: Valentina Bolaño (D) · MR: !13 · Estado: implementado, integrado y probado de punta a punta: usan estos métodos las tareas 3 a 5 de D (documentos 03 a 05) y el cierre y la reasignación de B (MR !24 y !28), y las colecciones de los procesos A, B y C recorren sus transiciones por el Gateway · Decisiones: `docs/decisiones/0008-reserva-state.md` · Contrato: `docs/contratos/interfaces-observaciones.md`
 
 ## 1. Objetivo funcional
 

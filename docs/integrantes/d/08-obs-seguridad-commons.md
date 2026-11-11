@@ -1,5 +1,5 @@
 # 08 · Seguridad de ms-observaciones con club-commons
-Autora: Valentina Bolaño (D) · MR: pendiente · Revisora: C (revisión en anillo, plan 6.5) · Estado: probado (969 tests de ms-observaciones en verde, ninguno salteado; sin prueba de punta a punta, sección 13) · Rama: `fix/d-obs-seguridad-commons` · Decisiones: aplica la `docs/decisiones/0011-commons-seguridad.md` (punto 5) y resuelve la `docs/decisiones/0005-esqueleto-ms-observaciones.md` (punto 2) · Menciona: 0002, 0003 (punto 6) y 0004 · No hay una decisión nueva
+Autora: Valentina Bolaño (D) · MR: !50 · Revisora: C (revisión en anillo, plan 6.5) · Estado: probado (969 tests de ms-observaciones en verde, ninguno salteado; sin prueba de punta a punta, sección 13) · Rama: `fix/d-obs-seguridad-commons` · Decisiones: aplica la `docs/decisiones/0011-commons-seguridad.md` (punto 5) y resuelve la `docs/decisiones/0005-esqueleto-ms-observaciones.md` (punto 2) · Menciona: 0002, 0003 (punto 6) y 0004 · No hay una decisión nueva
 
 ## 1. Objetivo funcional
 

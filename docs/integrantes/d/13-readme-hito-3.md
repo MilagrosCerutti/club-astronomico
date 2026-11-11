@@ -140,6 +140,17 @@ Al ser documentación, la prueba es que lo que dice sea cierto y que los enlaces
   - `MODIFICACION_CONCURRENTE` de ms-observaciones suma el cierre (0020, punto 6). No hay test del 409 en el cierre manual: `CierreServiceImplTest` prueba el choque de versión en el cierre automático, que no responde 409 sino que lo registra en el log. La fila lo marca sin test;
   - en "Para confirmar", B suma el `TRANSICION_INVALIDA` y el `SERVICIO_NO_DISPONIBLE` del cierre, y el evento de la reasignación;
   - en el README, el resumen del proceso C suma el recorrido 5 (equivalente ocupado por una noche), con las palabras del documento 08 de B. Ahora son diez. La tabla de colecciones suma R20 al proceso C (recorrido 8 y final del recorrido 4, documento 09 de B).
+- **Cambios por la revisión de A (Trinidad) en el MR !72.** Con el mismo control que en la revisión de B:
+  - en `docs/errores.md`, `SOCIO_NO_ENCONTRADO` de `SociosClient` queda con dos casos de la inasistencia (cancelar tarde, D; cerrar con `asistio: false`, B) y con la traducción a R1 al crear o al modificar (`ReservaService.verificar`, que llama a `consultarElegibilidad`). Suma `SociosClientImplTest.un404EnLaElegibilidadEsSocioNoEncontradoEnUnSoloIntento`, `un404AlRegistrarLaInasistenciaEsSocioNoEncontradoEnUnSoloIntento` y `ReservaServiceModificarTest.siMsSociosNoLoConoceQuedaIgual`;
+  - `PROHIBIDO` de ms-observaciones suma `NocheControllerTest.conOtroRolCrearEs403` y `conOtroRolCharlaEs403`;
+  - `SOLAPAMIENTO` separa reservas (con pedidos) de noches (solo tests), y precisa el cuándo con `NocheConsultasImpl`: al equipo lo compromete solo una noche PROGRAMADA (`COMPROMETEN_EQUIPO`), y al instructor una PROGRAMADA o en CHARLA (`COMPROMETEN_INSTRUCTOR`). Además de `NocheServicePersistenciaTest`, quedan `NocheControllerTest` y `NocheServiceCrearTest`, que también prueban el código;
+  - `VALIDACION` de ms-socios extiende `@IdSocio` a todos los `{id}` de las rutas públicas y al `socioId` de `POST /api/habilitaciones`. Los dos internos (`/internal/socios/{sub}/…`) no usan `@IdSocio`: sus tests prueban una habilitación inválida y un cuerpo inválido, y la fila lo dice;
+  - `R18_NOCHE_INICIADA` dice "desde la hora exacta del inicio, o con la noche FINALIZADA" (0026, punto 6), con sus dos tests. El pase a CHARLA también se rechaza desde el inicio (0024, punto 7), y la fila dice lo mismo para los dos;
+  - `INSCRIPCION_NO_ENCONTRADA` suma "o es de otra noche" (0026, punto 5), e `INSCRIPCION_DUPLICADA` dice "no cancelada" (0026, punto 4);
+  - `SERVICIO_NO_DISPONIBLE` suma la elegibilidad incompleta o sin cuerpo (MR !51), la falta del token de servicio en `SociosClient` y `NocheControllerTest.equipamientoCaidoEs503`;
+  - `PROHIBIDO` de ms-socios suma los dos internos. En la inasistencia, el 403 es por no tener el rol SERVICIO. En la elegibilidad, un SOCIO puede pedir la suya, así que el 403 es por pedir la de otro socio o por llamarla como VISITANTE;
+  - `TRANSICION_INVALIDA` cita el dominio §11 para la reserva, la 0024, punto 7, para la noche y la 0026, punto 5, para la inscripción;
+  - en el README quedó un solo título "Pruebas de punta a punta" (`##`). Su tabla suma las columnas Líder y MR, y la fila Socios públicos, que estaban solo en la tabla del `###` de "Documentación". Ese `###` se borró, y en su lugar queda una línea que enlaza a la sección.
 
 **Lo que no se probó:**
 - **No corrí ninguna colección ni levanté el stack** en esta tarea. Lo que el README dice de las corridas sale de los documentos de cada dueña.

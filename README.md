@@ -312,15 +312,16 @@ Push-Location ms-observaciones; .\mvnw.cmd test; Pop-Location   # PowerShell
 
 ## Pruebas de punta a punta
 
-Colecciones de [Bruno](https://www.usebruno.com/) en [`docs/pruebas/`](docs/pruebas/), una por proceso, por el Gateway y con tokens reales de Keycloak (plan 8.1 y 8.2). Están en el formato de Bruno 4.3 (YAML, `opencollection.yml`) y se probaron con Bruno 4.3.0. Las cuatro se corren contra el perfil `demo`.
+Colecciones de [Bruno](https://www.usebruno.com/) en [`docs/pruebas/`](docs/pruebas/), una por proceso y una de los endpoints públicos de ms-socios, por el Gateway y con tokens reales de Keycloak (plan 8.1 y 8.2). Están en el formato de Bruno 4.3 (YAML, `opencollection.yml`) y se probaron con Bruno 4.3.0. Las cinco se corren contra el perfil `demo`.
 
-| Colección | Qué prueba | Documento | Corrida |
-|---|---|---|---|
-| [Proceso A](docs/pruebas/proceso-a/) | Hito 1: CONFIRMADA, CONDICIONAL, R8, 409 y 503. Rechazos por el socio: R1, R3 y R2. V9 | [07](docs/integrantes/d/07-readme-general.md) y [09](docs/integrantes/d/09-proceso-a-reglas-socio.md) de D | 04/11/2026 (A) y 08/11/2026 (D), en verde |
-| [Proceso B](docs/pruebas/proceso-b/) | Hito 3a: la reevaluación horaria, y V7 (cierre automático) | [10 de D](docs/integrantes/d/10-proceso-b-e2e.md) | 10/11/2026 (D), en verde |
-| [Proceso C](docs/pruebas/proceso-c/) | Hito 2: cierre, reasignación, V5 y V6. R20 y servicios internos detenidos | [08](docs/integrantes/b/08-proceso-c-e2e.md) y [09](docs/integrantes/b/09-servicios-caidos.md) de B | 09 y 10/11/2026 (B), en verde |
-| [Proceso D](docs/pruebas/proceso-d/) | Hito 3b: noches públicas, R19, R20, y V8 | [13 de A](docs/integrantes/a/13-noches-e2e.md) | 10/11/2026 (A), en verde |
-| APIs externas caídas | Horizons y Open-Meteo caídos o con respuestas inválidas | — | **Pendiente (C).** Open-Meteo caído está en el criterio 4 de la colección del proceso B |
+| Colección | Qué prueba | Líder | MR | Documento | Corrida |
+|---|---|---|---|---|---|
+| [Proceso A](docs/pruebas/proceso-a/) | Hito 1: CONFIRMADA, CONDICIONAL, R8, 409 y 503. Rechazos por el socio: R1, R3 y R2. V9 | D | !37, !49 y !52; V9 en el !54 | [07](docs/integrantes/d/07-readme-general.md) y [09](docs/integrantes/d/09-proceso-a-reglas-socio.md) de D | 04/11/2026 (A) y 08/11/2026 (D), en verde |
+| [Proceso B](docs/pruebas/proceso-b/) | Hito 3a: la reevaluación horaria, y V7 (cierre automático) | D | !65 | [10 de D](docs/integrantes/d/10-proceso-b-e2e.md) | 10/11/2026 (D), en verde |
+| [Proceso C](docs/pruebas/proceso-c/) | Hito 2: cierre, reasignación, V5 y V6. R20 y servicios internos detenidos | B | !62 y !71 | [08](docs/integrantes/b/08-proceso-c-e2e.md) y [09](docs/integrantes/b/09-servicios-caidos.md) de B | 09 y 10/11/2026 (B), en verde |
+| [Proceso D](docs/pruebas/proceso-d/) | Hito 3b: noches públicas, R19, R20, y V8 | A | !69 | [13 de A](docs/integrantes/a/13-noches-e2e.md) | 10/11/2026 (A), en verde |
+| [Socios públicos](docs/pruebas/socios-publicos/) | Fuera de los hitos: los endpoints públicos de ms-socios con los roles COMISION, INSTRUCTOR y SOCIO | A | !42 y !47 | [08 de A](docs/integrantes/a/08-socios-publicos.md), sección 13 | 04/11/2026 (A) |
+| APIs externas caídas | Horizons y Open-Meteo caídos o con respuestas inválidas | C | — | — | **Pendiente (C).** Open-Meteo caído está en el criterio 4 de la colección del proceso B |
 
 - **Cada colección mueve el reloj de ms-observaciones a su manera** y escribe su propio `.env` en su carpeta, que no se sube. Los bloques para levantar el demo están en la documentación de cada colección (*Docs* en Bruno) y en su documento. Varias piden empezar con `down -v`.
 - **Las instrucciones de B, C y D no se copian acá:** están en el documento de cada una, y el README solo enlaza (plan 7.4).
@@ -608,18 +609,7 @@ Recorridos de punta a punta en `docs/procesos/`. Cada uno lo escribe alguien que
 | C · Cierre y reasignación ([`proceso-c.md`](docs/procesos/proceso-c.md)) | D | B | Escrito por D (MR !68, [documento 11](docs/integrantes/d/11-proceso-c.md)) y revisado por B |
 | D · Noches públicas (`proceso-d.md`) | B | A | **Pendiente (B)** |
 
-### Pruebas de punta a punta
-
-Colecciones por proceso en `docs/pruebas/`, contra el stack levantado y por el Gateway (plan 8.1 y 8.2).
-
-| Colección | Hito | Líder | Estado |
-|---|---|---|---|
-| [Proceso A](docs/pruebas/proceso-a/) | Hito 1 | D | Escrita y corrida (MR !37, !49 y !52; V9 en el MR !54); ver [Proceso A](#proceso-a-crear-una-reserva) |
-| [Proceso C](docs/pruebas/proceso-c/) | Hito 2 | B | Escrita y corrida (MR !62 y !71); ver [Proceso C](#proceso-c-cierre-y-reasignación) |
-| [Proceso B](docs/pruebas/proceso-b/) | Hito 3a | D | Escrita y corrida (MR !65); ver [Proceso B](#proceso-b-reevaluación-horaria) |
-| [Proceso D](docs/pruebas/proceso-d/) | Hito 3b | A | Escrita y corrida (MR !69); ver [Proceso D](#proceso-d-noches-públicas) |
-| APIs externas caídas | — | C | **Pendiente (C)** |
-| [Socios públicos](docs/pruebas/socios-publicos/) | Fuera de los hitos | A | Corrida por A el 04/11/2026 ([documento 08 de A](docs/integrantes/a/08-socios-publicos.md), sección 13) |
+Las colecciones de Bruno, con su líder, sus MR y sus corridas, están en [Pruebas de punta a punta](#pruebas-de-punta-a-punta).
 
 ### Documentación de cada integrante
 

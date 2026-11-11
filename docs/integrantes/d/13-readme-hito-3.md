@@ -1,5 +1,5 @@
 # 13 · README del Hito 3, catálogo de errores y pendientes de documentación
-Autora: Valentina Bolaño (D) · MR: pendiente · Revisora: Milagros Cerutti (B), en lugar de C (anillo, plan 6.5), como en los MR !65, !68 y !70, según lo acordado en el grupo. A y C confirman sus códigos de `docs/errores.md` · Estado: escrito y verificado contra `develop` (enlaces, nombres de tests y rutas de `.yml` comprobados; sin corridas nuevas de las colecciones: sección 13) · Rama: `docs/d-readme-hito-3` · Tarea: D.4 (plan 3) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0030 · Continúa: documento 07 (README general, MR !37 y !49)
+Autora: Valentina Bolaño (D) · MR: !72 · Revisora: Milagros Cerutti (B), en lugar de C (anillo, plan 6.5), como en los MR !65, !68 y !70, según lo acordado en el grupo. A y C confirman sus códigos de `docs/errores.md` · Estado: escrito y verificado contra `develop` (enlaces, nombres de tests y rutas de `.yml` comprobados; sin corridas nuevas de las colecciones: sección 13) · Rama: `docs/d-readme-hito-3` · Tarea: D.4 (plan 3) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0030 · Continúa: documento 07 (README general, MR !37 y !49)
 
 ## 1. Objetivo funcional
 
@@ -133,6 +133,13 @@ Al ser documentación, la prueba es que lo que dice sea cierto y que los enlaces
   - todas las interfaces con fake tienen su implementación real con `@Profile("!fake")`;
   - el documento `demo` de `noches.yml` entró en el MR !58;
   - las instrucciones de "Cómo correrla" salen del documento 09, sección 13.
+- **Cambios por la revisión de B (Milagros) en el MR !72.** Antes de escribir cada uno, comprobé que el test y el punto de la decisión que cita existen y dicen eso:
+  - en `docs/errores.md`, `EQUIPO_NO_ENCONTRADO` de `EquipamientoClient` suma el cierre (0015, punto 7; `CierreSesionServiceTest.el404DeEquipoNoSeTraduceYNoGuarda`, que prueba `registrarHoras`) y el evento de la reasignación (0029, punto 1). No hay test del 404 en el evento, y lo dice la fila;
+  - `SERVICIO_NO_DISPONIBLE` de `EquipamientoClient` suma el 5xx, la falta del token de servicio, la respuesta incompleta (0022) y el 409 `MODIFICACION_CONCURRENTE` después de los 4 intentos (tabla de la 0006, punto 5; los cuatro tienen test en `EquipamientoClientImplTest`). Suma también el evento (`EventoEquipoControllerTest.unaExcepcionDeServicioNoDisponibleEs503`);
+  - `MODIFICACION_CONCURRENTE` de ms-equipamiento suma dos registros a la vez con la misma `reservaId` (0003, punto 7, por la restricción única de `reserva_id`; `ConcurrenciaAdviceTest.laMismaReservaDosVecesALaVezTambienEs409`);
+  - `MODIFICACION_CONCURRENTE` de ms-observaciones suma el cierre (0020, punto 6). No hay test del 409 en el cierre manual: `CierreServiceImplTest` prueba el choque de versión en el cierre automático, que no responde 409 sino que lo registra en el log. La fila lo marca sin test;
+  - en "Para confirmar", B suma el `TRANSICION_INVALIDA` y el `SERVICIO_NO_DISPONIBLE` del cierre, y el evento de la reasignación;
+  - en el README, el resumen del proceso C suma el recorrido 5 (equivalente ocupado por una noche), con las palabras del documento 08 de B. Ahora son diez. La tabla de colecciones suma R20 al proceso C (recorrido 8 y final del recorrido 4, documento 09 de B).
 
 **Lo que no se probó:**
 - **No corrí ninguna colección ni levanté el stack** en esta tarea. Lo que el README dice de las corridas sale de los documentos de cada dueña.

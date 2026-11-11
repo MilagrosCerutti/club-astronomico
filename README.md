@@ -318,7 +318,7 @@ Colecciones de [Bruno](https://www.usebruno.com/) en [`docs/pruebas/`](docs/prue
 |---|---|---|---|
 | [Proceso A](docs/pruebas/proceso-a/) | Hito 1: CONFIRMADA, CONDICIONAL, R8, 409 y 503. Rechazos por el socio: R1, R3 y R2. V9 | [07](docs/integrantes/d/07-readme-general.md) y [09](docs/integrantes/d/09-proceso-a-reglas-socio.md) de D | 04/11/2026 (A) y 08/11/2026 (D), en verde |
 | [Proceso B](docs/pruebas/proceso-b/) | Hito 3a: la reevaluación horaria, y V7 (cierre automático) | [10 de D](docs/integrantes/d/10-proceso-b-e2e.md) | 10/11/2026 (D), en verde |
-| [Proceso C](docs/pruebas/proceso-c/) | Hito 2: cierre, reasignación, V5 y V6. Servicios internos detenidos | [08](docs/integrantes/b/08-proceso-c-e2e.md) y [09](docs/integrantes/b/09-servicios-caidos.md) de B | 09 y 10/11/2026 (B), en verde |
+| [Proceso C](docs/pruebas/proceso-c/) | Hito 2: cierre, reasignación, V5 y V6. R20 y servicios internos detenidos | [08](docs/integrantes/b/08-proceso-c-e2e.md) y [09](docs/integrantes/b/09-servicios-caidos.md) de B | 09 y 10/11/2026 (B), en verde |
 | [Proceso D](docs/pruebas/proceso-d/) | Hito 3b: noches públicas, R19, R20, y V8 | [13 de A](docs/integrantes/a/13-noches-e2e.md) | 10/11/2026 (A), en verde |
 | APIs externas caídas | Horizons y Open-Meteo caídos o con respuestas inválidas | — | **Pendiente (C).** Open-Meteo caído está en el criterio 4 de la colección del proceso B |
 
@@ -483,6 +483,7 @@ Colección en [`docs/pruebas/proceso-c/`](docs/pruebas/proceso-c/) (B, MR !62 y 
 - **Qué prueba:** diez recorridos:
   - cierre normal con horas de uso, e inasistencia al cerrar con `asistio: false`;
   - V5: daño de un equipo y reasignación a un equivalente, o CANCELADA con `EQUIPO_NO_DISPONIBLE` si no hay;
+  - equivalente ocupado por una noche: el Dobson B está comprometido en una noche pública, así que la reasignación no lo usa;
   - V6: tres inasistencias, suspensión y 422 R1;
   - R20 desde el evento de un equipo roto: la noche pierde un equipo y, sin el último, pasa a CHARLA;
   - y tres a mano: ms-observaciones detenido (el evento queda pendiente y se entrega al volver), el evento atrasado de un equipo ya reparado (decisión 0029) y el circuit breaker de ms-socios (503 sin esperar).

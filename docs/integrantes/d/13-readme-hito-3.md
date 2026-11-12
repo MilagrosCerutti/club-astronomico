@@ -79,7 +79,7 @@ No aplica: no se tocó código. Lo que importa de cada archivo:
   - V9 en su propia subsección, porque usa un pedido de la colección A pero se verifica en los logs de los cuatro contenedores.
   - El proceso A con su detalle: la tabla "Qué prueba" suma una columna con el usuario de cada carpeta, y "Cómo correrla" explica los tres tokens y las seis corridas del *Runner*.
   - B, C y D con un resumen (qué prueba, cómo, qué va a mano) y el enlace al documento de su dueña.
-- **`docs/errores.md`.** La tabla tiene una fila por código y servicio, y explica cómo leerla y qué significa cada marca. Después vienen tres secciones que no entran en la tabla: los errores sin `codigo`, lo que parece un código y no lo es, y la comparación con A.4 y el dominio. Termina con la lista por dueña.
+- **`docs/errores.md`.** La tabla tiene una fila por código y servicio, y explica cómo leerla y qué significa cada marca. Después vienen tres secciones que no entran en la tabla: las respuestas del Gateway sin `codigo` conocido, lo que parece un código y no lo es, y la comparación con A.4 y el dominio. Termina con la lista por dueña.
 - **Mis documentos.** Lo viejo no se borra: se agrega un renglón "Resuelto" (o "Cambió"), con el MR, el archivo o el test que lo prueba. Así se ve qué faltaba cuando se escribió cada documento y qué lo resolvió.
 
 ## 7. Flujo de ejecución
@@ -114,7 +114,7 @@ No cambia el comportamiento. Lo que esta tarea agrega es el inventario, `docs/er
 - `EN_MANTENIMIENTO` no es un código, sino un estado del equipo;
 - el `PROHIBIDO` del Gateway no tiene test ni pedido;
 - en R9 y R10 se prueba el rechazo, pero no el `codigo`;
-- el 404 y el 500 del Gateway salen sin `codigo`.
+- el 500 del Gateway sale sin `codigo` (observado en una corrida, documento 10), y el `codigo` del 404 no está verificado.
 
 ## 12. Seguridad
 
@@ -151,11 +151,15 @@ Al ser documentación, la prueba es que lo que dice sea cierto y que los enlaces
   - `PROHIBIDO` de ms-socios suma los dos internos. En la inasistencia, el 403 es por no tener el rol SERVICIO. En la elegibilidad, un SOCIO puede pedir la suya, así que el 403 es por pedir la de otro socio o por llamarla como VISITANTE;
   - `TRANSICION_INVALIDA` cita el dominio §11 para la reserva, la 0024, punto 7, para la noche y la 0026, punto 5, para la inscripción;
   - en el README quedó un solo título "Pruebas de punta a punta" (`##`). Su tabla suma las columnas Líder y MR, y la fila Socios públicos, que estaban solo en la tabla del `###` de "Documentación". Ese `###` se borró, y en su lugar queda una línea que enlaza a la sección.
+- **Cambios por la revisión de C (Trinidad) en el MR !72.** C confirmó sus filas, con una precisión en las respuestas de error sin `codigo`:
+  - el 404 del Gateway en `/internal/**` pasa a "`codigo` no verificado": `GatewayIntegrationTest.rutaInternaNoSeEnrutaConTokenValido` solo hace `expectStatus().isNotFound()`, sin mirar el cuerpo;
+  - el 500 del Gateway con un servicio caído queda como "observado, sin `codigo`". Sale del documento 10: la sección 13 registra el 500 en la primera corrida del criterio 1 (bloque del 10/11/2026), y la sección 17, los campos del cuerpo (`timestamp`, `path`, `status`, `error`, `requestId`), sin ProblemDetail. La fila cita el documento y la fecha;
+  - con las dos filas así, la sección ya no es solo "sin `codigo`": pasa a llamarse "Respuestas del Gateway sin `codigo` conocido". Se ajustaron con las mismas palabras la línea de C en "Para confirmar" y las menciones de este documento (secciones 5, 11, 15 y 17).
 
 **Lo que no se probó:**
 - **No corrí ninguna colección ni levanté el stack** en esta tarea. Lo que el README dice de las corridas sale de los documentos de cada dueña.
 - **Las anclas con tilde** (`#proceso-c-cierre-y-reasignación`, `#proceso-b-reevaluación-horaria`, `#proceso-d-noches-públicas`) las revisé con mi propia regla, que imita la de GitLab. Falta hacer clic en ellas en la vista del MR.
-- **El cuerpo del 404 del Gateway** en `/internal/**`: no verifiqué si trae `codigo`.
+- **El cuerpo del 404 del Gateway** en `/internal/**`: no verifiqué si trae `codigo`, y el test de C tampoco lo mira.
 
 ## 14. Configuración
 
@@ -172,7 +176,7 @@ No aplica: ningún parámetro, dependencia, variable ni puerto cambia.
 - **Para C:**
   - el encabezado de su documento 06 dice "MR: pendiente", y se fusionó en el !57;
   - `api-gateway/mvnw` sigue sin permiso de ejecución (modo `100644`);
-  - confirmar sus códigos: el 403 del Gateway no tiene test, R9 y R10 no verifican el `codigo`, y el 404 y el 500 del Gateway salen sin `codigo`.
+  - confirmar sus códigos: el 403 del Gateway no tiene test, R9 y R10 no verifican el `codigo`, el 404 del Gateway tiene el `codigo` sin verificar, y el 500 sale sin `codigo`.
 - **Plan 10.1:** no se tocó. Las filas que parecen hechas van en la sección 17, para que cada una marque las suyas.
 
 ## 16. Relación con el enunciado
@@ -201,7 +205,7 @@ No aplica: ningún parámetro, dependencia, variable ni puerto cambia.
 |---|---|
 | A | Confirmar sus códigos en `docs/errores.md`. El punto 14 de la sección 17 de su documento 08 quedó viejo. Recorrido `proceso-b.md`. Plan 10.1: parecen hechas las filas 2, 5, 20 y 21; la 22 (matriz de autorización) no tiene una evidencia que yo haya visto |
 | B | Confirmar sus códigos en `docs/errores.md`. Recorrido `proceso-d.md`. Plan 10.1: parecen hechas las filas 1, 4, 6, 7, 17, 18, 19 y 23 |
-| C | Confirmar sus códigos en `docs/errores.md`: el 403 del Gateway sin test, R9 y R10 sin el `codigo` verificado, y el 404 y el 500 del Gateway sin `codigo`. El encabezado de su documento 06 dice "MR: pendiente" (es el !57). `api-gateway/mvnw` sin permiso de ejecución. La colección de APIs externas caídas y el recorrido `proceso-a.md`. Plan 10.1: parecen hechas las filas 3 y 8 a 12; la 24 queda hasta que esté la colección de APIs caídas |
+| C | Confirmar sus códigos en `docs/errores.md`: el 403 del Gateway sin test, R9 y R10 sin el `codigo` verificado, el 404 del Gateway con el `codigo` sin verificar, y el 500 sin `codigo`. El encabezado de su documento 06 dice "MR: pendiente" (es el !57). `api-gateway/mvnw` sin permiso de ejecución. La colección de APIs externas caídas y el recorrido `proceso-a.md`. Plan 10.1: parecen hechas las filas 3 y 8 a 12; la 24 queda hasta que esté la colección de APIs caídas |
 | D (yo) | Plan 10.1: parecen hechas las filas 13 a 16. La 26 (README y despliegue desde un clon limpio) queda para la verificación de la etapa 12 |
 | Todas | Plan 10.1, fila 25 (Swagger en los tres servicios): parece hecha; cada una confirma la de su servicio |
 

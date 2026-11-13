@@ -1,11 +1,15 @@
 package ar.edu.utn.frc.club.observaciones.externo.horizons;
 
 import java.time.Instant;
+import java.time.Duration;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
+import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 
 /** Aísla el dominio del formato de respuesta de Horizons. */
 @Service
@@ -32,6 +36,12 @@ public class HorizonsAdapter implements ProveedorEfemerides {
                 || inicio.getNano() != 0 || fin.getNano() != 0) {
             throw new IllegalArgumentException("Horizons requiere instantes con precisión de minutos");
         }
-        return parser.leer(http.consultar(comando, sitio, inicio, fin, pasoMinutos));
+        List<Posicion> posiciones = parser.leer(http.consultar(comando, sitio, inicio, fin, pasoMinutos));
+        List<Instant> esperados = new FranjaHoraria(inicio, fin).muestras(Duration.ofMinutes(pasoMinutos));
+        Set<Instant> recibidos = new HashSet<>(posiciones.stream().map(Posicion::instante).toList());
+        if (!recibidos.containsAll(esperados)) {
+            throw new ErrorRespuestaExterna("Horizons omitió una muestra del turno");
+        }
+        return posiciones;
     }
 }

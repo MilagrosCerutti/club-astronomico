@@ -1,0 +1,9 @@
+{
+  "request": { "method": "GET", "urlPath": "/open-meteo/timeout" },
+  "response": {
+    "status": 200,
+    "fixedDelayMilliseconds": 4000,
+    "headers": { "Content-Type": "application/json" },
+    "bodyFileName": "open-meteo/despejado.json"
+  }
+}

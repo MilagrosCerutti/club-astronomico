@@ -1,0 +1,52 @@
+info:
+  name: Primera reserva · llama a las APIs reales
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoRefractor}},
+        "objetoId": {{objetoMarte}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoC2CacheInicio}}",
+        "fin": "{{turnoC2CacheFin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const inicio = new Date(Date.now() + 4 * 24 * 60 * 60 * 1000);
+        inicio.setUTCMinutes(0, 0, 0);
+        bru.setVar("turnoC2CacheInicio", inicio.toISOString());
+        bru.setVar("turnoC2CacheFin", new Date(inicio.getTime() + 30 * 60 * 1000).toISOString());
+        bru.setVar("idC2CachePrimera", 0);
+    - type: after-response
+      code: if (res.getStatus() === 201) bru.setVar("idC2CachePrimera", res.getBody().id);
+    - type: tests
+      code: |-
+        test("respuesta de negocio (sin error de servidor)", () => expect([201, 422]).to.include(res.getStatus()));
+        if (res.getStatus() === 422) {
+          test("el rechazo es una regla de dominio", () => expect(res.getBody().type).to.include("regla-negocio"));
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Configurar DEMO_HORIZONS_URL=https://ssd.jpl.nasa.gov/api/horizons.api y
+  DEMO_OPENMETEO_URL=https://api.open-meteo.com/v1/forecast, recrear ms-observaciones y correr esta carpeta.
+  La primera solicitud calcula una franja a cuatro días del reloj real y la guarda para reutilizarla en la segunda.
+  La respuesta puede ser 201 o un rechazo de dominio 422; lo que se verifica es que el cliente recibió y parseó
+  ambas APIs reales. En los logs de ms-observaciones debe aparecer una línea “Consulta externa” por cada consulta.
+  Usar la misma sesión/token de socio.investigador para los dos pedidos de esta carpeta.

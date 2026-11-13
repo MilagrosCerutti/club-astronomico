@@ -4,19 +4,21 @@ Backend de un club astronómico (Backend de Aplicaciones, UTN FRC). Coordina los
 
 Las reglas del negocio están en [`docs/dominio-v4.md`](docs/dominio-v4.md) y las decisiones técnicas en [`docs/plan-v2.md`](docs/plan-v2.md). El índice de toda la documentación está al final, en [Documentación](#documentación).
 
-## Estado al 05/11/2026
+## Estado al 10/11/2026
 
 Esta sección se actualiza en cada hito. La mantiene D, dueña del README.
 
 | Parte | Estado |
 |---|---|
 | Infraestructura: compose, PostgreSQL, Keycloak, Gateway | Funciona; los seis contenedores quedan healthy |
-| ms-equipamiento | Implementado: ABM, mantenimiento, daños, endpoints internos y aviso de eventos |
+| ms-equipamiento | Implementado: ABM, mantenimiento, daños, endpoints internos y aviso de eventos. Usa la seguridad de club-commons (B, MR !55) |
 | ms-socios | Implementados el ping, los endpoints internos de elegibilidad e inasistencias, y los públicos de socios, habilitaciones, inasistencias y suspensiones, con Swagger (A, MR !42 y !47, decisión 0023). A los probó por el Gateway el 04/11/2026 con la colección [`docs/pruebas/socios-publicos/`](docs/pruebas/socios-publicos/) |
-| ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación | Implementados, con sus tests |
-| ms-observaciones: cliente real de ms-socios (`SociosClient`) | Integrado (A, MR !38): llama a los endpoints internos de ms-socios con reintentos y circuit breaker. `FakeSociosClient` se mantiene para el perfil `fake` (decisión 0021) |
-| Noches públicas (proceso D) | **Pendiente (A).** Solo existen las consultas que usan las reservas (decisión 0019) |
-| Colección E2E del proceso A (Hito 1) | Verificada con los cinco resultados: A la corrió el 04/11/2026 con el `SociosClient` real, sin el perfil `fake` ([documento 07 de A](docs/integrantes/a/07-obs-socios-client.md), sección 13). Ver "Pruebas de punta a punta" |
+| ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación | Implementados, con sus tests. Usa la seguridad de club-commons (D, MR !50). La reasignación resuelve la carrera entre el evento y la reevaluación (B, MR !63, decisión 0027) y el evento que llega atrasado (B, MR !71, decisión 0029). Si falta un parámetro de `reservas.*` o de la reevaluación, no arranca (D, MR !70) |
+| ms-observaciones: cliente real de ms-socios (`SociosClient`) | Integrado (A, MR !38): llama a los endpoints internos de ms-socios con reintentos y circuit breaker. `FakeSociosClient` se mantiene para el perfil `fake` (decisión 0021). Una elegibilidad incompleta se trata como una falla de ms-socios (A, MR !51) |
+| Noches públicas (proceso D) | Implementadas: crear y consultar noches (A, MR !58, decisión 0024), inscripciones y lista de espera (MR !61, decisión 0026), y R19, R20 y fin de la noche (MR !66, decisión 0028). La reevaluación horaria las evalúa en cada pasada |
+| Trazabilidad (V9) | Implementada (B, MR !54, decisión 0025): el mismo traceId en el Gateway y en los tres servicios. Ver [Trazabilidad (V9)](#trazabilidad-v9) |
+| Colecciones E2E | Las cuatro escritas y corridas por el Gateway con el perfil `demo`: proceso A (Hito 1 y rechazos por el socio), B (Hito 3a y V7), C (Hito 2, V5, V6 y servicios caídos) y D (Hito 3b y V8). Ver [Pruebas de punta a punta](#pruebas-de-punta-a-punta) |
+| Pendiente | La colección de APIs externas caídas (C) y los recorridos de los procesos A (C), B (A) y D (B). La verificación del Hito 3 desde un clon limpio es una tarea aparte de D |
 
 ## Arquitectura
 
@@ -120,6 +122,8 @@ Después de un `down -v`:
 
 Si cambiás código, volvé a correr el paso 3 y después `docker compose up --build -d`.
 
+**Después de traer cambios** (`git pull` o un merge de `develop`) que tocan algún `pom.xml` o `club-commons`, corré `./scripts/build-all.sh` en Git Bash (o el equivalente de PowerShell del paso 3) **antes** de `docker compose up --build -d`. El `--build` solo copia el JAR que ya está en `target/`: si no recompilás, la imagen nueva lleva el código viejo. Y si cambió la versión de `club-commons`, compilar un servicio sin instalarla antes falla con `Could not find artifact` (ver "Problemas frecuentes").
+
 ## Perfil `demo`
 
 Sirve para que las pruebas de punta a punta no dependan del clima real ni de la hora (plan 8.5). Se levanta combinando los dos archivos:
@@ -133,9 +137,10 @@ docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d
 | WireMock (C) | Un contenedor `wiremock` con respuestas guardadas de Horizons y Open-Meteo. No publica puertos | Implementado |
 | Reloj desplazado (D) | El `Clock` de ms-observaciones suma `DEMO_DESFASERELOJ`; en el demo vale `PT25H` por defecto | Implementado |
 | Cron rápido (D) | La reevaluación corre cada minuto, no cada hora | Implementado |
-| Cupo chico (A) | `noches.visitantes-por-equipo: 2` | **Pendiente (A):** `noches.yml` todavía está vacío |
+| Cupo chico (A) | `noches.visitantes-por-equipo: 2` | Implementado: lo trae el documento del perfil `demo` de `noches.yml` (MR !58) |
+| Una línea por pedido (B) | `DispatcherServlet` en los tres servicios y `RoutePredicateHandlerMapping` en el Gateway, en DEBUG, para seguir un pedido por su traceId (decisión 0025) | Implementado (MR !54) |
 
-El perfil `demo` solo cambia ms-observaciones. Los demás servicios usan su reloj real.
+El reloj, el cron y el cupo cambian solo en ms-observaciones: los demás servicios usan su reloj real. En el Gateway, ms-socios y ms-equipamiento el demo solo agrega la línea por pedido.
 
 ### El demo es otro proyecto de Docker
 
@@ -305,27 +310,72 @@ Push-Location ms-observaciones; .\mvnw.cmd test; Pop-Location   # PowerShell
 - **club-commons y api-gateway** no lo necesitan.
 - Los tests no dependen de la hora ni del clima: usan un `Clock` fijo y respuestas guardadas.
 
-## Pruebas de punta a punta (proceso A)
+## Pruebas de punta a punta
 
-Colección de [Bruno](https://www.usebruno.com/) en [`docs/pruebas/proceso-a/`](docs/pruebas/proceso-a/) con los cinco resultados del Hito 1 (plan 8.2, etapa 5), por el Gateway y con un token real de Keycloak. Está en el formato de Bruno 4.3 (YAML, `opencollection.yml`). Se probó con Bruno 4.3.0.
+Colecciones de [Bruno](https://www.usebruno.com/) en [`docs/pruebas/`](docs/pruebas/), una por proceso y una de los endpoints públicos de ms-socios, por el Gateway y con tokens reales de Keycloak (plan 8.1 y 8.2). Están en el formato de Bruno 4.3 (YAML, `opencollection.yml`) y se probaron con Bruno 4.3.0. Las cinco se corren contra el perfil `demo`.
 
-### Qué prueba
+| Colección | Qué prueba | Líder | MR | Documento | Corrida |
+|---|---|---|---|---|---|
+| [Proceso A](docs/pruebas/proceso-a/) | Hito 1: CONFIRMADA, CONDICIONAL, R8, 409 y 503. Rechazos por el socio: R1, R3 y R2. V9 | D | !37, !49 y !52; V9 en el !54 | [07](docs/integrantes/d/07-readme-general.md) y [09](docs/integrantes/d/09-proceso-a-reglas-socio.md) de D | 04/11/2026 (A) y 08/11/2026 (D), en verde |
+| [Proceso B](docs/pruebas/proceso-b/) | Hito 3a: la reevaluación horaria, y V7 (cierre automático) | D | !65 | [10 de D](docs/integrantes/d/10-proceso-b-e2e.md) | 10/11/2026 (D), en verde |
+| [Proceso C](docs/pruebas/proceso-c/) | Hito 2: cierre, reasignación, V5 y V6. R20 y servicios internos detenidos | B | !62 y !71 | [08](docs/integrantes/b/08-proceso-c-e2e.md) y [09](docs/integrantes/b/09-servicios-caidos.md) de B | 09 y 10/11/2026 (B), en verde |
+| [Proceso D](docs/pruebas/proceso-d/) | Hito 3b: noches públicas, R19, R20, y V8 | A | !69 | [13 de A](docs/integrantes/a/13-noches-e2e.md) | 10/11/2026 (A), en verde |
+| [Socios públicos](docs/pruebas/socios-publicos/) | Fuera de los hitos: los endpoints públicos de ms-socios con los roles COMISION, INSTRUCTOR y SOCIO | A | !42 y !47 | [08 de A](docs/integrantes/a/08-socios-publicos.md), sección 13 | 04/11/2026 (A) |
+| APIs externas caídas | Horizons y Open-Meteo caídos o con respuestas inválidas | C | — | — | **Pendiente (C).** Open-Meteo caído está en el criterio 4 de la colección del proceso B |
 
-| Carpeta | Pedido | Resultado esperado |
-|---|---|---|
-| `00-preparacion` | Ping, catálogo, equipos y un pedido sin token | El token es de `socio.pleno`, los ids del entorno existen y el Gateway responde 401 sin token |
-| `01-hito-1` | Marte con el Refractor (2) en el turno fijo | 201 **CONFIRMADA** |
-| | Marte con el Refractor a +20 días | 201 **CONDICIONAL** |
-| | M31 (5) con el Dobson A (3) a +3 días | 422 `R8_ALTURA_MINIMA` |
-| | El mismo turno y el mismo equipo que la CONFIRMADA | 409 `SOLAPAMIENTO` |
-| `02-manual` | Con ms-socios detenido | 503 `SERVICIO_NO_DISPONIBLE` |
-| `03-limpieza` | Cancela lo que se creó | 200 `CANCELADA`, o 404 si no había nada que cancelar |
+- **Cada colección mueve el reloj de ms-observaciones a su manera** y escribe su propio `.env` en su carpeta, que no se sube. Los bloques para levantar el demo están en la documentación de cada colección (*Docs* en Bruno) y en su documento. Varias piden empezar con `down -v`.
+- **Las instrucciones de B, C y D no se copian acá:** están en el documento de cada una, y el README solo enlaza (plan 7.4).
+
+### Trazabilidad (V9)
+
+Con el perfil `demo`, un pedido por el Gateway deja el mismo traceId en los cuatro contenedores (decisión 0025, [documento 10 de B](docs/integrantes/b/10-trazabilidad.md)):
+
+1. Levantar el demo y pedir el token de la colección del proceso A como `socio.pleno` (ver "Cómo correrla", más abajo).
+2. Enviar a mano [`docs/pruebas/proceso-a/02-manual/02-v9-traceid.yml`](docs/pruebas/proceso-a/02-manual/02-v9-traceid.yml). Es M31 con el Dobson A: responde 422 `R8_ALTURA_MINIMA` y no crea nada, así que se puede repetir.
+3. Copiar el traceId de la línea `Route matched: reservas` del Gateway. Son los 32 caracteres antes del guion, dentro de los corchetes:
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.demo.yml logs api-gateway | grep "Route matched: reservas"
+   ```
+   ```powershell
+   docker compose -f docker-compose.yml -f docker-compose.demo.yml logs api-gateway | Select-String "Route matched: reservas"
+   ```
+4. Buscarlo en todos los contenedores. Tiene que aparecer en `api-gateway`, `ms-observaciones`, `ms-equipamiento` y `ms-socios`:
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.demo.yml logs | grep <traceId>
+   ```
+   ```powershell
+   docker compose -f docker-compose.yml -f docker-compose.demo.yml logs | Select-String <traceId>
+   ```
+
+**Sin el demo,** el traceId viaja igual entre los cuatro servicios, pero solo aparece en las líneas que escribe cada uno (advertencias, errores, avisos). Un pedido que sale bien no escribe nada en el Gateway, ms-socios ni ms-equipamiento: por eso V9 se muestra con el demo, que agrega una línea por pedido.
+
+### Proceso A: crear una reserva
+
+Colección en [`docs/pruebas/proceso-a/`](docs/pruebas/proceso-a/), con los cinco resultados del Hito 1 (plan 8.2, etapa 5) y los rechazos por el socio (D.5, MR !52).
+
+#### Qué prueba
+
+| Carpeta | Usuario | Pedido | Resultado esperado |
+|---|---|---|---|
+| `00-preparacion` | `socio.pleno` | Ping, catálogo, equipos y un pedido sin token | El token es de `socio.pleno`, los ids del entorno existen (el telescopio principal es AMBAS, AVANZADA y OPERATIVO, para R3) y el Gateway responde 401 sin token |
+| `01-hito-1` | `socio.pleno` | Marte con el Refractor (2) en el turno fijo | 201 **CONFIRMADA** |
+| | | Marte con el Refractor a +20 días | 201 **CONDICIONAL** |
+| | | M31 (5) con el Dobson A (3) a +3 días | 422 `R8_ALTURA_MINIMA` |
+| | | El mismo turno y el mismo equipo que la CONFIRMADA | 409 `SOLAPAMIENTO` |
+| | | El telescopio principal (AVANZADA), con habilitación BASICA | 422 `R3_SIN_HABILITACION` |
+| `01-hito-1/05-r1-socio-moroso` | `socio.moroso` | Ping y una reserva con la cuota atrasada | 422 `R1_SOCIO_NO_HABILITADO` |
+| `01-hito-1/07-r2-socio-inicial` | `socio.inicial` | Ping, una primera reserva (llena su cupo de 1) y otra en la misma semana | 201, y después 422 `R2_CUPO_AGOTADO` |
+| `02-manual` | `socio.pleno` | Con ms-socios detenido | 503 `SERVICIO_NO_DISPONIBLE` |
+| | | `02-v9-traceid.yml` | 422 R8; lo que se verifica está en los logs (ver [Trazabilidad (V9)](#trazabilidad-v9)) |
+| `03-limpieza` | `socio.pleno` | Cancela lo que se creó | 200 `CANCELADA`, o 404 si no había nada que cancelar |
+| `03-limpieza/04-socio-inicial` | `socio.inicial` | Cancela la primera reserva de R2 | 200 `CANCELADA`, o 404 |
 
 - Cada pedido controla el código HTTP y, en los errores, el `codigo` del ProblemDetail.
+- El ping de cada subcarpeta controla que el token sea del usuario esperado. Si falla, el problema es el token y no la regla.
 - M31 sirve para R8 cualquier día: desde la latitud del club nunca sube más de unos 14°, y su elevación se calcula en el servicio, sin Horizons.
 - La limpieza deja que la colección se pueda volver a correr. Si un pedido no creó nada, la cancelación apunta a la reserva `0`, que no existe: el 404 `RESERVA_NO_ENCONTRADA` se toma como "nada que cancelar".
 
-### Por qué la CONFIRMADA tiene fecha fija
+#### Por qué la CONFIRMADA tiene fecha fija
 
 Las respuestas guardadas de WireMock son del 20/10/2026, de 08:30 a 09:30 UTC (ver "Las respuestas guardadas tienen fecha fija", en "Perfil demo"). Es el único turno que el demo puede confirmar.
 
@@ -340,14 +390,22 @@ Las respuestas guardadas de WireMock son del 20/10/2026, de 08:30 a 09:30 UTC (v
 
 **Pendiente (C):** con fixtures que sigan la fecha del pedido, la CONFIRMADA también podría ser relativa.
 
-### Cómo correrla
+#### Cómo correrla
 
 1. En Bruno, *Open Collection* sobre `docs/pruebas/proceso-a/`. Elegir el entorno `demo`.
-2. Compilar (paso 3 de "Levantar el sistema") y levantar el demo con el desfase calculado (bloque de "Las respuestas guardadas tienen fecha fija"). Ese bloque también escribe `docs/pruebas/proceso-a/.env` con `DESFASE_SEGUNDOS`.
+2. Compilar (paso 3 de "Levantar el sistema") y levantar el demo con el desfase calculado (bloque de "Las respuestas guardadas tienen fecha fija"). Ese bloque también escribe `docs/pruebas/proceso-a/.env` con `DESFASE_SEGUNDOS`. Si ya se corrió alguna colección, empezar con `docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v`.
 3. Esperar a que los siete contenedores digan `(healthy)`.
-4. En la configuración de la colección (*Auth*, OAuth 2.0), pedir el token e iniciar sesión como `socio.pleno` / `club123`. Lo heredan todos los pedidos, salvo `04-sin-token`.
-   - Si Keycloak no responde, Bruno no manda esos pedidos: antes intenta pedir el token.
-5. Correr con el *Runner* las carpetas `00-preparacion`, `01-hito-1` y `03-limpieza`, en ese orden.
+4. **Pedir los tres tokens** (contraseña `club123`), en la pestaña *Auth* (OAuth 2.0) de cada lugar:
+   - la colección, como `socio.pleno`: la heredan todos los pedidos que no están en una de las dos subcarpetas de abajo, salvo `04-sin-token`;
+   - la subcarpeta `01-hito-1/05-r1-socio-moroso`, como `socio.moroso`;
+   - la subcarpeta `01-hito-1/07-r2-socio-inicial`, como `socio.inicial`. `03-limpieza/04-socio-inicial` usa el mismo token, porque Bruno lo comparte por `tokenConfig.id`.
+
+   **Cambiar de usuario tiene un paso a mano.** Cada URL de autorización lleva `prompt=login` y un `login_hint` con el usuario, pero si hay una sesión de Keycloak abierta, `login_hint` no se aplica: Keycloak deja fijo el usuario anterior. Hay que tocar ↻ (*Restart login*) y escribir el usuario.
+
+   **El token de la colección puede quedar con el último usuario que inició sesión.** Pasó una vez, después de pedir los tres tokens, y no se identificó la causa ([documento 09](docs/integrantes/d/09-proceso-a-reglas-socio.md), sección 13). El ping de `00-preparacion` lo detecta antes de cualquier reserva: si responde con otro `sub`, borrar el token en la *Auth* de la colección y pedirlo de nuevo como `socio.pleno`.
+
+   Si Keycloak no responde, Bruno no manda los pedidos: antes intenta pedir el token.
+5. **Seis corridas del *Runner*, en este orden,** porque el *Runner* de una carpeta no entra a sus subcarpetas: `00-preparacion` → `01-hito-1` → `01-hito-1/05-r1-socio-moroso` → `01-hito-1/07-r2-socio-inicial` → `03-limpieza` → `03-limpieza/04-socio-inicial`.
 6. **El 503, a mano:**
    ```bash
    docker compose -f docker-compose.yml -f docker-compose.demo.yml stop ms-socios
@@ -359,7 +417,7 @@ Las respuestas guardadas de WireMock son del 20/10/2026, de 08:30 a 09:30 UTC (v
      ```
    - El pedido no sale si falta esa línea, así el *Runner* no lo manda por error con ms-socios andando.
 
-### Verificar con el `SociosClient` real
+#### Verificar con el `SociosClient` real
 
 Es el camino por defecto. `docker-compose.demo.yml` activa solo el perfil `demo`, así que los pasos de "Cómo correrla" ya usan el `SociosClient` real, ms-socios y Keycloak. No hace falta ningún archivo más.
 
@@ -372,9 +430,11 @@ Corrida de A del 04/11/2026, sin el perfil `fake` ([documento 07 de A](docs/inte
 | `02-manual` | Con ms-socios detenido: 503 `SERVICIO_NO_DISPONIBLE` |
 | `03-limpieza` | En verde. Cancelar la reserva de R8 da 404 `RESERVA_NO_ENCONTRADA`, que es lo esperado: el 422 no crea la reserva |
 
+Los rechazos por el socio (R1, R3 y R2) los corrió D el 08/11/2026, dos veces completas y en verde, también con el `SociosClient` real ([documento 09](docs/integrantes/d/09-proceso-a-reglas-socio.md), sección 13).
+
 La colección no prueba todo el `SociosClient` de punta a punta. Solo consulta la elegibilidad de un socio que existe, y sus cancelaciones están lejos del turno, así que no generan inasistencias (R15). `registrarInasistencia` y el 404 de un socio inexistente están cubiertos solo contra un ms-socios simulado, en los tests de ms-observaciones.
 
-### Verificar sin el `SociosClient` real: perfil `fake`
+#### Verificar sin el `SociosClient` real: perfil `fake`
 
 Sirve para probar ms-observaciones sin ms-socios ni ms-equipamiento. Hasta el MR !38 era el único camino, porque sin el `SociosClient` real todo `POST /api/reservas` terminaba en 500. El perfil `fake` se suma a ms-observaciones con un archivo **fuera del repositorio**: así nunca se carga solo ni se puede commitear por error.
 
@@ -403,6 +463,46 @@ Con `fake` se activan `FakeSociosClient`, `FakeEquipamientoClient`, `FakeEvaluad
 
 Con el perfil `fake` se verifican solo la CONFIRMADA y el 409. Los cinco resultados se verificaron con el `SociosClient` real (ver arriba).
 
+### Proceso B: reevaluación horaria
+
+Colección en [`docs/pruebas/proceso-b/`](docs/pruebas/proceso-b/) (D.2, MR !65). Instrucciones completas y corrida: [documento 10 de D](docs/integrantes/d/10-proceso-b-e2e.md).
+
+- **Qué prueba:** seis criterios, todos con una reserva de `socio.pleno` en el turno fijo de WireMock:
+  1. CONDICIONAL → CONFIRMADA cuando llega el pronóstico;
+  2. `CLIMA_DESFAVORABLE` a más de 24 h: sigue confirmada, con la advertencia;
+  3. cancelación por clima a 24 h o menos (R14);
+  4. Open-Meteo caído: `ESTADO_NO_CONFIRMADO`, sin cancelar (dominio §8);
+  5. `REACOMODO_PENDIENTE` al llegar el turno: CANCELADA con `EQUIPO_NO_DISPONIBLE`. Aquí `instructor` rompe y repara el Refractor;
+  6. V7: cierre automático después de 24 h.
+- **Cómo:** cada criterio reinicia **solo ms-observaciones** con un reloj y un escenario de WireMock. Los bloques de cada configuración están en la documentación de la colección. El resultado se ve en el log de ms-observaciones y en el `GET` de la reserva.
+- **A mano:** `02-manual`, el traceId de una pasada de la reevaluación en ms-observaciones y ms-equipamiento.
+
+### Proceso C: cierre y reasignación
+
+Colección en [`docs/pruebas/proceso-c/`](docs/pruebas/proceso-c/) (B, MR !62 y !71). Instrucciones completas y corrida: [documento 08](docs/integrantes/b/08-proceso-c-e2e.md) y [documento 09](docs/integrantes/b/09-servicios-caidos.md) de B. El recorrido del proceso está en [`docs/procesos/proceso-c.md`](docs/procesos/proceso-c.md).
+
+- **Qué prueba:** diez recorridos:
+  - cierre normal con horas de uso, e inasistencia al cerrar con `asistio: false`;
+  - V5: daño de un equipo y reasignación a un equivalente, o CANCELADA con `EQUIPO_NO_DISPONIBLE` si no hay;
+  - equivalente ocupado por una noche: el Dobson B está comprometido en una noche pública, así que la reasignación no lo usa;
+  - V6: tres inasistencias, suspensión y 422 R1;
+  - R20 desde el evento de un equipo roto: la noche pierde un equipo y, sin el último, pasa a CHARLA;
+  - y tres a mano: ms-observaciones detenido (el evento queda pendiente y se entrega al volver), el evento atrasado de un equipo ya reparado (decisión 0029) y el circuit breaker de ms-socios (503 sin esperar).
+- **Cómo:** el reloj de ms-observaciones va 25 h adelante (`PT90000S`), fijado explícito al levantar, y se adelanta entre la fase A y la B. Los pedidos a mano están en `02-manual` y `06-manual-servicios-caidos`.
+
+### Proceso D: noches públicas
+
+Colección en [`docs/pruebas/proceso-d/`](docs/pruebas/proceso-d/) (A, MR !69). Instrucciones completas y corrida: [documento 13 de A](docs/integrantes/a/13-noches-e2e.md).
+
+- **Qué prueba:**
+  - crear una noche, y V8: una noche a 47 h 59 min se rechaza;
+  - inscripciones hasta llenar el cupo, la lista de espera y la promoción cuando una confirmada cancela;
+  - R20: un equipo roto baja el cupo, y sin el último la noche pasa a CHARLA;
+  - R19: con mal pronóstico a 24 h o menos la noche pasa a CHARLA, y su equipo queda libre para reservas;
+  - el fin de la noche: queda FINALIZADA.
+- **Cómo:** con el cupo chico del demo (2 visitantes por equipo). Cada configuración reinicia solo ms-observaciones con un reloj y un escenario de Open-Meteo.
+- **A mano:** `02-manual`, el autorregistro de un visitante nuevo en Keycloak y su inscripción.
+
 ## Problemas frecuentes
 
 | Síntoma | Causa | Qué hacer |
@@ -417,7 +517,6 @@ Con el perfil `fake` se verifican solo la CONFIRMADA y el 409. Los cinco resulta
 | `port is already allocated` en 8080 u 8180 | Están levantados el stack normal y el demo, u otro programa usa el puerto | `down` del otro stack |
 | `POST /api/reservas` responde 500 `ERROR_INTERNO` | Puede ser que la imagen de ms-observaciones sea de antes del MR !38, sin el `SociosClient` real: con esa versión, todo `POST /api/reservas` terminaba en 500. Otra causa es que ms-socios le haya respondido 400, 401 o 403 a ms-observaciones: es un error nuestro y no se reintenta ([documento 07 de A](docs/integrantes/a/07-obs-socios-client.md), 4.2) | En `docker compose logs ms-observaciones`, buscar la línea `500 en POST /api/reservas` y la excepción que sigue. Si es una `HttpClientErrorException`, la causa es la respuesta de ms-socios. Si la excepción menciona `SociosClient`, la imagen puede ser vieja: compilar otra vez (paso 3) y `docker compose up --build -d` |
 | `socio.suspendido` ya no está suspendido | Su suspensión dura 30 días desde la primera carga del volumen | `docker compose down -v` |
-| Dos `WARN` con `UnsupportedOperationException` en el log de ms-observaciones en cada corrida de la reevaluación: por hora en el stack normal, por minuto en el perfil `demo` | Las noches públicas (R19 y el cierre de noches) todavía no existen. En el demo la reevaluación corre cada minuto | Es esperado (decisión 0019) |
 | Bruno no manda ningún pedido: "No se pudo leer DESFASE_SEGUNDOS" | Falta `docs/pruebas/proceso-a/.env`, o se escribió a mano con otro nombre | Levantar el demo con el bloque que calcula `DEMO_DESFASERELOJ`: también escribe ese archivo |
 | Falla el test "el desfase de la colección coincide con DEMO_DESFASERELOJ" | El demo se volvió a levantar con otro desfase y el `.env` quedó viejo, o al revés | Repetir el bloque del desfase completo, con el `up` |
 | `cannot overwrite existing file` al correr el bloque del desfase en bash | La terminal tiene `noclobber` activado y el bloque se copió con `>`, que no pisa el `.env`. Los comandos que siguen corren igual, así que el demo se levanta con el desfase nuevo y el `.env` queda con el viejo | Usar `>|`, como en el bloque actual, y repetirlo completo, con el `up` |
@@ -443,7 +542,7 @@ Además:
 ### Arquitectura
 
 - [C1 · contexto](docs/C1_contexto.png) y [C2 · contenedores](docs/C2_contenedores.png). Los mantiene C alineados con lo desplegado.
-- `docs/arquitectura.md` (C1 y C2 comentados, zona de confianza y estrategia de persistencia): **pendiente (C)**.
+- [`docs/arquitectura.md`](docs/arquitectura.md) (C, MR !57): C1 y C2 comentados, trazabilidad de los pedidos (V9), zona de confianza y seguridad, y estrategia de persistencia.
 
 ### Decisiones
 
@@ -475,6 +574,12 @@ Una decisión por archivo, con contexto, decisión, alternativas y consecuencias
 | [0021](docs/decisiones/0021-socios-client-fake.md) | `SociosClient` real: el fake se mantiene | A |
 | [0022](docs/decisiones/0022-revision-integracion-b.md) | Revisión de integración: equipo incompleto, tiempos de los tests y club-commons 1.1.1 | B |
 | [0023](docs/decisiones/0023-socios-endpoints-publicos.md) | ms-socios: endpoints públicos, lo que el plan no define | A |
+| [0024](docs/decisiones/0024-noches-crear.md) | Noches públicas: crear y consultar | A |
+| [0025](docs/decisiones/0025-trazabilidad.md) | Trazabilidad: el mismo traceId en el Gateway y en los tres servicios | B |
+| [0026](docs/decisiones/0026-noches-inscripciones.md) | Noches públicas: inscripciones, lista de espera y concurrencia | A |
+| [0027](docs/decisiones/0027-reasignacion-concurrente.md) | Reasignación: el evento y la reevaluación sobre la misma reserva | B |
+| [0028](docs/decisiones/0028-noches-r19-r20.md) | Noches públicas: R19, R20 y fin de la noche | A |
+| [0029](docs/decisiones/0029-evento-atrasado.md) | Evento atrasado: R20 solo si el equipo sigue sin estar operativo | B |
 
 Hay dos archivos con el número 0006, uno de B y otro de C. La 0007 lo aclara y sigue con la numeración siguiente.
 
@@ -489,28 +594,22 @@ Copias del Anexo A del plan, con lo que agregaron las decisiones. Tienen que coi
 | [`eventos.md`](docs/contratos/eventos.md) | B | Aviso de equipos no operativos a ms-observaciones |
 | [`interfaces-observaciones.md`](docs/contratos/interfaces-observaciones.md) | Cada interfaz, la suya (el archivo es de D) | Interfaces Java de ms-observaciones (A.6) y sus adiciones; también los cuerpos del catálogo (C) |
 
+### Catálogo de errores
+
+[`docs/errores.md`](docs/errores.md): cada `codigo` de ProblemDetail del Gateway y de los tres servicios, con su HTTP, quién lo responde, cuándo y qué test o pedido de colección lo prueba. Marca los que no están en el Anexo A.4 y los que no tienen prueba. Cada dueña confirma sus filas.
+
 ### Recorridos de los procesos
 
 Recorridos de punta a punta en `docs/procesos/`. Cada uno lo escribe alguien que no programó ese proceso y lo revisa su autora principal (plan 7.4).
 
 | Proceso | Escribe | Revisa | Estado |
 |---|---|---|---|
-| A · Crear una reserva (`proceso-a.md`) | C | D | Pendiente |
-| B · Reevaluación horaria (`proceso-b.md`) | A | D | Pendiente |
-| C · Cierre y reasignación (`proceso-c.md`) | D | B | Pendiente |
-| D · Noches públicas (`proceso-d.md`) | B | A | Pendiente |
+| A · Crear una reserva (`proceso-a.md`) | C | D | **Pendiente (C)** |
+| B · Reevaluación horaria (`proceso-b.md`) | A | D | **Pendiente (A)** |
+| C · Cierre y reasignación ([`proceso-c.md`](docs/procesos/proceso-c.md)) | D | B | Escrito por D (MR !68, [documento 11](docs/integrantes/d/11-proceso-c.md)) y revisado por B |
+| D · Noches públicas (`proceso-d.md`) | B | A | **Pendiente (B)** |
 
-### Pruebas de punta a punta
-
-Colecciones por proceso en `docs/pruebas/`, contra el stack levantado y por el Gateway (plan 8.1 y 8.2).
-
-| Colección | Hito | Líder | Estado |
-|---|---|---|---|
-| [Proceso A](docs/pruebas/proceso-a/) | Hito 1 | D | Escrita; ver [Pruebas de punta a punta](#pruebas-de-punta-a-punta-proceso-a) |
-| Proceso C | Hito 2 | B | Pendiente |
-| Proceso B | Hito 3a | D | Pendiente |
-| Proceso D | Hito 3b | A | Pendiente |
-| [Socios públicos](docs/pruebas/socios-publicos/) | Fuera de los hitos | A | Corrida por A el 04/11/2026 ([documento 08 de A](docs/integrantes/a/08-socios-publicos.md), sección 13) |
+Las colecciones de Bruno, con su líder, sus MR y sus corridas, están en [Pruebas de punta a punta](#pruebas-de-punta-a-punta).
 
 ### Documentación de cada integrante
 
@@ -525,6 +624,11 @@ Un documento por tarea, con la plantilla de 17 secciones del plan (7.2). Cada un
 - [06 · `NocheConsultas` real y `NochePublicaService` acotado](docs/integrantes/a/06-noche-consultas.md)
 - [07 · `SociosClient` real en ms-observaciones](docs/integrantes/a/07-obs-socios-client.md)
 - [08 · Endpoints públicos de ms-socios y Swagger](docs/integrantes/a/08-socios-publicos.md)
+- [09 · Elegibilidad incompleta en ms-observaciones](docs/integrantes/a/09-obs-elegibilidad-incompleta.md)
+- [10 · Crear y consultar noches](docs/integrantes/a/10-noches-crear.md)
+- [11 · Inscripciones y lista de espera de las noches públicas](docs/integrantes/a/11-noches-inscripciones.md)
+- [12 · Clima de las noches (R19), equipos que se rompen (R20) y fin de la noche](docs/integrantes/a/12-noches-r19-r20.md)
+- [13 · Colección E2E del proceso D (Hito 3b y V8)](docs/integrantes/a/13-noches-e2e.md)
 
 **B · Milagros Cerutti** (equipamiento, base común y proceso C)
 - [01 · Estructura inicial del repositorio](docs/integrantes/b/01-estructura-inicial.md)
@@ -534,6 +638,11 @@ Un documento por tarea, con la plantilla de 17 secciones del plan (7.2). Cada un
 - [05 · Clientes HTTP y `EquipamientoClient`](docs/integrantes/b/05-obs-clientes-http.md)
 - [06 · Cierre de sesión y cierre automático](docs/integrantes/b/06-cierre-sesion.md)
 - [07 · Reasignación de reservas (R16)](docs/integrantes/b/07-reasignacion.md)
+- [08 · Colección E2E del proceso C (Hito 2, V5 y V6)](docs/integrantes/b/08-proceso-c-e2e.md)
+- [09 · Servicios internos detenidos, R20 en el proceso C y dos pendientes](docs/integrantes/b/09-servicios-caidos.md)
+- [10 · Trazabilidad con traceId en el Gateway y en los tres servicios (V9)](docs/integrantes/b/10-trazabilidad.md)
+- [11 · Seguridad de ms-equipamiento con club-commons](docs/integrantes/b/11-equipamiento-seguridad-commons.md)
+- [12 · Reasignación: el evento y la reevaluación sobre la misma reserva](docs/integrantes/b/12-reasignacion-concurrencia.md)
 
 **C · María Trinidad Iglesias** (factibilidad astronómica, APIs externas y Gateway)
 - [01 · Gateway y rutas](docs/integrantes/c/01-gateway.md)
@@ -541,6 +650,7 @@ Un documento por tarea, con la plantilla de 17 secciones del plan (7.2). Cada un
 - [03 · Adaptador de JPL Horizons](docs/integrantes/c/03-horizons.md)
 - [04 · Demo local con WireMock](docs/integrantes/c/04-wiremock-demo.md)
 - [05 · Evaluación de factibilidad](docs/integrantes/c/05-factibilidad.md)
+- [06 · Arquitectura C1/C2](docs/integrantes/c/06-arquitectura.md)
 
 **D · Valentina Bolaño** (reservas, ciclo de vida y reevaluación)
 - [01 · Esqueleto de ms-observaciones y avisos](docs/integrantes/d/01-esqueleto-ms-observaciones.md)
@@ -550,3 +660,9 @@ Un documento por tarea, con la plantilla de 17 secciones del plan (7.2). Cada un
 - [05 · Reevaluación horaria (proceso B)](docs/integrantes/d/05-reevaluacion-horaria.md)
 - [06 · Bloqueo optimista en la reserva](docs/integrantes/d/06-reserva-version.md)
 - [07 · README general, índice de la documentación y colección E2E del proceso A](docs/integrantes/d/07-readme-general.md)
+- [08 · Seguridad de ms-observaciones con club-commons](docs/integrantes/d/08-obs-seguridad-commons.md)
+- [09 · Colección E2E del proceso A: rechazos por el socio (R1, R3 y R2)](docs/integrantes/d/09-proceso-a-reglas-socio.md)
+- [10 · Colección E2E del proceso B: reevaluación horaria (Hito 3a) y V7](docs/integrantes/d/10-proceso-b-e2e.md)
+- [11 · Recorrido del proceso C: cierre de sesión y reasignación](docs/integrantes/d/11-proceso-c.md)
+- [12 · Validación de `ReservasProperties` al arrancar y el aviso de `revisarEquipos`](docs/integrantes/d/12-reservas-properties-validacion.md)
+- [13 · README del Hito 3, catálogo de errores y pendientes de documentación](docs/integrantes/d/13-readme-hito-3.md)

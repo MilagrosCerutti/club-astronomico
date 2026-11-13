@@ -1,5 +1,7 @@
 package ar.edu.utn.frc.club.observaciones.externo.openmeteo;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
@@ -13,6 +15,7 @@ import io.github.resilience4j.retry.annotation.Retry;
 @Component
 @Profile("!fake")
 public class OpenMeteoHttp {
+    private static final Logger LOG = LoggerFactory.getLogger(OpenMeteoHttp.class);
     private final RestClient cliente;
     private final FactibilidadProperties parametros;
 
@@ -24,6 +27,7 @@ public class OpenMeteoHttp {
     @Retry(name = "openmeteo")
     @CircuitBreaker(name = "openmeteo")
     public String consultar(CoordenadasSitio sitio) {
+        LOG.debug("Consulta externa a Open-Meteo: latitud={}, longitud={}", sitio.latitud(), sitio.longitud());
         return cliente.get()
                 .uri(builder -> builder
                         .queryParam("latitude", sitio.latitud())

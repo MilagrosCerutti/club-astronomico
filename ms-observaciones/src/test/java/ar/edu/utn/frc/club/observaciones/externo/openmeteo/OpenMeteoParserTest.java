@@ -35,6 +35,14 @@ class OpenMeteoParserTest {
     }
 
     @Test
+    void rechazaRespuestaSinColumnasClimaticasRequeridas() {
+        assertThatThrownBy(() -> parser.leer("""
+                {"hourly":{"time":["2026-10-20T08:00"],"cloud_cover":[10]}}
+                """))
+                .isInstanceOf(ErrorPronosticoExterno.class);
+    }
+
+    @Test
     void rechazaValoresNulosYFueraDeRango() {
         assertThatThrownBy(() -> parser.leer("""
                 {"hourly":{"time":["2026-10-20T01:00"],"cloud_cover":[null],

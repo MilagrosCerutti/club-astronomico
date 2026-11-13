@@ -70,6 +70,20 @@ class HorizonsAdapterTest {
     }
 
     @Test
+    void unaRespuestaQueOmiteUnaMuestraNoSeGuardaEnCache() throws IOException {
+        String respuestaIncompleta = "{\"result\":\"$$SOE\\n2026-Oct-20 08:30, , , 1, 2, 3,\\n$$EOE\"}";
+        when(http.consultar("499", SITIO, INICIO, FIN, 30))
+                .thenReturn(respuestaIncompleta, fixture("marte.json"));
+
+        assertThatThrownBy(() -> proveedor.posiciones("499", SITIO, INICIO, FIN, 30))
+                .isInstanceOf(ErrorRespuestaExterna.class)
+                .hasMessageContaining("omitió una muestra");
+        assertThat(proveedor.posiciones("499", SITIO, INICIO, FIN, 30)).hasSize(2);
+
+        verify(http, times(2)).consultar("499", SITIO, INICIO, FIN, 30);
+    }
+
+    @Test
     void rechazaUnIntervaloOUnPasoInvalidos() {
         assertThatThrownBy(() -> proveedor.posiciones("499", SITIO, FIN, INICIO, 30))
                 .isInstanceOf(IllegalArgumentException.class);

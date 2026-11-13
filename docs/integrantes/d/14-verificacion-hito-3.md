@@ -1,0 +1,209 @@
+# 14 · Verificación del Hito 3 desde un clon limpio
+Autora: Valentina Bolaño (D) · MR: pendiente · Revisora: Milagros Cerutti (B) · Estado: plan escrito; verificación sin correr · Rama: `docs/d-verificacion-hito-3` · Tarea: D.4, última parte (plan 3 y 8.4) · Base: `develop` en `807d61a` (merge del MR !72) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0030 · Continúa: documento 13 (README del Hito 3, MR !72)
+
+## 1. Objetivo funcional
+
+Comprobar que alguien que no conoce el proyecto puede, **leyendo solo el README**, clonar el repositorio, levantar el sistema y correr las pruebas de punta a punta del Hito 3, y corregir el README donde no alcanza.
+
+La verificación la hago a mano, en un clon nuevo y en otra carpeta, sin usar lo que ya tengo en mi copia de trabajo: ni los `.env` de las colecciones, ni las imágenes ya construidas, ni lo que sé del proyecto. Si un paso solo sale porque yo ya sé cómo hacerlo, el README tiene un problema.
+
+Esta tarea no es el despliegue final en otra máquina (plan 8.2, etapa 12): esa es otra tarea, de todas.
+
+## 2. Relación con el dominio
+
+- **Hito 3 (plan 8.2):** etapa 8, el proceso B (Hito 3a, con V7), y etapa 9, el proceso D (Hito 3b, con V8).
+- **Lo que el README promete además:** la etapa 2 (todo healthy, ping con token 200 y sin token 401), el proceso A (Hito 1, rechazos por el socio y V9), el proceso C (Hito 2, V5, V6 y servicios caídos) y la colección de socios públicos, que está fuera de los hitos. La verificación los recorre a todos, porque un README del Hito 3 que no levanta lo anterior no sirve.
+- **Plan 8.4:** "Verificar desde un clon limpio en cada hito" rota entre las cuatro, y el Hito 3 me toca a mí.
+
+No cambia ninguna regla ni ningún comportamiento: la tarea no toca código.
+
+## 3. Responsabilidad arquitectónica
+
+- **La verificación del Hito 3 es mía** por la rotación del plan 8.4.
+- **El README es mío** (plan 2.6 y 6.4): lo corrijo con lo que salga de la verificación.
+- **Las colecciones de los procesos A y B son mías:** corrijo los Docs que quedaron viejos (F15 y F16, sección 4.3), en un commit aparte.
+- **No me corresponde, y no lo toco:**
+  - las colecciones de los procesos C (B), D (A) y socios públicos (A), y los documentos de sus dueñas;
+  - `.env.example` (B) y `api-gateway/mvnw` (C);
+  - el código de cualquier servicio;
+  - el plan, incluida la fila 26 de la tabla 10.1 ("README y despliegue desde clon limpio"), que es de todas y depende de la etapa 12.
+
+  Lo que encuentre ahí va anotado con su dueña en la sección 17 y en el mensaje al grupo.
+
+## 4. Decisiones de diseño
+
+| Tema | Alternativas | Elegida y por qué |
+|---|---|---|
+| Quién ejecuta | a) El asistente levanta el stack y corre las colecciones; b) yo, a mano | **b).** La pregunta es si una persona nueva puede seguir el README, y eso solo lo prueba una persona siguiéndolo. El asistente arma la planilla y después corrige el README con mis resultados |
+| Dónde | a) Mi copia de trabajo; b) un clon nuevo en otra carpeta | **b).** En mi copia ya existen `docs/pruebas/proceso-a/.env` y `proceso-b/.env`, las imágenes del demo y el `.m2` con `club-commons`. Un clon nuevo no tiene los `.env` de las colecciones (los ignora el `.gitignore` de cada una), que es justo lo que le pasa a alguien nuevo. El `.m2` y las imágenes de Docker se comparten igual: lo anoto donde pueda influir |
+| Qué se sigue | a) El README y lo que yo sé; b) solo el README y lo que el README enlaza | **b).** Cuando el README manda a los Docs de una colección o al documento de su dueña, sigo eso. Si algo no está escrito en ninguno, cuenta como un hallazgo aunque yo sepa resolverlo |
+| Corregir antes de verificar | a) Arreglar ya lo que se ve flojo al leer; b) verificar con el README tal como está | **b).** Si lo corrijo antes, la verificación prueba mi corrección y no el README que leyó el equipo. Los puntos flojos van en la planilla, al lado de cada paso, para anotar si trabaron. Después se corrigen los que se confirmen y los que son objetivamente un dato incorrecto o faltante (F1, F3, F6, F8, F11 y F12) aunque no traben |
+| Orden de las colecciones | a) El del README tal cual, con V9 antes que A; b) A con V9 adentro, después B, C, D y socios públicos | **b).** V9 usa el token de la colección A y manda a "Cómo correrla, más abajo" (F8), así que va dentro de la sesión de A. Entre A, B, C y D va un `down -v` del demo, porque B, C y D lo piden en su arranque. Socios públicos no lo necesita y va al final, sobre lo que dejó D |
+| Tests de los proyectos | a) Dentro de la verificación; b) opcionales, al final | **b).** El plan 8.2 pide `build-all.sh`, `docker compose up` y las colecciones; los tests no son parte del recorrido del README. Si se corren, va con el demo apagado: Testcontainers y siete contenedores juntos sobrecargan la máquina |
+| Cómo llegan los resultados | Una sola corrida o por partes | **Por colección, en varias sesiones.** El documento queda con la columna "Resultado" vacía; las secciones 5 a 17 se completan con lo que pase en cada sesión, con fecha y versión de `develop` |
+| Lo de otras dueñas | a) Arreglarlo; b) anotarlo | **b).** F14, F17, F18 y F19 van en el mensaje al grupo, cada uno con su dueña (CLAUDE.md, regla 3) |
+| ¿Decisión nueva? | Una 0030 | **No hace falta:** no cambia ningún contrato, regla ni comportamiento |
+
+### 4.1 Cómo leer la planilla
+
+- Todo se corre desde la raíz del clon nuevo, salvo que el paso diga otra cosa.
+- "Docs" es la pestaña *Docs* de la colección en Bruno. Los bloques largos no se copian acá: se usan los del README o los de esos Docs, que son los que se están verificando.
+- **README:** la sección donde está el paso. Si dice "Docs", el README solo enlaza.
+- **F:** los puntos flojos de la sección 4.3 que pueden aparecer en ese paso. En "Resultado" se anota OK, o qué pasó y si el F trabó.
+- **El demo** es `docker compose -f docker-compose.yml -f docker-compose.demo.yml`; en la planilla, "(demo)" quiere decir con esos dos `-f`.
+
+### 4.2 Planilla
+
+Fecha: ________ · Commit de `develop`: ________ · Bruno: ________ · Shell: PowerShell 5.1 y Git Bash
+
+**R · Requisitos**
+
+| # | Qué hacer | Qué se espera | README | F | Resultado |
+|---|---|---|---|---|---|
+| R1 | `java -version` | 21 | Requisitos | F2 | |
+| R2 | `docker compose version`, con Docker Desktop andando | Compose v2 | Requisitos | | |
+| R3 | `git --version` y abrir Git Bash | Git for Windows, con Git Bash | Requisitos | | |
+| R4 | Bruno → *About* | 4.3.x | Requisitos | F1 | |
+| R5 | `curl.exe --version` en PowerShell | Existe: viene con Windows | Levantar, paso 6 | | |
+
+**1 · Clonar y preparar**
+
+| # | Qué hacer | Qué se espera | README | F | Resultado |
+|---|---|---|---|---|---|
+| 1 | `git clone <url>`, `cd tpi-backend-2026-club-astronomico`, `git switch develop`, `git log --oneline -1` | `807d61a` o posterior | Levantar, paso 1 | F2 | |
+| 2 | `Copy-Item .env.example .env` | Aparece `.env` en la raíz | Levantar, paso 2 | F14 | |
+| 3 | `Get-ChildItem docs/pruebas -Recurse -Force -Filter .env` (control mío, no está en el README) | Nada: ninguna colección tiene su `.env` | — | F12 | |
+
+**2 · Compilar**
+
+| # | Qué hacer | Qué se espera | README | F | Resultado |
+|---|---|---|---|---|---|
+| 4 | En Git Bash: `./scripts/build-all.sh` | `BUILD SUCCESS` en los cinco proyectos y `Listo. Siguiente paso: docker compose up --build -d`. Anotar el tiempo | Levantar, paso 3 | F2, F19 | |
+| 4b | (Opcional) El bloque de PowerShell del paso 3 | Lo mismo, sin cortar | Levantar, paso 3 | F2 | |
+
+**3 · Stack normal**
+
+| # | Qué hacer | Qué se espera | README | F | Resultado |
+|---|---|---|---|---|---|
+| 5 | `docker compose up --build -d` | Seis contenedores creados. Anotar el tiempo | Levantar, paso 4 | | |
+| 6 | `docker compose ps` | Los seis `(healthy)` | Levantar, paso 5 | | |
+| 7 | `curl.exe -s http://localhost:8080/actuator/health` y `curl.exe -i http://localhost:8080/api/reservas/ping` | `{"status":"UP"}`, y 401 con `"codigo":"NO_AUTENTICADO"` | Levantar, paso 6 | F3 | |
+| 8 | Un pedido nuevo en Bruno, configurado solo con la tabla de "Tokens": token de `socio.pleno` y `GET` a `/api/reservas/ping`, `/api/socios/ping` y `/api/equipos/ping` | 200 con el `sub` `22222222-…` | Levantar, paso 6, y Tokens | F4 | |
+| 9 | Token de servicio con el `curl.exe` de "Tokens" | JSON con `access_token` | Tokens | | |
+| 10 | `docker compose down` | Se apaga el stack normal | Apagar; El demo es otro proyecto | F5 | |
+
+**4 · Proceso A y V9**
+
+`.env` de la colección: `docs/pruebas/proceso-a/.env`, con `DESFASE_SEGUNDOS` (lo escribe el bloque del desfase) y `SOCIOS_DETENIDO=si` solo durante el 503.
+
+| # | Qué hacer | Qué se espera | README | F | Resultado |
+|---|---|---|---|---|---|
+| 11 | Bruno: *Open Collection* → `docs/pruebas/proceso-a/`, entorno `demo` | Se abre. Anotar si Bruno pregunta algo al abrirla y si los Docs mandan a una sección que no existe | Proceso A, Cómo correrla, 1 | F1, F15 | |
+| 12 | Bloque de PowerShell del desfase (18/10/2026 08:30 UTC), con su `up --build` | Se crea `docs/pruebas/proceso-a/.env` con `DESFASE_SEGUNDOS=-…` y se construyen las imágenes del demo | Las respuestas guardadas tienen fecha fija; Cómo correrla, 2 | F5, F6, F10, F12 | |
+| 13 | `docker compose ps` (demo) | Siete `(healthy)`, con `wiremock` | Cómo correrla, 3 | | |
+| 14 | Los tres tokens: la colección (`socio.pleno`), `01-hito-1/05-r1-socio-moroso` (`socio.moroso`) y `01-hito-1/07-r2-socio-inicial` (`socio.inicial`), con ↻ para cambiar de usuario | Cada ping devuelve el `sub` de su usuario | Cómo correrla, 4 | F4 | |
+| 15 | Runner (*Run*, no *Recursive Run*) sobre `00-preparacion` | Todo en verde, con el 401 sin token | Cómo correrla, 5 | | |
+| 16 | Runner sobre `01-hito-1` | 201 CONFIRMADA, 201 CONDICIONAL, 422 `R8_ALTURA_MINIMA`, 409 `SOLAPAMIENTO` y 422 `R3_SIN_HABILITACION` | Cómo correrla, 5; Qué prueba | | |
+| 17 | Runner sobre `01-hito-1/05-r1-socio-moroso` | 422 `R1_SOCIO_NO_HABILITADO` | Cómo correrla, 5 | | |
+| 18 | Runner sobre `01-hito-1/07-r2-socio-inicial` | 201, y después 422 `R2_CUPO_AGOTADO` | Cómo correrla, 5 | | |
+| 19 | V9: Send de `02-manual/02-v9-traceid.yml`; buscar `Route matched: reservas` en el log del Gateway y después el traceId en todos los logs (bloques de PowerShell del README) | 422 R8; el traceId aparece en `api-gateway`, `ms-observaciones`, `ms-equipamiento` y `ms-socios` | Trazabilidad (V9) | F8 | |
+| 20 | Runner sobre `03-limpieza` y sobre `03-limpieza/04-socio-inicial` | 200 `CANCELADA`, o 404 `RESERVA_NO_ENCONTRADA` donde no se creó nada | Cómo correrla, 5 | | |
+| 21 | 503: `stop ms-socios` (demo), agregar `SOCIOS_DETENIDO=si` al `.env` de la colección, Send de `02-manual/01-socios-detenido-503.yml`, `start ms-socios` (demo) y borrar la línea | 503 `SERVICIO_NO_DISPONIBLE` | Cómo correrla, 6 | F7 | |
+
+**5 · Proceso B**
+
+`.env`: `docs/pruebas/proceso-b/.env`, con `DESFASE_SEGUNDOS` y `CONFIGURACION`, y `SOCIOS_DETENIDO=si` durante el criterio 5. V7 reescribe además la línea `DESFASE_SEGUNDOS` de `docs/pruebas/proceso-a/.env`.
+
+| # | Qué hacer | Qué se espera | README | F | Resultado |
+|---|---|---|---|---|---|
+| 22 | "Arranque desde cero" de los Docs: `down -v` (demo), `build-all` y `up --build -d` (demo) | Siete `(healthy)` | Proceso B → Docs | F9 | |
+| 23 | Bloque de la configuración `base` de los Docs | Se crea `proceso-b/.env` con `CONFIGURACION=base` | Docs, Configuraciones | F12 | |
+| 24 | Abrir la colección, entorno `demo`, token de la colección como `socio.pleno` y Runner sobre `00-preparacion` | En verde. Después del `down -v` hay que pedir el token de nuevo | Docs, Arranque desde cero | F9 | |
+| 25 | Criterio 1, con el bloque de cada pedido, y `02-manual/01-traceid-reevaluacion` entre 1.2 y 1.3 | CONDICIONAL → CONFIRMADA, con la línea en el log | Docs, Orden | | |
+| 26 | Criterio 2 | Sigue CONFIRMADA, con `CLIMA_DESFAVORABLE` | Docs, Orden | | |
+| 27 | Criterio 3 | CANCELADA por clima, a 24 h o menos | Docs, Orden | | |
+| 28 | Criterio 4 | `ESTADO_NO_CONFIRMADO`, sin cancelar | Docs, Orden | | |
+| 29 | Criterio 5: ms-socios detenido; `instructor` rompe y repara el Refractor | REACOMODO_PENDIENTE → CANCELADA `EQUIPO_NO_DISPONIBLE` | Docs, Orden, y Docs de 5.1 | | |
+| 30 | Criterio 6, V7: usa `01-hito-1/01-confirmada` de la colección del proceso A | FINALIZADA por cierre automático | Docs, Orden, y Docs de 6.1 | F11 | |
+| 31 | `03-limpieza` y `03-limpieza/05-instructor-repara` | En verde. Anotar si en el log aparecen los dos WARN de las noches | Docs, Orden | F16 | |
+
+**6 · Proceso C**
+
+`.env`: `docs/pruebas/proceso-c/.env`, con `DESFASE_SEGUNDOS`, y `OBSERVACIONES_DETENIDO=si` o `CIRCUITO=si` durante los pasos a mano.
+
+| # | Qué hacer | Qué se espera | README | F | Resultado |
+|---|---|---|---|---|---|
+| 32 | `down -v` (demo) y el bloque "Levantar el demo" de los Docs (`PT90000S`, con `up --build`) | Se crea `proceso-c/.env`; siete `(healthy)` | Proceso C → Docs | F9, F12 | |
+| 33 | Tokens: la colección (`instructor`) y las carpetas de `socio.pleno`, `socio.investigador`, `socio.inicial` y `comision` | Cada ping, el `sub` de su usuario | Docs, Usuarios y carpetas | F9 | |
+| 34 | Orden 1 a 9 de los Docs, siempre con *Run* | Recorridos 3, 5 y 8 en verde. Cinco pedidos esperan 90 s | Docs, Orden | | |
+| 35 | Bloque "Adelantar el reloj", con el instante que muestra el test | Se recrea solo ms-observaciones; `(healthy)` | Docs, Adelantar el reloj | | |
+| 36 | Orden 10 a 14 | Recorridos 1, 2, 4 y 7 en verde (V6: 422 R1) | Docs, Orden | | |
+| 37 | A mano, orden 15 a 17: `02-manual`, `06-manual-servicios-caidos/01-evento-atrasado` y `02-circuito` | Recorridos 6, 9 y 10, según los Docs de cada carpeta | Docs, Orden | F17 | |
+
+**7 · Proceso D**
+
+`.env`: `docs/pruebas/proceso-d/.env`, con `DESFASE_SEGUNDOS` y `CONFIGURACION`.
+
+| # | Qué hacer | Qué se espera | README | F | Resultado |
+|---|---|---|---|---|---|
+| 38 | "Arranque desde cero" de los Docs: `down -v` (demo), `build-all`, `up --build -d` (demo) y el bloque `base`, que espera el `(healthy)` | Se crea `proceso-d/.env` con `CONFIGURACION=base` | Proceso D → Docs | F9, F12 | |
+| 39 | Abrir la colección, token de `instructor` y `00-preparacion`. **1.1 dentro de las 2 h 30 siguientes al bloque `base`** | En verde | Docs, Arranque desde cero | F9 | |
+| 40 | Pasos 2 a 7 de los Docs (1.1 a 1.19) | V8: la noche a 47 h 59 min se rechaza; lista de espera y promoción; R20 baja el cupo; sin el último equipo, CHARLA | Docs, Orden | | |
+| 41 | Paso 8: `02-manual`, el autorregistro | El usuario nuevo queda EN_ESPERA con la orden 7 | Docs, Orden | | |
+| 42 | Pasos 9 a 12: reinicios `nublado-20h`, `despejado-20h` y `cierre` | 409 antes de R19, CHARLA por R19, 201 después, y las dos noches FINALIZADAS | Docs, Orden | | |
+| 43 | `03-limpieza` | En verde | Docs, Orden | | |
+
+**8 · Socios públicos**
+
+No usa ningún `.env` de colección. Los pasos a mano leen el secreto de `club-servicio` del `.env` de la raíz.
+
+| # | Qué hacer | Qué se espera | README | F | Resultado |
+|---|---|---|---|---|---|
+| 44 | Con el demo como lo dejó D, abrir la colección y correr `00-preparacion` a `03-socio` con el Runner, cerrando la sesión de Keycloak entre carpetas | 401 sin token; alta 201 y repetida 409; habilitación 201 y después 200; `/yo` 200 y lo ajeno 403 | Tabla de colecciones → Docs | F9, F18 | |
+| 45 | (Opcional) Pasos a mano A a E, en Git Bash | Los valores que dicen los Docs | Docs, Pasos a mano | F18 | |
+
+**9 · Cierre**
+
+| # | Qué hacer | Qué se espera | README | F | Resultado |
+|---|---|---|---|---|---|
+| 46 | `down -v` (demo) | Se apaga y se borra el volumen | El demo es otro proyecto | | |
+| 47 | En GitLab, en la vista del README: los enlaces `#documentación` (línea 5, el único con tilde), `#pruebas-de-punta-a-punta` y `#trazabilidad-v9` | Cada uno lleva a su sección | — | | |
+| 48 | (Opcional, **con el demo apagado**) `Push-Location <proyecto>; .\mvnw.cmd test; Pop-Location` en los cinco proyectos | Sin fallos | Tests | | |
+
+### 4.3 Lo que se ve flojo al leer
+
+Salió de leer el README, los Docs de las cinco colecciones y los documentos que enlaza, antes de verificar. No se corrige nada antes de la verificación (tabla de arriba).
+
+**Del README (D).** Se corrigen en el paso 2 los que la verificación confirme, y siempre F1, F3, F6, F8, F11 y F12, porque son un dato incorrecto o faltante. F13 va en el cierre.
+
+| F | Qué | Dónde |
+|---|---|---|
+| F1 | "Requisitos" dice "Bruno o Postman", pero las colecciones solo se abren en Bruno, y la versión (4.3) recién aparece en "Pruebas de punta a punta" | Requisitos |
+| F2 | Da por sabido que `JAVA_HOME` tiene que estar configurado para `mvnw`, que hace falta Internet y que la primera compilación y el primer `up` tardan. Clonar del GitLab pide usuario y token de acceso (plan 6.1), y el README no lo dice | Requisitos; Levantar, pasos 1 y 3 |
+| F3 | El bloque del paso 6 está marcado `bash` y usa `curl.exe`, que no existe en Linux ni en Mac | Levantar, paso 6 |
+| F4 | "Con un token (ver Tokens)" no dice cómo mandar un pedido con token fuera de las colecciones, ni dónde está *Get Access Token* en Bruno | Levantar, paso 6; Tokens |
+| F5 | El recorrido del clon limpio termina con el stack normal levantado, y las colecciones usan el demo. Ni "Cómo correrla" ni la tabla de colecciones dicen que antes hay que hacer `docker compose down`; solo lo dice "El demo es otro proyecto". Sin eso, `port is already allocated` | Levantar; Cómo correrla, 2 |
+| F6 | El bloque del desfase escribe una ruta relativa (`docs/pruebas/proceso-a/.env`), así que tiene que correr desde la raíz, y no lo dice | Las respuestas guardadas tienen fecha fija |
+| F7 | El 503 dice "agregar `SOCIOS_DETENIDO=si`" y "borrar esa línea" sin el comando. En PowerShell 5.1, un `echo … >>` puede escribir en UTF-16, y Bruno no lo lee | Cómo correrla, 6 |
+| F8 | La sección V9 está antes que la del proceso A y manda a "Cómo correrla, más abajo" | Trazabilidad (V9) |
+| F9 | "Varias piden empezar con `down -v`" es vago: A, solo si antes se corrió otra colección; B y D, en su arranque desde cero; C, siempre; socios públicos, nunca. Tampoco recuerda que después de un `down -v` hay que volver a pedir todos los tokens | Pruebas de punta a punta |
+| F10 | El bloque de A fija solo `DEMO_DESFASERELOJ`. Si en la misma terminal quedó un `DEMO_OPENMETEO_URL` o un `DEMO_HORIZONS_URL` de otra colección, la CONFIRMADA falla | Las respuestas guardadas tienen fecha fija |
+| F11 | El resumen del proceso B no dice que V7 usa la colección del proceso A y escribe `proceso-a/.env` | Proceso B |
+| F12 | No dice qué `.env` necesita cada colección ni que en un clon nuevo no existen | Pruebas de punta a punta |
+| F13 | "Estado al 10/11/2026" | Estado |
+
+**De mis colecciones (D).** Se corrigen en el paso 2, en un commit aparte.
+
+| F | Qué | Dónde |
+|---|---|---|
+| F15 | Los Docs mandan al README, sección "Pruebas de punta a punta (proceso A)", que el MR !72 renombró. "Perfil fake: mientras no exista el `SociosClient` real" quedó viejo: existe desde el MR !38 | `docs/pruebas/proceso-a/opencollection.yml` |
+| F16 | "En cada pasada aparecen dos WARN de las noches" quedó viejo desde el MR !66 (A.3) | `docs/pruebas/proceso-b/opencollection.yml` |
+
+**De otras.** No se tocan: van al mensaje para el grupo.
+
+| F | Dueña | Qué |
+|---|---|---|
+| F14 | B | La primera línea de `.env.example` dice "completar las contraseñas", y el README dice que sus valores sirven tal cual |
+| F17 | B | Los pasos a mano de la colección del proceso C solo traen los comandos de Git Bash (`echo >>` y `sed -i`) para el `.env` |
+| F18 | A | La colección de socios públicos pide cerrar la sesión de Keycloak entre carpetas sin decir cómo hacerlo en Bruno; sus carpetas no usan `prompt=login` ni `login_hint` como las demás, y los pasos a mano solo traen Git Bash |
+| F19 | C | `api-gateway/mvnw` sigue sin permiso de ejecución (modo `100644`). En Git Bash de Windows no afecta |

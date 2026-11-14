@@ -37,6 +37,133 @@ Rutas: `ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/…`. L
 - **Por qué dos clases para disparar y orquestar:** `ReevaluacionTarea` separa "cuándo corre" de "qué hace". Así `ReevaluacionService` se prueba llamando a `ejecutar()`, sin esperar al reloj (documento 05, sección 6).
 - **Por qué `@EnableScheduling` está en `ReevaluacionConfig`:** los `@WebMvcTest` y `@DataJpaTest` no cargan esa configuración, así que la tarea no corre en ellos. Los `@SpringBootTest` que escriben reservas la apagan con `reevaluacion.cron=-`, el valor con el que Spring desactiva un `@Scheduled`: si no, un test que corre justo a la hora en punto podría ver cambiar sus reservas (0017, punto 12).
 
+## Una pasada, paso por paso
+
+`ReevaluacionService.ejecutar()` toma **un solo `ahora`** del `Clock` y corre los pasos en el orden de la 0017, punto 2. Así una reserva no cambia de ventana a mitad de la pasada.
+
+| Paso (0017, punto 2) | Dominio, proceso B | Método de `ReevaluacionService` | Bloque `paso(...)` |
+|---|---|---|---|
+| 1. Reacomodos con el turno empezado | Paso 5 (R16) | `cancelarReacomodosVencidos(ahora)` | "cancelar los reacomodos vencidos" |
+| 2. Estado de los equipos | Paso 1 | `revisarEquipos(ahora)`, llamado desde `reevaluarReservasFuturas` | "reevaluar las reservas futuras" (el mismo que el 3) |
+| 3. Cada reserva futura | Pasos 1 a 4 | `reevaluarReservasFuturas(ahora)` → `reevaluarUna` | "reevaluar las reservas futuras" |
+| 4. Cierre automático | Paso 6 | `cerrarAutomaticamente(ahora)` | "cerrar automáticamente" |
+| 5. Noches | Paso 7 | `noches.evaluarNochesProximas()` y `noches.finalizarNochesTerminadas()` | Uno para cada método |
+
+`paso(nombre, accion)` envuelve cada bloque en un `try`. Si un bloque falla (por ejemplo, porque no se puede leer la base), escribe el WARN `No se pudo <nombre> en esta reevaluación` y sigue con el siguiente. Dentro de cada bloque, además, cada reserva o cada equipo tiene su propio `try`: un error en una no corta las demás. En el código, los pasos 2 y 3 comparten un solo bloque ([ReevaluacionService.java:64](../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/reevaluacion/ReevaluacionService.java#L64) y [129](../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/reevaluacion/ReevaluacionService.java#L129)); se retoma en la sección de diferencias, más abajo.
+
+### Paso 1 · Reacomodos vencidos (R16)
+
+1. `ReservaConsultas.reacomodosEmpezados(ahora)`: los ids de las REACOMODO_PENDIENTE con `inicio <= ahora`, por inicio e id.
+2. Por cada uno, `ReevaluadorReserva.cancelarReacomodoVencido(id)`:
+   - vuelve a leer la reserva y la toca **solo si sigue en REACOMODO_PENDIENTE**. Si mientras tanto se reasignó o la canceló el socio, no hace nada;
+   - `reserva.cancelar(EQUIPO_NO_DISPONIBLE)`, por el State;
+   - guarda y avisa: "Tu reserva se canceló sin penalidad porque no se pudo reasignar a otro equipo antes del inicio del turno".
+3. **Sin penalidad:** no llama a ms-socios. No hay ninguna llamada remota, así que este paso funciona aunque estén caídos todos los demás servicios.
+
+Esta cancelación es de D, no de la reasignación: `reintentar` de B no hace nada si el turno ya empezó (0018, punto 11).
+
+### Paso 2 · Estado de los equipos (red de seguridad)
+
+`revisarEquipos(ahora)` ([ReevaluacionService.java:173-189](../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/reevaluacion/ReevaluacionService.java#L173-L189)):
+
+1. `ReservaConsultas.equiposConReservasFuturas(ahora)`: los equipos, sin repetir y ordenados, de las CONFIRMADA o CONDICIONAL con `inicio > ahora`. Las REACOMODO_PENDIENTE no entran: se reintentan en el paso 3.
+2. Por cada equipo, **una sola consulta** a ms-equipamiento: `EquipamientoClient.obtenerEquipo(id)` → `GET /internal/equipos/{id}`. Así, con ms-equipamiento caído, cada equipo espera sus reintentos una vez y no una vez por reserva (0017, punto 4).
+3. Según la respuesta:
+   - **OPERATIVO:** se guarda en un mapa `operativos`, solo en memoria y solo durante esta pasada. El paso 3 lo usa para saber el umbral de viento del equipo;
+   - **no operativo:** `ReasignacionService.procesarEquipoNoOperativo(equipoId)`, sin ninguna transacción abierta, porque cada reserva se reasigna en la suya (dominio §8). Si lanza, WARN `No se pudieron procesar todas las reservas del equipo N: se vuelve a intentar en la pasada siguiente`;
+   - **no responde:** WARN `No se pudo revisar el equipo N: sus reservas quedan como estaban en esta reevaluación`. No se asume que se rompió, y el equipo no entra en `operativos` (dominio §8, "se sigue con el último estado conocido"; 0017, punto 4).
+
+**Qué hace `procesarEquipoNoOperativo`:** es la misma reasignación que dispara el evento de ms-equipamiento. Está contada en [`proceso-c.md`](proceso-c.md), flujo 2: por cada reserva futura del equipo, primero decide sin transacción y después aplica en una transacción por reserva. **Lo que hace hoy el código, después de la 0029:** al terminar con las reservas, vuelve a consultar el equipo. Si volvió a estar operativo, no llama a `quitarEquipo` y escribe `El equipo N volvió a estar operativo: no se quita de sus noches`. Solo si sigue sin estar operativo aplica R20 a sus noches ([ReasignacionServiceImpl.java:85-89](../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/reasignacion/ReasignacionServiceImpl.java#L85-L89)). El 2.7 de `proceso-c.md` todavía lo describe como una limitación.
+
+### Paso 3 · Cada reserva futura (pasos 1 a 4 del dominio)
+
+1. `ReservaConsultas.futurasActivas(ahora)`: los ids de las CONFIRMADA, CONDICIONAL o REACOMODO_PENDIENTE con `inicio > ahora`, por inicio e id. Se lista **después** del paso 2, porque la reasignación pudo cambiar el estado de algunas.
+2. Por cada una, `reevaluarUna`, que la lee **sin transacción** con `buscarPorId`:
+   - **sigue en REACOMODO_PENDIENTE:** `ReasignacionService.reintentar(reserva)`, ahí mismo y sin transacción de D. B abre la suya y relee la reserva para ver si cambió mientras consultaba (0018, punto 6; 0017, punto 4). Los pasos 2 a 4 del dominio no se le aplican;
+   - **cualquier otro caso:** `ReevaluadorReserva.reevaluar(id, operativos, ahora)`.
+3. `reevaluar` vuelve a leer la reserva y decide por su estado actual:
+   - CONFIRMADA o CONDICIONAL **con su equipo en `operativos`**: se evalúa (abajo);
+   - CONFIRMADA o CONDICIONAL con un equipo que no está en `operativos` (no respondió, o se acaba de reasignar a uno que no estaba en la lista): no se toca en esta pasada. Sin el equipo no se conoce su umbral de viento (0017, punto 4). Si se reasignó, el viento con el umbral nuevo se revisa en la pasada siguiente (proceso C, paso 6);
+   - REACOMODO_PENDIENTE, CANCELADA o FINALIZADA: cambió desde que se listó, y no se toca.
+
+**La evaluación** (`ReevaluadorReserva.evaluar`, [123-152](../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/reevaluacion/ReevaluadorReserva.java#L123-L152)) se hace en memoria, sin transacción, con un `ContextoEvaluacion` armado con el objeto, el sitio, la franja y el umbral de viento del equipo:
+
+1. **Cielo, solo si falta (paso 2 del dominio).** Se llama a `evaluarCielo` solo para una CONDICIONAL con `CIELO_SIN_VERIFICAR`. A una CONFIRMADA no se le vuelve a pedir: la posición de los astros no cambia, y si Horizons estuviera caído quedaría `CIELO_SIN_VERIFICAR` sobre una reserva ya verificada (0017, punto 5).
+   - `NO_FACTIBLE`: registra la evaluación, cancela con `NO_VIABLE` y avisa "Tu reserva se canceló sin penalidad porque el cielo no permite la observación en ese turno". No sigue con el clima.
+   - `CIELO_SIN_VERIFICAR` (Horizons sigue sin responder): el cielo sigue pendiente, y se evalúa igual el clima.
+   - `FACTIBLE`: el cielo queda verificado.
+2. **Clima, siempre (paso 3 del dominio).** `evaluarClima`, y un `switch` sobre el veredicto. Las advertencias de clima se recalculan en cada evaluación (C.5):
+
+   | Veredicto del clima | CONDICIONAL | CONFIRMADA |
+   |---|---|---|
+   | `FACTIBLE` | Si el cielo ya está verificado, **pasa a CONFIRMADA** (`confirmar`) y avisa "Tu reserva quedó confirmada". Si falta el cielo, sigue CONDICIONAL y el veredicto guardado es `CIELO_SIN_VERIFICAR`, por la precedencia de A.6 | Sigue CONFIRMADA, con las advertencias del clima de ahora (por ejemplo, `RIESGO_ROCIO`) |
+   | `NO_FACTIBLE` (R11 no se cumple) | **R14.** Suma `CLIMA_DESFAVORABLE`. Si `inicio - ahora <= 24 h`, inclusivo, registra la evaluación, **cancela con `CLIMA`** y avisa. Si faltan más de 24 h, solo advierte | Igual |
+   | `CLIMA_FUERA_DE_ALCANCE` | Sigue CONDICIONAL, sin advertencias de clima (C.5). Si faltaba el cielo, conserva `CIELO_SIN_VERIFICAR` | No cambia: no hubo evaluación del clima que permita recalcular nada (0017, punto 8) |
+   | `CLIMA_SIN_VERIFICAR` (Open-Meteo no respondió) | **Nunca cancela.** Mantiene la última evaluación, conserva las advertencias de clima que tenía y suma `ESTADO_NO_CONFIRMADO`, salvo que el turno esté fuera del alcance (`fin > ahora + 16 días`). Si el cielo se acaba de verificar en esta pasada, guarda el resultado nuevo | Igual (dominio §8; 0017, punto 7) |
+
+   Que `evaluarClima` devuelva `CIELO_SIN_VERIFICAR` no puede pasar: el `switch` lanza `IllegalStateException`, y esa reserva queda como estaba.
+3. **Avisos (paso 4 del dominio).** Cada reserva recibe como máximo un aviso por pasada (0017, punto 9):
+   - si cambió el estado (confirmada o cancelada), el aviso del cambio;
+   - si no, y cambió el conjunto de advertencias, "Cambiaron las advertencias de tu reserva: […]" (o "Tu reserva ya no tiene advertencias");
+   - si no cambió nada, ninguno. Así el socio no recibe el mismo aviso cada hora (C.5).
+
+   El aviso al pasar a CONFIRMADA **no está escrito en el dominio**: lo decide la 0017, punto 9, porque es un cambio de estado que el socio tiene que poder ver.
+4. **Guardar y avisar, en una transacción corta** (`guardarYAvisar`, [113-120](../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/reevaluacion/ReevaluadorReserva.java#L113-L120); 0020, punto 5). Un `TransactionTemplate` hace `ReservaComandos.guardar` y, recién si pasó, `AvisoService.avisarSocio`. Si el aviso falla, el rollback deshace el guardado.
+   - **Si otro pedido cambió la reserva mientras se consultaba el clima** (por ejemplo, el socio la canceló), `@Version` rechaza el guardado antes del aviso. `ReevaluacionService` lo atrapa aparte y escribe un INFO sin stack trace: `La reserva N cambió mientras se reevaluaba: queda como la dejó el otro cambio y se revisa en la pasada siguiente`.
+   - Cualquier otro error: WARN `La reserva N queda como estaba en esta reevaluación`, y sigue con la siguiente.
+
+**Nunca se llama a `dejarCondicional`** (0008, punto 6): una CONFIRMADA solo sigue CONFIRMADA, se cancela o pasa a reacomodo.
+
+### Paso 4 · Cierre automático
+
+El cierre es de B. `ReevaluacionService.cerrarAutomaticamente(ahora)` ([77-104](../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/reevaluacion/ReevaluacionService.java#L77-L104)) lo envuelve para dejar una línea por reserva cerrada (criterio V7; documento 10 de D, 4.4):
+
+1. **Antes:** `ReservaConsultas.pendientesDeCierre(ahora)` lista los ids de las CONFIRMADA o CONDICIONAL que ya terminaron. Lista con `ahora` y no con `ahora - 24 h`, para no repetir el parámetro de B. Si falla, WARN y lista vacía: el cierre corre igual.
+2. **La llamada:** `CierreService.cerrarAutomaticamente(ahora)`, **sin transacción propia** (0015, punto 11). Si D abriera una, la de B se sumaría a ella: un fallo desharía toda la pasada, y la relectura de B devolvería lo que JPA ya tiene en memoria.
+3. **Después:** relee cada id y, por cada una que quedó FINALIZADA con `cierreAutomatico`, escribe INFO `Reserva N cerrada automáticamente, sin horas ni inasistencia`.
+
+**Qué hace B,** contado en [`proceso-c.md`](proceso-c.md), flujo 3: toma las CONFIRMADA o CONDICIONAL con `fin < ahora - 24 h`, estricto, y cierra cada una en su transacción. La relee, llama a `finalizarAutomaticamente()` (FINALIZADA con `cierreAutomatico: true`) y la guarda. No registra horas ni inasistencia, no avisa y no llama a ningún otro servicio: la omisión fue del cierre, no del socio (dominio, proceso B, paso 6). Una REACOMODO_PENDIENTE no se cierra. **Lo que hace hoy el código:** si la reserva ya no está pendiente, INFO `La reserva N ya no está pendiente de cierre`. Si choca por versión con otro cambio, por ejemplo un cierre manual, también es INFO (`La reserva N cambió mientras se cerraba automáticamente: …`), no WARN ([CierreServiceImpl.java:54-57](../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/cierre/CierreServiceImpl.java#L54-L57)). Solo los demás errores son WARN, y esa reserva se reintenta en la pasada siguiente. El flujo 3 de `proceso-c.md` todavía dice que el choque de versión sale como WARN.
+
+**Por qué no se cruza con el cierre manual:** el manual acepta hasta `fin + 24 h`, inclusivo (R15), y el automático toma `fin < ahora - 24 h`, estricto. Una reserva que terminó hace exactamente 24 h se cierra en la pasada siguiente (0008, punto 4; 0017, punto 10).
+
+### Paso 5 · Noches públicas (A)
+
+Son dos bloques, uno por método de `NochePublicaService`. Los dos leen el `Clock` por su cuenta: sus firmas del Anexo A.6 no reciben `ahora`.
+
+**`evaluarNochesProximas()`** ([NochePublicaServiceImpl.java:132-189](../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/noche/NochePublicaServiceImpl.java#L132-L189); 0028, puntos 1, 3 y 4):
+
+1. **Revisión de equipos (R20 como red de seguridad).** Toma los equipos, sin repetir, de las noches PROGRAMADAS con `fin > ahora`, que incluyen las que están en curso (0028, punto 10). Consulta cada uno una vez a ms-equipamiento:
+   - si no está operativo, `quitarEquipo(equipoId)`: R20, una transacción con bloqueo por noche. Si era el último equipo, la noche pasa a CHARLA sin bajar el cupo, y se avisa a las inscripciones CONFIRMADA y EN_ESPERA. Si no, baja el cupo, y las confirmadas que quedan afuera vuelven al principio de la lista de espera; se avisa solo a ellas (0028, puntos 8 y 9);
+   - si no responde, se saltea en esta pasada con un WARN, sin asumir que se rompió.
+
+   Cubre también a los equipos que no tienen reservas futuras, que el paso 2 no ve (0028, punto 1).
+2. **R19.** Vuelve a leer las noches, para ver lo que cambió R20. Evalúa las PROGRAMADAS sin `climaEvaluado` con `ahora < inicio` e `inicio - ahora <= noches.evaluacion-clima-horas` (24 h; 0028, punto 5):
+   - si falta el dato de alguno de sus equipos, esa noche no se evalúa en esta pasada;
+   - si no, `evaluarClima` sin objeto, con el sitio por defecto y el umbral de viento más bajo entre sus equipos;
+   - con la noche bloqueada, y solo si sigue igual: `FACTIBLE` la marca evaluada, `NO_FACTIBLE` la pasa a CHARLA y avisa, y cualquier otro veredicto avisa una sola vez que el clima no está confirmado. Una noche nunca pasa a CHARLA sin un `NO_FACTIBLE` (0028, puntos 6 y 7).
+
+**`finalizarNochesTerminadas()`** ([225-233](../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/noche/NochePublicaServiceImpl.java#L225-L233)): las PROGRAMADAS o en CHARLA con `fin <= ahora` pasan a FINALIZADA, una transacción por noche. No se avisa (0028, punto 10).
+
+Una noche que falla se registra con un WARN, y se sigue con las demás (0028, punto 11).
+
+### Por qué en este orden, y quién abre cada transacción
+
+- **R16 va primero y no se cruza con el paso 3:** los reacomodos vencidos son `inicio <= ahora` y las futuras `inicio > ahora`, con el mismo `ahora`. Una reserva cae en una sola de las dos listas (0017, punto 2).
+- **Los equipos van antes de listar las reservas:** la reasignación cambia el estado de las reservas, y la lista del paso 3 tiene que ver ese cambio. *Leído del código, sin fuente ni prueba:* una reserva que el paso 2 dejó en REACOMODO_PENDIENTE aparece en la lista del paso 3 y se reintenta otra vez en la misma pasada, con sus consultas.
+- **El cierre va después de las reservas futuras y antes de las noches,** y sin transacción (0015, punto 11). No comparte reservas con los pasos 1 a 3: esos miran turnos que no empezaron o reacomodos, y el cierre mira turnos terminados hace más de 24 h.
+- **Las noches van al final:** no dependen de nada de lo anterior.
+- **"Un solo `ahora`"** vale para los pasos de D y para el cierre, que lo recibe como parámetro. La reasignación (B) y las noches (A) leen el `Clock` por su cuenta.
+
+Las llamadas remotas (ms-equipamiento, ms-socios, Horizons y Open-Meteo) van siempre **fuera** de una transacción. Las transacciones son cortas y de una sola reserva o noche:
+
+| Qué | Transacción | De quién |
+|---|---|---|
+| `ReevaluacionService` (toda la pasada) | Ninguna | D (0017, punto 1) |
+| R16, o cielo y clima de una reserva | Una corta por reserva, solo para guardar y avisar (`TransactionTemplate`) | D (0020, punto 5) |
+| Reasignación de una reserva | Una por reserva, en `aplicar` | B (0018, punto 6) |
+| Cierre automático | Una por reserva | B (0015, punto 11) |
+| R20, R19 y finalizar | Una por noche, que empieza con `buscarBloqueada` | A (0028, punto 2) |
+
 ## Fuentes
 
 - **Dominio v4:** §6, proceso B (pasos 1 a 7); §5 (R12, R14, R16, R19 y R20); §7 (cachés de Horizons y Open-Meteo); §8 (fallas en la reevaluación y en la reasignación); §11 (State).

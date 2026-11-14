@@ -1,0 +1,7 @@
+info:
+  name: 01-socio-pleno
+  type: folder
+  seq: 2
+
+request:
+  auth: inherit

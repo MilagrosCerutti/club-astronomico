@@ -1,0 +1,91 @@
+opencollection: 1.0.0
+
+info:
+  name: Matriz de autorización (A.5, criterio V4 d)
+config:
+  proxy:
+    inherit: true
+    config:
+      protocol: http
+      hostname: ""
+      port: ""
+      auth:
+        username: ""
+        password: ""
+      bypassProxy: ""
+
+request:
+  auth:
+    type: oauth2
+    flow: authorization_code
+    authorizationUrl: "http://localhost:8180/realms/club/protocol/openid-connect/auth?prompt=login&login_hint=socio.pleno"
+    accessTokenUrl: "http://localhost:8180/realms/club/protocol/openid-connect/token"
+    callbackUrl: "https://oauth.usebruno.com/callback"
+    credentials:
+      clientId: club-web
+      placement: body
+    scope: openid
+    pkce: {}
+    tokenConfig:
+      id: socio
+      placement:
+        header: Bearer
+      source: access_token
+    settings:
+      autoFetchToken: true
+      autoRefreshToken: false
+
+docs:
+  content: |-
+    # Matriz de autorización (tarea A.5, criterio V4 d)
+
+    La matriz de permisos del dominio v4 (sección 9), con tokens reales de Keycloak: por el Gateway los
+    endpoints públicos, y directo contra 8081 a 8083 los `/internal/**` (el Gateway no los enruta, plan
+    etapa 10) y los 401 sin token de cada servicio. Cada pedido controla el status y, en los 401 y 403, el
+    `codigo` del ProblemDetail (`NO_AUTENTICADO` o `PROHIBIDO`). Documento:
+    `docs/integrantes/a/14-matriz-autorizacion.md`.
+
+    ## Stack
+
+    El perfil `demo`, con el `docker-compose.override.yml` del README (sección Swagger) como tercer `-f`:
+    con `-f` explícitos el override no se carga solo, y `00-preparacion` necesita los puertos 8081, 8082 y
+    8083 publicados.
+
+    ```bash
+    docker compose -f docker-compose.yml -f docker-compose.demo.yml -f docker-compose.override.yml up --build -d
+    ```
+
+    Esperar todos los contenedores `(healthy)`. Ningún pedido depende del reloj ni de WireMock.
+
+    ## Usuarios y carpetas
+
+    Contraseña `club123`. Cada token se pide con OAuth 2.0 y PKCE contra `club-web`. No se usa `club-servicio`.
+
+    | Carpeta | Usuario | Dónde está la Auth |
+    |---|---|---|
+    | `00-preparacion` | `socio.pleno` y pedidos sin token | La colección (`tokenConfig.id: socio`) |
+    | `01-socio-pleno` | `socio.pleno` | La colección |
+    | `02-visitante` | `visitante` (solo el rol VISITANTE) | La carpeta (`tokenConfig.id: visitante`) |
+    | `03-sin-token` | Sin token | Ninguna: los pedidos no llevan la clave `auth` |
+
+    Un pedido sin la clave `auth` va sin token (Bruno 4.3), aunque su carpeta herede la Auth.
+
+    ### Cómo se cambia de usuario (como en las colecciones de los procesos A y D)
+
+    - `prompt=login` obliga a Keycloak a mostrar el formulario; `login_hint` deja escrito el usuario solo
+      si no hay una sesión abierta. Con una sesión, tocar ↻ ("Restart login") y escribir el que corresponde.
+    - Si un ping detecta el token de otro usuario: en la Auth de esa carpeta (o de la colección), borrar
+      el token, pedirlo de nuevo y entrar con ↻ como el usuario correcto.
+    - Los tokens duran 5 minutos.
+
+    ## Orden
+
+    Con el Runner, carpeta por carpeta: `00-preparacion` primero. Si cada pedido responde lo esperado,
+    ninguno crea ni cambia datos, así que la colección se puede volver a correr sin `down -v`.
+  type: text/markdown
+bundled: false
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git

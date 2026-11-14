@@ -1,0 +1,20 @@
+name: demo
+variables:
+  - name: gateway
+    value: "http://localhost:8080"
+    description: "Gateway (plan 2.3). Sin el docker-compose.override.yml es el único puerto publicado"
+  - name: sociosDirecto
+    value: "http://localhost:8081"
+    description: "ms-socios sin pasar por el Gateway. Necesita el docker-compose.override.yml del README (sección Swagger)"
+  - name: equipamientoDirecto
+    value: "http://localhost:8082"
+    description: "ms-equipamiento sin pasar por el Gateway. Necesita el docker-compose.override.yml del README (sección Swagger)"
+  - name: observacionesDirecto
+    value: "http://localhost:8083"
+    description: "ms-observaciones sin pasar por el Gateway. Necesita el docker-compose.override.yml del README (sección Swagger)"
+  - name: socioPlenoSub
+    value: 22222222-2222-2222-2222-222222222222
+    description: "sub de socio.pleno (plan 2.8). Usuario de la colección"
+  - name: visitanteSub
+    value: 99999999-9999-9999-9999-999999999999
+    description: "sub de visitante (plan 2.8). Solo tiene el rol VISITANTE"

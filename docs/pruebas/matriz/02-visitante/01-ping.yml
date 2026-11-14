@@ -1,0 +1,34 @@
+info:
+  name: Ping por el Gateway con el token de visitante
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas/ping"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("responde ms-observaciones", () => expect(res.getBody().servicio).to.equal("ms-observaciones"));
+        test("el token es de visitante", () => {
+          expect(res.getBody().usuario,
+              "El token no es de visitante: en la Auth de 02-visitante borrá el token, pedilo de nuevo y en el "
+              + "login tocá ↻ (Restart login) para entrar como visitante / club123")
+              .to.equal(bru.getEnvVar("visitanteSub"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Comprueba que el token de esta carpeta es de visitante, el usuario que solo tiene el rol VISITANTE (nota de la
+  matriz, dominio §9). Con otro usuario, los 403 de esta carpeta no probarían nada: socio.pleno, por ejemplo,
+  consultaría el catálogo con 200. Lo atiende ms-observaciones, el servicio del catálogo.

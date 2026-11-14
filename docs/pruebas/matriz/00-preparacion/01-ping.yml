@@ -1,0 +1,33 @@
+info:
+  name: Ping por el Gateway con el token de socio.pleno
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{gateway}}/api/socios/ping"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("responde ms-socios", () => expect(res.getBody().servicio).to.equal("ms-socios"));
+        test("el token es de socio.pleno", () => {
+          expect(res.getBody().usuario,
+              "El token de la colección no es de socio.pleno: en la Auth de la colección borrá el token, pedilo de "
+              + "nuevo y en el login tocá ↻ (Restart login) para entrar como socio.pleno / club123")
+              .to.equal(bru.getEnvVar("socioPlenoSub"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Comprueba que el stack está arriba, que el token de la colección llega por el Gateway hasta ms-socios y que es
+  de socio.pleno.

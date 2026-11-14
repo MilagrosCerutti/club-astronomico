@@ -1,0 +1,35 @@
+info:
+  name: POST /internal/equipos/{id}/horas directo, sin token → 401
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{equipamientoDirecto}}/internal/equipos/999999/horas"
+  body:
+    type: json
+    data: |-
+      { "reservaId": 999999, "horas": 1.0 }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("401 sin token", () => expect(res.getStatus()).to.equal(401));
+        test("codigo NO_AUTENTICADO", () => expect(res.getBody().codigo).to.equal("NO_AUTENTICADO"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Los endpoints internos no son una fila de la matriz: este pedido es un extra de la zona de confianza (dominio §9,
+  "Dónde termina la zona de confianza"), porque cada servicio exige el token aunque el pedido no pase por el Gateway.
+  Las acciones del sistema de ms-equipamiento no tenían un 401 probado: EndpointsInternosTest lo prueba solo en la
+  consulta GET /internal/equipos/{id}. Es el ejemplo del dominio §9 ("sumarle horas a un equipo llamando a un
+  endpoint directamente"): sin token, ni siquiera llega al hasRole('SERVICIO'). Sin la clave auth, Bruno 4.3 lo manda
+  sin token. Cuerpo válido (HorasPedido); el equipo y la reserva no existen: si la seguridad fallara, respondería 404
+  sin sumar nada.

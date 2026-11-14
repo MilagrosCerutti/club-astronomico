@@ -1,0 +1,27 @@
+info:
+  name: GET /api/catalogo/sitios con visitante → 403
+  type: http
+  seq: 3
+
+http:
+  method: GET
+  url: "{{gateway}}/api/catalogo/sitios"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("403 Forbidden", () => expect(res.getStatus()).to.equal(403));
+        test("codigo PROHIBIDO", () => expect(res.getBody().codigo).to.equal("PROHIBIDO"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  VISITANTE no consulta los sitios (Anexo A.5: SOCIO, INSTRUCTOR y COMISION; hasAnyRole en CatalogoController).
+  CatalogoControllerTest prueba VISITANTE solo en /objetos. Es un GET: no cambia datos.

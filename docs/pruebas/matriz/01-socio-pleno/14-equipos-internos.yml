@@ -1,0 +1,28 @@
+info:
+  name: GET /internal/equipos, directo → 200
+  type: http
+  seq: 14
+
+http:
+  method: GET
+  url: "{{equipamientoDirecto}}/internal/equipos?estado=OPERATIVO"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("responde una lista", () => expect(res.getBody()).to.be.an("array"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Permitido: Anexo A.3, "cualquier rol" (isAuthenticated() en EquipoInternoController). Los tests de ms-equipamiento
+  lo prueban solo con el token de servicio: este pedido lo muestra con un token de SOCIO. Ver documento 14,
+  sección 4.6 d.

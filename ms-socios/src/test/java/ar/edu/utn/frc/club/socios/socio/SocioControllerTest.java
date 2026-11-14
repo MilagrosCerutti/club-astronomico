@@ -541,6 +541,12 @@ class SocioControllerTest {
         verifyNoInteractions(servicio);
     }
 
+    @Test
+    void cambiarCuotaSinTokenResponde401() throws Exception {
+        esperar401(mvc.perform(cuota(PLENO, "{ \"cuotaAlDia\": true }")), "/api/socios/" + PLENO + "/cuota");
+        verifyNoInteractions(servicio);
+    }
+
     // PATCH /api/socios/{id}/categoria
 
     @Test
@@ -582,5 +588,12 @@ class SocioControllerTest {
 
         esperar404(mvc.perform(categoria(NO_SOCIO, "{ \"categoria\": \"PLENO\" }").with(Tokens.comision())),
                 "/api/socios/" + NO_SOCIO + "/categoria");
+    }
+
+    @Test
+    void cambiarCategoriaSinTokenResponde401() throws Exception {
+        esperar401(mvc.perform(categoria(PLENO, "{ \"categoria\": \"PLENO\" }")),
+                "/api/socios/" + PLENO + "/categoria");
+        verifyNoInteractions(servicio);
     }
 }

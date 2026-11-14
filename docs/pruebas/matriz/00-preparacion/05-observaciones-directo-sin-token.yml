@@ -1,0 +1,27 @@
+info:
+  name: ms-observaciones directo, sin token → 401
+  type: http
+  seq: 5
+
+http:
+  method: GET
+  url: "{{observacionesDirecto}}/api/reservas/ping"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("401 sin token", () => expect(res.getStatus()).to.equal(401));
+        test("codigo NO_AUTENTICADO", () => expect(res.getBody().codigo).to.equal("NO_AUTENTICADO"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Sin pasar por el Gateway, ms-observaciones también exige el token: cada servicio valida el JWT por su cuenta
+  (plan 2.2). Sin la clave auth, Bruno 4.3 lo manda sin token. Si da error de conexión, falta el
+  docker-compose.override.yml como tercer -f (Docs de la colección).

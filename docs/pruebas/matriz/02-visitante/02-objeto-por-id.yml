@@ -1,0 +1,28 @@
+info:
+  name: GET /api/catalogo/objetos/{id} con visitante → 403
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{gateway}}/api/catalogo/objetos/2"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("403 Forbidden", () => expect(res.getStatus()).to.equal(403));
+        test("codigo PROHIBIDO", () => expect(res.getBody().codigo).to.equal("PROHIBIDO"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  VISITANTE no consulta el catálogo (Anexo A.5: SOCIO, INSTRUCTOR y COMISION; hasAnyRole en CatalogoController).
+  Ningún test lo prueba en esta ruta. El objeto 2 (Marte) existe, así que el 403 no se confunde con un 404. Es un
+  GET: no cambia datos.

@@ -27,9 +27,10 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: demo
       DEMO_DESFASERELOJ: ${DEMO_DESFASERELOJ:-PT25H}
+      REEVALUACION_CRON: "${DEMO_REEVALUACION_CRON:-0 * * * * *}"
       HORIZONS_URL: ${DEMO_HORIZONS_URL:-http://wiremock:8080/horizons/despejado}
       OPENMETEO_URL: ${DEMO_OPENMETEO_URL:-http://wiremock:8080/open-meteo/despejado}
-      SPRING_APPLICATION_JSON: '{"logging.level.org.springframework.web.servlet.DispatcherServlet":"DEBUG"}'
+      SPRING_APPLICATION_JSON: '{"logging.level.org.springframework.web.servlet.DispatcherServlet":"DEBUG","logging.level.ar.edu.utn.frc.club.observaciones.externo.horizons.HorizonsHttp":"DEBUG","logging.level.ar.edu.utn.frc.club.observaciones.externo.openmeteo.OpenMeteoHttp":"DEBUG"}'
     depends_on:
       wiremock:
         condition: service_started

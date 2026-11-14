@@ -1,0 +1,4 @@
+{
+  "request": { "method": "GET", "urlPath": "/open-meteo/columnas-incompletas" },
+  "response": { "status": 200, "headers": { "Content-Type": "application/json" }, "bodyFileName": "open-meteo/columnas-incompletas.json" }
+}

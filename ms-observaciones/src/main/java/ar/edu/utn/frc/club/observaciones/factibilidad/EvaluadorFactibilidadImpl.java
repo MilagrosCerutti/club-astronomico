@@ -13,6 +13,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
@@ -37,6 +39,7 @@ import ar.edu.utn.frc.club.observaciones.externo.openmeteo.OpenMeteoClient;
 @Service
 @Profile("!fake")
 public class EvaluadorFactibilidadImpl implements EvaluadorFactibilidad {
+    private static final Logger LOG = LoggerFactory.getLogger(EvaluadorFactibilidadImpl.class);
     private static final String SOL = "10";
     private static final String LUNA = "301";
     private static final Duration HORA = Duration.ofHours(1);
@@ -107,6 +110,7 @@ public class EvaluadorFactibilidadImpl implements EvaluadorFactibilidad {
                             evaluacion.motivo(), List.of(), true, false);
                 }
             } catch (RestClientException | ErrorRespuestaExterna | CallNotPermittedException error) {
+                LOG.warn("No se pudo verificar Horizons; la evaluación queda CIELO_SIN_VERIFICAR", error);
                 return resultado(Veredicto.CIELO_SIN_VERIFICAR, null, null, null,
                         List.of(Advertencia.CIELO_SIN_VERIFICAR), false, false);
             }
@@ -143,6 +147,7 @@ public class EvaluadorFactibilidadImpl implements EvaluadorFactibilidad {
             }
             throw new IllegalStateException("No hay una Strategy registrada para R11");
         } catch (RestClientException | ErrorPronosticoExterno | CallNotPermittedException error) {
+            LOG.warn("No se pudo verificar Open-Meteo; la evaluación queda CLIMA_SIN_VERIFICAR", error);
             return resultado(Veredicto.CLIMA_SIN_VERIFICAR, null, null, null,
                     List.of(Advertencia.CLIMA_SIN_VERIFICAR), false, false);
         }

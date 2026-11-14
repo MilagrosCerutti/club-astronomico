@@ -1,0 +1,36 @@
+info:
+  name: Cancelar reserva · segunda consulta
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas/{{idC2CacheSegunda}}/cancelacion"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("idC2CacheSegunda", bru.getVar("idC2CacheSegunda") || 0);
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) bru.setVar("idC2CacheSegunda", "");
+    - type: tests
+      code: |-
+        if (Number(bru.getVar("idC2CacheSegunda")) === 0) {
+          test("sin reserva creada: 404", () => expect(res.getStatus()).to.equal(404));
+        } else {
+          test("reserva cancelada", () => expect(res.getStatus()).to.equal(200));
+          test("motivo SOCIO", () => expect(res.getBody().motivoCancelacion).to.equal("SOCIO"));
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Limpia la reserva manual asociada a la consulta externa real.

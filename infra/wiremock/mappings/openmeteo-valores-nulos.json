@@ -1,0 +1,4 @@
+{
+  "request": { "method": "GET", "urlPath": "/open-meteo/valores-nulos" },
+  "response": { "status": 200, "headers": { "Content-Type": "application/json" }, "bodyFileName": "open-meteo/valores-nulos.json" }
+}

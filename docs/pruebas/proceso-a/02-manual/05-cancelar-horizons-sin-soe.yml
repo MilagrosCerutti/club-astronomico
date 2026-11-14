@@ -1,0 +1,36 @@
+info:
+  name: Cancelar reserva de C.2 · Horizons sin SOE
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas/{{idC2HorizonsSinSoe}}/cancelacion"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("idC2HorizonsSinSoe", bru.getVar("idC2HorizonsSinSoe") || 0);
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) bru.setVar("idC2HorizonsSinSoe", "");
+    - type: tests
+      code: |-
+        if (Number(bru.getVar("idC2HorizonsSinSoe")) === 0) {
+          test("sin reserva creada: 404", () => expect(res.getStatus()).to.equal(404));
+        } else {
+          test("reserva cancelada", () => expect(res.getStatus()).to.equal(200));
+          test("motivo SOCIO", () => expect(res.getBody().motivoCancelacion).to.equal("SOCIO"));
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Limpia el pedido C.2 correspondiente para que pueda repetirse sin vaciar el volumen de Postgres.

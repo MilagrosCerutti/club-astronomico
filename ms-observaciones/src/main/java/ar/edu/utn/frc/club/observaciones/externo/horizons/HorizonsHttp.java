@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
@@ -15,6 +17,7 @@ import io.github.resilience4j.retry.annotation.Retry;
 @Component
 @Profile("!fake")
 public class HorizonsHttp {
+    private static final Logger LOG = LoggerFactory.getLogger(HorizonsHttp.class);
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm")
             .withZone(ZoneOffset.UTC);
     private final RestClient cliente;
@@ -28,6 +31,8 @@ public class HorizonsHttp {
     public String consultar(String comando, CoordenadasSitio sitio, Instant inicio, Instant fin, int pasoMinutos) {
         String sitioHorizons = String.format(Locale.ROOT, "'%.6f,%.6f,%.4f'",
                 sitio.longitud(), sitio.latitud(), sitio.altitudMetros() / 1000.0);
+        LOG.debug("Consulta externa a Horizons: comando={}, período={}–{}, paso={} min",
+                comando, inicio, fin, pasoMinutos);
         return cliente.get()
                 .uri(builder -> builder
                         .queryParam("format", "json")

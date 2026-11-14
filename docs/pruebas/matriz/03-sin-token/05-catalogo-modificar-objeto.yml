@@ -1,0 +1,38 @@
+info:
+  name: PUT /api/catalogo/objetos/{id} directo, sin token → 401
+  type: http
+  seq: 5
+
+http:
+  method: PUT
+  url: "{{observacionesDirecto}}/api/catalogo/objetos/999999"
+  body:
+    type: json
+    data: |-
+      {
+        "nombre": "Objeto de la matriz (no se tiene que modificar)",
+        "fuente": "CATALOGO",
+        "categoria": "CIELO_PROFUNDO",
+        "ascensionRectaGrados": 10.0,
+        "declinacionGrados": 10.0
+      }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("401 sin token", () => expect(res.getStatus()).to.equal(401));
+        test("codigo NO_AUTENTICADO", () => expect(res.getBody().codigo).to.equal("NO_AUTENTICADO"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Fila 5 de la matriz (cargar el catálogo) en ms-observaciones: ningún test probaba su 401. El servicio exige el
+  token aunque el pedido no pase por el Gateway (dominio §9; anyRequest().authenticated() en su SeguridadConfig). Sin
+  la clave auth, Bruno 4.3 lo manda sin token. Cuerpo válido (ObjetoPedido) y un objeto que no existe: si la
+  seguridad fallara, CatalogoService.modificarObjeto respondería 404 sin cambiar nada.

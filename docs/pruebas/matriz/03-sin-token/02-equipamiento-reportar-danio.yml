@@ -1,0 +1,32 @@
+info:
+  name: POST /api/equipos/{id}/danios directo, sin token → 401
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{equipamientoDirecto}}/api/equipos/999999/danios"
+  body:
+    type: json
+    data: |-
+      { "descripcion": "Pedido de la matriz de autorización" }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("401 sin token", () => expect(res.getStatus()).to.equal(401));
+        test("codigo NO_AUTENTICADO", () => expect(res.getBody().codigo).to.equal("NO_AUTENTICADO"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Fila 4 de la matriz (reportar daños fuera de una sesión) en ms-equipamiento: ningún test probaba su 401. El
+  servicio exige el token aunque el pedido no pase por el Gateway (dominio §9; SeguridadConfig). Sin la clave auth,
+  Bruno 4.3 lo manda sin token. Cuerpo válido (DanioPedido) y un equipo que no existe: si la seguridad fallara,
+  DanioService no lo encontraría y respondería 404 sin registrar nada.

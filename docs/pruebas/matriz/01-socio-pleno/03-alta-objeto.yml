@@ -1,0 +1,42 @@
+info:
+  name: POST /api/catalogo/objetos con socio.pleno → 403
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{gateway}}/api/catalogo/objetos"
+  body:
+    type: json
+    data: |-
+      {
+        "nombre": "Objeto de la matriz (no se tiene que crear)",
+        "fuente": "CATALOGO",
+        "categoria": "CIELO_PROFUNDO",
+        "ascensionRectaGrados": 10.0,
+        "declinacionGrados": 10.0
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("403 Forbidden", () => expect(res.getStatus(),
+            "Si es 201, la seguridad falló y se creó un objeto: borrarlo no se puede por la API, hace falta down -v")
+            .to.equal(403));
+        test("codigo PROHIBIDO", () => expect(res.getBody().codigo).to.equal("PROHIBIDO"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  El ABM del catálogo es solo del INSTRUCTOR (Anexo A.5; hasRole('INSTRUCTOR') en CatalogoController).
+  CatalogoControllerTest.soloElInstructorPuedeCrearOModificar prueba el 403 con SOCIO, pero no el codigo: este
+  pedido lo controla. Cuerpo válido (ObjetoPedido): CATALOGO con las dos coordenadas y sin horizonsId, porque el
+  400 sale antes que el 403. Si la seguridad fallara, crearía un objeto, y no se podría deshacer: equipos y objetos
+  no se borran (Anexo A.5).

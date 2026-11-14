@@ -1,0 +1,40 @@
+info:
+  name: PUT /api/equipos/{id} directo, sin token → 401
+  type: http
+  seq: 1
+
+http:
+  method: PUT
+  url: "{{equipamientoDirecto}}/api/equipos/999999"
+  body:
+    type: json
+    data: |-
+      {
+        "nombre": "Equipo de la matriz (no se tiene que modificar)",
+        "tipo": "TELESCOPIO",
+        "aptitud": "PLANETARIA",
+        "habilitacionRequerida": "BASICA",
+        "umbralVientoKmh": 20,
+        "horasMantenimiento": 40
+      }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("401 sin token", () => expect(res.getStatus()).to.equal(401));
+        test("codigo NO_AUTENTICADO", () => expect(res.getBody().codigo).to.equal("NO_AUTENTICADO"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Fila 5 de la matriz (gestionar equipos) en ms-equipamiento: ningún test probaba su 401. Sin pasar por el Gateway,
+  el servicio exige el token por su cuenta (dominio §9, "Dónde termina la zona de confianza"; anyRequest().
+  authenticated() en su SeguridadConfig). Sin la clave auth, Bruno 4.3 lo manda sin token. Cuerpo válido
+  (EquipoPedido) y un equipo que no existe: si la seguridad fallara, EquipoService.modificar respondería 404 sin
+  cambiar nada.

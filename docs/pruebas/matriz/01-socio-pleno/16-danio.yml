@@ -1,0 +1,34 @@
+info:
+  name: Registrar el daño de un cierre, directo → 403
+  type: http
+  seq: 16
+
+http:
+  method: POST
+  url: "{{equipamientoDirecto}}/internal/equipos/999999/danios"
+  body:
+    type: json
+    data: |-
+      { "reservaId": 999999, "reportadoPor": "{{socioPlenoSub}}", "descripcion": "Pedido de la matriz de autorización" }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("403 Forbidden", () => expect(res.getStatus()).to.equal(403));
+        test("codigo PROHIBIDO", () => expect(res.getBody().codigo).to.equal("PROHIBIDO"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Acción del sistema: solo SERVICIO (Anexo A.3; plan 2.2; hasRole('SERVICIO') en DanioInternoController). Un socio
+  informa un daño al cerrar su reserva, y es ms-observaciones quien lo registra con el token de servicio. El test de
+  ms-equipamiento lo prueba solo con INSTRUCTOR y sin el codigo: este pedido lo muestra con un token de SOCIO.
+  Cuerpo válido (DanioInternoPedido). El equipo y la reserva no existen: si la seguridad fallara, respondería 404
+  sin registrar nada.

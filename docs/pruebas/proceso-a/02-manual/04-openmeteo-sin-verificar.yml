@@ -1,0 +1,50 @@
+info:
+  name: C.2 · Open-Meteo sin verificar
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoRefractor}},
+        "objetoId": {{objetoMarte}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoFijoInicio}}",
+        "fin": "{{turnoFijoFin}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) bru.setVar("idC2OpenMeteo", res.getBody().id);
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => expect(res.getStatus()).to.equal(201));
+        test("estado CONDICIONAL", () => expect(cuerpo.estado).to.equal("CONDICIONAL"));
+        test("veredicto CLIMA_SIN_VERIFICAR", () =>
+          expect(cuerpo.ultimaEvaluacion.veredicto).to.equal("CLIMA_SIN_VERIFICAR"));
+        test("advertencia CLIMA_SIN_VERIFICAR", () =>
+          expect(cuerpo.advertencias).to.include("CLIMA_SIN_VERIFICAR"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Caso manual de C.2. Seleccionar un solo escenario cambiando DEMO_OPENMETEO_URL en el .env del proyecto y recrear
+  ms-observaciones antes del pedido: una URL inválida (por ejemplo http://127.0.0.1:9/forecast),
+  http://wiremock:8080/open-meteo/columnas-incompletas, /open-meteo/valores-nulos o /open-meteo/timeout.
+  Mantener Horizons en /horizons/despejado y alinear el reloj del demo como en el README. El API responde 201
+  CONDICIONAL con CLIMA_SIN_VERIFICAR; el timeout supera los 3 s configurados y puede tardar unos 16 s por los reintentos.
+  Cada intento usa el mismo equipo y horario fijo: limpiar el volumen de Postgres antes de repetir el caso o cancelar
+  la reserva creada. Si la clave ya fue cacheada, reiniciar ms-observaciones al cambiar el escenario.

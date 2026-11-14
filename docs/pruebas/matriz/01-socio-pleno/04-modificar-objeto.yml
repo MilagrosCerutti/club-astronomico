@@ -1,0 +1,39 @@
+info:
+  name: PUT /api/catalogo/objetos/{id} con socio.pleno → 403
+  type: http
+  seq: 4
+
+http:
+  method: PUT
+  url: "{{gateway}}/api/catalogo/objetos/999999"
+  body:
+    type: json
+    data: |-
+      {
+        "nombre": "Objeto de la matriz (no se tiene que modificar)",
+        "fuente": "CATALOGO",
+        "categoria": "CIELO_PROFUNDO",
+        "ascensionRectaGrados": 10.0,
+        "declinacionGrados": 10.0
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("403 Forbidden", () => expect(res.getStatus()).to.equal(403));
+        test("codigo PROHIBIDO", () => expect(res.getBody().codigo).to.equal("PROHIBIDO"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Modificar un objeto es solo del INSTRUCTOR (Anexo A.5; hasRole('INSTRUCTOR') en CatalogoController). El test de C
+  prueba el 403 con SOCIO sin el codigo: este pedido lo controla. Cuerpo válido (ObjetoPedido). El objeto 999999 no
+  existe: si la seguridad fallara, CatalogoService.modificarObjeto no lo encontraría y respondería 404 sin cambiar
+  nada.

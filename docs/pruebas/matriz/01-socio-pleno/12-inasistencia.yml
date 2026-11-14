@@ -1,0 +1,32 @@
+info:
+  name: Registrar una inasistencia, directo → 403
+  type: http
+  seq: 12
+
+http:
+  method: POST
+  url: "{{sociosDirecto}}/internal/socios/00000000-0000-0000-0000-000000000000/inasistencias"
+  body:
+    type: json
+    data: |-
+      { "reservaId": 999999, "fecha": "2026-11-15T02:00:00Z", "motivo": "NO_ASISTIO" }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("403 Forbidden", () => expect(res.getStatus()).to.equal(403));
+        test("codigo PROHIBIDO", () => expect(res.getBody().codigo).to.equal("PROHIBIDO"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Acción del sistema: solo el rol SERVICIO registra una inasistencia (Anexo A.3; plan 2.2; hasRole('SERVICIO') en
+  InasistenciaInternoController). El cuerpo es válido (el 400 sale antes que el 403). El sub y la reserva no
+  existen: si la seguridad fallara, el servicio no encontraría al socio y respondería 404 sin registrar nada.

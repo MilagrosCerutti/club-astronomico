@@ -69,6 +69,25 @@ docs:
     - **E** (Swagger): `docker compose -f docker-compose.yml -f docker-compose.demo.yml exec -T ms-socios
       curl -s http://localhost:8081/v3/api-docs`: las 16 operaciones, cada descripción con sus roles
       ("Roles: ...", "Permiso: ...", "Cualquier usuario autenticado").
+
+    ## Limpieza (por qué no hay `02-manual` ni `03-limpieza`)
+
+    La colección no cambia ningún socio del `data.sql`: todos los `POST` y el `DELETE` van sobre
+    `{{socioNuevo}}`, y los socios fijos (`socio.pleno` y `socio.inicial`) solo se leen en `03-socio`.
+
+    - **`03-limpieza`:** no hace falta. Lo único que la colección deja y podría molestar, la suspensión
+      del socio nuevo, se levanta en `01-comision/07`. Queda en su historial con `levantadaEn`, porque
+      levantar no borra (decisión 0023, punto 6).
+    - **Lo que queda de cada corrida:** un socio nuevo ("Socio E2E", INICIAL, ACTIVO), con la
+      habilitación BASICA y la suspensión levantada. No se puede borrar: no hay `DELETE` de socios ni de
+      habilitaciones (Anexo A.5). Tiene un id aleatorio y no tiene usuario en Keycloak, así que ninguna
+      otra colección lo usa.
+    - **`02-manual`:** su papel lo cumple la sección "Pasos a mano" (A a E), que solo consulta.
+    - **Para volver a la base inicial:** `docker compose -f docker-compose.yml -f docker-compose.demo.yml
+      down -v`. Al levantar de nuevo, ms-socios vuelve a cargar el `data.sql` y Keycloak reimporta el
+      realm. Después hay que cerrar y abrir Bruno, para vaciar las variables de ejecución (si no, queda
+      el `socioNuevo` de la corrida anterior, que ya no existe), y recién entonces volver a pedir los
+      tokens.
   type: text/markdown
 bundled: false
 extensions:

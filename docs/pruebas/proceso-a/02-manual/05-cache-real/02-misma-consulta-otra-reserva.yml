@@ -1,0 +1,47 @@
+info:
+  name: Segunda reserva · reutiliza la caché
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoRefractor}},
+        "objetoId": {{objetoMarte}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoC2CacheInicio}}",
+        "fin": "{{turnoC2CacheFin}}"
+
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: bru.setVar("idC2CacheSegunda", 0);
+    - type: after-response
+      code: if (res.getStatus() === 201) bru.setVar("idC2CacheSegunda", res.getBody().id);
+    - type: tests
+      code: |-
+        test("respuesta de negocio (sin error de servidor)", () => expect([201, 422]).to.include(res.getStatus()));
+        if (res.getStatus() === 422) {
+          test("el rechazo es una regla de dominio", () => expect(res.getBody().type).to.include("regla-negocio"));
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Ejecutar después de la primera consulta para reutilizar la franja dinámica guardada; repite objeto y sitio, y solo
+  cambia el equipo. socio.investigador tiene habilitación AVANZADA y
+  cupo para ambas reservas. Abrir los logs entre ambos pedidos: no debe aparecer una segunda “Consulta externa a
+  Horizons” ni una segunda “Consulta externa a Open-Meteo”. Ambas consultas salen de Caffeine. Correr el segundo
+  pedido enseguida, antes del vencimiento de 60 minutos.

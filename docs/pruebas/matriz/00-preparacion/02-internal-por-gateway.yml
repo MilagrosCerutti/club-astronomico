@@ -1,0 +1,27 @@
+info:
+  name: /internal por el Gateway, con token → 404
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{gateway}}/internal/socios/{{socioPlenoSub}}/elegibilidad?habilitacion=BASICA"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("404: el Gateway no enruta /internal", () => expect(res.getStatus()).to.equal(404));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Zona de confianza (plan 2.2): /internal/** no tiene ruta en el Gateway. El endpoint existe en ms-socios, así que
+  el 404 solo puede venir del Gateway. Va con token a propósito: sin token, el Gateway respondería 401 antes de
+  buscar la ruta y no probaría esto.

@@ -1,0 +1,28 @@
+info:
+  name: GET /api/equipos/{id}/danios directo, sin token → 401
+  type: http
+  seq: 3
+
+http:
+  method: GET
+  url: "{{equipamientoDirecto}}/api/equipos/3/danios"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("401 sin token", () => expect(res.getStatus()).to.equal(401));
+        test("codigo NO_AUTENTICADO", () => expect(res.getBody().codigo).to.equal("NO_AUTENTICADO"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Fila 8 de la matriz (consultar los daños de un equipo) en ms-equipamiento: ningún test probaba su 401. El servicio
+  exige el token aunque el pedido no pase por el Gateway (dominio §9; SeguridadConfig). Sin la clave auth, Bruno 4.3
+  lo manda sin token. El equipo 3 (Dobson 200 mm A) existe, así que el 401 no se confunde con un 404. Es un GET: no
+  cambia datos.

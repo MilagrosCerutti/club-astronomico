@@ -1,0 +1,42 @@
+info:
+  name: V4 d · POST /api/equipos con socio.pleno → 403
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{gateway}}/api/equipos"
+  body:
+    type: json
+    data: |-
+      {
+        "nombre": "Equipo de la matriz (no se tiene que crear)",
+        "tipo": "TELESCOPIO",
+        "aptitud": "PLANETARIA",
+        "habilitacionRequerida": "BASICA",
+        "umbralVientoKmh": 20,
+        "horasMantenimiento": 40
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("403 Forbidden", () => expect(res.getStatus(),
+            "Si es 201, la seguridad falló y se creó un equipo: borrarlo no se puede por la API, hace falta down -v")
+            .to.equal(403));
+        test("codigo PROHIBIDO", () => expect(res.getBody().codigo).to.equal("PROHIBIDO"));
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Criterio V4 d) del cuestionario. El alta de equipos es solo del INSTRUCTOR (Anexo A.5; EquipoController,
+  hasRole('INSTRUCTOR')). El cuerpo es válido (EquipoPedido), porque el 400 sale antes que el 403: así lo único
+  que falla es el rol. Es el único pedido de la matriz que, si la seguridad fallara, crearía algo (documento 14,
+  sección 4.3), y no se podría deshacer: equipos y objetos no se borran (Anexo A.5).

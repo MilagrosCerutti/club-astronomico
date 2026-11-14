@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.client.ResourceAccessException;
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.observaciones.catalogo.CategoriaObservacion;
 import ar.edu.utn.frc.club.observaciones.catalogo.FuenteObjeto;
@@ -95,6 +96,18 @@ class EvaluadorFactibilidadImplTest {
 
         assertThat(resultado.veredicto()).isEqualTo(Veredicto.CLIMA_SIN_VERIFICAR);
         assertThat(resultado.advertencias()).containsExactly(Advertencia.CLIMA_SIN_VERIFICAR);
+    }
+
+    @Test
+    void unTimeoutDeOpenMeteoDejaElClimaSinVerificar() {
+        when(clima.pronostico(any())).thenThrow(new ResourceAccessException("Read timed out"));
+
+        ResultadoEvaluacion resultado = evaluador.evaluarClima(new ContextoEvaluacion(null, 1L,
+                new FranjaHoraria(INICIO, INICIO.plusSeconds(3600)), 20));
+
+        assertThat(resultado.veredicto()).isEqualTo(Veredicto.CLIMA_SIN_VERIFICAR);
+        assertThat(resultado.advertencias()).containsExactly(Advertencia.CLIMA_SIN_VERIFICAR);
+        assertThat(resultado.climaVerificado()).isFalse();
     }
 
     @Test

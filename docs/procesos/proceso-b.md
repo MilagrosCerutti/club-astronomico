@@ -164,10 +164,36 @@ Las llamadas remotas (ms-equipamiento, ms-socios, Horizons y Open-Meteo) van sie
 | Cierre automático | Una por reserva | B (0015, punto 11) |
 | R20, R19 y finalizar | Una por noche, que empieza con `buscarBloqueada` | A (0028, punto 2) |
 
+## Qué token viaja en cada llamada
+
+En el realm `club` hay dos clientes de Keycloak (plan 2.2): `club-web`, para las personas, y `club-servicio`, para los servicios, con client credentials. La cuenta de servicio de `club-servicio` tiene el rol SERVICIO. **En la pasada no hay ninguna persona:** no hay un JWT que reenviar.
+
+**Quién elige el token: `TokenInterceptor`** (B, decisión 0006, punto 2). Va en los dos `RestClient` de `ClientesHttpConfig`, el de ms-socios y el de ms-equipamiento ([TokenInterceptor.java:50-55](../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/config/TokenInterceptor.java#L50-L55)):
+- en un `GET` **con una persona** en el `SecurityContextHolder` (`JwtAuthenticationToken`), reenvía el JWT de esa persona. Es lo que pasa en el proceso A;
+- en **cualquier otro caso**, pide el token de `club-servicio`. En `scheduling-1` el contexto de seguridad está vacío, así que **en la pasada todas las llamadas salen con el token de servicio, también los `GET`**.
+
+**Cómo se consigue ese token** ([ClientesHttpConfig.java:78-108](../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/config/ClientesHttpConfig.java#L78-L108)):
+- `AuthorizedClientServiceOAuth2AuthorizedClientManager` lo guarda en memoria y lo reutiliza hasta que vence. El gestor por defecto de Spring lo guardaría en la sesión del pedido HTTP, y en una tarea programada no hay pedido: fallaría;
+- se guarda a nombre de un dueño fijo, `ms-observaciones` (la constante `SERVICIO`, [TokenInterceptor.java:34](../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/config/TokenInterceptor.java#L34)): hay un solo token de servicio para todo el servicio;
+- el token dura 300 s (`accessTokenLifespan` en `infra/keycloak/realm-club.json`). Cuando hay que pedir uno nuevo, el pedido a Keycloak también tiene timeouts de 3 s (decisión 0006, punto 9).
+
+| # | Llamada | Paso | Token | Por qué |
+|---|---|---|---|---|
+| 1 | El disparo de la tarea | — | Ninguno | No es un pedido HTTP: lo dispara el `@Scheduled` |
+| 2 | ms-observaciones → ms-equipamiento `GET /internal/equipos/{id}` (`revisarEquipos`) | 2 | `club-servicio` | Es un `GET` sin persona. El endpoint pide un token válido de cualquier rol (`isAuthenticated()`, [EquipoInternoController.java:37](../../ms-equipamiento/src/main/java/ar/edu/utn/frc/club/equipamiento/equipo/EquipoInternoController.java#L37)) |
+| 3 | La reasignación lanzada desde la pasada (`procesarEquipoNoOperativo` y `reintentar`): `GET /internal/equipos/{id}`, `GET /internal/equipos?tipo=&aptitud=&estado=OPERATIVO` y `GET /internal/socios/{sub}/elegibilidad` | 2 y 3 | `club-servicio` | La reasignación corre solo desde el evento y desde la reevaluación, nunca dentro del pedido de una persona (0015, punto 13; 0018, punto 12). ms-socios acepta SERVICIO para cualquier `sub`, y a un SOCIO solo para el suyo ([ElegibilidadInternoController.java:38](../../ms-socios/src/main/java/ar/edu/utn/frc/club/socios/elegibilidad/ElegibilidadInternoController.java#L38)) |
+| 4 | Noches: `GET /internal/equipos/{id}` en la revisión de equipos | 5 | `club-servicio` | Usa el mismo `EquipamientoClient`, en el mismo hilo sin persona |
+| 5 | Horizons y Open-Meteo | 3 y 5 | Ninguno | Son APIs públicas. Sus `RestClient` (de C, en `externo/`) no tienen el interceptor ni ponen `Authorization`. No se manda el token del club a un tercero (`proceso-a.md`, "Token que viaja en cada llamada") |
+| 6 | La base: las listas, guardar, los avisos, R16, el cierre automático, R20, R19 y finalizar | 1 a 5 | Ninguno: el usuario de base del esquema `observaciones` | No son llamadas HTTP: son lecturas y escrituras de ms-observaciones (documento 05 de D, sección 8) |
+
+**El Gateway no aparece en ninguna fila.** Las llamadas a `/internal/**` van directo por la red interna de Docker (`clientes.yml`: `http://ms-equipamiento:8082` y `http://ms-socios:8081`), y el Gateway no tiene ruta para ese prefijo (Anexo A.1). Aun así, cada servicio exige un JWT válido.
+
+**El punto para el oral:** es el mismo código y la misma llamada que en el proceso A, y el token es otro. Lo que cambia es quién está en el hilo. En la creación de una reserva, el `GET` del equipo lleva el JWT del socio. En la pasada no hay socio, y lleva el de `club-servicio`. Por eso la reasignación nunca corre dentro del pedido de una persona: con el token de un socio, la elegibilidad de las reservas de otros socios daría 403 (0015, punto 13).
+
 ## Fuentes
 
 - **Dominio v4:** §6, proceso B (pasos 1 a 7); §5 (R12, R14, R16, R19 y R20); §7 (cachés de Horizons y Open-Meteo); §8 (fallas en la reevaluación y en la reasignación); §11 (State).
-- **Plan v2:** 2.2 (tokens), Anexo A.3 (endpoints internos), A.6 (interfaces), A.7 (parámetros y Resilience4j), C.5 (advertencias), C.6 (alcance del pronóstico), C.9 (ventanas de 24 h), 7.4 y 8.5 (perfil `demo`).
+- **Plan v2:** 2.2 (tokens), Anexo A.1 (rutas del Gateway), A.3 (endpoints internos), A.6 (interfaces), A.7 (parámetros y Resilience4j), C.5 (advertencias), C.6 (alcance del pronóstico), C.9 (ventanas de 24 h), 7.4 y 8.5 (perfil `demo`).
 - **Decisiones:** `0006-clientes-http-observaciones.md`, `0008-reserva-state.md`, `0015-cierre-sesion.md`, `0017-reevaluacion-horaria.md`, `0018-reasignacion.md`, `0020-reserva-version.md`, `0028-noches-r19-r20.md` y `0029-evento-atrasado.md`.
 - **Documentos de D:** 05 (reevaluación horaria), 10 (colección del proceso B) y 12 (validación de properties y los dos WARN de la revisión de equipos). **Recorridos:** `proceso-a.md` (C) y `proceso-c.md` (D).
 - **Código:** `develop` al 14/11/2026 (`a444362`). Las clases están en la tabla de [Piezas](#piezas).

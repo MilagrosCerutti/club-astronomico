@@ -24,7 +24,8 @@ Se reutiliza C1 y se completa C2 con una vista actual del despliegue. El documen
 |---|---|---|
 | `docs/arquitectura.md` | Nuevo | Contexto, contenedores, rutas, zona de confianza y persistencia. |
 | `docs/C1_contexto.png` | Referenciado | Vista de actores y sistemas externos. |
-| `docs/C2_contenedores.png` | Referenciado | Vista de contenedores y comunicaciones. |
+| `docs/C2_contenedores.png` | Referenciado y actualizado | Vista de contenedores y comunicaciones. |
+| `docs/C2_contenedores.puml` | Nuevo | Fuente editable de C2; el alcance de V9 está documentado en `09-c2-traceid.md`. |
 
 ## 6. Explicación del documento
 

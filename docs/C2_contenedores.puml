@@ -1,0 +1,67 @@
+@startuml C2_contenedores
+left to right direction
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 14
+skinparam defaultFontName Segoe UI
+skinparam defaultFontColor #1F2937
+skinparam ArrowColor #64748B
+skinparam ArrowThickness 1.5
+skinparam linetype ortho
+skinparam nodesep 50
+skinparam ranksep 55
+skinparam packageStyle rectangle
+skinparam rectangle {
+  BorderColor #94A3B8
+  BackgroundColor #FFFFFF
+}
+skinparam component {
+  BorderColor #94A3B8
+  BackgroundColor #FFFFFF
+}
+skinparam database {
+  BorderColor #64748B
+  BackgroundColor #F1F5F9
+}
+skinparam actor {
+  BorderColor #D97706
+  BackgroundColor #FFF7E6
+}
+title C2 · Contenedores y trazabilidad del backend
+
+actor "Usuarios\nSocio · Instructor\nComisión · Visitante" as U
+cloud "JPL Horizons" as H
+cloud "Open-Meteo" as M
+
+package "Backend del club · Docker Compose / club-net" {
+  rectangle "Keycloak\nrealm club\nOIDC · roles · JWT\n8080 interno / 8180 host" as K
+  component "API Gateway\nSpring Cloud Gateway\núnica entrada · 8080" as G
+  component "ms-socios\n8081 interno\nsocios · cuotas · habilitaciones" as S
+  component "ms-equipamiento\n8082 interno\nequipos · aptitud · daños" as E
+  component "ms-observaciones\n8083 interno\nreservas · catálogo · noches\nfactibilidad · reevaluación" as O
+  database "PostgreSQL\nclub: tres esquemas\nkeycloak: base separada" as DB
+}
+
+U --> G
+G --> S
+G --> E
+G --> O
+S --> DB
+E --> DB
+O --> DB
+O --> H
+O --> M
+
+legend bottom
+<b>Relaciones y trazabilidad</b>
+OIDC en Keycloak emite el JWT que usa el cliente para llamar al Gateway.
+Rutas: /api/socios/**, /api/habilitaciones/**, /api/equipos/**,
+/api/reservas/**, /api/catalogo/** y /api/noches/**.
+Gateway y los tres servicios validan JWT mediante JWKS. ms-observaciones y ms-equipamiento
+obtienen token club-servicio con client credentials. JDBC usa esquemas separados por servicio.
+Las llamadas REST entre servicios propagan traceparent: ms-observaciones → ms-socios y
+ms-equipamiento; ms-equipamiento → ms-observaciones. El traceId aparece en logs, sin exportador.
+Los tres servicios usan club-commons (JAR Maven). WireMock reemplaza APIs externas solo en demo.
+El compose publica solo 8080 (Gateway) y 8180 (Keycloak); los demás contenedores quedan internos.
+endlegend
+@enduml

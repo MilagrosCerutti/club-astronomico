@@ -10,7 +10,7 @@ Socios, instructores, comisión directiva y visitantes usan el backend según su
 
 ## C2 · Contenedores
 
-![Diagrama C2 original del dominio v4](C2_contenedores.png)
+![Diagrama C2 actualizado: contenedores, validación JWT, tokens de servicio y propagación traceparent](C2_contenedores.png)
 
 Esta vista se completa abajo con el despliegue actual. En particular, el PostgreSQL del compose contiene la base `club` para los servicios y la base separada `keycloak` para Keycloak.
 
@@ -20,7 +20,7 @@ flowchart LR
   K -->|JWT| U
   U -->|JWT| G[API Gateway: 8080 host]
   G -->|JWKS| K
-  G -->|rutas + traceparent| S[ms-socios: 8081 interno]
+  G -->|/api/socios/**, /api/habilitaciones/** + traceparent| S[ms-socios: 8081 interno]
   G -->|rutas + traceparent| E[ms-equipamiento: 8082 interno]
   G -->|rutas + traceparent| O[ms-observaciones: 8083 interno]
   S -->|JDBC · socios| P["PostgreSQL: club (tres esquemas) + keycloak (base separada)"]

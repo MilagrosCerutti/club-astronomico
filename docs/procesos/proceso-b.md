@@ -339,7 +339,18 @@ Lo que encontré al comparar el código de `a444362` con `0017-reevaluacion-hora
 ## Fuentes
 
 - **Dominio v4:** §6, proceso B (pasos 1 a 7); §5 (R12, R14, R16, R19 y R20); §7 (cachés de Horizons y Open-Meteo); §8 (fallas en la reevaluación y en la reasignación); §11 (State).
-- **Plan v2:** 2.2 (tokens), Anexo A.1 (rutas del Gateway), A.3 (endpoints internos), A.6 (interfaces), A.7 (parámetros y Resilience4j), C.5 (advertencias), C.6 (alcance del pronóstico), C.9 (ventanas de 24 h), 7.4 y 8.5 (perfil `demo`).
+- **Plan v2:** 2.2 (tokens), Anexo A.1 (rutas del Gateway), A.3 (endpoints internos), A.6 (interfaces), A.7 (parámetros y Resilience4j), C.5 (advertencias), C.6 (alcance del pronóstico), C.9 (ventanas de 24 h), 7.4, 8.5 (perfil `demo`) y 9.2 (preguntas de práctica).
 - **Decisiones:** `0006-clientes-http-observaciones.md`, `0008-reserva-state.md`, `0015-cierre-sesion.md`, `0017-reevaluacion-horaria.md`, `0018-reasignacion.md`, `0020-reserva-version.md`, `0028-noches-r19-r20.md` y `0029-evento-atrasado.md`.
-- **Documentos de D:** 05 (reevaluación horaria), 10 (colección del proceso B) y 12 (validación de properties y los dos WARN de la revisión de equipos). **Recorridos:** `proceso-a.md` (C) y `proceso-c.md` (D).
+- **Documentos de D:** 05 (reevaluación horaria), 10 (colección del proceso B) y 12 (validación de properties y los dos WARN de la revisión de equipos). **De A:** 12 (R19 y R20) y 13 (colección del proceso D). **Recorridos:** `proceso-a.md` (C) y `proceso-c.md` (D).
 - **Código:** `develop` al 14/11/2026 (`a444362`). Las clases están en la tabla de [Piezas](#piezas).
+
+## Para el oral
+
+Las preguntas de práctica del plan 9.2 sobre el proceso B, y en qué parte de este recorrido está la respuesta. La respuesta corta es la orientativa del plan, completada con el código.
+
+| Pregunta (plan 9.2) | Respuesta corta | Dónde está |
+|---|---|---|
+| Pronóstico malo a tres días del turno. ¿Qué le pasa a una reserva CONFIRMADA? | Sigue CONFIRMADA con `CLIMA_DESFAVORABLE`, y se le avisa porque cambió el conjunto de advertencias. Dentro de las 24 h, inclusive, si sigue malo, se cancela sin penalidad con motivo `CLIMA` (R14) | "Una pasada", paso 3: la tabla de veredictos, fila `NO_FACTIBLE`, y los avisos. "Evidencia de punta a punta", criterios 2 y 3. La otra mitad de la respuesta del plan (cancelar con menos de 3 h teniendo esa advertencia no cuenta como inasistencia) es R15: no está en este recorrido (dominio §5; documento 05 de D, sección 2) |
+| Una reserva CONDICIONAL se reasigna. ¿Queda CONFIRMADA? | No: `reasignar` la vuelve a su estado anterior, CONDICIONAL. En esta pasada no se evalúa, porque su equipo nuevo no está en `operativos`, y el viento con el umbral del equipo nuevo se revisa en la pasada siguiente | "Una pasada", paso 3, punto 3 (una reserva con un equipo que no está en `operativos`). Cómo se reasigna: `proceso-c.md`, flujo 2. Lo prueba `ReevaluacionTransaccionTest`, caso "CONDICIONAL reasignada" (documento 05 de D, sección 13) |
+| Una reserva está en REACOMODO_PENDIENTE porque ms-socios no responde, y llega la hora del turno. ¿Qué pasa? | Mientras ms-socios no responde, la pasada la reintenta y sigue pendiente, sin aviso: nunca se reasigna sin verificar. Cuando llega el turno, el paso 1 la cancela sin penalidad con `EQUIPO_NO_DISPONIBLE` (R16), sin llamar a nadie | "Una pasada", paso 1. "Qué pasa si cae cada API o servicio", fila ms-socios. "Evidencia de punta a punta", criterio 5 |
+| El instructor se olvidó de cerrar una sesión. ¿Qué pasa? | Cuando ya pasaron **más** de 24 h desde el fin del turno, la pasada la deja FINALIZADA con `cierreAutomatico: true`, sin sumar horas, sin registrar inasistencia y sin avisar. Es estricto: a 24 h exactas se cierra en la pasada siguiente | "Una pasada", paso 4. "Evidencia de punta a punta", V7 |

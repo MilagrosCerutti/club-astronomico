@@ -220,6 +220,105 @@ En el realm `club` hay dos clientes de Keycloak (plan 2.2): `club-web`, para las
 - **El circuit breaker de ms-socios durante el criterio 5:** es una lectura de la configuración y del log, sin un test (documento 10, sección 13, "Lo que no se probó").
 - **Cuánto dura una pasada con todo caído:** no hay ninguna cuenta para el proceso B. La del documento 05 de B, sección 17, es por llamada.
 
+## Diagrama de secuencia
+
+Una pasada completa, en el caso en que todo responde, con las ramas principales. Las fallas de cada llamada están en la tabla de la sección anterior.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant T as ReevaluacionTarea (D)
+    participant S as ReevaluacionService (D)
+    participant Q as ReservaConsultas y ReservaComandos (D)
+    participant R as ReevaluadorReserva (D)
+    participant E as ms-equipamiento
+    participant B as ReasignacionService (B)
+    participant F as EvaluadorFactibilidad (C)
+    participant X as Horizons y Open-Meteo
+    participant C as CierreService (B)
+    participant N as NochePublicaService (A)
+
+    T->>S: ejecutar(), con reevaluacion.cron (scheduling-1, sin persona)
+    S->>S: ahora = reloj.instant(), uno para toda la pasada
+    Note over S,N: cada bloque va dentro de paso(...): si falla, WARN y sigue el próximo (2 y 3 comparten uno)
+    Note over S,Q: 1. Reacomodos vencidos (paso 5 del dominio, R16)
+    S->>Q: reacomodosEmpezados(ahora)
+    loop cada id
+        S->>R: cancelarReacomodoVencido(id)
+        R->>Q: buscarPorId, cancelar(EQUIPO_NO_DISPONIBLE), guardar y avisar (transacción corta)
+    end
+    Note over S,B: 2. Equipos (paso 1 del dominio)
+    S->>Q: equiposConReservasFuturas(ahora)
+    loop cada equipo
+        S->>E: GET /internal/equipos/{id} + token de club-servicio
+        alt OPERATIVO
+            S->>S: lo guarda en operativos, con su umbral de viento
+        else no está operativo
+            S->>B: procesarEquipoNoOperativo(id), sin transacción (proceso C, flujo 2)
+        else no responde
+            S->>S: WARN, sus reservas no se tocan en esta pasada
+        end
+    end
+    Note over S,X: 3. Reservas futuras (pasos 1 a 4 del dominio)
+    S->>Q: futurasActivas(ahora)
+    loop cada id
+        S->>Q: buscarPorId, sin transacción
+        alt REACOMODO_PENDIENTE
+            S->>B: reintentar(reserva), sin transacción
+        else CONFIRMADA o CONDICIONAL
+            S->>R: reevaluar(id, operativos, ahora)
+            opt su equipo está en operativos
+                opt CONDICIONAL con CIELO_SIN_VERIFICAR
+                    R->>F: evaluarCielo
+                    F->>X: Horizons, sin token
+                end
+                R->>F: evaluarClima
+                F->>X: Open-Meteo, sin token
+                R->>Q: guardar y avisar si cambió (transacción corta, @Version)
+            end
+        end
+    end
+    Note over S,C: 4. Cierre automático (paso 6 del dominio)
+    S->>Q: pendientesDeCierre(ahora), ids para la línea de V7
+    S->>C: cerrarAutomaticamente(ahora), sin transacción
+    C->>Q: las que terminaron antes de ahora - 24 h, una transacción por reserva
+    S->>Q: buscarPorId de cada id, INFO "Reserva N cerrada automáticamente"
+    Note over S,N: 5. Noches (paso 7 del dominio)
+    S->>N: evaluarNochesProximas()
+    N->>E: GET /internal/equipos/{id} + token de club-servicio
+    N->>N: R20 a los no operativos, relectura y R19
+    N->>F: evaluarClima de las noches a 24 h o menos
+    S->>N: finalizarNochesTerminadas()
+```
+
+**Cómo leerlo:**
+- Todo lo que sale de `S` corre en el mismo hilo y en este orden.
+- `B`, `C` y `N` abren sus propias transacciones. `S` no abre ninguna.
+- `E` es la única llamada a otro servicio del club que hace la pasada por su cuenta. Las de `B` a ms-equipamiento y a ms-socios no se dibujan: están en el flujo 2 de `proceso-c.md`.
+- `X` no recibe ningún token.
+
+## Evidencia de punta a punta
+
+**Reservas:** la colección del proceso B de D (`docs/pruebas/proceso-b/`; documento 10, sección 13). Se corrió por el Gateway, con el perfil `demo` y Bruno 4.3.0, el 10/11/2026. Todas las reservas usan el mismo turno fijo, el 20/10/2026 de 08:30 a 09:30 UTC, y lo que cambia de un criterio a otro es dónde queda el reloj del servidor (`DEMO_DESFASERELOJ`) y qué responde WireMock.
+
+| Criterio | Paso de la pasada | Qué se vio |
+|---|---|---|
+| 1. CONDICIONAL → CONFIRMADA | 3 | La reserva 8 se creó con Open-Meteo fuera de alcance. Con el pronóstico disponible, la pasada la confirmó y avisó "Tu reserva quedó confirmada" |
+| 2. `CLIMA_DESFAVORABLE` a más de 24 h | 3 | La reserva 9 siguió CONFIRMADA y recibió "Cambiaron las advertencias de tu reserva: [CLIMA_DESFAVORABLE]" |
+| 3. Cancelación por `CLIMA` a 24 h o menos | 3 | La reserva 10 quedó CANCELADA con motivo `CLIMA`. Se vio en el `GET`: la línea del log se perdió con el reinicio siguiente |
+| 4. Open-Meteo caído | 3 | La reserva 11 siguió CONFIRMADA, a 20 h del turno, con `ESTADO_NO_CONFIRMADO` y un solo aviso. Una pasada después, no cambió ni volvió a avisar |
+| 5. REACOMODO_PENDIENTE al llegar el turno | 3 y 1 | La reserva 12 quedó en REACOMODO_PENDIENTE, sin aviso, con ms-socios detenido y el Refractor dañado, y la pasada la reintentó cada minuto (WARN de `scheduling-1`). Con el reloj en el turno empezado, el paso 1 la canceló con `EQUIPO_NO_DISPONIBLE` |
+| V7. Cierre automático | 4 | La reserva 13 quedó FINALIZADA con `cierreAutomatico: true` y `asistio` y `horasUso` vacíos. No hubo pedidos a `/horas` ni a `/inasistencias`, y quedó la línea `Reserva 13 cerrada automáticamente, sin horas ni inasistencia` |
+
+**Noches:** la colección del proceso D (documento 13 de A, sección 13), por el Gateway y con el perfil `demo`:
+- R19 a 20 h de la noche la pasó a CHARLA (pedidos 1.21 a 1.23);
+- la primera pasada después del reinicio `cierre` finalizó las dos noches (1.25);
+- R20 llega por el evento de ms-equipamiento o por la revisión de equipos de la pasada, por el que llegue primero (documento 13, 4.5).
+
+**Dentro del servicio:**
+- los bordes que no se pueden mostrar con el reloj del demo los prueban `ReevaluadorReservaTest`, `ReevaluacionServiceTest` y `ReevaluacionTransaccionTest` (documento 05 de D, sección 13): R14 a 24 h exactas y a 24 h y 1 s, el alcance a 16 días justos y una transacción por reserva;
+- las noches, los tests de `NochePublicaService…Test` (documento 12 de A, sección 13).
+
 ## Fuentes
 
 - **Dominio v4:** §6, proceso B (pasos 1 a 7); §5 (R12, R14, R16, R19 y R20); §7 (cachés de Horizons y Open-Meteo); §8 (fallas en la reevaluación y en la reasignación); §11 (State).

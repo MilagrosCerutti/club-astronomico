@@ -135,16 +135,20 @@ Se corrió el 14/11/2026, en el clon de verificación y en Git Bash. `.env`: `do
 
 **6 · Proceso C**
 
-`.env`: `docs/pruebas/proceso-c/.env`, con `DESFASE_SEGUNDOS`, y `OBSERVACIONES_DETENIDO=si` o `CIRCUITO=si` durante los pasos a mano.
+Esta parte se corre sobre `develop` en `6f87ea9`, no en `807d61a`.
+
+Se corrió el 15/11/2026, en el clon de verificación. `.env`: `docs/pruebas/proceso-c/.env`, con `DESFASE_SEGUNDOS`, y `OBSERVACIONES_DETENIDO=si` o `CIRCUITO=si` durante los pasos a mano.
 
 | # | Qué hacer | Qué se espera | README | F | Resultado |
 |---|---|---|---|---|---|
-| 32 | `down -v` (demo) y el bloque "Levantar el demo" de los Docs (`PT90000S`, con `up --build`) | Se crea `proceso-c/.env`; siete `(healthy)` | Proceso C → Docs | F9, F12 | |
-| 33 | Tokens: la colección (`instructor`) y las carpetas de `socio.pleno`, `socio.investigador`, `socio.inicial` y `comision` | Cada ping, el `sub` de su usuario | Docs, Usuarios y carpetas | F9 | |
-| 34 | Orden 1 a 9 de los Docs, siempre con *Run* | Recorridos 3, 5 y 8 en verde. Cinco pedidos esperan 90 s | Docs, Orden | | |
-| 35 | Bloque "Adelantar el reloj", con el instante que muestra el test | Se recrea solo ms-observaciones; `(healthy)` | Docs, Adelantar el reloj | | |
-| 36 | Orden 10 a 14 | Recorridos 1, 2, 4 y 7 en verde (V6: 422 R1) | Docs, Orden | | |
-| 37 | A mano, orden 15 a 17: `02-manual`, `06-manual-servicios-caidos/01-evento-atrasado` y `02-circuito` | Recorridos 6, 9 y 10, según los Docs de cada carpeta | Docs, Orden | F17 | |
+| 32 | `down -v` (demo) y el bloque "Levantar el demo" de los Docs (`PT90000S`, con `up --build`) | Se crea `proceso-c/.env`; siete `(healthy)` | Proceso C → Docs | F9, F12 | OK: siete `(healthy)`. El bloque "Levantar el demo" lo corrí primero por error en mi copia de trabajo; lo repetí en el clon después del `down -v` |
+| 33 | Tokens: la colección (`instructor`) y las carpetas de `socio.pleno`, `socio.investigador`, `socio.inicial` y `comision` | Cada ping, el `sub` de su usuario | Docs, Usuarios y carpetas | F9 | OK: tokens de la colección (`instructor`) y de las carpetas `pleno`, `investigador`, `02-inicial` y `04-comision`. Cada ping dio su `usuario` (se vio en los pasos 34 y 36) |
+| 34 | Orden 1 a 9 de los Docs, siempre con *Run* | Recorridos 3, 5 y 8 en verde. Cinco pedidos esperan 90 s | Docs, Orden | | OK. Orden 1: 3/3; 2: 2/2; 3: 2/2; 4: 4/4 (V5: `socio.pleno` → Dobson B, `socio.investigador` → telescopio principal); 5: 2/2; 6: 4/4 (CANCELADA `EQUIPO_NO_DISPONIBLE`, el Dobson B sigue OPERATIVO); 7: 1/1 y 1/1; 8: 8/8 (cupo 4 → 2, CHARLA, no vuelve al reparar); 9: 3/3, 2/2 y 4/4. Instante para adelantar: `2026-11-18T07:30:00Z` |
+| 35 | Bloque "Adelantar el reloj", con el instante que muestra el test | Se recrea solo ms-observaciones; `(healthy)` | Docs, Adelantar el reloj | | OK: `DESFASE_SEGUNDOS=272594`; ms-observaciones recreado y `(healthy)` |
+| 36 | Orden 10 a 14 | Recorridos 1, 2, 4 y 7 en verde (V6: 422 R1) | Docs, Orden | | OK. Orden 10: 7/7 (horas del Refractor +1; Dobson B FUERA_DE_SERVICIO por el cierre con daño); 11: 6/6 (la futura del Dobson B CANCELADA; los tres cierres de V6 con `asistio: false`; la noche del recorrido 5 a CHARLA por R20); 12: 4/4 (suspensión de 30 días vigente); 13: 2/2 (V6: 422 `R1_SOCIO_NO_HABILITADO`); 14: 2/2 |
+| 37a | A mano, orden 15: `02-manual` | Recorrido 6, según los Docs de la carpeta | Docs, Orden | F17 | OK. Daño 201 con ms-observaciones detenido; el evento `dedc12e8-03a7-4c4a-beed-b53ce86e5cc3` "sigue pendiente", intentos 1 a 3 (03:56:02 a 03:58:02 UTC). Con ms-observaciones de vuelta, la reserva pasa al Dobson B (4/4) y el log dice "entregado … intento 4" a las 03:59:01 UTC. Limpieza: 2/2 y 2/2 |
+| 37b | A mano, orden 16: `06-manual-servicios-caidos/01-evento-atrasado` | Recorrido 9, según los Docs de la carpeta | Docs, Orden | F17, F21 | **No verificado: corrí la carpeta con el Runner por error.** La noche dio 201; el daño y la reparación los frenó su script; "La noche conserva" dio 200, sin evento; la limpieza dio 200 y la noche pasó a CHARLA. Mientras el Runner esperaba los 90 s de "La noche conserva", mandé el Send de la noche y dio 409 `SOLAPAMIENTO`, "El equipo 3 está en otra noche pública en esa franja". **El 409 es correcto.** En el log de ms-observaciones, el Runner crea la noche (`POST /api/noches`, 04:03:42 UTC), el Send llega a las 04:04:13 y la limpieza la pasa a CHARLA a las 04:05:15 (`POST /api/noches/3/charla`). Cuando llegó el Send, la noche 3 (Dobson A, 26/11, de 01:00 a 04:00) seguía PROGRAMADA, y `equipoComprometido` cuenta solo las PROGRAMADA (C.7). `GET /api/noches` con `instructor` devuelve tres noches, todas en CHARLA (1: Dobson B, 20/11; 2: principal, 22/11; 3: Dobson A, la del recorrido 9): no hay otra con el equipo 3 |
+| 37c | A mano, orden 17: `06-manual-servicios-caidos/02-circuito` | Recorrido 10, según los Docs de la carpeta | Docs, Orden | F17 | **Parcial.** 422 R8 en 1083 ms; ms-socios detenido; dos 503 y "CLOSED -> OPEN" a las 04:12:29 UTC; el siguiente 503, en 144 ms. **Paso 5 no visto:** pasaron más de 30 s antes de levantar ms-socios; el reintento de las 04:14:13 pasó a HALF_OPEN y no volvió a OPEN con una sola falla, y con ms-socios arriba la llamada salió (422 R8, 961 ms). Paso 6: 422 R8 en 265 ms. En el log solo están "CLOSED -> OPEN" y "OPEN -> HALF_OPEN": HALF_OPEN -> CLOSED no quedó comprobado |
 
 **7 · Proceso D**
 
@@ -236,6 +240,7 @@ Salió de leer el README, los Docs de las cinco colecciones y los documentos que
 | F17 | B | Los pasos a mano de la colección del proceso C solo traen los comandos de Git Bash (`echo >>` y `sed -i`) para el `.env` |
 | F18 | A | La colección de socios públicos pide cerrar la sesión de Keycloak entre carpetas sin decir cómo hacerlo en Bruno; sus carpetas no usan `prompt=login` ni `login_hint` como las demás, y los pasos a mano solo traen Git Bash |
 | F19 | C | `api-gateway/mvnw` sigue sin permiso de ejecución (modo `100644`). En Git Bash de Windows no afecta |
+| F21 | B | En `docs/pruebas/proceso-c/06-manual-servicios-caidos/01-evento-atrasado/`, el control contra el Runner está solo en `02-danio…` y `03-reparar…`, que frenan si falta `OBSERVACIONES_DETENIDO=si`. `01-crear-noche-dobson-a` y `05-limpieza-noche-a-charla` no tienen control, y `04-noche-conserva…` pasa con ms-observaciones andando. Con el Runner queda una noche en CHARLA con el mismo instructor, y R18 cuenta las noches en CHARLA (`NocheConsultasImpl.COMPROMETEN_INSTRUCTOR`): el recorrido no se puede repetir en esa franja sin `down -v`. Salió en la verificación (paso 37b) |
 
 ### 4.4 Lo que pidieron otras dueñas durante la verificación
 

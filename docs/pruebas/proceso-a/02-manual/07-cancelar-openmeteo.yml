@@ -1,7 +1,7 @@
 info:
   name: Cancelar reserva de C.2 · Open-Meteo sin verificar
   type: http
-  seq: 6
+  seq: 7
 
 http:
   method: POST

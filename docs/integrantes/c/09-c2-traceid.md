@@ -1,6 +1,6 @@
 # 09 · C2: trazabilidad entre contenedores
 
-Autora: María Trinidad Iglesias (C) · Revisora prevista: A · MR: pendiente · Estado: documentación preparada para revisión; no cambia código ni contratos
+Autora: María Trinidad Iglesias (C) · Revisora prevista: A · MR !80 (integrado) · Estado: documentación integrada; no cambia código ni contratos
 
 ## 1. Objetivo funcional
 

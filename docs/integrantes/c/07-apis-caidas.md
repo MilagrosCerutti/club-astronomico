@@ -1,5 +1,5 @@
 # 07 · APIs externas caídas o con respuestas inválidas
-Autora: María Trinidad Iglesias (C) · MR: pendiente · Estado: implementación, pruebas automatizadas y escenarios manuales verificados; listo para revisión
+Autora: María Trinidad Iglesias (C) · MR !73 (integrado) · Estado: implementación, pruebas automatizadas y escenarios manuales verificados
 
 ## 1. Objetivo funcional
 Demostrar que Horizons y Open-Meteo funcionan cuando están disponibles y que una caída, un timeout o una respuesta no interpretable no convierten una reserva en confirmada.

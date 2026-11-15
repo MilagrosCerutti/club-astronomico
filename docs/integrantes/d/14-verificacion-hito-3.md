@@ -113,20 +113,25 @@ Fecha: ________ · Commit de `develop`: ________ · Bruno: ________ · Shell: Po
 
 **5 · Proceso B**
 
-`.env`: `docs/pruebas/proceso-b/.env`, con `DESFASE_SEGUNDOS` y `CONFIGURACION`, y `SOCIOS_DETENIDO=si` durante el criterio 5. V7 reescribe además la línea `DESFASE_SEGUNDOS` de `docs/pruebas/proceso-a/.env`.
+Esta parte se corre sobre `develop` en `6f87ea9`, no en `807d61a`.
+
+Se corrió el 14/11/2026, en el clon de verificación y en Git Bash. `.env`: `docs/pruebas/proceso-b/.env`, con `DESFASE_SEGUNDOS` y `CONFIGURACION`, y `SOCIOS_DETENIDO=si` durante el criterio 5. V7 reescribe además la línea `DESFASE_SEGUNDOS` de `docs/pruebas/proceso-a/.env`.
 
 | # | Qué hacer | Qué se espera | README | F | Resultado |
 |---|---|---|---|---|---|
-| 22 | "Arranque desde cero" de los Docs: `down -v` (demo), `build-all` y `up --build -d` (demo) | Siete `(healthy)` | Proceso B → Docs | F9 | |
-| 23 | Bloque de la configuración `base` de los Docs | Se crea `proceso-b/.env` con `CONFIGURACION=base` | Docs, Configuraciones | F12 | |
-| 24 | Abrir la colección, entorno `demo`, token de la colección como `socio.pleno` y Runner sobre `00-preparacion` | En verde. Después del `down -v` hay que pedir el token de nuevo | Docs, Arranque desde cero | F9 | |
-| 25 | Criterio 1, con el bloque de cada pedido, y `02-manual/01-traceid-reevaluacion` entre 1.2 y 1.3 | CONDICIONAL → CONFIRMADA, con la línea en el log | Docs, Orden | | |
-| 26 | Criterio 2 | Sigue CONFIRMADA, con `CLIMA_DESFAVORABLE` | Docs, Orden | | |
-| 27 | Criterio 3 | CANCELADA por clima, a 24 h o menos | Docs, Orden | | |
-| 28 | Criterio 4 | `ESTADO_NO_CONFIRMADO`, sin cancelar | Docs, Orden | | |
-| 29 | Criterio 5: ms-socios detenido; `instructor` rompe y repara el Refractor | REACOMODO_PENDIENTE → CANCELADA `EQUIPO_NO_DISPONIBLE` | Docs, Orden, y Docs de 5.1 | | |
-| 30 | Criterio 6, V7: usa `01-hito-1/01-confirmada` de la colección del proceso A | FINALIZADA por cierre automático | Docs, Orden, y Docs de 6.1 | F11 | |
-| 31 | `03-limpieza` y `03-limpieza/05-instructor-repara` | En verde. Anotar si en el log aparecen los dos WARN de las noches | Docs, Orden | F16 | |
+| 22 | "Arranque desde cero" de los Docs: `down -v` (demo), `build-all` y `up --build -d` (demo) | Siete `(healthy)` | Proceso B → Docs | F9, F20 | OK: `down -v`, `./scripts/build-all.sh` y `up --build -d` del demo, en Git Bash; siete `(healthy)`. Los Docs dicen "compilar (build-all)" sin el comando completo, y no dicen en qué terminal va cada bloque |
+| 23 | Bloque de la configuración `base` de los Docs | Se crea `proceso-b/.env` con `CONFIGURACION=base` | Docs, Configuraciones | F12 | OK: bloque bash de `base`; `proceso-b/.env` con `DESFASE_SEGUNDOS` y `CONFIGURACION=base`. La primera vez el bloque no llegó a correr porque lo pegué mal; al repetirlo, bien |
+| 24 | Abrir la colección, entorno `demo`, token de la colección como `socio.pleno` y Runner sobre `00-preparacion` | En verde. Después del `down -v` hay que pedir el token de nuevo | Docs, Arranque desde cero | F9 | OK: 4 de 4 |
+| 25 | Criterio 1, con el bloque de cada pedido, y `02-manual/01-traceid-reevaluacion` entre 1.2 y 1.3 | CONDICIONAL → CONFIRMADA, con la línea en el log | Docs, Orden | | OK. 1.1: 201 CONDICIONAL (reserva 1, `CLIMA_FUERA_DE_ALCANCE`); reinicio `base` con el mismo reloj; 1.2 en verde; 1.3 CONFIRMADA. traceId: la línea del aviso "sobre la reserva 1:" y el `GET /internal/equipos/2` de ms-equipamiento (200, 01:59:00 UTC) llevan el mismo traceId, `6af911e4a4e09e06fffc4c13b05a50dd`. Repite desde el clon limpio la comprobación del punto 5 de la decisión 0025 (documento 10, sección 13) |
+| 26 | Criterio 2 | Sigue CONFIRMADA, con `CLIMA_DESFAVORABLE` | Docs, Orden | | OK. 2.1: 7/7 (reserva 2 CONFIRMADA); `nublado-48h`; 2.2: 7/7 (`CLIMA_DESFAVORABLE`, sigue CONFIRMADA, NO_FACTIBLE por R11, con aviso); 2.3: 2/2 |
+| 27 | Criterio 3 | CANCELADA por clima, a 24 h o menos | Docs, Orden | | OK. `base`; 3.1: 6/6 (reserva 3); `nublado-20h`; 3.2: el primer Send fue antes de la pasada del cron (2/6), y un minuto después, 6/6 (CANCELADA con motivo CLIMA, aviso sin penalidad); 3.3: 1/1 (404, ya estaba libre) |
+| 28 | Criterio 4 | `ESTADO_NO_CONFIRMADO`, sin cancelar | Docs, Orden | | OK. `base`; 4.1: 6/6 (reserva 4); `caido-20h`; 4.2: 7/7 (`ESTADO_NO_CONFIRMADO`, sigue CONFIRMADA, se mantiene la evaluación del 18/10); un minuto más; 4.3: 4/4 (no se volvió a avisar); 4.4: 2/2 |
+| 29 | Criterio 5: ms-socios detenido; `instructor` rompe y repara el Refractor | REACOMODO_PENDIENTE → CANCELADA `EQUIPO_NO_DISPONIBLE` | Docs, Orden, y Docs de 5.1 | | OK. `base`; 5.1: 5/5 (reserva 5; apareció el cartel de `process.env.SOCIOS_DETENIDO`, como dicen los Docs); `stop ms-socios` y `SOCIOS_DETENIDO=si`; `02-instructor-rompe`: 2/2 (Refractor FUERA_DE_SERVICIO); 5.3: 4/4 (REACOMODO_PENDIENTE, sin aviso); `turno-empezado`, con `SOCIOS_DETENIDO=si` en el `.env`; 5.4: el primer Send fue antes de la pasada (1/4), después 4/4 (CANCELADA `EQUIPO_NO_DISPONIBLE`); `start ms-socios` y borrar la línea; 5.5: 2/2; `06-instructor-repara`: 2/2 |
+| 30 | Criterio 6, V7: usa `01-hito-1/01-confirmada` de la colección del proceso A | FINALIZADA por cierre automático | Docs, Orden, y Docs de 6.1 | F11 | OK. `base` y el bloque bash que copia el desfase a `proceso-a/.env`. Tuve que sacar de Bruno la colección del proceso A de mi copia de trabajo y abrir la del clon. `01-ping`: 3/3, y `01-confirmada`: 5/5 (el desfase coincide). 6.1: 4/4 (V1 = reserva 6). Configuración `cierre`; 6.2: el primer Send fue antes de la pasada (4/6), después 6/6 (FINALIZADA, `cierreAutomatico` true, sin horas ni inasistencia, sin aviso). En el log aparece "Reserva 6 cerrada automáticamente, sin horas ni inasistencia" |
+| 31 | `03-limpieza` y `03-limpieza/05-instructor-repara` | En verde. Anotar si en el log aparecen los dos WARN de las noches | Docs, Orden | F16 | OK. `base`; `03-limpieza`: 4 en verde (turno libre, el 404 esperado); `05-instructor-repara`: 2 en verde (el 409 `TRANSICION_INVALIDA` esperado, porque ya estaba OPERATIVO). **F16 confirmado: en las pasadas de 02:50 a 02:59 UTC no aparece ningún WARN de las noches.** El log empieza en el último reinicio (02:50 UTC), porque cada `--force-recreate` lo vacía; el demo siguió levantado, y el `grep WARN` de las 02:59:09 UTC muestra solo los dos de SpringDoc (02:50:32) |
+
+- **Un pedido que espera una pasada de la reevaluación** necesita un minuto entero después del `(healthy)`. Si se manda antes, falla, y el mensaje del propio test lo dice (3.2, 5.4 y 6.2).
+- **Los bloques bash de las configuraciones** usan `export`, así que tienen que correr todos en la misma terminal.
 
 **6 · Proceso C**
 
@@ -221,6 +226,7 @@ Salió de leer el README, los Docs de las cinco colecciones y los documentos que
 |---|---|---|
 | F15 | Los Docs mandan al README, sección "Pruebas de punta a punta (proceso A)", que el MR !72 renombró. "Perfil fake: mientras no exista el `SociosClient` real" quedó viejo: existe desde el MR !38 | `docs/pruebas/proceso-a/opencollection.yml` |
 | F16 | "En cada pasada aparecen dos WARN de las noches" quedó viejo desde el MR !66 (A.3) | `docs/pruebas/proceso-b/opencollection.yml` |
+| F20 | "Arranque desde cero" dice "compilar (`build-all`)", sin el comando (`./scripts/build-all.sh`) y sin decir en qué terminal va. Los bloques de las configuraciones sí traen una versión para PowerShell y otra para Git Bash. Salió en la verificación (paso 22) | `docs/pruebas/proceso-b/opencollection.yml`, "Arranque desde cero" |
 
 **De otras.** No se tocan: van al mensaje para el grupo.
 

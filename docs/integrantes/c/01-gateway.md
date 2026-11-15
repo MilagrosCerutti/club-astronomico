@@ -1,6 +1,6 @@
 # 01 · Gateway y rutas
 
-Autora: Trinidad (C) · MR de rutas: !9; corrección 403: integrada en !14; actualización C.4: pendiente de MR · Estado: implementado e integrado en develop; 12 pruebas locales aprobadas el 08/11/2026; Gateway verificado en stack real el 08/11/2026; colección E2E completa del proceso A pendiente
+Autora: Trinidad (C) · MR de rutas: !9; corrección 403: integrada en !14; F19 (modo ejecutable de mvnw): pendiente de MR · Estado: implementado e integrado en develop; 12 pruebas locales aprobadas el 08/11/2026; Gateway verificado en stack real el 08/11/2026; colección E2E completa del proceso A pendiente
 
 ## 1. Objetivo funcional
 
@@ -16,6 +16,8 @@ El Gateway es el punto de entrada público. Resuelve el destino según el prefij
 
 ## 4. Decisiones de diseño
 
+Se conserva el Maven Wrapper y se corrige únicamente el modo Git de `api-gateway/mvnw` a `100755`, para que el script pueda invocarse directamente en sistemas Unix. El contenido del wrapper no cambia.
+
 | Decisión | Alternativas | Elección y consecuencia |
 |---|---|---|
 | Motor | Implementar un proxy HTTP propio | Spring Cloud Gateway Server WebFlux, con predicados `Path` declarados en YAML. Los seis destinos se pueden leer sin recorrer código Java. |
@@ -30,7 +32,7 @@ El Gateway es el punto de entrada público. Resuelve el destino según el prefij
 | Archivo | Estado | Responsabilidad |
 |---|---|---|
 | `api-gateway/pom.xml` | Nuevo | Dependencias y empaquetado Maven. |
-| `api-gateway/.mvn/wrapper/maven-wrapper.properties`, `mvnw`, `mvnw.cmd` | Nuevos | Maven Wrapper, igual que los otros servicios. |
+| `api-gateway/.mvn/wrapper/maven-wrapper.properties`, `mvnw`, `mvnw.cmd` | Wrapper existente; F19 cambia `mvnw` a modo Git `100755` | Permite ejecutar el wrapper directamente en entornos Unix; no cambia su contenido ni el comportamiento en Git Bash de Windows. |
 | `api-gateway/src/main/java/ar/edu/utn/frc/club/gateway/GatewayApplication.java` | Nuevo | Arranque Spring Boot. |
 | `api-gateway/src/main/java/ar/edu/utn/frc/club/gateway/config/SeguridadConfig.java` | Nuevo | Reglas públicas y validación JWT. |
 | `api-gateway/src/main/java/ar/edu/utn/frc/club/gateway/config/RespuestasSeguridad.java` | Nuevo | Respuestas 401 y 403 en formato ProblemDetail. |
@@ -84,6 +86,8 @@ Son públicas únicamente `/actuator/health`, `/v3/api-docs/**`, `/swagger-ui/**
 
 ## 13. Pruebas
 
+F19 no modifica código ejecutable: se verifica el metadato con `git diff --cached --summary`, que debe mostrar `mode change 100644 => 100755 api-gateway/mvnw`. No se requiere una prueba funcional por este cambio de modo.
+
 Ejecutar en `api-gateway/`: `./mvnw test` (Git Bash) o `.\mvnw.cmd test` (PowerShell). Última corrida local, 08/11/2026 con Java 21.0.12: 12 pruebas, 0 fallos, 0 errores. Se prueban los seis prefijos contra tres servidores HTTP locales distintos y se confirma que path, query y encabezado Bearer llegan intactos. Se prueban token ausente, vencido, firmado con otra clave y con emisor ajeno (401), `/internal/**` con token válido (404) y healthcheck sin token (200). El test firma JWT RSA propios y usa un decodificador con clave pública de prueba, por lo que no depende de un Keycloak real. Además, `.\mvnw.cmd -q package -DskipTests` produjo el JAR, `docker build -t club-gateway:local .` construyó la imagen y un contenedor temporal respondió `UP` en `/actuator/health`. El 08/11/2026 el compose quedó con los seis contenedores saludables. En el stack real, `GET /api/equipos/ping` sin token respondió 401 con `application/problem+json` y `NO_AUTENTICADO`; con un token `client_credentials` de `club-servicio` respondió 200 desde `ms-equipamiento`; con ese token, `POST /internal/eventos/equipos-no-operativos` respondió 404. Los casos de token vencido y firma inválida se cubren en las pruebas automatizadas.
 
 ## 14. Configuración
@@ -99,6 +103,8 @@ Ofrece las seis rutas del anexo A.1, sin modificar sus paths: socios y habilitac
 Materializa el único punto de entrada de la arquitectura de microservicios, la seguridad basada en JWT y el despliegue con contenedores del TPI. Permite mostrar en la defensa cómo una URL pública llega al servicio dueño del dato.
 
 ## 17. Limitaciones y pendientes
+
+- F19 queda sujeto a revisión y merge del MR correspondiente. La verificación de modo no sustituye la revisión del equipo.
 
 - La prueba real con Keycloak usó `client_credentials` para verificar el reenvío al servicio y el 404 de `/internal/**`. Las autorizaciones por rol de usuarias se aplican y se verifican en los servicios.
 - El Gateway no agrega Swagger de los tres servicios; el plan lo considera opcional. Las rutas de documentación están permitidas, pero actualmente no hay proxy ni UI agregada para ellas en este proyecto.

@@ -116,7 +116,7 @@ curl -s http://localhost:8080/actuator/health            # {"status":"UP"}
 curl -i http://localhost:8080/api/reservas/ping          # 401 con "codigo":"NO_AUTENTICADO"
 ```
 
-Con un token (ver "Tokens"), `GET /api/reservas/ping`, `/api/socios/ping` y `/api/equipos/ping` responden 200 con el `sub` del usuario.
+Con un token (ver "Un pedido suelto en Bruno", en [Tokens](#tokens)), `GET /api/reservas/ping`, `/api/socios/ping` y `/api/equipos/ping` responden 200 con `servicio` y `usuario`, que es el `sub` del token.
 
 ### Apagar
 
@@ -231,9 +231,18 @@ Tampoco se usan archivos `.http` del REST Client de VS Code, porque no soportan 
 
 **Cómo se usa:**
 
-- Al pedir el token se abre el login de Keycloak: ahí elegís con qué usuario entrar (tabla de abajo).
+- Al pedir el token se abre el login de Keycloak: ahí elegís con qué usuario entrar, de la tabla de [Usuarios de prueba](#usuarios-de-prueba). La contraseña de todos es `club123`.
 - Si querés cambiar de usuario y la herramienta entra directo con el anterior, es porque reusa la sesión de Keycloak: cerrá esa sesión o borrá las cookies de la herramienta.
 - El token dura 5 minutos (el valor por defecto de Keycloak), así que hay que renovarlo seguido.
+
+**Un pedido suelto en Bruno.** Sirve para probar un endpoint fuera de las colecciones, por ejemplo los pings del paso 6 de "Levantar":
+
+1. *Create Collection*. En *Location*, fijate que la colección **no quede dentro del repositorio**, así no queda nada para subir por error. Después, en la lista de la izquierda, debajo de la colección, *+ Add request* (o Ctrl+N).
+2. El método y la URL van en la barra de arriba del pedido, por ejemplo `GET http://localhost:8080/api/reservas/ping`. No la pegues en *Callback URL*: ese campo es del token.
+3. Pestaña *Auth* → **OAuth 2.0** → *Grant Type* **Authorization Code**. Los campos salen de la tabla de arriba: *Callback URL* (la de Bruno), *Authorization URL*, *Access Token URL*, *Client ID* `club-web`, sin *Client Secret*, y *Scope* `openid`.
+4. Activar *Use PKCE*. Bruno usa SHA-256 sin mostrarlo, y es lo que exige `club-web` (decisión 0007). *Token ID*, *Add token to* y *Refresh Token URL* se dejan como vienen.
+5. *Get Access Token*: se abre el login de Keycloak. Entrar con un usuario de prueba y `club123`.
+6. *Send*.
 
 **Token de servicio desde la terminal.** Solo hace falta para probar endpoints internos directo contra un servicio. El secreto es el de desarrollo, nunca uno real:
 
@@ -410,7 +419,7 @@ Las respuestas guardadas de WireMock son del 20/10/2026, de 08:30 a 09:30 UTC (v
 1. En Bruno, *Open Collection* sobre `docs/pruebas/proceso-a/`. Elegir el entorno `demo`.
 2. Compilar (paso 3 de "Levantar el sistema") y levantar el demo con el desfase calculado (bloque de "Las respuestas guardadas tienen fecha fija"). Ese bloque también escribe `docs/pruebas/proceso-a/.env` con `DESFASE_SEGUNDOS`. Si ya se corrió alguna colección, empezar con `docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v`.
 3. Esperar a que los siete contenedores digan `(healthy)`.
-4. **Pedir los tres tokens** (contraseña `club123`), en la pestaña *Auth* (OAuth 2.0) de cada lugar:
+4. **Pedir los tres tokens** (contraseña `club123`), con *Get Access Token* en la pestaña *Auth* (OAuth 2.0) de cada lugar. La *Auth* de la colección se abre con clic en su nombre; la de una carpeta, con clic derecho en la carpeta → *Settings* → *Auth*:
    - la colección, como `socio.pleno`: la heredan todos los pedidos que no están en una de las dos subcarpetas de abajo, salvo `04-sin-token`;
    - la subcarpeta `01-hito-1/05-r1-socio-moroso`, como `socio.moroso`;
    - la subcarpeta `01-hito-1/07-r2-socio-inicial`, como `socio.inicial`. `03-limpieza/04-socio-inicial` usa el mismo token, porque Bruno lo comparte por `tokenConfig.id`.

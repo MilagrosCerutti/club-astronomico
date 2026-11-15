@@ -98,3 +98,31 @@ Lo que necesite código no se arregla acá: queda anotado como pendiente, con su
 - **`reserva.aviso_mensaje` (mía): no se puede pasar por la API.** El más largo posible es la reasignación con un nombre de 120 caracteres: 153.
 - **Lo único que pasaría de 255** es un equipo con un nombre de más de 222 caracteres (33 + 223 = 256). Solo se puede cargar escribiendo directo en la base de ms-equipamiento, porque la API no lo deja. En ese caso, PostgreSQL rechazaría el `flush` de `aplicar` en la reasignación. Esa reserva fallaría en cada intento, y el evento respondería 500 sin fin: es la falla del punto 9 de la 0018.
 - **No queda como pendiente de código.** Queda como riesgo conocido en la sección 17. Si algún día se quisiera cerrar, habría dos caminos: recortar el nombre al armar el aviso (código de B) o darle más largo a la columna (mío).
+
+### 4.2 La tabla de colecciones del README (F9 y F12): de dónde sale cada fila
+
+La tabla de "Pruebas de punta a punta" resume lo que dice cada colección. Rutas relativas a `docs/pruebas/`. Las líneas son las de `develop` en `3226d39`. Las variables salen de buscar `bru.getProcessEnv(...)` y `process.env.` en los `.yml` de cada colección.
+
+| Fila | "Antes de empezar" y "Para repetirla" | `.env` y variables |
+|---|---|---|
+| Proceso A | README, "Cómo correrla", paso 2; `proceso-a/opencollection.yml`, "Volver a correrla" (líneas 177-196). Verificación: pasos 10 a 12 del documento 14 | `DESFASE_SEGUNDOS`: `proceso-a/opencollection.yml:42`. `SOCIOS_DETENIDO`: `proceso-a/02-manual/01-socios-detenido-503.yml:25` |
+| Proceso B | `proceso-b/opencollection.yml`: la viñeta de `03-limpieza` (líneas 247-251) y "Arranque desde cero" (253-258). Verificación: pasos 22 y 24 | `DESFASE_SEGUNDOS`: `opencollection.yml:43`. `CONFIGURACION`: `01-hito-3a/01-condicional-a-confirmada/01-crear-condicional.yml:26`. `SOCIOS_DETENIDO`: `01-hito-3a/05-reacomodo-vencido/01-crear-confirmada.yml:32`. Que V7 escribe `proceso-a/.env`: `opencollection.yml:238` (fila 7 de "Orden") y el paso 30 de la verificación |
+| Proceso C | `proceso-c/opencollection.yml`: "Levantar el demo" (líneas 173-180) y "Volver a correrla" (289-291). Verificación: paso 32 | `DESFASE_SEGUNDOS`: `01-reasignacion/01-v5-danio-directo/01-pleno/02-reserva-m42-dobson-a.yml:44`. `OBSERVACIONES_DETENIDO`: `02-manual/02-danio-con-observaciones-detenido.yml:21`. `CIRCUITO`: `06-manual-servicios-caidos/02-circuito/03-con-el-circuito-abierto-503.yml:25` |
+| Proceso D | `proceso-d/opencollection.yml`: "Arranque desde cero" (líneas 196-202) y "Volver a correrla" (208-212). Verificación: pasos 38 y 39 | `CONFIGURACION`: `01-recorrido/01-crear-noche-clima.yml:26`. `DESFASE_SEGUNDOS`: `01-recorrido/03-v8-47h59-rechazada.yml:32` |
+| Socios públicos | `socios-publicos/opencollection.yml`: "Orden" (líneas 41-46: cada corrida crea un socio con id al azar) y "Limpieza" (73-90), que agregó A en el MR !77: no hay `03-limpieza`, cada corrida deja su socio nuevo, y `down -v` es solo para volver a la base inicial, cerrando y abriendo Bruno antes de pedir los tokens. **Comprobada otra vez después del !77:** no cambia lo que decía la fila, solo suma lo de Bruno | Ninguna |
+| Matriz | `matriz/opencollection.yml`: el override como tercer `-f` (líneas 50-55) y "Orden" (81-84). **Comprobada otra vez:** "ninguno crea ni cambia datos" vale *si cada pedido responde lo esperado*, y la fila lo dice así | Ninguna |
+| Las dos líneas de abajo | Clon nuevo sin `.env`: el `.gitignore` de cada colección tiene `.env*`, y el paso 3 de la verificación no encontró ninguno. Tokens después de `down -v`: README, "Apagar" (decisión 0007), y el paso 24 de la verificación | — |
+
+**F10, probado sin Docker** (15/11/2026): las líneas que borran los escenarios de WireMock, en PowerShell 5.1 y en Git Bash, con y sin las variables definidas.
+- En bash, `unset DEMO_HORIZONS_URL DEMO_OPENMETEO_URL` las borra y sale con 0 en los dos casos, también con `set -u`.
+- En PowerShell iba a usar `Remove-Item Env:… -ErrorAction SilentlyContinue`, pero si la variable no existe deja `$?` en falso. Quedó `$env:DEMO_HORIZONS_URL = $null; $env:DEMO_OPENMETEO_URL = $null`, que las borra (`Test-Path Env:…` da `False`) y deja `$?` en verdadero.
+- Que sin las variables WireMock usa `despejado` sale de `docker-compose.demo.yml`, líneas 31-32 (`${DEMO_HORIZONS_URL:-…/despejado}`).
+- **El bloque completo, con el `up`, no se volvió a correr.**
+
+### 4.3 Lo que encontré en archivos de otras dueñas (va a la sección 17)
+
+**C** (Valentina se lo avisa por el grupo):
+- El [documento 07](../c/07-apis-caidas.md) dice "MR: pendiente": es el !73.
+- En `docs/pruebas/proceso-a/02-manual/` hay dos pedidos con el prefijo `05-`: `05-cache-real/` y `05-cancelar-horizons-sin-soe.yml`.
+- El [documento 09](../c/09-c2-traceid.md) también dice "MR: pendiente": es el !80.
+- El [documento 08](../c/08-proceso-a.md), sección 17, dice "Pendiente: revisión de Valentina (D)". El MR !74 lo fusionó A. Por eso el README pone `proceso-a.md` como "escrito por C", sin decir que D lo revisó.

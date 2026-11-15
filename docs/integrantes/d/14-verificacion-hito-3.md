@@ -504,6 +504,7 @@ No aplica: la tarea no cambia dependencias, parámetros, variables ni puertos.
   - La sección 4 planeaba corregir siempre F1, F8, F11 y F12, porque son un dato incorrecto o faltante (ver la nota "Al cerrar" de esa fila).
   - F13 es "Estado al 10/11/2026".
   - **Con F8 va cómo leer el traceId de V9:** el comando del Gateway devuelve todas las líneas de la corrida, una por reserva, y la de V9 es la última. El traceId es la parte antes del guion, entre corchetes, después del nombre del hilo (paso 19).
+  - **Resuelto en el MR de `docs/d-pendientes-documentacion` ([documento 16](16-pendientes-documentacion.md)):** F1, F5, F8, F9, F10, F11, F12 y F13.
 - **De mi colección:** F16 ("en cada pasada aparecen dos WARN de las noches"). La verificación lo confirmó (paso 31).
 
 **Lo que no tiene F:**

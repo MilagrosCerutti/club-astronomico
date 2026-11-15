@@ -4,7 +4,7 @@ Backend de un club astronómico (Backend de Aplicaciones, UTN FRC). Coordina los
 
 Las reglas del negocio están en [`docs/dominio-v4.md`](docs/dominio-v4.md) y las decisiones técnicas en [`docs/plan-v2.md`](docs/plan-v2.md). El índice de toda la documentación está al final, en [Documentación](#documentación).
 
-## Estado al 10/11/2026
+## Estado al 15/11/2026
 
 Esta sección se actualiza en cada hito. La mantiene D, dueña del README.
 
@@ -13,14 +13,14 @@ Esta sección se actualiza en cada hito. La mantiene D, dueña del README.
 | Infraestructura: compose, PostgreSQL, Keycloak, Gateway | Funciona; los seis contenedores quedan healthy |
 | ms-equipamiento | Implementado: ABM, mantenimiento, daños, endpoints internos y aviso de eventos. Usa la seguridad de club-commons (B, MR !55) |
 | ms-socios | Implementados el ping, los endpoints internos de elegibilidad e inasistencias, y los públicos de socios, habilitaciones, inasistencias y suspensiones, con Swagger (A, MR !42 y !47, decisión 0023). A los probó por el Gateway el 04/11/2026 con la colección [`docs/pruebas/socios-publicos/`](docs/pruebas/socios-publicos/) |
-| ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación | Implementados, con sus tests. Usa la seguridad de club-commons (D, MR !50). La reasignación resuelve la carrera entre el evento y la reevaluación (B, MR !63, decisión 0027) y el evento que llega atrasado (B, MR !71, decisión 0029). Si falta un parámetro de `reservas.*` o de la reevaluación, no arranca (D, MR !70) |
+| ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación | Implementados, con sus tests. Usa la seguridad de club-commons (D, MR !50). La reasignación resuelve la carrera entre el evento y la reevaluación (B, MR !63, decisión 0027) y el evento que llega atrasado (B, MR !71, decisión 0029). Si falta un parámetro de `reservas.*` o de la reevaluación, no arranca (D, MR !70). La reevaluación revisa los equipos en un paso propio, así una falla ahí no frena el reintento de las reservas pendientes (D, MR !79). Horizons y Open-Meteo caídos o con respuestas inválidas dejan la reserva CONDICIONAL, y la causa queda en el log (C, MR !73) |
 | ms-observaciones: cliente real de ms-socios (`SociosClient`) | Integrado (A, MR !38): llama a los endpoints internos de ms-socios con reintentos y circuit breaker. `FakeSociosClient` se mantiene para el perfil `fake` (decisión 0021). Una elegibilidad incompleta se trata como una falla de ms-socios (A, MR !51) |
 | Noches públicas (proceso D) | Implementadas: crear y consultar noches (A, MR !58, decisión 0024), inscripciones y lista de espera (MR !61, decisión 0026), y R19, R20 y fin de la noche (MR !66, decisión 0028). La reevaluación horaria las evalúa en cada pasada |
 | Trazabilidad (V9) | Implementada (B, MR !54, decisión 0025): el mismo traceId en el Gateway y en los tres servicios. Ver [Trazabilidad (V9)](#trazabilidad-v9) |
-| Colecciones E2E | Las cuatro escritas y corridas por el Gateway con el perfil `demo`: proceso A (Hito 1 y rechazos por el socio), B (Hito 3a y V7), C (Hito 2, V5, V6 y servicios caídos) y D (Hito 3b y V8). También está la matriz de autorización (A, MR !75), con el V4 d: corre con el perfil `demo` y llama además directo a cada servicio. Ver [Pruebas de punta a punta](#pruebas-de-punta-a-punta) |
-| Recorridos de los procesos | C · Cierre y reasignación: escrito por D (MR !68) y revisado por B. B · Reevaluación horaria: escrito por A (MR !76) y revisado por D. Ver [Recorridos de los procesos](#recorridos-de-los-procesos) |
+| Colecciones E2E | Las cuatro escritas y corridas por el Gateway con el perfil `demo`: proceso A (Hito 1 y rechazos por el socio), B (Hito 3a y V7), C (Hito 2, V5, V6 y servicios caídos) y D (Hito 3b y V8). También está la matriz de autorización (A, MR !75), con el V4 d: corre con el perfil `demo` y llama además directo a cada servicio. Las APIs externas caídas se prueban con pedidos a mano en la colección del proceso A (C, MR !73). Ver [Pruebas de punta a punta](#pruebas-de-punta-a-punta) |
+| Recorridos de los procesos | A · Crear una reserva: escrito por C (MR !74). B · Reevaluación horaria: escrito por A (MR !76) y revisado por D. C · Cierre y reasignación: escrito por D (MR !68), revisado por B y actualizado con la decisión 0029. Ver [Recorridos de los procesos](#recorridos-de-los-procesos) |
 | Verificación del Hito 3 | D la corrió desde un clon limpio, leyendo solo el README, y lo corrigió donde no alcanzaba (MR !78, [documento 14](docs/integrantes/d/14-verificacion-hito-3.md)). Queda sin verificar el recorrido 9 del proceso C |
-| Pendiente | La colección de APIs externas caídas (C) y los recorridos de los procesos A (C) y D (B) |
+| Pendiente | El recorrido del proceso D (B) |
 
 ## Arquitectura
 
@@ -44,7 +44,7 @@ Diagramas: [C1 · contexto](docs/C1_contexto.png) y [C2 · contenedores](docs/C2
 - **Docker** con Compose v2 (`docker compose`, no `docker-compose`).
 - **Git.** En Windows, Git for Windows, que trae **Git Bash** para correr `scripts/build-all.sh`. En VS Code, Git Bash se abre desde el panel de la terminal: la flecha ⌄ que está al lado del **+** → *Git Bash*.
 - **Internet.** La primera compilación baja las dependencias de Maven, y el primer `up`, las imágenes de Docker.
-- Para pedir tokens: [Bruno](https://www.usebruno.com/) o Postman.
+- **[Bruno](https://www.usebruno.com/) 4.3** (probado con 4.3.0). Las colecciones de `docs/pruebas/` están en su formato YAML y no se abren en Postman. Para pedir un token suelto también sirve Postman (ver [Tokens](#tokens)).
 
 ## Levantar el sistema desde un clon limpio
 
@@ -191,6 +191,7 @@ Para un turno en esa fecha, el reloj del servicio tiene que estar antes. Si `DEM
 
 ```powershell
 # PowerShell
+$env:DEMO_HORIZONS_URL = $null; $env:DEMO_OPENMETEO_URL = $null
 $segundos = [long]([datetimeoffset]'2026-10-18T08:30:00Z' - [datetimeoffset]::UtcNow).TotalSeconds
 $env:DEMO_DESFASERELOJ = "PT${segundos}S"
 Set-Content -Path docs/pruebas/proceso-a/.env -Value "DESFASE_SEGUNDOS=$segundos" -Encoding ascii
@@ -198,12 +199,14 @@ docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d
 ```
 ```bash
 # bash o Git Bash (en macOS: date -j -u -f '%Y-%m-%dT%H:%M:%SZ' 2026-10-18T08:30:00Z +%s)
+unset DEMO_HORIZONS_URL DEMO_OPENMETEO_URL
 segundos=$(( $(date -u -d '2026-10-18T08:30:00Z' +%s) - $(date -u +%s) ))
 export DEMO_DESFASERELOJ="PT${segundos}S"
 echo "DESFASE_SEGUNDOS=$segundos" >| docs/pruebas/proceso-a/.env
 docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d
 ```
 
+- **La primera línea borra los escenarios de WireMock** que hayan quedado en la terminal. Las colecciones B y D y algunos pedidos a mano del proceso A eligen `nublado`, `sin-soe` u otros; si siguen definidos, la CONFIRMADA de la colección A no sale. Sin las dos variables, WireMock usa `despejado`.
 - El desfase es negativo (por ejemplo `PT-1426289S`), y Java lo acepta en ese formato.
 - El mismo número de segundos queda en `docs/pruebas/proceso-a/.env` para la colección E2E (ver "Pruebas de punta a punta"). Ese archivo no se sube: lo ignora el `.gitignore` de la colección.
 - El bloque de bash escribe con `>|` y no con `>`. Si la terminal tiene `noclobber` activado (`set -o noclobber`), `>` no pisa un `.env` que ya existe; `>|` lo pisa igual, con `noclobber` o sin él.
@@ -343,37 +346,27 @@ Colecciones de [Bruno](https://www.usebruno.com/) en [`docs/pruebas/`](docs/prue
 | [Proceso D](docs/pruebas/proceso-d/) | Hito 3b: noches públicas, R19, R20, y V8 | A | !69 | [13 de A](docs/integrantes/a/13-noches-e2e.md) | 10/11/2026 (A), en verde |
 | [Socios públicos](docs/pruebas/socios-publicos/) | Fuera de los hitos: los endpoints públicos de ms-socios con los roles COMISION, INSTRUCTOR y SOCIO | A | !42 y !47 | [08 de A](docs/integrantes/a/08-socios-publicos.md), sección 13 | 04/11/2026 (A) |
 | [Matriz de autorización](docs/pruebas/matriz/) | V4 d: un socio no da de alta un equipo (403 `PROHIBIDO`). La matriz de permisos del dominio §9 con tokens reales: los 403 por rol y en los endpoints de sistema, y los 401 directo contra cada servicio. Necesita el [`docker-compose.override.yml`](#swagger) como tercer `-f` | A | !75 | [14 de A](docs/integrantes/a/14-matriz-autorizacion.md) | 14/11/2026 (A), en verde |
-| APIs externas caídas | Horizons y Open-Meteo caídos o con respuestas inválidas | C | — | — | **Pendiente (C).** Open-Meteo caído está en el criterio 4 de la colección del proceso B |
+| APIs externas caídas | V3 b: Horizons sin `$$SOE` (CONDICIONAL con `CIELO_SIN_VERIFICAR`), Open-Meteo con columnas incompletas (CONDICIONAL con `CLIMA_SIN_VERIFICAR`) y la caché con APIs reales. Son pedidos a mano en `proceso-a/02-manual` | C | !73 | [07 de C](docs/integrantes/c/07-apis-caidas.md) | C, por el Gateway (documento 07, sección 13). Open-Meteo caído también está en el criterio 4 de la colección del proceso B |
 
-- **Cada colección mueve el reloj de ms-observaciones a su manera** y escribe su propio `.env` en su carpeta, que no se sube. Los bloques para levantar el demo están en la documentación de cada colección (*Docs* en Bruno) y en su documento. Varias piden empezar con `down -v`.
+- **Si dejaste levantado el stack normal** (la guía de "Levantar el sistema" termina así), apagalo antes con `docker compose down`: los dos publican 8080 y 8180 ([El demo es otro proyecto de Docker](#el-demo-es-otro-proyecto-de-docker)).
+- **Cada colección mueve el reloj de ms-observaciones a su manera** y escribe su propio `.env` en su carpeta. Los bloques para levantar el demo están en la documentación de cada colección (*Docs* en Bruno) y en su documento. Qué pide cada una antes de empezar y para repetirla:
+
+  | Colección | Antes de empezar | Para repetirla | `.env` y variables que lee |
+  |---|---|---|---|
+  | Proceso A | `down -v` solo si antes se corrió otra colección | Sin `down -v`, si se corrieron `03-limpieza` y `03-limpieza/04-socio-inicial` | `proceso-a/.env`: `DESFASE_SEGUNDOS`, y `SOCIOS_DETENIDO` para el 503 |
+  | Proceso B | `down -v`, en su "Arranque desde cero" | Desde cero. Si una corrida quedó por la mitad, `03-limpieza` cancela lo que quedó activo; una inasistencia o una suspensión piden `down -v` | `proceso-b/.env`: `DESFASE_SEGUNDOS`, `CONFIGURACION` y `SOCIOS_DETENIDO` (criterio 5). V7 escribe además `proceso-a/.env` |
+  | Proceso C | `down -v` si ya se corrió esta colección o la del proceso A | Siempre con `down -v` | `proceso-c/.env`: `DESFASE_SEGUNDOS`, y `OBSERVACIONES_DETENIDO` y `CIRCUITO` en los pedidos a mano |
+  | Proceso D | `down -v`, en su "Arranque desde cero" | Sin `down -v`, si llegó al reinicio `cierre` y después se corrió `03-limpieza` | `proceso-d/.env`: `DESFASE_SEGUNDOS` y `CONFIGURACION` |
+  | Socios públicos | No hace falta | Sin `down -v`: cada corrida crea un socio nuevo, con id al azar, y lo deja. `down -v` solo para volver a la base inicial; después, cerrar y abrir Bruno antes de pedir los tokens | Ninguno |
+  | Matriz | No hace falta (con el override) | Sin `down -v`, si cada pedido respondió lo esperado: así ninguno crea ni cambia datos | Ninguno |
+
+  - **En un clon nuevo no existe ningún `.env` de colección:** los escribe el bloque que levanta el demo de cada una, y los pedidos a mano agregan su variable. No se suben: los ignora el `.gitignore` de cada colección.
+  - **Después de un `down -v` hay que pedir de nuevo todos los tokens:** Keycloak reimporta el realm con claves de firma nuevas (ver [Apagar](#apagar)).
 - **La matriz necesita además el override,** porque llama directo a 8081, 8082 y 8083. Se crea como dice [Swagger](#swagger) y va como tercer `-f`:
   ```bash
   docker compose -f docker-compose.yml -f docker-compose.demo.yml -f docker-compose.override.yml up --build -d
   ```
 - **Las instrucciones de B, C y D no se copian acá:** están en el documento de cada una, y el README solo enlaza (plan 7.4).
-
-### Trazabilidad (V9)
-
-Con el perfil `demo`, un pedido por el Gateway deja el mismo traceId en los cuatro contenedores (decisión 0025, [documento 10 de B](docs/integrantes/b/10-trazabilidad.md)):
-
-1. Levantar el demo y pedir el token de la colección del proceso A como `socio.pleno` (ver "Cómo correrla", más abajo).
-2. Enviar a mano [`docs/pruebas/proceso-a/02-manual/02-v9-traceid.yml`](docs/pruebas/proceso-a/02-manual/02-v9-traceid.yml). Es M31 con el Dobson A: responde 422 `R8_ALTURA_MINIMA` y no crea nada, así que se puede repetir.
-3. Copiar el traceId de la línea `Route matched: reservas` del Gateway. Son los 32 caracteres antes del guion, dentro de los corchetes:
-   ```bash
-   docker compose -f docker-compose.yml -f docker-compose.demo.yml logs api-gateway | grep "Route matched: reservas"
-   ```
-   ```powershell
-   docker compose -f docker-compose.yml -f docker-compose.demo.yml logs api-gateway | Select-String "Route matched: reservas"
-   ```
-4. Buscarlo en todos los contenedores. Tiene que aparecer en `api-gateway`, `ms-observaciones`, `ms-equipamiento` y `ms-socios`:
-   ```bash
-   docker compose -f docker-compose.yml -f docker-compose.demo.yml logs | grep <traceId>
-   ```
-   ```powershell
-   docker compose -f docker-compose.yml -f docker-compose.demo.yml logs | Select-String <traceId>
-   ```
-
-**Sin el demo,** el traceId viaja igual entre los cuatro servicios, pero solo aparece en las líneas que escribe cada uno (advertencias, errores, avisos). Un pedido que sale bien no escribe nada en el Gateway, ms-socios ni ms-equipamiento: por eso V9 se muestra con el demo, que agrega una línea por pedido.
 
 ### Proceso A: crear una reserva
 
@@ -393,6 +386,7 @@ Colección en [`docs/pruebas/proceso-a/`](docs/pruebas/proceso-a/), con los cinc
 | `01-hito-1/07-r2-socio-inicial` | `socio.inicial` | Ping, una primera reserva (llena su cupo de 1) y otra en la misma semana | 201, y después 422 `R2_CUPO_AGOTADO` |
 | `02-manual` | `socio.pleno` | Con ms-socios detenido | 503 `SERVICIO_NO_DISPONIBLE` |
 | | | `02-v9-traceid.yml` | 422 R8; lo que se verifica está en los logs (ver [Trazabilidad (V9)](#trazabilidad-v9)) |
+| | | Pedidos de C para las APIs externas (MR !73): V3 b con Horizons sin `$$SOE`, Open-Meteo sin verificar, sus cancelaciones y `05-cache-real` | CONDICIONAL con `CIELO_SIN_VERIFICAR` o `CLIMA_SIN_VERIFICAR`; la caché, en los logs. Cómo se corren: [documento 07 de C](docs/integrantes/c/07-apis-caidas.md) |
 | `03-limpieza` | `socio.pleno` | Cancela lo que se creó | 200 `CANCELADA`, o 404 si no había nada que cancelar |
 | `03-limpieza/04-socio-inicial` | `socio.inicial` | Cancela la primera reserva de R2 | 200 `CANCELADA`, o 404 |
 
@@ -419,7 +413,7 @@ Las respuestas guardadas de WireMock son del 20/10/2026, de 08:30 a 09:30 UTC (v
 #### Cómo correrla
 
 1. En Bruno, *Open Collection* sobre `docs/pruebas/proceso-a/`. Elegir el entorno `demo`.
-2. Compilar (paso 3 de "Levantar el sistema") y levantar el demo con el desfase calculado: el bloque de [Las respuestas guardadas tienen fecha fija](#las-respuestas-guardadas-tienen-fecha-fija), desde la raíz del repositorio. Ese bloque también escribe `docs/pruebas/proceso-a/.env` con `DESFASE_SEGUNDOS`. Si ya se corrió alguna colección, empezar con `docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v`.
+2. Compilar (paso 3 de "Levantar el sistema") y levantar el demo con el desfase calculado: el bloque de [Las respuestas guardadas tienen fecha fija](#las-respuestas-guardadas-tienen-fecha-fija), desde la raíz del repositorio. Ese bloque también escribe `docs/pruebas/proceso-a/.env` con `DESFASE_SEGUNDOS`. Si está levantado el stack normal, apagarlo antes con `docker compose down`. Si ya se corrió alguna colección, empezar con `docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v`.
 3. Esperar a que los siete contenedores digan `(healthy)`.
 4. **Pedir los tres tokens** (contraseña `club123`), con *Get Access Token* en la pestaña *Auth* (OAuth 2.0) de cada lugar. La *Auth* de la colección se abre con clic en su nombre; la de una carpeta, con clic derecho en la carpeta → *Settings* → *Auth*:
    - la colección, como `socio.pleno`: la heredan todos los pedidos que no están en una de las dos subcarpetas de abajo, salvo `04-sin-token`;
@@ -503,6 +497,29 @@ Con `fake` se activan `FakeSociosClient`, `FakeEquipamientoClient`, `FakeEvaluad
 
 Con el perfil `fake` se verifican solo la CONFIRMADA y el 409. Los cinco resultados se verificaron con el `SociosClient` real (ver arriba).
 
+### Trazabilidad (V9)
+
+Con el perfil `demo`, un pedido por el Gateway deja el mismo traceId en los cuatro contenedores (decisión 0025, [documento 10 de B](docs/integrantes/b/10-trazabilidad.md)):
+
+1. Levantar el demo y pedir el token de la colección del proceso A como `socio.pleno` (pasos 2 a 4 de [Cómo correrla](#cómo-correrla), arriba).
+2. Enviar a mano [`docs/pruebas/proceso-a/02-manual/02-v9-traceid.yml`](docs/pruebas/proceso-a/02-manual/02-v9-traceid.yml). Es M31 con el Dobson A: responde 422 `R8_ALTURA_MINIMA` y no crea nada, así que se puede repetir.
+3. Copiar el traceId de la línea `Route matched: reservas` del Gateway. El comando devuelve una línea por cada pedido de la corrida, y la de V9 es la última. El traceId son los 32 caracteres antes del guion, entre corchetes, después del nombre del hilo:
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.demo.yml logs api-gateway | grep "Route matched: reservas"
+   ```
+   ```powershell
+   docker compose -f docker-compose.yml -f docker-compose.demo.yml logs api-gateway | Select-String "Route matched: reservas"
+   ```
+4. Buscarlo en todos los contenedores. Tiene que aparecer en `api-gateway`, `ms-observaciones`, `ms-equipamiento` y `ms-socios`:
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.demo.yml logs | grep <traceId>
+   ```
+   ```powershell
+   docker compose -f docker-compose.yml -f docker-compose.demo.yml logs | Select-String <traceId>
+   ```
+
+**Sin el demo,** el traceId viaja igual entre los cuatro servicios, pero solo aparece en las líneas que escribe cada uno (advertencias, errores, avisos). Un pedido que sale bien no escribe nada en el Gateway, ms-socios ni ms-equipamiento: por eso V9 se muestra con el demo, que agrega una línea por pedido.
+
 ### Proceso B: reevaluación horaria
 
 Colección en [`docs/pruebas/proceso-b/`](docs/pruebas/proceso-b/) (D.2, MR !65). Instrucciones completas y corrida: [documento 10 de D](docs/integrantes/d/10-proceso-b-e2e.md).
@@ -513,7 +530,7 @@ Colección en [`docs/pruebas/proceso-b/`](docs/pruebas/proceso-b/) (D.2, MR !65)
   3. cancelación por clima a 24 h o menos (R14);
   4. Open-Meteo caído: `ESTADO_NO_CONFIRMADO`, sin cancelar (dominio §8);
   5. `REACOMODO_PENDIENTE` al llegar el turno: CANCELADA con `EQUIPO_NO_DISPONIBLE`. Aquí `instructor` rompe y repara el Refractor;
-  6. V7: cierre automático después de 24 h.
+  6. V7: cierre automático después de 24 h. Usa además `01-hito-1/01-confirmada` de la colección del proceso A, sin su limpieza, y un bloque que escribe `docs/pruebas/proceso-a/.env`. Abrí en Bruno la colección del proceso A del mismo clon.
 - **Cómo:** cada criterio reinicia **solo ms-observaciones** con un reloj y un escenario de WireMock. Los bloques de cada configuración están en la documentación de la colección. El resultado se ve en el log de ms-observaciones y en el `GET` de la reserva.
 - **A mano:** `02-manual`, el traceId de una pasada de la reevaluación en ms-observaciones y ms-equipamiento.
 
@@ -550,7 +567,6 @@ Colección en [`docs/pruebas/proceso-d/`](docs/pruebas/proceso-d/) (A, MR !69). 
 | `Could not find artifact ar.edu.utn.frc.club:club-commons:jar:1.1.1` | `club-commons` no está en tu `.m2`, o cambió de versión al traer `develop` | Correr el paso 3 (`build-all.sh`) |
 | `required variable POSTGRES_PASSWORD is missing a value: definir en .env` | Falta el `.env` | Paso 2 |
 | `/usr/bin/env: 'bash\r'` o `$'\r': command not found` | Un `.sh` o un `mvnw` quedó con finales de línea de Windows (CRLF) | `.gitattributes` los fuerza a LF al hacer checkout. Borrá el archivo y restauralo: `rm scripts/build-all.sh && git checkout -- scripts/build-all.sh`, o en PowerShell `Remove-Item scripts/build-all.sh; git checkout -- scripts/build-all.sh`. No lo guardes con CRLF desde el editor |
-| `./mvnw: Permission denied` en `api-gateway`, en Linux o Mac | `api-gateway/mvnw` está en el repositorio sin permiso de ejecución. **Pendiente (C)** | Mientras tanto, `chmod +x api-gateway/mvnw` en tu máquina, sin commitearlo. En Git Bash de Windows no pasa |
 | `bash` desde PowerShell no encuentra Java, o abre Linux | Ese `bash` es el de WSL | Usar Git Bash, o el equivalente de PowerShell del paso 3 |
 | Después de cambiar una contraseña del `.env`, un servicio no conecta a la base | El script de PostgreSQL solo corre con el volumen vacío | `docker compose down -v` y volver a levantar |
 | 401 con un token que antes andaba | Venció (5 min) o hubo un `down -v` y Keycloak cambió las claves | Pedir un token nuevo |
@@ -581,8 +597,8 @@ Además:
 
 ### Arquitectura
 
-- [C1 · contexto](docs/C1_contexto.png) y [C2 · contenedores](docs/C2_contenedores.png). Los mantiene C alineados con lo desplegado.
-- [`docs/arquitectura.md`](docs/arquitectura.md) (C, MR !57): C1 y C2 comentados, trazabilidad de los pedidos (V9), zona de confianza y seguridad, y estrategia de persistencia.
+- [C1 · contexto](docs/C1_contexto.png) y [C2 · contenedores](docs/C2_contenedores.png), con la fuente editable del C2 en [`C2_contenedores.puml`](docs/C2_contenedores.puml). Los mantiene C alineados con lo desplegado.
+- [`docs/arquitectura.md`](docs/arquitectura.md) (C, MR !57 y !80): C1 y C2 comentados, trazabilidad de los pedidos (V9), zona de confianza y seguridad, estrategia de persistencia y el esquema relacional de las noches públicas.
 
 ### Decisiones
 
@@ -644,9 +660,9 @@ Recorridos de punta a punta en `docs/procesos/`. Cada uno lo escribe alguien que
 
 | Proceso | Escribe | Revisa | Estado |
 |---|---|---|---|
-| A · Crear una reserva (`proceso-a.md`) | C | D | **Pendiente (C)** |
+| A · Crear una reserva ([`proceso-a.md`](docs/procesos/proceso-a.md)) | C | D | Escrito por C (MR !74, [documento 08 de C](docs/integrantes/c/08-proceso-a.md)) |
 | B · Reevaluación horaria ([`proceso-b.md`](docs/procesos/proceso-b.md)) | A | D | Escrito por A (MR !76, [documento 15](docs/integrantes/a/15-proceso-b.md)) y revisado por D |
-| C · Cierre y reasignación ([`proceso-c.md`](docs/procesos/proceso-c.md)) | D | B | Escrito por D (MR !68, [documento 11](docs/integrantes/d/11-proceso-c.md)) y revisado por B |
+| C · Cierre y reasignación ([`proceso-c.md`](docs/procesos/proceso-c.md)) | D | B | Escrito por D (MR !68, [documento 11](docs/integrantes/d/11-proceso-c.md)) y revisado por B. Actualizado con la decisión 0029 y los seis pasos de la reevaluación ([documento 16](docs/integrantes/d/16-pendientes-documentacion.md)) |
 | D · Noches públicas (`proceso-d.md`) | B | A | **Pendiente (B)** |
 
 Las colecciones de Bruno, con su líder, sus MR y sus corridas, están en [Pruebas de punta a punta](#pruebas-de-punta-a-punta).
@@ -669,6 +685,9 @@ Un documento por tarea, con la plantilla de 17 secciones del plan (7.2). Cada un
 - [11 · Inscripciones y lista de espera de las noches públicas](docs/integrantes/a/11-noches-inscripciones.md)
 - [12 · Clima de las noches (R19), equipos que se rompen (R20) y fin de la noche](docs/integrantes/a/12-noches-r19-r20.md)
 - [13 · Colección E2E del proceso D (Hito 3b y V8)](docs/integrantes/a/13-noches-e2e.md)
+- [14 · Matriz de autorización probada (etapa 10)](docs/integrantes/a/14-matriz-autorizacion.md)
+- [15 · Recorrido del proceso B: reevaluación horaria](docs/integrantes/a/15-proceso-b.md)
+- [16 · Por qué la colección de socios públicos no tiene limpieza](docs/integrantes/a/16-socios-limpieza.md)
 
 **B · Milagros Cerutti** (equipamiento, base común y proceso C)
 - [01 · Estructura inicial del repositorio](docs/integrantes/b/01-estructura-inicial.md)
@@ -691,6 +710,9 @@ Un documento por tarea, con la plantilla de 17 secciones del plan (7.2). Cada un
 - [04 · Demo local con WireMock](docs/integrantes/c/04-wiremock-demo.md)
 - [05 · Evaluación de factibilidad](docs/integrantes/c/05-factibilidad.md)
 - [06 · Arquitectura C1/C2](docs/integrantes/c/06-arquitectura.md)
+- [07 · APIs externas caídas o con respuestas inválidas](docs/integrantes/c/07-apis-caidas.md)
+- [08 · Recorrido del proceso A: crear una reserva](docs/integrantes/c/08-proceso-a.md)
+- [09 · C2: trazabilidad entre contenedores](docs/integrantes/c/09-c2-traceid.md)
 
 **D · Valentina Bolaño** (reservas, ciclo de vida y reevaluación)
 - [01 · Esqueleto de ms-observaciones y avisos](docs/integrantes/d/01-esqueleto-ms-observaciones.md)
@@ -706,3 +728,6 @@ Un documento por tarea, con la plantilla de 17 secciones del plan (7.2). Cada un
 - [11 · Recorrido del proceso C: cierre de sesión y reasignación](docs/integrantes/d/11-proceso-c.md)
 - [12 · Validación de `ReservasProperties` al arrancar y el aviso de `revisarEquipos`](docs/integrantes/d/12-reservas-properties-validacion.md)
 - [13 · README del Hito 3, catálogo de errores y pendientes de documentación](docs/integrantes/d/13-readme-hito-3.md)
+- [14 · Verificación del Hito 3 desde un clon limpio](docs/integrantes/d/14-verificacion-hito-3.md)
+- [15 · Reevaluación: los equipos en su propio paso y el aviso de procesarEquipoNoOperativo](docs/integrantes/d/15-reevaluacion-pasos.md)
+- [16 · Pendientes de documentación después del Hito 3](docs/integrantes/d/16-pendientes-documentacion.md)

@@ -1,7 +1,7 @@
 info:
   name: Cancelar reserva de C.2 · Horizons sin SOE
   type: http
-  seq: 5
+  seq: 6
 
 http:
   method: POST

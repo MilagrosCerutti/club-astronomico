@@ -1,6 +1,6 @@
 # 08 · Recorrido del proceso A: crear una reserva
 
-Autora: Trinidad Iglesias (C) · Revisa: Valentina Bolaño (D) · Tarea C.3 · Estado: preparado para revisión · Fuente: plan 7.4, dominio v4 §6 y decisión 0013.
+Autora: Trinidad Iglesias (C) · Revisa: Valentina Bolaño (D, revisión posterior pendiente) · Tarea C.3 · MR !74 (integrado) · Estado: documentación integrada; comentarios de D pendientes · Fuente: plan 7.4, dominio v4 §6 y decisión 0013.
 
 ## 1. Objetivo funcional
 
@@ -53,7 +53,7 @@ El JWT del socio va del cliente al Gateway y a ms-observaciones. Para los GET de
 
 ## 13. Pruebas
 
-No se agregaron ni ejecutaron pruebas porque el cambio es documental. Se contrastaron las rutas y resultados contra los YAML de la colección del proceso A; la validación pendiente es la revisión de D.
+No se agregaron ni ejecutaron pruebas porque el cambio es documental. Se contrastaron las rutas y resultados contra los YAML de la colección del proceso A. Valentina (D) informó que no alcanzó a revisar el documento antes del merge !74 y que hará esa revisión después; sus comentarios quedan pendientes.
 
 ## 14. Configuración
 
@@ -69,4 +69,4 @@ Hace visible cómo cooperan el Gateway y los tres servicios en una solicitud rea
 
 ## 17. Limitaciones y pendientes
 
-Pendiente: revisión de Valentina (D). El 503 E2E ejemplifica ms-socios detenido; ms-equipamiento también puede causar 503. Las APIs externas fallidas se describen como respuestas CONDICIONAL de A.6, no como 503.
+Valentina (D) revisará el recorrido después del merge !74; sus observaciones se incorporarán en un seguimiento documental si aparecen. El 503 E2E ejemplifica ms-socios detenido; ms-equipamiento también puede causar 503. Las APIs externas fallidas se describen como respuestas CONDICIONAL de A.6, no como 503.

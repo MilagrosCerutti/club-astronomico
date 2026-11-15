@@ -370,3 +370,72 @@ No cambia ningún rol ni endpoint. Lo que se vio:
 - **V4 d y la matriz (bloque 8b):** `socio.pleno` en `POST /api/equipos` recibe 403 `PROHIBIDO`, y la colección completa dio 28 de 28 pedidos en verde. Los tests no se contaron.
 - **Los puertos:** el stack normal publica solo 8080 y 8180 (paso 6). Los tres servicios se alcanzan directo solo con el `docker-compose.override.yml` (8b, M5).
 - **El cambio de usuario en Keycloak:** con una sesión abierta, Keycloak puede entrar con el usuario anterior. Se resolvió con ↻ en el paso 14, y con *Clear Cache*, *Get Access Token* y ↻ en el 44.
+
+## 13. Pruebas
+
+La prueba de esta tarea es la verificación misma: seguir el README desde un clon limpio. El resultado de cada paso está en la planilla (sección 4.2). Acá van el resumen por bloque, los dos recorridos del proceso C que no salieron completos, cómo se comprobó cada corrección y lo que no se probó.
+
+### La corrida, bloque por bloque
+
+| Bloque | Fecha | `develop` | Resultado | Lo que hay que saber |
+|---|---|---|---|---|
+| R · Requisitos | 13/11/2026 | `807d61a` | OK, R1 a R5 | Docker Compose v5.7.0; la planilla esperaba "Compose v2" |
+| 1 a 3 · Clonar, compilar y stack normal | 13/11/2026 | `807d61a` | OK, pasos 1 a 10; el 4b no se corrió | Aparecieron F2 (1), F3 y F4 (8). Dos comandos se corrieron primero por error: `build-all.sh` en PowerShell (4) y el `up` en la copia de trabajo (5) |
+| 4 · Proceso A y V9 | 13/11/2026 | `807d61a` | OK, pasos 11 a 21 | Aparecieron F6 (12), F15 (20) y F7 (21). El 503 tardó 9,5 s |
+| 8b · Matriz de autorización | 14/11/2026 | `6f87ea9` | 28 de 28 pedidos en verde | Los tests no se contaron. Se siguió la planilla, no solo el README |
+| 5 · Proceso B | 14/11/2026 | `6f87ea9` | OK, pasos 22 a 31 | Apareció F20 (22). F16 quedó confirmado (31). El traceId de la reevaluación repite la comprobación del [documento 10](10-proceso-b-e2e.md), sección 13 (25). Tres pedidos salieron antes de la pasada y pasaron al reenviarlos (3.2, 5.4 y 6.2) |
+| 6 · Proceso C | 15/11/2026 | `6f87ea9` | OK, pasos 32 a 36 y 37a; **37b no verificado; 37c parcial** | Ver "Proceso C: recorridos 9 y 10" |
+| 7 · Proceso D | 15/11/2026 | `6f87ea9` | OK, pasos 38 a 43 | Dos pedidos salieron antes de R20 y pasaron al reenviarlos (1.14 y 1.19.1) |
+| 8 · Socios públicos | 15/11/2026 | `6f87ea9` | OK, paso 44; el 45 no se corrió | La primera corrida de `02-instructor` tomó el token de `comision` |
+| 9 · Cierre | 15/11/2026 | `6f87ea9` | OK, pasos 46 y 47; el 48 no se corrió | — |
+
+### Proceso C: recorridos 9 y 10
+
+**Recorrido 9, el evento atrasado: no verificado, y no se repite** (paso 37b).
+
+- **Qué pasó:** corrí la carpeta `06-manual-servicios-caidos/01-evento-atrasado` con el Runner por error. El daño y la reparación los frenó su script, y la noche quedó en CHARLA por la limpieza.
+- **El 409 del Send fue el esperado.** Llegó mientras el Runner esperaba los 90 s de "La noche conserva", con la noche 3 todavía PROGRAMADA (sección 11).
+- **Lo que faltaba en la colección:** el control contra el Runner en la creación de la noche y en la limpieza. Es F21, de B, avisado el 15/11/2026.
+- **Dónde está verificado:** lo verificó B en el MR !71.
+  - En el [documento 09 de B](../b/09-servicios-caidos.md), sección 13.3, fila 9, la noche siguió PROGRAMADA con el Dobson A, y ms-observaciones escribió "El equipo 3 volvió a estar operativo: no se quita de sus noches".
+  - La regla es la [decisión 0029](../../decisiones/0029-evento-atrasado.md).
+  - La prueban `ReasignacionServiceImplTest` (bloque "Evento atrasado (decisión 0029)") y `EventoEquipoNocheTest.unEventoAtrasadoDeUnEquipoReparadoNoCambiaLaNoche`, con PostgreSQL.
+
+**Recorrido 10, el circuit breaker de ms-socios: parcial** (paso 37c).
+
+- **Lo que se vio:**
+  - 422 R8 con todo andando (1083 ms);
+  - con ms-socios detenido, dos 503 y "CLOSED -> OPEN" a las 04:12:29 UTC;
+  - el 503 siguiente, en 144 ms, sin reintentos;
+  - "OPEN -> HALF_OPEN", con la llamada de las 04:14:13;
+  - en el paso 6 de los Docs, 422 R8 en 265 ms.
+- **Lo que no se vio:**
+  - **El paso 5 de los Docs:** el 503 rápido con ms-socios ya levantado. En la tabla 4.7 de B es el paso 4. Pasaron más de 30 s antes de levantar ms-socios: la llamada de las 04:14:13 pasó el circuito a HALF_OPEN, y con ms-socios arriba salió 422 R8 (961 ms).
+  - **"HALF_OPEN -> CLOSED".**
+- **Dónde está la verificación de su dueña:** el documento 09 de B, sección 13.3 ("Recorrido 10, pedido por pedido").
+  - **B tampoco vio** el paso 5 de los Docs ni "HALF_OPEN -> CLOSED", y lo dice ("Lo que no se vio", 13.3, y 13.4). Ese paso no lo vio nadie: va en la sección 17, como pendiente de B.
+  - Los valores del circuito (A.7) y la línea del log los prueban `ClientesHttpConfigTest.elCircuitoTieneLosValoresDeA7` y `cadaCambioDeEstadoDelCircuitoSaleEnElLog`.
+
+### Cómo se comprobó cada corrección
+
+Las cuatro pruebas fueron el **15/11/2026, entre las 03:00 y las 04:20**, en la carpeta de trabajo (rama `docs/d-verificacion-hito-3`), no en el clon. Usé Bruno 4.3.0, con las colecciones A y B de esa carpeta.
+
+| F | Commit | Qué se hizo | Resultado |
+|---|---|---|---|
+| F2 y F3 | `03c4374` | El bloque de bash del paso 6 de "Levantar", en Git Bash, con el stack normal | `{"status":"UP"}`, y 401 con `"codigo":"NO_AUTENTICADO"` |
+| F4 | `6d53422` | "Un pedido suelto en Bruno", al pie de la letra, en una colección nueva fuera del repositorio. Los nombres de los campos, comparados con Bruno. El camino clic derecho → *Settings* → *Auth* en una carpeta | Ping 200 con `"servicio":"ms-observaciones"` y el `usuario` de `socio.pleno`. Los nombres coinciden (*Refresh Token URL* está en *Advanced Settings*). Salieron dos ajustes, que entraron en el mismo commit: *+ Add request* (o Ctrl+N) en lugar de *New Request*, y que Bruno no deja elegir la carpeta al crear la colección (la guarda en `Documentos\bruno`) |
+| F6 y F7 | `193a2cc` | Con el demo levantado con el bloque del desfase: el `echo >>` y el `sed -i` en Git Bash, con `cat -A` después de cada uno; los Docs del pedido del 503; el 503 | Dos líneas separadas, y después solo `DESFASE_SEGUNDOS`. Los Docs muestran el texto nuevo. 503 `SERVICIO_NO_DISPONIBLE` en 12,23 s ("Medición nueva para F7", sección 4.3) |
+| F15 y F20 | `ed2dea0` | Los Docs de las dos colecciones, el nombre del pedido de R8 y el Runner sobre `03-limpieza` del proceso A | El texto nuevo en los Docs y el nombre nuevo del pedido. `03-limpieza`, 3 de 3 en verde (404 `RESERVA_NO_ENCONTRADA`, porque no se había creado nada) |
+
+Los dos pendientes de A (sección 4.4): la fila del README se probó con el bloque 8b. `docs/errores.md` no corre nada: sus referencias se comprobaron contra los archivos de la colección y contra `SocioControllerTest`.
+
+### Lo que no se probó
+
+- **El README corregido, entero, desde un clon limpio.** Cada corrección se probó por separado, en la carpeta de trabajo (tabla de arriba).
+- **El texto nuevo de F2** (`JAVA_HOME`, Internet y el *Personal Access Token* de GitLab) no se puso a prueba con alguien que no lo tuviera configurado. En el paso 1, Windows ya tenía guardadas las credenciales.
+- **El recorrido 9** del proceso C (37b). Del recorrido 10, **el paso 5 de los Docs y "HALF_OPEN -> CLOSED"** (37c).
+- **Los pasos opcionales:** 4b (el `build-all` de PowerShell), 45 (los pasos a mano de socios públicos) y 48 (los tests de los cinco proyectos).
+- **En el bloque 8b:** la cantidad de tests, y si en M9 hizo falta ↻ y qué `usuario` mostró el ping. Tampoco se siguió solo el README.
+- **En el paso 14:** si hizo falta ↻ para `socio.inicial`.
+- **Los tiempos** de la primera compilación y del primer `up` (pasos 4 y 5): no quedaron anotados.
+- **La colección de APIs externas caídas:** no existe todavía (C; README, "Pruebas de punta a punta").

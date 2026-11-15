@@ -1,6 +1,6 @@
 # 15 · Recorrido del proceso B: reevaluación horaria
 
-Autora: Trinidad Sivoff (A) · MR: !76, fusionado · Revisora: Valentina Bolaño (D), autora de la reevaluación (plan 7.4) · Estado: revisado por D el 15/11/2026, sobre `develop`; sus correcciones van en la rama `docs/a-proceso-b-revision` (sección 13) · Rama: `docs/a-proceso-b` · Código: `develop` al 14/11/2026 (`a444362`) · Decisiones: no hay una decisión nueva; el recorrido usa `0006-clientes-http-observaciones.md`, `0008-reserva-state.md`, `0015-cierre-sesion.md`, `0017-reevaluacion-horaria.md`, `0018-reasignacion.md`, `0020-reserva-version.md`, `0028-noches-r19-r20.md` y `0029-evento-atrasado.md` · Modelos: `docs/procesos/proceso-a.md` (C, con su documento 08) y `docs/procesos/proceso-c.md` (D)
+Autora: Trinidad Sivoff (A) · MR: !76, fusionado · Revisora: Valentina Bolaño (D), autora de la reevaluación (plan 7.4) · Estado: revisado por D el 15/11/2026, sobre `develop`; sus correcciones van en la rama `docs/a-proceso-b-revision` (sección 13) · Rama: `docs/a-proceso-b` · Código: `develop` al 14/11/2026 (`a444362`) en el MR !76; actualizado a `a380711` (15/11/2026, con el MR !79 de D) en la revisión · Decisiones: no hay una decisión nueva; el recorrido usa `0006-clientes-http-observaciones.md`, `0008-reserva-state.md`, `0015-cierre-sesion.md`, `0017-reevaluacion-horaria.md`, `0018-reasignacion.md`, `0020-reserva-version.md`, `0028-noches-r19-r20.md` y `0029-evento-atrasado.md` · Modelos: `docs/procesos/proceso-a.md` (C, con su documento 08) y `docs/procesos/proceso-c.md` (D)
 
 ## 1. Objetivo funcional
 
@@ -81,7 +81,9 @@ Commits de la revisión de D, en la rama `docs/a-proceso-b-revision` (sección 1
 | # | Commit | Mensaje | Qué cambia |
 |---|---|---|---|
 | 1 | `a4b0e8d` | `docs(proceso-b): aplica la revisión de D en el recorrido` | `proceso-b.md`: la fila de la 0029, guardar siempre, el token, la URL de la elegibilidad, los rangos y el reintento en cada pasada |
-| 2 | — | `docs(proceso-b): aplica la revisión de D en el documento 15` | Este documento: encabezado, secciones 4, 5, 13 y 17 |
+| 2 | `b67abcf` | `docs(proceso-b): aplica la revisión de D en el documento 15` | Este documento: encabezado, secciones 4, 5, 13 y 17 |
+| 3 | `c4905a5` | `docs(proceso-b): actualiza el recorrido al MR !79 de D` | `proceso-b.md`: el paso de los equipos aparte, el WARN nuevo, las líneas de `ReevaluacionService`, la diferencia 1 resuelta y el commit del código |
+| 4 | — | `docs(proceso-b): actualiza el documento 15 al MR !79 y al README` | Este documento: encabezado, secciones 5, 7, 11, 13, 15 y 17 |
 
 ## 6. Explicación del código
 
@@ -108,7 +110,7 @@ Lo que hay que tener claro de cada clase para contar el recorrido. El detalle, c
 No hay Gateway ni controller: la pasada no es un pedido HTTP. El flujo es tarea → orquestador → (reevaluador, clientes, servicios de B, C y A) → base.
 
 1. Spring dispara `ReevaluacionTarea.ejecutar` con el cron.
-2. `ReevaluacionService.ejecutar` toma `ahora` y corre los cinco bloques: reacomodos vencidos, equipos, reservas futuras, cierre automático y noches.
+2. `ReevaluacionService.ejecutar` toma `ahora` y corre seis bloques: reacomodos vencidos, equipos, reservas futuras, cierre automático y las noches en dos. El mapa `operativos` pasa del bloque de los equipos al de las reservas futuras (MR !79 de D).
 3. Cada cambio se guarda al final, en una transacción corta por reserva o por noche. Las llamadas remotas van siempre fuera de una transacción.
 
 El diagrama de secuencia completo está en `proceso-b.md`, "Diagrama de secuencia". Se dibuja entero en mermaid.live y en la vista previa de GitLab del MR !76.
@@ -166,7 +168,7 @@ No hay endpoints, así que nada responde un código HTTP ni un ProblemDetail: la
 | `La reserva N queda como estaba en esta reevaluación` | WARN | `ReevaluacionService` | Falló una reserva; las demás siguen |
 | `La reserva N cambió mientras se reevaluaba: …` | INFO | `ReevaluacionService` | Choque de versión: no es un error (0020, punto 5) |
 | `No se pudo revisar el equipo N: sus reservas quedan como estaban en esta reevaluación` | WARN | `ReevaluacionService.revisarEquipos` | ms-equipamiento no respondió por ese equipo |
-| `No se pudieron procesar todas las reservas del equipo N: …` | WARN | `ReevaluacionService.reasignarReservasDe` | `procesarEquipoNoOperativo` lanzó (sección 17) |
+| `No se terminó de procesar el equipo N: lo que ya se guardó queda así, …` | WARN | `ReevaluacionService.reasignarReservasDe` | `procesarEquipoNoOperativo` lanzó, por cualquiera de sus tres causas. El texto es del MR !79 de D (sección 17) |
 | `Reserva N cerrada automáticamente, sin horas ni inasistencia` | INFO | `ReevaluacionService.registrarCerradas` | Evidencia de V7 |
 | `La reserva N queda en REACOMODO_PENDIENTE: no se pudo verificar un equivalente` | WARN | `ReasignacionServiceImpl` (B) | Una consulta de la reasignación falló |
 | `El equipo N volvió a estar operativo: no se quita de sus noches` | INFO | `ReasignacionServiceImpl` (B) | 0029 |
@@ -188,7 +190,7 @@ No hay endpoints, así que nada responde un código HTTP ni un ProblemDetail: la
 
 **No se agregaron ni se corrieron tests:** el MR es documental. Cómo se controló lo que dice el recorrido:
 
-- **Contra el código de `a444362`:** cada afirmación sobre el código lleva su archivo y su línea. Si el código cambia, las líneas pueden correrse: el encabezado del recorrido dice de qué commit es.
+- **Contra el código de `a444362`, y después de `a380711`:** cada afirmación sobre el código lleva su archivo y su línea. Si el código cambia, las líneas pueden correrse: el encabezado del recorrido dice de qué commit es. En la revisión, el único archivo de código que había cambiado desde `a444362` era `ReevaluacionService.java` (MR !79), y se actualizaron sus líneas.
 - **Contra las fuentes:** cada fila de la tabla de caídas dice de qué decisión o documento sale. Lo que no tiene fuente está marcado.
 - **Evidencia citada, no repetida:** las corridas del 10/11/2026 de la colección del proceso B (documento 10 de D, sección 13), la colección del proceso D (documento 13 de A, sección 13) y los tests de los documentos 05 de D y 12 de A.
 - **El diagrama:** se dibuja entero en mermaid.live y en la vista previa de GitLab del MR !76.
@@ -242,7 +244,7 @@ En los tests, `reevaluacion.cron=-` apaga la tarea (0017, punto 12). En el perfi
 - **Qué no le corresponde:**
   - corregir `proceso-c.md`, que es de D;
   - cambiar el código de la reevaluación (D), de la reasignación y el cierre (B) o del evaluador (C);
-  - actualizar el README general (D), que en la línea 608 todavía muestra este recorrido como "Pendiente (A)".
+  - actualizar el README general (D). D ya lo actualizó en `d543590`: la línea 648 dice que el recorrido lo escribió A (MR !76) y lo revisó D.
 
 ## 16. Relación con el enunciado
 
@@ -263,12 +265,12 @@ Lo que D deja afuera del MR !79: el reintento doble en la misma pasada, que qued
 - **2.7:** sigue el "evento atrasado" como una limitación conocida. Lo resolvió `0029-evento-atrasado.md`: antes de `quitarEquipo` se consulta el equipo, y si volvió a estar operativo no se quita de sus noches ([ReasignacionServiceImpl.java:85-89](../../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/reasignacion/ReasignacionServiceImpl.java#L85-L89)).
 - **Flujo 3:** dice que el choque de versión del cierre automático sale como WARN con stack trace. Hoy es INFO ([CierreServiceImpl.java:54-57](../../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/cierre/CierreServiceImpl.java#L54-L57)).
 
-**Dos WARN que no dicen bien qué pasó.** No se tocan en este MR.
+**Dos WARN que no decían bien qué pasó.** Este MR no toca código. El primero sigue pendiente, y el segundo lo resolvió D en el MR !79.
 1. **El mío, en `NochePublicaServiceImpl.revisarEquipos`** ([162-165](../../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/noche/NochePublicaServiceImpl.java#L162-L165)). `quitarEquipo` va dentro del mismo `try` que la consulta del equipo. Si `quitarEquipo` lanza porque falló una de sus noches (0028, punto 11), el `catch` escribe `No se pudo revisar el equipo N: sus noches quedan como estaban en esta pasada`. Pero las noches que se procesaron antes de la falla ya cambiaron, cada una en su transacción. Es el mismo caso que D resolvió para las reservas en su documento 12: dos fallas distintas con dos WARN distintos. **Posible arreglo, mío y en otro MR:** atrapar aparte la falla de `quitarEquipo`, con un WARN que diga que algunas noches pudieron cambiar.
-2. **El de la 0029, en `ReevaluacionService.reasignarReservasDe`** ([200-202](../../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/reevaluacion/ReevaluacionService.java#L200-L202)). Con la 0029, `procesarEquipoNoOperativo` vuelve a consultar el equipo al final, antes de `quitarEquipo` ([ReasignacionServiceImpl.java:85](../../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/reasignacion/ReasignacionServiceImpl.java#L85) y [100-102](../../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/reasignacion/ReasignacionServiceImpl.java#L100-L102)). Si esa consulta falla, la excepción sale aunque todas las reservas se hayan procesado bien, y D escribe `No se pudieron procesar todas las reservas del equipo N`. La causa real (la consulta del equipo para R20) solo se ve en el stack trace. La 0029 lo anticipa en sus Consecuencias para D, pero no dice qué texto lleva. **El mismo WARN sale también si falla `quitarEquipo`** en alguna noche: las reservas y las noches anteriores a la falla ya cambiaron (0028, punto 11), y el texto tampoco lo dice. Lo encontró D en la revisión. **Lo resolvió D en el MR !79:** el texto nuevo vale para las tres causas, y la causa exacta queda en el stack trace (documento 15 de D, sección 4).
+2. **El de la 0029, en `ReevaluacionService.reasignarReservasDe`** ([214-221](../../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/reevaluacion/ReevaluacionService.java#L214-L221)). Con la 0029, `procesarEquipoNoOperativo` vuelve a consultar el equipo al final, antes de `quitarEquipo` ([ReasignacionServiceImpl.java:85](../../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/reasignacion/ReasignacionServiceImpl.java#L85) y [100-102](../../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/reasignacion/ReasignacionServiceImpl.java#L100-L102)). Si esa consulta falla, la excepción sale aunque todas las reservas se hayan procesado bien, y en `a444362` D escribía `No se pudieron procesar todas las reservas del equipo N: se vuelve a intentar en la pasada siguiente`. La causa real (la consulta del equipo para R20) solo se ve en el stack trace. La 0029 lo anticipa en sus Consecuencias para D, pero no dice qué texto lleva. **El mismo WARN sale también si falla `quitarEquipo`** en alguna noche: las reservas y las noches anteriores a la falla ya cambiaron (0028, punto 11), y el texto tampoco lo dice. Lo encontró D en la revisión. **Lo resolvió D en el MR !79:** el texto nuevo, `No se terminó de procesar el equipo N: lo que ya se guardó queda así, y sus reservas activas y sus noches se vuelven a revisar en las pasadas siguientes`, vale para las tres causas, y la causa exacta queda en el stack trace (documento 15 de D, sección 4).
 
 **Una REACOMODO_PENDIENTE de un equipo no operativo se reintenta dos veces en la misma pasada.** *Leído del código, sin prueba;* D lo confirma en su documento 15, sección 17.
-- **Por qué pasa:** `procesarEquipoNoOperativo` recorre todas las reservas activas del equipo, incluidas las pendientes. Después, `futurasActivas` incluye REACOMODO_PENDIENTE y se lista después del paso 2 ([ReevaluacionService.java:129-130](../../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/reevaluacion/ReevaluacionService.java#L129-L130)). Entonces `reevaluarUna` llama a `reintentar` sobre la misma reserva.
+- **Por qué pasa:** `procesarEquipoNoOperativo` recorre todas las reservas activas del equipo, incluidas las pendientes. Después, `futurasActivas` incluye REACOMODO_PENDIENTE y se lista después del paso 2 ([ReevaluacionService.java:137-138](../../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/reevaluacion/ReevaluacionService.java#L137-L138)). Entonces `reevaluarUna` llama a `reintentar` sobre la misma reserva.
 - **Qué cuesta:** las consultas a ms-equipamiento y a ms-socios se repiten, con sus reintentos. Con ms-socios caído, quedan dos WARN `La reserva N queda en REACOMODO_PENDIENTE` de `scheduling-1` en la misma pasada.
 - **Qué no cambia:** el resultado. `aplicar` relee la reserva, no la vuelve a pasar a reacomodo y no avisa (`proceso-c.md`, 2.9).
 - **Cuándo pasa:** en la pasada en que el paso 2 la deja pendiente y, **en cada pasada,** si el equipo todavía tiene otra reserva CONFIRMADA o CONDICIONAL, porque esa lo trae de nuevo a `equiposConReservasFuturas`. Si no tiene otra, el equipo ya no aparece, y la pendiente se reintenta una sola vez por pasada. Por eso en el criterio 5 del proceso B se vio un solo WARN de `scheduling-1` por minuto: la reserva ya venía pendiente por el evento (documento 10, sección 13).
@@ -278,7 +280,7 @@ Lo que D deja afuera del MR !79: el reintento doble en la misma pasada, que qued
 
 | # | Diferencia | Qué se podría hacer |
 |---|---|---|
-| 1 | Los pasos 2 y 3 comparten un solo `paso(...)` (`ReevaluacionService.java:64` y 129) | Si D quiere que coincida con la 0017, separar `revisarEquipos` en su propio bloque y pasarle el mapa `operativos` al paso 3. El efecto de no hacerlo es chico: sin la consulta de equipos se pierde el reintento de las REACOMODO_PENDIENTE de esa pasada (*leído del código, sin prueba*) |
+| 1 | En `a444362`, los pasos 2 y 3 compartían un solo `paso(...)` | **Resuelta en el MR !79 de D,** como se proponía acá: `revisarEquipos` tiene su propio bloque y le pasa el mapa `operativos` al paso 3 (`ReevaluacionService.java:64-74`). Lo que se perdía, el reintento de las REACOMODO_PENDIENTE cuando falla la consulta de equipos, ahora lo prueba `siNoSePuedenListarLosEquiposIgualReintentaLasPendientes` (documento 15 de D, sección 13) |
 | 2 | "Un solo `ahora`" no alcanza a la reasignación ni a las noches | Nada: haría falta cambiar firmas del Anexo A.6 para algo que no cambia ningún resultado conocido |
 | 3 | "Una consulta por equipo" vale solo para el paso 2 | Nada en este MR. Compartir el mapa con las noches también cambiaría A.6 |
 | 4 | El documento 05 describe los MR !27 y !31 | Nada: los documentos de MR fusionados no se tocan, y su encabezado ya remite a la 0020 |
@@ -289,8 +291,7 @@ Lo que D deja afuera del MR !79: el reintento doble en la misma pasada, que qued
 - **Keycloak caído, en el paso 2 y en la revisión de equipos de las noches:** el mismo efecto que con ms-equipamiento caído. Solo la parte de la reasignación tiene fuente (`proceso-c.md`).
 - **Cuándo se nota una caída de Keycloak:** Keycloak emite el token por 300 s, y Spring pide uno nuevo 60 s antes de que venza, así que se reutiliza unos 4 minutos. Con el cron horario, cada pasada pide uno nuevo y la caída se nota enseguida, salvo que otra llamada lo haya pedido en los 4 minutos anteriores. En `demo` puede tardar hasta unos 4 minutos.
 - **Cuándo sale el UPDATE de una reserva evaluada:** en el caso típico, por el `evaluadoEn` nuevo, aunque no cambie nada más. No sale cuando no queda nada que escribir. Ningún test mira `@Version` en este caso.
-- **Diferencia 1:** lo que se pierde por compartir el bloque.
 - **Diferencia 2:** que el `ahora` propio de B y de A no cambie ningún resultado.
 - **El reintento doble de la misma pasada** (arriba).
 
-**README general (D):** la línea 608 muestra `proceso-b.md` como "Pendiente (A)". Lo actualiza D, en el README, cuando se fusione este MR.
+**README general (D):** resuelto. D lo actualizó en `d543590`, y la línea 648 dice que el recorrido lo escribió A (MR !76) y lo revisó D.

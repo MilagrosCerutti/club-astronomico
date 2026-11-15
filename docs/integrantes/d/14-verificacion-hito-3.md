@@ -1,5 +1,5 @@
 # 14 · Verificación del Hito 3 desde un clon limpio
-Autora: Valentina Bolaño (D) · MR: pendiente · Revisora: Milagros Cerutti (B) · Estado: verificación corrida y documentada; F2, F3, F4, F6, F7, F15 y F20 corregidos; recorrido 9 del proceso C no verificado · Rama: `docs/d-verificacion-hito-3` · Tarea: D.4, última parte (plan 3 y 8.4) · Base: `develop` en `807d61a` (merge del MR !72) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0030 · Continúa: documento 13 (README del Hito 3, MR !72)
+Autora: Valentina Bolaño (D) · MR: !78 · Revisora: Milagros Cerutti (B) · Estado: verificación corrida y documentada; F2, F3, F4, F6, F7, F15 y F20 corregidos; recorrido 9 del proceso C no verificado · Rama: `docs/d-verificacion-hito-3` · Tarea: D.4, última parte (plan 3 y 8.4) · Base: `develop` en `807d61a` (merge del MR !72) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0030 · Continúa: documento 13 (README del Hito 3, MR !72)
 
 ## 1. Objetivo funcional
 

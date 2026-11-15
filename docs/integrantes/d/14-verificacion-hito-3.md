@@ -22,7 +22,7 @@ No cambia ninguna regla ni ningún comportamiento: la tarea no toca código.
 
 - **La verificación del Hito 3 es mía** por la rotación del plan 8.4.
 - **El README es mío** (plan 2.6 y 6.4): lo corrijo con lo que salga de la verificación.
-- **Las colecciones de los procesos A y B son mías:** corrijo los Docs que quedaron viejos (F15 y F16, sección 4.3), en un commit aparte.
+- **Las colecciones de los procesos A y B son mías:** corrijo los Docs que quedaron viejos (F15 y F16, sección 4.3), en un commit aparte. (Al cerrar: se corrigieron F15 y F20; F16 queda en la sección 17.)
 - **No me corresponde, y no lo toco:**
   - las colecciones de los procesos C (B), D (A) y socios públicos (A), y los documentos de sus dueñas;
   - `.env.example` (B) y `api-gateway/mvnw` (C);
@@ -38,7 +38,7 @@ No cambia ninguna regla ni ningún comportamiento: la tarea no toca código.
 | Quién ejecuta | a) El asistente levanta el stack y corre las colecciones; b) yo, a mano | **b).** La pregunta es si una persona nueva puede seguir el README, y eso solo lo prueba una persona siguiéndolo. El asistente arma la planilla y después corrige el README con mis resultados |
 | Dónde | a) Mi copia de trabajo; b) un clon nuevo en otra carpeta | **b).** En mi copia ya existen `docs/pruebas/proceso-a/.env` y `proceso-b/.env`, las imágenes del demo y el `.m2` con `club-commons`. Un clon nuevo no tiene los `.env` de las colecciones (los ignora el `.gitignore` de cada una), que es justo lo que le pasa a alguien nuevo. El `.m2` y las imágenes de Docker se comparten igual: lo anoto donde pueda influir |
 | Qué se sigue | a) El README y lo que yo sé; b) solo el README y lo que el README enlaza | **b).** Cuando el README manda a los Docs de una colección o al documento de su dueña, sigo eso. Si algo no está escrito en ninguno, cuenta como un hallazgo aunque yo sepa resolverlo |
-| Corregir antes de verificar | a) Arreglar ya lo que se ve flojo al leer; b) verificar con el README tal como está | **b).** Si lo corrijo antes, la verificación prueba mi corrección y no el README que leyó el equipo. Los puntos flojos van en la planilla, al lado de cada paso, para anotar si trabaron. Después se corrigen los que se confirmen y los que son objetivamente un dato incorrecto o faltante (F1, F3, F6, F8, F11 y F12) aunque no traben |
+| Corregir antes de verificar | a) Arreglar ya lo que se ve flojo al leer; b) verificar con el README tal como está | **b).** Si lo corrijo antes, la verificación prueba mi corrección y no el README que leyó el equipo. Los puntos flojos van en la planilla, al lado de cada paso, para anotar si trabaron. Después se corrigen los que se confirmen y los que son objetivamente un dato incorrecto o faltante (F1, F3, F6, F8, F11 y F12) aunque no traben. (Al cerrar: se corrigieron F3 y F6 en esta tanda; F1, F8, F11 y F12 quedan en la sección 17.) |
 | Orden de las colecciones | a) El del README tal cual, con V9 antes que A; b) A con V9 adentro, después B, C, D y socios públicos | **b).** V9 usa el token de la colección A y manda a "Cómo correrla, más abajo" (F8), así que va dentro de la sesión de A. Entre A, B, C y D va un `down -v` del demo, porque B, C y D lo piden en su arranque. Socios públicos no lo necesita y va al final, sobre lo que dejó D |
 | Tests de los proyectos | a) Dentro de la verificación; b) opcionales, al final | **b).** El plan 8.2 pide `build-all.sh`, `docker compose up` y las colecciones; los tests no son parte del recorrido del README. Si se corren, va con el demo apagado: Testcontainers y siete contenedores juntos sobrecargan la máquina |
 | Cómo llegan los resultados | Una sola corrida o por partes | **Por colección, en varias sesiones.** El documento queda con la columna "Resultado" vacía; las secciones 5 a 17 se completan con lo que pase en cada sesión, con fecha y versión de `develop` |
@@ -264,3 +264,109 @@ Después del MR !75, A me pasó dos pendientes, que están en la sección 17 de 
 | Sumar a `docs/errores.md` los pedidos de la colección y los dos tests nuevos | En la columna "Test o pedido" (la que A llama "Dónde se prueba"): `cambiarCuotaSinTokenResponde401` y `cambiarCategoriaSinTokenResponde401` en `NO_AUTENTICADO` de ms-socios; `03-sin-token/01` a `04` en ms-equipamiento y `05` y `06` en ms-observaciones; los 403 de `01-socio-pleno` y `02-visitante` en `PROHIBIDO`, separados por servicio. Además, `00-preparacion/03` a `05` en `NO_AUTENTICADO`, uno por servicio: A no los nombró, pero también controlan el `codigo` (se le avisa en el MR) | `72f8aab` | No corre nada: son referencias, comprobadas contra los archivos de la colección y contra `SocioControllerTest` |
 
 Cuando se completen las secciones 5 a 17, la 17 nombra esta subsección.
+
+## 5. Estructura de archivos
+
+| Archivo | Nuevo o modificado | Responsabilidad |
+|---|---|---|
+| `docs/integrantes/d/14-verificacion-hito-3.md` | Nuevo | Este documento: el plan, la planilla con los resultados (4.2), los puntos flojos con la columna "Corregido" (4.3) y lo que pidieron otras dueñas (4.4) |
+| `README.md` | Modificado | La matriz de autorización en "Estado" y en "Pruebas de punta a punta", con la viñeta del override (4.4). F2, F3, F4, F6 y F7 (4.3, columna "Corregido") |
+| `docs/errores.md` | Modificado | Los dos tests nuevos de A y los pedidos de la matriz en `NO_AUTENTICADO` y `PROHIBIDO` (4.4) |
+| `docs/pruebas/proceso-a/opencollection.yml` | Modificado | F15: la sección del README a la que remite y "Perfil fake" |
+| `docs/pruebas/proceso-a/03-limpieza/03-cancelar-r8.yml` | Modificado | F15: el nombre del pedido |
+| `docs/pruebas/proceso-a/02-manual/01-socios-detenido-503.yml` | Modificado | F7: el tiempo del 503 en los Docs |
+| `docs/pruebas/proceso-b/opencollection.yml` | Modificado | F20: "Arranque desde cero" |
+| `docs/pruebas/proceso-b/01-hito-3a/06-v7-cierre-automatico/01-v1-confirmada.yml` | Modificado | F20: el mismo texto sobre cómo compilar |
+
+**Commits, en orden** (sin los de otras que entraron con el merge de `develop`):
+
+| # | Commit | Mensaje |
+|---|---|---|
+| 1 | `a5414a8` | `docs(readme): plan de la verificación del Hito 3 desde un clon limpio` |
+| — | `bb3b7cd` | Merge de `develop` (14/11/2026), que trae la matriz de A (MR !75) |
+| 2 | `ea0ccbd` | `docs(readme): enlaza la colección de la matriz de autorización` |
+| 3 | `72f8aab` | `docs(errores): referencia los tests y la matriz en NO_AUTENTICADO y PROHIBIDO` |
+| 4 | `d02c0c4` | `docs(d): cierra los pendientes de la matriz en el documento 14` |
+| 5 | `cedbc54` | `docs(d): registra la corrida del proceso B en el documento 14` |
+| 6 | `1408e3c` | `docs(d): registra la corrida del proceso C en el documento 14` |
+| 7 | `5af07fe` | `docs(d): registra la corrida del proceso D en el documento 14` |
+| 8 | `b3d339d` | `docs(d): registra la corrida de los requisitos, el proceso A, socios públicos y el cierre en el documento 14` |
+| 9 | `03c4374` | `docs(readme): completa requisitos, clonado y prueba rápida en las dos terminales` (F2 y F3) |
+| 10 | `6d53422` | `docs(readme): explica el pedido suelto con token en Bruno` (F4) |
+| 11 | `193a2cc` | `docs(readme): aclara el desfase y da los comandos del 503` (F6 y F7) |
+| 12 | `ed2dea0` | `docs(pruebas): actualiza los Docs de las colecciones de los procesos A y B` (F15 y F20) |
+| 13 | `1531b12` | `docs(d): registra los F corregidos en el documento 14` |
+
+## 6. Explicación del código
+
+No aplica: no se tocó código. Lo que importa de cada archivo:
+
+- **README.** Las correcciones siguen dos criterios que ya existían:
+  - cada comando que cambia entre bash y PowerShell va en las dos versiones ([documento 07](07-readme-general.md)). Por eso el paso 6 de "Levantar" y el 503 de "Cómo correrla" traen un bloque para cada terminal;
+  - un bloque que ya está en otra sección se enlaza, no se copia, porque dos copias se desalinean ([documento 13](13-readme-hito-3.md), sección 4). Por eso el paso 2 de "Cómo correrla" enlaza al bloque del desfase.
+- **Colecciones A y B.** Solo cambia el texto de `docs` y un `name`, sin tocar scripts, tests ni `settings`. El archivo del pedido de R8 no cambia de nombre, así que las rutas que citan otros documentos siguen sirviendo.
+- **Este documento.**
+  - La planilla 4.2 registra lo que pasó, con los F de la 4.3 al lado de cada paso, y no se corrige después.
+  - La columna "Corregido" de la 4.3 guarda el hash y una frase de qué cambió. Si el MR se fusiona con squash, los hashes dejan de existir en `develop`, y la frase alcanza para encontrar el cambio.
+  - Las notas "(Al cerrar: …)" de las secciones 3 y 4 muestran qué se planeó y qué se hizo, sin reescribir el plan.
+
+## 7. Flujo de ejecución
+
+No aplica: no hay pedidos ni componentes nuevos. La verificación se hizo en tres sesiones, más una de pruebas de las correcciones:
+
+- **13/11/2026,** `develop` en `807d61a`: bloques R a 4.
+- **14/11/2026,** `develop` en `6f87ea9`: bloques 8b y 5.
+- **15/11/2026,** `develop` en `6f87ea9`: bloques 6 a 9.
+- **15/11/2026,** en la carpeta de trabajo (esta rama): las pruebas de las correcciones de los F (sección 13).
+
+El orden entre colecciones y los `down -v` entre ellas están en la sección 4 ("Orden de las colecciones").
+
+## 8. Interacciones
+
+No aplica: la tarea no cambia ninguna llamada entre servicios, a Keycloak, a la base ni a las APIs externas.
+
+## 9. Persistencia
+
+No aplica: no hay entidades ni consultas nuevas. Lo que se vio de los volúmenes del demo va en la sección 17.
+
+## 10. Validaciones y reglas
+
+No cambia ninguna regla. Lo que la verificación vio funcionar de punta a punta, por el Gateway y con tokens reales:
+
+| Regla o criterio | Paso de la planilla |
+|---|---|
+| Hito 1: CONFIRMADA y CONDICIONAL | 16 |
+| R1 | 17 (proceso A) y 36 (V6, proceso C) |
+| R2 | 18 |
+| R3 | 16 |
+| R8 | 16, 19 y 37c |
+| R11 | 26 (NO_FACTIBLE, con la reserva todavía CONFIRMADA) |
+| R14 | 27 |
+| R17: equipo ya comprometido (409 `SOLAPAMIENTO`) | 16 (reserva) y 37b (noche) |
+| R19 | 42 |
+| R20 | 34 (recorrido 8), 36 (la noche del recorrido 5) y 40 |
+| V4 d | 8b, M8 |
+| V5 | 34 (orden 4) |
+| V6 | 36 (orden 11 a 13) |
+| V7 | 30 |
+| V8 (R18, anticipación de 48 h) | 40 |
+| V9 | 19, y en la reevaluación, 25 |
+
+## 11. Manejo de errores
+
+No cambia el comportamiento. Lo que se observó:
+
+- **401 `NO_AUTENTICADO`:** del Gateway sin token (pasos 7 y 15) y directo contra cada servicio (8b, M7 y M10).
+- **503 `SERVICIO_NO_DISPONIBLE` con ms-socios detenido:** 9,5 s en el paso 21 y 12,23 s después de corregir F7 ("Medición nueva para F7", sección 4.3).
+  - La decisión 0006 (Consecuencias, línea 73) dice "con el contenedor detenido, unos 3,5 s": es solo la suma de las esperas entre los cuatro intentos. B midió 7,5 s ([documento 09 de B](../b/09-servicios-caidos.md), sección 13.3).
+  - El README y los Docs del pedido dicen ahora "entre 7 y 13 s" (F7). La diferencia con la 0006 y con los "unos 3,5 s" como tiempo total en archivos de otras se avisó el 15/11/2026 (sección 15).
+- **409 `SOLAPAMIENTO` al crear la noche del recorrido 9 (37b): correcto.** Llegó mientras la noche anterior seguía PROGRAMADA, y `equipoComprometido` cuenta solo las PROGRAMADA (C.7).
+- **403 `PROHIBIDO` al otorgar la habilitación (44):** el token era de `comision`, porque Keycloak conservó la sesión. Con el token de `instructor`, 201. No es un error del sistema.
+
+## 12. Seguridad
+
+No cambia ningún rol ni endpoint. Lo que se vio:
+
+- **V4 d y la matriz (bloque 8b):** `socio.pleno` en `POST /api/equipos` recibe 403 `PROHIBIDO`, y la colección completa dio 28 de 28 pedidos en verde. Los tests no se contaron.
+- **Los puertos:** el stack normal publica solo 8080 y 8180 (paso 6). Los tres servicios se alcanzan directo solo con el `docker-compose.override.yml` (8b, M5).
+- **El cambio de usuario en Keycloak:** con una sesión abierta, Keycloak puede entrar con el usuario anterior. Se resolvió con ↻ en el paso 14, y con *Clear Cache*, *Get Access Token* y ↻ en el 44.

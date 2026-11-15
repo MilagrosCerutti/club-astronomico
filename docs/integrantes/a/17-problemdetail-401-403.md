@@ -1,6 +1,6 @@
 # 17 · El ProblemDetail del 401 y el 403, igual en los tres servicios y el Gateway
 
-Autora: Trinidad Sivoff (A) · Tarea: KAN-35 (cierre) · MR: pendiente · Revisora: Valentina Bolaño (D), por la revisión en anillo (plan 6.5) · Estado: verificado leyendo el código y con curl contra el demo; sin cambios de código · Rama: `docs/a-problemdetail-401-403` · Código: `develop` al 15/11/2026 (`c9c43a8`) · Decisiones: no hay una decisión nueva; usa la 0002 y la 0011 (puntos 4 a 6) · Continúa: documentos 02 (seguridad de commons) y 14 (matriz de autorización)
+Autora: Trinidad Sivoff (A) · Tarea: KAN-35 (cierre) · MR: !86 · Revisora: Valentina Bolaño (D), por la revisión en anillo (plan 6.5) · Estado: verificado leyendo el código y con curl contra el demo; sin cambios de código · Rama: `docs/a-problemdetail-401-403` · Código: `develop` al 15/11/2026 (`c9c43a8`) · Decisiones: no hay una decisión nueva; usa la 0002 y la 0011 (puntos 4 a 6) · Continúa: documentos 02 (seguridad de commons) y 14 (matriz de autorización)
 
 ## 1. Objetivo funcional
 
@@ -46,7 +46,8 @@ Este documento no cambia ningún archivo. Lo que encontré del Gateway va como a
 
 | # | Commit | Mensaje |
 |---|---|---|
-| 1 | — | `docs(seguridad): verifica el ProblemDetail del 401 y el 403 en los tres servicios y el Gateway` |
+| 1 | `26f70e5` | `docs(seguridad): verifica el ProblemDetail del 401 y el 403 en los tres servicios y el Gateway` |
+| 2 | — | `docs(seguridad): agrega el número del MR al documento 17` |
 
 ## 6. Explicación del código
 

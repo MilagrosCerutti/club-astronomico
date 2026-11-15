@@ -152,16 +152,18 @@ Se corrió el 15/11/2026, en el clon de verificación. `.env`: `docs/pruebas/pro
 
 **7 · Proceso D**
 
-`.env`: `docs/pruebas/proceso-d/.env`, con `DESFASE_SEGUNDOS` y `CONFIGURACION`.
+Esta parte se corre sobre `develop` en `6f87ea9`, no en `807d61a`.
+
+Se corrió el 15/11/2026, en el clon de verificación. `.env`: `docs/pruebas/proceso-d/.env`, con `DESFASE_SEGUNDOS` y `CONFIGURACION`.
 
 | # | Qué hacer | Qué se espera | README | F | Resultado |
 |---|---|---|---|---|---|
-| 38 | "Arranque desde cero" de los Docs: `down -v` (demo), `build-all`, `up --build -d` (demo) y el bloque `base`, que espera el `(healthy)` | Se crea `proceso-d/.env` con `CONFIGURACION=base` | Proceso D → Docs | F9, F12 | |
-| 39 | Abrir la colección, token de `instructor` y `00-preparacion`. **1.1 dentro de las 2 h 30 siguientes al bloque `base`** | En verde | Docs, Arranque desde cero | F9 | |
-| 40 | Pasos 2 a 7 de los Docs (1.1 a 1.19) | V8: la noche a 47 h 59 min se rechaza; lista de espera y promoción; R20 baja el cupo; sin el último equipo, CHARLA | Docs, Orden | | |
-| 41 | Paso 8: `02-manual`, el autorregistro | El usuario nuevo queda EN_ESPERA con la orden 7 | Docs, Orden | | |
-| 42 | Pasos 9 a 12: reinicios `nublado-20h`, `despejado-20h` y `cierre` | 409 antes de R19, CHARLA por R19, 201 después, y las dos noches FINALIZADAS | Docs, Orden | | |
-| 43 | `03-limpieza` | En verde | Docs, Orden | | |
+| 38 | "Arranque desde cero" de los Docs: `down -v` (demo), `build-all`, `up --build -d` (demo) y el bloque `base`, que espera el `(healthy)` | Se crea `proceso-d/.env` con `CONFIGURACION=base` | Proceso D → Docs | F9, F12 | OK. El arranque (`down -v`, `build-all` y `up --build`) lo corrí primero por error en mi copia de trabajo; lo repetí en el clon. El bloque `base` (reloj en el 18/10, 06:00 UTC) terminó a la 01:35, hora de Argentina; `proceso-d/.env` con `CONFIGURACION=base` |
+| 39 | Abrir la colección, token de `instructor` y `00-preparacion`. **1.1 dentro de las 2 h 30 siguientes al bloque `base`** | En verde | Docs, Arranque desde cero | F9 | OK: entorno `demo`, token de `instructor`, `00-preparacion` 3/3. El 1.1 salió unos minutos después, dentro de las 2 h 30 |
+| 40 | Pasos 2 a 7 de los Docs (1.1 a 1.19) | V8: la noche a 47 h 59 min se rechaza; lista de espera y promoción; R20 baja el cupo; sin el último equipo, CHARLA | Docs, Orden | | OK. 1.1: 7/7 y 1.2: 7/7 (cupo 4); 1.3: 4/4 (V8: 422 `R18_NOCHE_INVALIDA` por la anticipación de 48 h). 1.4 a 1.8: cinco inscripciones en verde, la quinta EN_ESPERA. 1.9 a 1.11 en verde (cancelación y promoción). 1.12 (`socio.moroso`, orden 6) en verde. 1.13 a 1.17: el 1.14 lo mandé antes de que llegara R20 (3/6) y pasó al reenviarlo en el minuto siguiente. 1.18 y 1.19: el 1.19.1 también lo mandé antes de R20 (4/5) y pasó al reenviarlo; la noche quedó en CHARLA |
+| 41 | Paso 8: `02-manual`, el autorregistro | El usuario nuevo queda EN_ESPERA con la orden 7 | Docs, Orden | | OK. Autorregistro en Keycloak con `visitante.e2e.1511-0152`. 2.1: 3/3 (usuario nuevo, `sub` `bfd93049-cdbe-4c3d-9e56-12b9e40e6b48`); 2.2: 5/5 (EN_ESPERA con la orden 7, con aviso). Apareció el cartel de variables sin resolver (`inscriptaClima`, `autorregistroHecho`), y es esperable |
+| 42 | Pasos 9 a 12: reinicios `nublado-20h`, `despejado-20h` y `cierre` | 409 antes de R19, CHARLA por R19, 201 después, y las dos noches FINALIZADAS | Docs, Orden | | OK. 1.20 y 1.21 en verde (1.21.2: 409 antes de R19). `nublado-20h` (19/10, 12:30 UTC) y 1.22: CHARLA por R19. `despejado-20h` (mismo reloj), 1.23 y 1.24: 201 después de R19. `cierre` (23/10, 02:00 UTC) y 1.25: las dos noches FINALIZADAS |
+| 43 | `03-limpieza` | En verde | Docs, Orden | | OK: `03-limpieza` en verde |
 
 **8 · Socios públicos**
 

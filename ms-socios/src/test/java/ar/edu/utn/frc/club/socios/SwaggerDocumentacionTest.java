@@ -177,6 +177,15 @@ class SwaggerDocumentacionTest {
         assertThat(id.path("schema").path("pattern").asText()).isEqualTo(IdSocio.PATRON);
     }
 
+    /** En los cuerpos, el patrón lo pone el @Schema: swagger-core no ve el @Pattern que está dentro de @IdSocio. */
+    @Test
+    void elIdDelAltaYElSocioIdDeLaHabilitacionMuestranElPatronDeIdSocio() {
+        assertThat(documentacion.at("/components/schemas/SocioAltaPedido/properties/id/pattern").asText())
+                .isEqualTo(IdSocio.PATRON);
+        assertThat(documentacion.at("/components/schemas/HabilitacionPedido/properties/socioId/pattern").asText())
+                .isEqualTo(IdSocio.PATRON);
+    }
+
     @Test
     void tieneTituloYSeccionesLegibles() {
         assertThat(documentacion.path("info").path("title").asText()).isEqualTo("ms-socios");

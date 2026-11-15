@@ -1,5 +1,5 @@
 # 14 · Verificación del Hito 3 desde un clon limpio
-Autora: Valentina Bolaño (D) · MR: pendiente · Revisora: Milagros Cerutti (B) · Estado: plan escrito; verificación sin correr · Rama: `docs/d-verificacion-hito-3` · Tarea: D.4, última parte (plan 3 y 8.4) · Base: `develop` en `807d61a` (merge del MR !72) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0030 · Continúa: documento 13 (README del Hito 3, MR !72)
+Autora: Valentina Bolaño (D) · MR: pendiente · Revisora: Milagros Cerutti (B) · Estado: verificación en curso · Rama: `docs/d-verificacion-hito-3` · Tarea: D.4, última parte (plan 3 y 8.4) · Base: `develop` en `807d61a` (merge del MR !72) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0030 · Continúa: documento 13 (README del Hito 3, MR !72)
 
 ## 1. Objetivo funcional
 
@@ -13,6 +13,7 @@ Esta tarea no es el despliegue final en otra máquina (plan 8.2, etapa 12): esa 
 
 - **Hito 3 (plan 8.2):** etapa 8, el proceso B (Hito 3a, con V7), y etapa 9, el proceso D (Hito 3b, con V8).
 - **Lo que el README promete además:** la etapa 2 (todo healthy, ping con token 200 y sin token 401), el proceso A (Hito 1, rechazos por el socio y V9), el proceso C (Hito 2, V5, V6 y servicios caídos) y la colección de socios públicos, que está fuera de los hitos. La verificación los recorre a todos, porque un README del Hito 3 que no levanta lo anterior no sirve.
+- **La matriz de autorización (A, MR !75):** el criterio V4 d) y la etapa 10 (plan 8.2). Entró a `develop` después de `807d61a`, y el README la enlaza desde esta rama. Se verifica en el bloque 8b de la planilla (sección 4.4).
 - **Plan 8.4:** "Verificar desde un clon limpio en cada hito" rota entre las cuatro, y el Hito 3 me toca a mí.
 
 No cambia ninguna regla ni ningún comportamiento: la tarea no toca código.
@@ -162,6 +163,28 @@ No usa ningún `.env` de colección. Los pasos a mano leen el secreto de `club-s
 | 44 | Con el demo como lo dejó D, abrir la colección y correr `00-preparacion` a `03-socio` con el Runner, cerrando la sesión de Keycloak entre carpetas | 401 sin token; alta 201 y repetida 409; habilitación 201 y después 200; `/yo` 200 y lo ajeno 403 | Tabla de colecciones → Docs | F9, F18 | |
 | 45 | (Opcional) Pasos a mano A a E, en Git Bash | Los valores que dicen los Docs | Docs, Pasos a mano | F18 | |
 
+**8b · Matriz de autorización**
+
+Esta parte se corre sobre `develop` en `6f87ea9`.
+
+La colección entró a `develop` después de `807d61a` (MR !75), y la fila del README que la enlaza está en esta rama (`ea0ccbd`), que todavía no está en `develop`. No usa ningún `.env` de colección. El demo de esta parte lleva tres `-f`: los dos de la sección 4.1 más `docker-compose.override.yml`. Se corrió el 14/11/2026 (sección 4.4).
+
+| # | Qué hacer | Qué se espera | README | F | Resultado |
+|---|---|---|---|---|---|
+| M1 | En el clon: `git switch develop; git pull; git log --oneline -1` | `6f87ea9` | — | | OK: `6f87ea9` |
+| M2 | Apagar lo que esté levantado, el demo o el stack normal | Nada usa 8080 ni 8180 | El demo es otro proyecto | | OK: no había ningún contenedor levantado |
+| M3 | En Git Bash: `./scripts/build-all.sh`. No sale del README: el clon pasó de `807d61a` a `6f87ea9`, y el Dockerfile copia `target/*.jar` | `BUILD SUCCESS` en los cinco | Levantar, paso 3 | | OK: `BUILD SUCCESS` en los cinco |
+| M4 | Crear `docker-compose.override.yml` en la raíz, solo con lo que dice "Swagger", y guardarlo desde VS Code | Existe, y `git status` no lo muestra | Swagger | | OK. Lo guardé primero por error en otra carpeta y lo copié al clon con `cp`: no es un problema del README. `git status`: working tree clean |
+| M5 | El `up --build -d` de la viñeta de la matriz y `ps`, los dos con los tres `-f` | Siete `(healthy)`, con 8081, 8082 y 8083 publicados | Pruebas de punta a punta, viñeta de la matriz | | OK: siete `(healthy)`, con 8081, 8082 y 8083 publicados. Sin choque con 5432 |
+| M6 | Bruno: *Open Collection* → `docs/pruebas/matriz/`, entorno `demo`, y leer los Docs | Se abre, y los Docs explican el orden | Tabla de colecciones → Docs | | OK: los Docs explican el stack, los usuarios por carpeta, cómo cambiar de usuario y el orden |
+| M7 | Runner sobre `00-preparacion`, como `socio.pleno` | 5 en verde: ping 200, `/internal` 404 y tres 401 `NO_AUTENTICADO` | Docs, Orden | | OK, 5 de 5. El primer *Get Access Token* dio `ERR_CONNECTION_REFUSED` en `localhost:8180`: el stack se había caído mientras la compu estuvo parada (casi tres horas entre M5 y M7). Con todo `(healthy)` de nuevo, anduvo |
+| M8 | Runner sobre `01-socio-pleno` | 14 en verde; ninguna alta da 201 | Docs, Orden | | OK, 14 de 14. Ninguna alta dio 201 |
+| M9 | Runner sobre `02-visitante`, entrando como `visitante` (con ↻ si hay una sesión abierta) | 3 en verde; el `usuario` del ping es `99999999-…` | Docs, Cómo se cambia de usuario | | OK, 3 de 3. No quedó registrado si hizo falta ↻ ni el `usuario` que mostró el ping |
+| M10 | Runner sobre `03-sin-token` | 6 en verde, todos 401 `NO_AUTENTICADO` | Docs, Orden | | OK, 6 de 6, todos 401 `NO_AUTENTICADO` |
+
+- **Total:** 28 de 28 pedidos en verde. Los tests no se contaron; en su corrida, A registró 57.
+- **Con el README solo:** no se probó así. La prueba siguió los pasos M1 a M10 de esta planilla. La viñeta nueva tiene el comando de los tres `-f` y el enlace a "Swagger", y con eso alcanzó para crear el override y levantar.
+
 **9 · Cierre**
 
 | # | Qué hacer | Qué se espera | README | F | Resultado |
@@ -207,3 +230,14 @@ Salió de leer el README, los Docs de las cinco colecciones y los documentos que
 | F17 | B | Los pasos a mano de la colección del proceso C solo traen los comandos de Git Bash (`echo >>` y `sed -i`) para el `.env` |
 | F18 | A | La colección de socios públicos pide cerrar la sesión de Keycloak entre carpetas sin decir cómo hacerlo en Bruno; sus carpetas no usan `prompt=login` ni `login_hint` como las demás, y los pasos a mano solo traen Git Bash |
 | F19 | C | `api-gateway/mvnw` sigue sin permiso de ejecución (modo `100644`). En Git Bash de Windows no afecta |
+
+### 4.4 Lo que pidieron otras dueñas durante la verificación
+
+Después del MR !75, A me pasó dos pendientes, que están en la sección 17 de su documento 14 ([`14-matriz-autorizacion.md`](../a/14-matriz-autorizacion.md)). Los dos están hechos:
+
+| Pendiente (A) | Qué se hizo | Commit | Prueba |
+|---|---|---|---|
+| Enlazar `docs/pruebas/matriz/` en la tabla "Pruebas de punta a punta" del README | Una fila nueva en la tabla y una viñeta con el comando de los tres `-f`, que enlaza a "Swagger". La matriz también quedó nombrada en el párrafo de la sección y en la fila "Colecciones E2E" de "Estado" | `ea0ccbd` | Bloque 8b de la planilla (sección 4.2): 28 de 28 pedidos en verde |
+| Sumar a `docs/errores.md` los pedidos de la colección y los dos tests nuevos | En la columna "Test o pedido" (la que A llama "Dónde se prueba"): `cambiarCuotaSinTokenResponde401` y `cambiarCategoriaSinTokenResponde401` en `NO_AUTENTICADO` de ms-socios; `03-sin-token/01` a `04` en ms-equipamiento y `05` y `06` en ms-observaciones; los 403 de `01-socio-pleno` y `02-visitante` en `PROHIBIDO`, separados por servicio. Además, `00-preparacion/03` a `05` en `NO_AUTENTICADO`, uno por servicio: A no los nombró, pero también controlan el `codigo` (se le avisa en el MR) | `72f8aab` | No corre nada: son referencias, comprobadas contra los archivos de la colección y contra `SocioControllerTest` |
+
+Cuando se completen las secciones 5 a 17, la 17 nombra esta subsección.

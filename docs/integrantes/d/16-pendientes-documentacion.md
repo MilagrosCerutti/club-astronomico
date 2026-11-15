@@ -1,5 +1,5 @@
 # 16 · Pendientes de documentación después del Hito 3
-Autora: Valentina Bolaño (D) · MR: pendiente · Revisoras: Trinidad Sivoff (A), porque este MR cubre los pendientes de la sección 17 de su [documento 15](../a/15-proceso-b.md), y Milagros Cerutti (B), autora principal del proceso C, que revisó [`proceso-c.md`](../../procesos/proceso-c.md) en el MR !68 · Estado: escrito y verificado contra el código de `develop` en `3226d39` (textos de log, enlaces y nombres de tests comprobados; diagramas vistos en GitLab). Sin cambios de código y sin corridas nuevas de las colecciones (sección 13) · Rama: `docs/d-pendientes-documentacion` · Base: `develop` en `3226d39` (merge del MR !78) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre sigue siendo la 0030 · Continúa: documentos 11 (`proceso-c.md`), 14 (verificación del Hito 3) y 15 (MR !79)
+Autora: Valentina Bolaño (D) · MR: !82 · Revisoras: Trinidad Sivoff (A), porque este MR cubre los pendientes de la sección 17 de su [documento 15](../a/15-proceso-b.md), y Milagros Cerutti (B), autora principal del proceso C, que revisó [`proceso-c.md`](../../procesos/proceso-c.md) en el MR !68 · Estado: escrito y verificado contra el código de `develop` en `3226d39` (textos de log, enlaces y nombres de tests comprobados; diagramas vistos en GitLab). Sin cambios de código y sin corridas nuevas de las colecciones (sección 13) · Rama: `docs/d-pendientes-documentacion` · Base: `develop` en `3226d39` (merge del MR !78) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre sigue siendo la 0030 · Continúa: documentos 11 (`proceso-c.md`), 14 (verificación del Hito 3) y 15 (MR !79)
 
 ## 1. Objetivo funcional
 
@@ -62,7 +62,7 @@ Lo que necesite código no se arregla acá: queda anotado como pendiente, con su
 
 **La columna.** `Reserva` e `Inscripcion` embeben `Aviso` con `@AttributeOverride(name = "mensaje", column = @Column(name = "aviso_mensaje"))`, sin `length` ni `columnDefinition` ([Reserva.java:107](../../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/reserva/Reserva.java#L107), [Inscripcion.java:54](../../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/noche/Inscripcion.java#L54)). Hibernate crea un `varchar(255)`, el largo por defecto de `@Column`. En PostgreSQL ese largo cuenta caracteres, no bytes, así que una tilde cuenta 1.
 
-**Los textos.** Son todas las llamadas a `avisarSocio` y `avisarVisitante` en `src/main` (7 lugares). Los fijos se midieron tal cual. En los variables se tomó el valor más largo posible. Medido con `String.length` sobre los literales copiados del código (todos sus caracteres son de un solo código UTF-16):
+**Los textos.** Son todas las llamadas a `avisarSocio` y `avisarVisitante` en `src/main` (8 lugares: cinco de `avisarVisitante`, en `InscripcionService` 64 y 100, `NochePublicaServiceImpl` 115 y 123 y `NocheService` 122, y tres de `avisarSocio`, en `ReservaService` 169, `ReevaluadorReserva` 117 y `ReasignacionServiceImpl` 167; corregido en la revisión de A, antes decía 7). Los fijos se midieron tal cual. En los variables se tomó el valor más largo posible. Medido con `String.length` sobre los literales copiados del código (todos sus caracteres son de un solo código UTF-16):
 
 | # | Columna | Clase (dueña) | Texto | Caracteres |
 |---|---|---|---|---|
@@ -106,9 +106,9 @@ La tabla de "Pruebas de punta a punta" resume lo que dice cada colección. Rutas
 | Fila | "Antes de empezar" y "Para repetirla" | `.env` y variables |
 |---|---|---|
 | Proceso A | README, "Cómo correrla", paso 2; `proceso-a/opencollection.yml`, "Volver a correrla" (líneas 177-196). Verificación: pasos 10 a 12 del documento 14 | `DESFASE_SEGUNDOS`: `proceso-a/opencollection.yml:42`. `SOCIOS_DETENIDO`: `proceso-a/02-manual/01-socios-detenido-503.yml:25` |
-| Proceso B | `proceso-b/opencollection.yml`: la viñeta de `03-limpieza` (líneas 247-251) y "Arranque desde cero" (253-258). Verificación: pasos 22 y 24 | `DESFASE_SEGUNDOS`: `opencollection.yml:43`. `CONFIGURACION`: `01-hito-3a/01-condicional-a-confirmada/01-crear-condicional.yml:26`. `SOCIOS_DETENIDO`: `01-hito-3a/05-reacomodo-vencido/01-crear-confirmada.yml:32`. Que V7 escribe `proceso-a/.env`: `opencollection.yml:238` (fila 7 de "Orden") y el paso 30 de la verificación |
+| Proceso B | `proceso-b/opencollection.yml`: la viñeta de `03-limpieza` (líneas 247-251) y "Arranque desde cero" (253-258). Verificación: pasos 22 y 24 | `DESFASE_SEGUNDOS` y `CONFIGURACION`: `opencollection.yml:43-44` (las lee el script de la colección); `CONFIGURACION` también en `01-hito-3a/01-condicional-a-confirmada/01-crear-condicional.yml:26`. `SOCIOS_DETENIDO`: `01-hito-3a/05-reacomodo-vencido/01-crear-confirmada.yml:32`. Que V7 escribe `proceso-a/.env`: `opencollection.yml:238` (fila 7 de "Orden") y el paso 30 de la verificación |
 | Proceso C | `proceso-c/opencollection.yml`: "Levantar el demo" (líneas 173-180) y "Volver a correrla" (289-291). Verificación: paso 32 | `DESFASE_SEGUNDOS`: `01-reasignacion/01-v5-danio-directo/01-pleno/02-reserva-m42-dobson-a.yml:44`. `OBSERVACIONES_DETENIDO`: `02-manual/02-danio-con-observaciones-detenido.yml:21`. `CIRCUITO`: `06-manual-servicios-caidos/02-circuito/03-con-el-circuito-abierto-503.yml:25` |
-| Proceso D | `proceso-d/opencollection.yml`: "Arranque desde cero" (líneas 196-202) y "Volver a correrla" (208-212). Verificación: pasos 38 y 39 | `CONFIGURACION`: `01-recorrido/01-crear-noche-clima.yml:26`. `DESFASE_SEGUNDOS`: `01-recorrido/03-v8-47h59-rechazada.yml:32` |
+| Proceso D | `proceso-d/opencollection.yml`: "Arranque desde cero" (líneas 196-206) y "Volver a correrla" (208-213). Verificación: pasos 38 y 39 | `CONFIGURACION`: `01-recorrido/01-crear-noche-clima.yml:26`. `DESFASE_SEGUNDOS`: `01-recorrido/03-v8-47h59-rechazada.yml:32` |
 | Socios públicos | `socios-publicos/opencollection.yml`: "Orden" (líneas 41-46: cada corrida crea un socio con id al azar) y "Limpieza" (73-90), que agregó A en el MR !77: no hay `03-limpieza`, cada corrida deja su socio nuevo, y `down -v` es solo para volver a la base inicial, cerrando y abriendo Bruno antes de pedir los tokens. **Comprobada otra vez después del !77:** no cambia lo que decía la fila, solo suma lo de Bruno | Ninguna |
 | Matriz | `matriz/opencollection.yml`: el override como tercer `-f` (líneas 50-55) y "Orden" (81-84). **Comprobada otra vez:** "ninguno crea ni cambia datos" vale *si cada pedido responde lo esperado*, y la fila lo dice así | Ninguna |
 | Las dos líneas de abajo | Clon nuevo sin `.env`: el `.gitignore` de cada colección tiene `.env*`, y el paso 3 de la verificación no encontró ninguno. Tokens después de `down -v`: README, "Apagar" (decisión 0007), y el paso 24 de la verificación | — |
@@ -127,6 +127,13 @@ La tabla de "Pruebas de punta a punta" resume lo que dice cada colección. Rutas
 - El [documento 09](../c/09-c2-traceid.md) también dice "MR: pendiente": es el !80.
 - El [documento 08](../c/08-proceso-a.md), sección 17, dice "Pendiente: revisión de Valentina (D)". El MR !74 lo fusionó A. Por eso el README pone `proceso-a.md` como "escrito por C", sin decir que D lo revisó.
 
+**Resuelto por C en `c84ff4a`** (en `develop`, traído a esta rama con el merge `c96faa6`):
+- los documentos 07 y 09 dicen "MR !73 (integrado)" y "MR !80 (integrado)";
+- los pedidos pasaron a `06-cancelar-horizons-sin-soe.yml` y `07-cancelar-openmeteo.yml`, y `05-cache-real/` quedó solo con el `05-`;
+- el documento 08 ahora dice, en su encabezado, "Revisa: Valentina Bolaño (D, revisión posterior pendiente)", y en la sección 13 que D no alcanzó a revisarlo antes del merge. **La revisión de D sigue pendiente** (sección 17).
+
+El README no cambia por la renumeración: la fila de esos pedidos en "Qué prueba" del proceso A nombra solo `05-cache-real`, que conserva el nombre.
+
 ## 5. Estructura de archivos
 
 | Archivo | Nuevo o modificado | Responsabilidad |
@@ -135,6 +142,7 @@ La tabla de "Pruebas de punta a punta" resume lo que dice cada colección. Rutas
 | `docs/procesos/proceso-c.md` | Modificado | El recorrido del proceso C con la 0029, el INFO del cierre automático, los seis pasos de la reevaluación y la evidencia de R20 de punta a punta (sección 6) |
 | `README.md` | Modificado | Estado al 15/11/2026, los MR desde el !72 y las F1, F5 y F8 a F13 de la verificación (sección 6) |
 | `docs/integrantes/d/14-verificacion-hito-3.md` | Modificado | Una línea en la sección 17: las F del README, resueltas en este MR. El resto no cambia (sección 4) |
+| `docs/integrantes/d/05-reevaluacion-horaria.md` | Modificado | Una línea en la sección 17: el disparo del cron cuando una pasada se pasa del intervalo (pedido de A en la revisión; sección 17 de este documento). El resto no cambia |
 | `docs/errores.md` | Sin cambios | Coincide con el código (sección 13) |
 
 Commits:
@@ -146,7 +154,9 @@ Commits:
 | 3 | `6e151f5` | `docs(obs-cierre): corrige la sintaxis Mermaid de proceso-c.md` | Las dos notas con `@Version:` (sección 13) |
 | 4 | `db780d4` | `docs(obs-reserva): documento 16, fuentes de la tabla de colecciones y avisos a C` | El README, la línea del documento 14 y las secciones 4.2 y 4.3 de este documento. Iban a ser dos commits, y quedaron en uno con el mensaje del segundo |
 | 5 | `9cc9fdc` | `docs(obs-reserva): documento 16 de D, secciones 5 a 17` | Este documento, secciones 5 a 17 |
-| 6 | — | `docs(obs-cierre): proceso-c.md con el tiempo medido del 503 con ms-socios detenido` | Pedido de B en la revisión: `proceso-c.md` (1.5 y "Si cae ms-socios") y este documento (secciones 5, 6 y 15) |
+| 6 | `3eb9e66` | `docs(obs-cierre): proceso-c.md con el tiempo medido del 503 con ms-socios detenido` | Pedido de B en la revisión: `proceso-c.md` (1.5 y "Si cae ms-socios") y este documento (secciones 5, 6 y 15) |
+| 7 | `c96faa6` | Merge de `origin/develop` | Trae la revisión de A en `proceso-b.md` y su documento 15 (`212c84b`) y la corrección de C en sus documentos y pedidos (`c84ff4a`) |
+| 8 | — | `docs(obs-reserva): documento 16 con la revisión de A y el disparo del cron en el documento 05` | Las correcciones de la revisión de A en este documento, y la línea de la sección 17 del documento 05 (sección 17 de este documento) |
 
 ## 6. Explicación de los cambios
 
@@ -238,7 +248,7 @@ No cambia ninguna regla. Dónde está lo que describen los textos corregidos:
 
 **Avisos en el log:** se leen bien, y no hace falta código.
 - `Aviso al socio <sub> sobre la reserva <id>: <mensaje>` y `Aviso al visitante <sub> sobre la inscripción <id> de la noche <nocheId>: <mensaje>` dicen a quién, sobre qué y qué.
-- En los 7 lugares que avisan, la entidad ya tiene id, así que nunca sale `null`.
+- En los 8 lugares que avisan (sección 4.1), la entidad ya tiene id, así que nunca sale `null`.
 - El socio figura por su `sub`, porque ms-observaciones no conoce los nombres.
 
 ## 11. Manejo de errores
@@ -305,6 +315,12 @@ No aplica: no cambia ninguna dependencia, parámetro, perfil ni variable.
 
 Lo que le toca revisar a A en este MR: la tabla de colecciones del README (sus filas del proceso D, socios públicos y matriz, sección 4.2) y la medición de sus avisos (sección 4.1: ninguno pasa de 89 caracteres).
 
+**Revisión de A (aprobó con correcciones), aplicada en el commit 8:**
+- los lugares que avisan son 8, no 7 (secciones 4.1 y 10);
+- el aviso sobre `proceso-b.md` quedó resuelto en `212c84b`, y los avisos a C, en `c84ff4a` (secciones 4.3 y 17);
+- el número de MR, los commits 6 a 8 (sección 5) y dos rangos de líneas de la 4.2;
+- el disparo del cron en mi documento 05: A tenía razón, y quedó verificado en el código de Spring (sección 17).
+
 **B (revisora).** `proceso-c.md`, que revisó en el MR !68, cambió en las partes de su código: la 0029, el INFO del cierre y la evidencia de sus recorridos 8, 4 y 9 (sección 6). La fila del proceso C de la tabla de colecciones sale de sus Docs (sección 4.2).
 - **Pedido de B en la revisión de este MR:** `proceso-c.md` decía "unos 3,5 s" con el contenedor detenido (1.5 y "Si cae ms-socios") y que "cada intento falla enseguida". Ahora dice lo medido en el [documento 14, sección 11](14-verificacion-hito-3.md#11-manejo-de-errores): 7,5 s, 9,5 s y 12,23 s (sección 6). El dato original viene del documento 05 de B, sección 17, que ella corrige en su MR de correcciones. Ese archivo es de B y no se toca acá.
 
@@ -333,9 +349,20 @@ Lo que le toca revisar a A en este MR: la tabla de colecciones del README (sus f
 
 | Dueña | Qué |
 |---|---|
-| C | El documento 07 dice "MR: pendiente" (es el !73), y el documento 09 también (es el !80). Hay dos pedidos con el prefijo `05-` en `proceso-a/02-manual/`. El resultado de la zona horaria (sección 10) |
-| C y D | **La revisión de D que pide el [documento 08 de C](../c/08-proceso-a.md) quedó pendiente:** el MR !74 lo fusionó A, y D no revisó nada de ese MR. Por eso el README pone `proceso-a.md` como "escrito por C", sin "revisado por D" (plan 7.4: escribe C, revisa D) |
-| A | `proceso-b.md` sigue citando el WARN viejo y los pasos 2 y 3 en un bloque (líneas 44-52, 73, 207 y 328). Ya se lo avisé en mi documento 15, sección 17 |
+| C | El resultado de la zona horaria (sección 10). Los "MR: pendiente" de los documentos 07 y 09 y los dos pedidos con el prefijo `05-`: **resueltos por C en `c84ff4a`** (sección 4.3) |
+| C y D | **La revisión de D que pide el [documento 08 de C](../c/08-proceso-a.md) sigue pendiente.** El MR !74 lo fusionó A, y D no revisó nada de ese MR. Desde `c84ff4a`, el documento 08 lo dice así ("revisión posterior pendiente"). Por eso el README pone `proceso-a.md` como "escrito por C", sin "revisado por D" (plan 7.4: escribe C, revisa D) |
+| A | `proceso-b.md` citaba el WARN viejo y los pasos 2 y 3 en un bloque. **Resuelto por A en `212c84b`** (merge de su revisión en `develop`): nombra "revisar los equipos" como paso propio y ya no cita el WARN viejo. Queda la línea 36 por el disparo del cron (abajo) |
+
+**Corrección en mi documento 05, pedida por A en la revisión: cómo se dispara el cron cuando una pasada se pasa del intervalo.**
+- **Lo que decía** ([documento 05](05-reevaluacion-horaria.md), sección 17): "Spring no las superpone: la siguiente espera, porque hay un solo hilo de tareas". `proceso-b.md`, línea 36, lo repite.
+- **Lo que hace Spring:** la pasada siguiente no espera: **se saltea.** El próximo disparo se calcula recién cuando termina la pasada, y es la primera hora del cron posterior al fin. No queda nada en cola, y no se superponen.
+- **Fuente** (15/11/2026): el bytecode de Spring Framework 6.2.19, la versión que trae Spring Boot 3.5.16 (`spring-framework.version` en `spring-boot-dependencies-3.5.16.pom`), leído con `javap -c` sobre el `spring-context-6.2.19.jar` del `.m2`:
+  - `ReschedulingRunnable.run()` corre la tarea, después llama a `SimpleTriggerContext.update(...)` con el instante de fin, y recién entonces a `schedule()`;
+  - `schedule()` pide `Trigger.nextExecution(...)` y programa un solo disparo;
+  - `CronTrigger.nextExecution` usa `determineLatestTimestamp`, que toma `lastCompletion()` (el fin de la pasada; si fuera anterior a la hora programada, toma esa), y le aplica `CronExpression.next(...)`.
+- **Hilos:** ms-observaciones no define su propio `TaskScheduler`, ni `spring.task.scheduling.*`, ni hilos virtuales, así que usa el de Spring Boot: `TaskSchedulingProperties.Pool.size` vale 1 y el prefijo es `scheduling-` (bytecode de `spring-boot-autoconfigure-3.5.16`), el `scheduling-1` de los logs. Igual, el salto no depende de los hilos: el próximo disparo de la tarea se programa después de que termina. Hay un solo `@Scheduled` en ms-observaciones (`ReevaluacionTarea`).
+- **Sin prueba que lo muestre corriendo:** no hay un test ni una corrida con una pasada más larga que el intervalo.
+- **Dónde quedó:** el documento 05 no se reescribe. Su sección 17 suma una línea "Corregido en el MR !82", y A corrige `proceso-b.md` en su archivo.
 
 **No verificado:** el tipo de las columnas en PostgreSQL (sección 9), el README entero desde un clon limpio, los bloques del desfase completos con la F10, y el recorrido 9 corrido por D (sección 13).
 

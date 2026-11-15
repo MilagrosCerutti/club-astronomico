@@ -1,5 +1,5 @@
 # 14 · Verificación del Hito 3 desde un clon limpio
-Autora: Valentina Bolaño (D) · MR: pendiente · Revisora: Milagros Cerutti (B) · Estado: verificación corrida; faltan las secciones 5 a 17 · Rama: `docs/d-verificacion-hito-3` · Tarea: D.4, última parte (plan 3 y 8.4) · Base: `develop` en `807d61a` (merge del MR !72) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0030 · Continúa: documento 13 (README del Hito 3, MR !72)
+Autora: Valentina Bolaño (D) · MR: pendiente · Revisora: Milagros Cerutti (B) · Estado: verificación corrida y documentada; F2, F3, F4, F6, F7, F15 y F20 corregidos; recorrido 9 del proceso C no verificado · Rama: `docs/d-verificacion-hito-3` · Tarea: D.4, última parte (plan 3 y 8.4) · Base: `develop` en `807d61a` (merge del MR !72) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0030 · Continúa: documento 13 (README del Hito 3, MR !72)
 
 ## 1. Objetivo funcional
 
@@ -422,7 +422,7 @@ Las cuatro pruebas fueron el **15/11/2026, entre las 03:00 y las 04:20**, en la 
 
 | F | Commit | Qué se hizo | Resultado |
 |---|---|---|---|
-| F2 y F3 | `03c4374` | El bloque de bash del paso 6 de "Levantar", en Git Bash, con el stack normal | `{"status":"UP"}`, y 401 con `"codigo":"NO_AUTENTICADO"` |
+| F2 y F3 | `03c4374` | El bloque de bash del paso 6 de "Levantar", en Git Bash, con el stack normal | `{"status":"UP"}`, y 401 con `"codigo":"NO_AUTENTICADO"`. La parte de F2 sobre Git Bash en VS Code la respalda el paso R3 de la planilla (13/11/2026: se abre desde la terminal de VS Code, con ⌄ → Git Bash) |
 | F4 | `6d53422` | "Un pedido suelto en Bruno", al pie de la letra, en una colección nueva fuera del repositorio. Los nombres de los campos, comparados con Bruno. El camino clic derecho → *Settings* → *Auth* en una carpeta | Ping 200 con `"servicio":"ms-observaciones"` y el `usuario` de `socio.pleno`. Los nombres coinciden (*Refresh Token URL* está en *Advanced Settings*). Salieron dos ajustes, que entraron en el mismo commit: *+ Add request* (o Ctrl+N) en lugar de *New Request*, y que Bruno no deja elegir la carpeta al crear la colección (la guarda en `Documentos\bruno`) |
 | F6 y F7 | `193a2cc` | Con el demo levantado con el bloque del desfase: el `echo >>` y el `sed -i` en Git Bash, con `cat -A` después de cada uno; los Docs del pedido del 503; el 503 | Dos líneas separadas, y después solo `DESFASE_SEGUNDOS`. Los Docs muestran el texto nuevo. 503 `SERVICIO_NO_DISPONIBLE` en 12,23 s ("Medición nueva para F7", sección 4.3) |
 | F15 y F20 | `ed2dea0` | Los Docs de las dos colecciones, el nombre del pedido de R8 y el Runner sobre `03-limpieza` del proceso A | El texto nuevo en los Docs y el nombre nuevo del pedido. `03-limpieza`, 3 de 3 en verde (404 `RESERVA_NO_ENCONTRADA`, porque no se había creado nada) |
@@ -493,3 +493,42 @@ No aplica: la tarea no cambia dependencias, parámetros, variables ni puertos.
 - **Seguridad:** V4 d y la matriz de autorización, con tokens reales de Keycloak (8b).
 - **Trazabilidad:** V9 se sigue desde el README (19), y el traceId de una pasada de la reevaluación también (25).
 - **Documentación técnica:** el documento deja la evidencia paso por paso y lo que quedó pendiente, con su dueña.
+
+## 17. Limitaciones y pendientes
+
+**Lo que pidieron otras dueñas durante la verificación:** los dos pendientes de A están hechos (sección 4.4).
+
+**Los F que no entraron en esta tanda** (sección 4.3):
+
+- **Del README:** F1, F5, F8, F9, F10, F11, F12 y F13.
+  - La sección 4 planeaba corregir siempre F1, F8, F11 y F12, porque son un dato incorrecto o faltante (ver la nota "Al cerrar" de esa fila).
+  - F13 es "Estado al 10/11/2026".
+  - **Con F8 va cómo leer el traceId de V9:** el comando del Gateway devuelve todas las líneas de la corrida, una por reserva, y la de V9 es la última. El traceId es la parte antes del guion, entre corchetes, después del nombre del hilo (paso 19).
+- **De mi colección:** F16 ("en cada pasada aparecen dos WARN de las noches"). La verificación lo confirmó (paso 31).
+
+**Lo que no tiene F:**
+
+- **Ctrl+S en la configuración de una colección o de una carpeta** modifica archivos del clon. No hace falta guardar.
+- **Después de *Reset*, el Runner muestra la colección entera** ("Run 20 Requests"). Para correr una carpeta hay que usar clic derecho en la carpeta → *Run*.
+- **Los volúmenes se llaman `club-astronomico…` sin importar la carpeta.** Otro clon reusa la base vieja si antes no se hace `down -v` (sección 4.2, "Antes de clonar").
+
+**Avisos a otras dueñas, sin respuesta** (avisado el 15/11/2026; detalle en la sección 15):
+
+| Dueña | Qué |
+|---|---|
+| B | F14, F17 y F21. Los "unos 3,5 s" como tiempo total del 503 en la 0006, en la colección del proceso C y en su documento 09. El paso 5 del recorrido 10, que no vio nadie (sección 13) |
+| A | F18. Los "unos 3,5 s" de su documento 07 |
+| C | F19 |
+
+**Lo que el documento 13 dejó para esta verificación** (su sección 17):
+
+- **Seguir "Levantar el sistema desde un clon limpio" tal como está escrito:** hecho, con los bloques 1 a 3.
+- **Comprobar en GitLab las anclas con tilde:** hecho. Hoy el README tiene una sola, `#documentación`, y llevó a su sección (paso 47). Las otras tres que nombraba el documento 13 ya no existen como enlaces.
+- **Correr las colecciones y comparar con el resumen del README:** hecho (sección 13).
+- **Actualizar "Estado al…" y la fila 26 del plan 10.1:** pendiente. "Estado al…" es F13. La fila 26 es de todas y depende de la etapa 12 (sección 3).
+
+**Riesgos conocidos:**
+
+- **El README corregido no se volvió a recorrer entero desde un clon limpio.** Cada corrección se probó por separado (sección 13).
+- **La verificación corrió sobre dos versiones de `develop`:** `807d61a` para los bloques R a 4, y `6f87ea9` para 8b y 5 a 9. El encabezado sigue diciendo `807d61a`, porque es la base del plan.
+- **El recorrido 9 del proceso C no se verificó acá,** y el paso 5 del recorrido 10 no lo vio nadie. Lo que los respalda es lo de B (sección 13).

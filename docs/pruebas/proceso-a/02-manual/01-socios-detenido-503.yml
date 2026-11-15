@@ -40,8 +40,10 @@ settings:
 
 docs: |-
   Marte con el Refractor, a 4 días. Pasa R13, R17, el objeto, el sitio y ms-equipamiento, y al consultar
-  la elegibilidad ms-socios no responde: después de los reintentos de Resilience4j (unos 3,5 s con el
-  contenedor detenido), 503 y no se guarda nada (dominio §8, decisión 0006).
+  la elegibilidad ms-socios no responde: después de los reintentos de Resilience4j, 503 y no se guarda nada
+  (dominio §8, decisión 0006). Tarda entre 7 y 13 s: las esperas entre los cuatro intentos suman 3,5 s, y en
+  el demo cada intento tarda además en fallar. Se midieron 7,5 s (documento 09 de B, sección 13.3), 9,5 s
+  (documento 14 de D, paso 21) y 12,2 s (D, 15/11/2026, el primer pedido después de levantar el demo).
 
   Antes:  docker compose -f docker-compose.yml -f docker-compose.demo.yml stop ms-socios
           y SOCIOS_DETENIDO=si en docs/pruebas/proceso-a/.env

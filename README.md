@@ -185,7 +185,7 @@ docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d
 
 Los fixtures de WireMock son del **20/10/2026, de 08:30 a 09:30 UTC**: Marte, el Sol y la Luna en Horizons, y las horas de 08:00 a 10:00 en Open-Meteo. El evaluador exige las muestras exactas de cada turno, así que **solo un turno en ese horario puede quedar CONFIRMADO**. Cualquier otra fecha sale CONDICIONAL: falta el cielo (CIELO_SIN_VERIFICAR) y el pronóstico queda fuera de alcance.
 
-Para un turno en esa fecha, el reloj del servicio tiene que estar antes. Si `DEMO_DESFASERELOJ` se calcula para que ms-observaciones crea que es el **18/10/2026 a las 08:30 UTC**, el turno queda a 2 días:
+Para un turno en esa fecha, el reloj del servicio tiene que estar antes. Si `DEMO_DESFASERELOJ` se calcula para que ms-observaciones crea que es el **18/10/2026 a las 08:30 UTC**, el turno queda a 2 días. Los bloques se corren **desde la raíz del repositorio**, porque escriben `docs/pruebas/proceso-a/.env` con una ruta relativa:
 
 ```powershell
 # PowerShell
@@ -417,7 +417,7 @@ Las respuestas guardadas de WireMock son del 20/10/2026, de 08:30 a 09:30 UTC (v
 #### Cómo correrla
 
 1. En Bruno, *Open Collection* sobre `docs/pruebas/proceso-a/`. Elegir el entorno `demo`.
-2. Compilar (paso 3 de "Levantar el sistema") y levantar el demo con el desfase calculado (bloque de "Las respuestas guardadas tienen fecha fija"). Ese bloque también escribe `docs/pruebas/proceso-a/.env` con `DESFASE_SEGUNDOS`. Si ya se corrió alguna colección, empezar con `docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v`.
+2. Compilar (paso 3 de "Levantar el sistema") y levantar el demo con el desfase calculado: el bloque de [Las respuestas guardadas tienen fecha fija](#las-respuestas-guardadas-tienen-fecha-fija), desde la raíz del repositorio. Ese bloque también escribe `docs/pruebas/proceso-a/.env` con `DESFASE_SEGUNDOS`. Si ya se corrió alguna colección, empezar con `docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v`.
 3. Esperar a que los siete contenedores digan `(healthy)`.
 4. **Pedir los tres tokens** (contraseña `club123`), con *Get Access Token* en la pestaña *Auth* (OAuth 2.0) de cada lugar. La *Auth* de la colección se abre con clic en su nombre; la de una carpeta, con clic derecho en la carpeta → *Settings* → *Auth*:
    - la colección, como `socio.pleno`: la heredan todos los pedidos que no están en una de las dos subcarpetas de abajo, salvo `04-sin-token`;
@@ -430,15 +430,29 @@ Las respuestas guardadas de WireMock son del 20/10/2026, de 08:30 a 09:30 UTC (v
 
    Si Keycloak no responde, Bruno no manda los pedidos: antes intenta pedir el token.
 5. **Seis corridas del *Runner*, en este orden,** porque el *Runner* de una carpeta no entra a sus subcarpetas: `00-preparacion` → `01-hito-1` → `01-hito-1/05-r1-socio-moroso` → `01-hito-1/07-r2-socio-inicial` → `03-limpieza` → `03-limpieza/04-socio-inicial`.
-6. **El 503, a mano:**
+6. **El 503, a mano,** desde la raíz del repositorio. Los `docker compose` sirven igual en PowerShell y en Git Bash.
    ```bash
    docker compose -f docker-compose.yml -f docker-compose.demo.yml stop ms-socios
    ```
-   - Agregar `SOCIOS_DETENIDO=si` al `.env` de la colección y enviar el pedido de `02-manual`.
+   - Agregar `SOCIOS_DETENIDO=si` al `.env` de la colección:
+     ```powershell
+     Add-Content -Path docs/pruebas/proceso-a/.env -Value "SOCIOS_DETENIDO=si" -Encoding ascii
+     ```
+     ```bash
+     echo "SOCIOS_DETENIDO=si" >> docs/pruebas/proceso-a/.env
+     ```
+   - Enviar el pedido de `02-manual`. **El 503 tarda entre 7 y 13 s:** las esperas entre los cuatro intentos suman 3,5 s (decisión 0006), y en el demo cada intento tarda además en fallar. Se midieron 7,5 s ([documento 09 de B](docs/integrantes/b/09-servicios-caidos.md), sección 13.3), 9,5 s ([documento 14 de D](docs/integrantes/d/14-verificacion-hito-3.md), paso 21) y 12,2 s (D, 15/11/2026, el primer pedido después de levantar el demo).
    - Después, levantar ms-socios otra vez y borrar esa línea:
      ```bash
      docker compose -f docker-compose.yml -f docker-compose.demo.yml start ms-socios
      ```
+     ```powershell
+     Set-Content -Path docs/pruebas/proceso-a/.env -Value (Get-Content docs/pruebas/proceso-a/.env | Where-Object { $_ -ne "SOCIOS_DETENIDO=si" }) -Encoding ascii
+     ```
+     ```bash
+     sed -i '/^SOCIOS_DETENIDO=/d' docs/pruebas/proceso-a/.env
+     ```
+   - Para ver cómo quedó: `Get-Content docs/pruebas/proceso-a/.env` en PowerShell o `cat docs/pruebas/proceso-a/.env` en bash. Con ms-socios detenido tiene dos líneas, `DESFASE_SEGUNDOS=…` y `SOCIOS_DETENIDO=si`; al terminar, solo la primera.
    - El pedido no sale si falta esa línea, así el *Runner* no lo manda por error con ms-socios andando.
 
 #### Verificar con el `SociosClient` real

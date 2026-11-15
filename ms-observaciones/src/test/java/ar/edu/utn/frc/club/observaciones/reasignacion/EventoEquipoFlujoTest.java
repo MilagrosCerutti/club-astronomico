@@ -12,6 +12,8 @@ import static ar.edu.utn.frc.club.observaciones.reasignacion.ReasignacionDePrueb
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -40,6 +42,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import ar.edu.utn.frc.club.commons.error.RecursoNoEncontradoException;
 import ar.edu.utn.frc.club.commons.error.ServicioNoDisponibleException;
 import ar.edu.utn.frc.club.observaciones.PostgresDePrueba;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.Aptitud;
@@ -115,6 +118,23 @@ class EventoEquipoFlujoTest {
     private ResultActions avisar(String rol) throws Exception {
         return mvc.perform(post(RUTA).with(jwt().authorities(new SimpleGrantedAuthority("ROLE_" + rol)))
                 .contentType(MediaType.APPLICATION_JSON).content(EVENTO));
+    }
+
+    /**
+     * Decisión 0029, punto 1: si en la consulta del final ms-equipamiento responde que el equipo no existe, no se sabe
+     * su estado. No se toca ninguna noche y el 404 de EquipamientoClient sale tal cual: el evento no se entrega.
+     */
+    @Test
+    void siElEquipoNoExisteEs404YNoSeQuitaDeSusNoches() throws Exception {
+        when(equipamiento.obtenerEquipo(ROTO))
+                .thenThrow(new RecursoNoEncontradoException("EQUIPO_NO_ENCONTRADO", "No existe el equipo " + ROTO));
+
+        avisar("SERVICIO")
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("EQUIPO_NO_ENCONTRADO"))
+                .andExpect(jsonPath("$.instance").value(RUTA));
+
+        verify(noches, never()).quitarEquipo(any());
     }
 
     /** Cuando sale el 202, la reserva ya está reasignada: A.3 pide procesar antes de responder. */

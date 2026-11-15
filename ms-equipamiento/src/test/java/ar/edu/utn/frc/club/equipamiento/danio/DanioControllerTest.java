@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -77,8 +78,22 @@ class DanioControllerTest {
     void sinDescripcionEs400() throws Exception {
         reportar("{ \"descripcion\": \"\" }", Tokens.instructor())
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errores[0].campo").value("descripcion"));
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores.length()").value(1))
+                .andExpect(jsonPath("$.errores[0].campo").value("descripcion"))
+                .andExpect(jsonPath("$.errores[0].mensaje").value("es obligatoria"));
         verify(servicio, never()).reportarPorInstructor(any(), any(), any());
+    }
+
+    @Test
+    void consultarLosDaniosConUnIdQueNoEsUnNumeroEs400() throws Exception {
+        mvc.perform(get("/api/equipos/abc/danios").with(Tokens.instructor()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores.length()").value(1))
+                .andExpect(jsonPath("$.errores[0].campo").value("id"))
+                .andExpect(jsonPath("$.errores[0].mensaje").value("No tiene el tipo esperado"));
+        verifyNoInteractions(servicio);
     }
 
     @Test

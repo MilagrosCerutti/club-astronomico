@@ -1,10 +1,10 @@
 package ar.edu.utn.frc.club.equipamiento.equipo;
 
-import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -17,6 +17,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -171,9 +173,49 @@ class EquipoControllerTest {
                         """).with(Tokens.instructor()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.codigo").value("VALIDACION"))
-                .andExpect(jsonPath("$.errores[*].campo").value(
-                        containsInAnyOrder("horasMantenimiento", "nombre", "umbralVientoKmh")));
+                .andExpect(jsonPath("$.errores.length()").value(3))
+                // commons los ordena por campo (decisión 0022)
+                .andExpect(jsonPath("$.errores[0].campo").value("horasMantenimiento"))
+                .andExpect(jsonPath("$.errores[0].mensaje").value("es obligatorio"))
+                .andExpect(jsonPath("$.errores[1].campo").value("nombre"))
+                .andExpect(jsonPath("$.errores[1].mensaje").value("es obligatorio"))
+                .andExpect(jsonPath("$.errores[2].campo").value("umbralVientoKmh"))
+                .andExpect(jsonPath("$.errores[2].mensaje").value("tiene que ser mayor que 0"));
         verify(servicio, never()).crear(any(EquipoPedido.class));
+    }
+
+    @Test
+    void modificacionInvalidaEs400ConLosCamposQueFallan() throws Exception {
+        mvc.perform(conCuerpo(put("/api/equipos/3"), CUERPO_VALIDO.replace("\"horasMantenimiento\": 40", "\"horasMantenimiento\": -1"))
+                        .with(Tokens.instructor()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.instance").value("/api/equipos/3"))
+                .andExpect(jsonPath("$.errores.length()").value(1))
+                .andExpect(jsonPath("$.errores[0].campo").value("horasMantenimiento"))
+                .andExpect(jsonPath("$.errores[0].mensaje").value("tiene que ser mayor que 0"));
+        verifyNoInteractions(servicio);
+    }
+
+    /** El único 400 que pueden dar los endpoints sin cuerpo: commons nombra el parámetro (decisión 0022). */
+    @ParameterizedTest
+    @ValueSource(strings = { "GET /api/equipos/abc", "PUT /api/equipos/abc", "POST /api/equipos/abc/mantenimiento/inicio",
+            "POST /api/equipos/abc/mantenimiento/fin", "POST /api/equipos/abc/reparacion" })
+    void unIdQueNoEsUnNumeroEs400ConElCampoId(String pedido) throws Exception {
+        String[] partes = pedido.split(" ");
+        MockHttpServletRequestBuilder builder = switch (partes[0]) {
+            case "GET" -> get(partes[1]);
+            case "PUT" -> conCuerpo(put(partes[1]), CUERPO_VALIDO);
+            default -> post(partes[1]);
+        };
+        mvc.perform(builder.with(Tokens.instructor()))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores.length()").value(1))
+                .andExpect(jsonPath("$.errores[0].campo").value("id"))
+                .andExpect(jsonPath("$.errores[0].mensaje").value("No tiene el tipo esperado"));
+        verifyNoInteractions(servicio);
     }
 
     @Test
@@ -181,7 +223,10 @@ class EquipoControllerTest {
         mvc.perform(conCuerpo(post("/api/equipos"), CUERPO_VALIDO.replace("TELESCOPIO", "BINOCULAR"))
                         .with(Tokens.instructor()))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.codigo").value("VALIDACION"));
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                // Un cuerpo que no se puede leer no tiene un campo que nombrar: errores va vacío (decisión 0022)
+                .andExpect(jsonPath("$.detail").value("El cuerpo del pedido no se puede leer"))
+                .andExpect(jsonPath("$.errores.length()").value(0));
     }
 
     @Test

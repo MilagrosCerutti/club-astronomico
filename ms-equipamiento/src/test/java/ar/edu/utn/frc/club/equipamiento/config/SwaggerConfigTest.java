@@ -32,4 +32,13 @@ class SwaggerConfigTest {
         assertThat(SwaggerConfig.describirPermiso("@propiedad.esDueno(#id)"))
                 .isEqualTo("Permiso: @propiedad.esDueno(#id)");
     }
+
+    /** El 403 se documenta solo si el permiso pide algo más que el token (documento 14, sección 4.4). */
+    @Test
+    void pideUnRolSoloSiHayAlgoMasQueElToken() {
+        assertThat(SwaggerConfig.pideUnRol("hasRole('INSTRUCTOR')")).isTrue();
+        assertThat(SwaggerConfig.pideUnRol("hasRole('SOCIO') and #id == authentication.name")).isTrue();
+        assertThat(SwaggerConfig.pideUnRol("isAuthenticated()")).isFalse();
+        assertThat(SwaggerConfig.pideUnRol(null)).isFalse();
+    }
 }

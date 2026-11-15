@@ -12,6 +12,10 @@ runtime:
   scripts:
     - type: before-request
       code: |-
+        if (bru.getProcessEnv("EVENTO_ATRASADO") !== "si") {
+          throw new Error("Este pedido se corre a mano: agregá EVENTO_ATRASADO=si al .env de la colección "
+              + "(Docs de 06-manual-servicios-caidos/01-evento-atrasado).");
+        }
         // Sin id guardado se usa la noche 0, que no existe (404): "nada que limpiar"
         bru.setVar("idNocheR9Charla", bru.getVar("idNocheR9") || 0);
     - type: tests
@@ -32,3 +36,5 @@ settings:
 
 docs: |-
   POST /api/noches/{id}/charla (A). Las noches no se borran; en CHARLA el Dobson A queda libre (R17).
+  No sale sin EVENTO_ATRASADO=si en el .env: mandada antes de tiempo, pasaría la noche a CHARLA en el medio del
+  recorrido.

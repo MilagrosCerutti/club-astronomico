@@ -413,6 +413,16 @@ class NocheControllerTest {
     }
 
     @Test
+    void charlaConUnIdNoNumericoEs400() throws Exception {
+        mvc.perform(post("/api/noches/abc/charla").with(conRol("INSTRUCTOR")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.instance").value("/api/noches/abc/charla"))
+                .andExpect(jsonPath("$.errores[0].campo").value("id"));
+        verifyNoInteractions(servicio);
+    }
+
+    @Test
     void charlaDeUnaNocheInexistenteEs404() throws Exception {
         when(servicio.pasarACharla(7L)).thenThrow(new RecursoNoEncontradoException("NOCHE_NO_ENCONTRADA", "No existe la noche 7"));
 

@@ -1,5 +1,5 @@
 # 15 · Reevaluación: los equipos en su propio paso y el aviso de procesarEquipoNoOperativo
-Autora: Valentina Bolaño (D) · MR: pendiente · Revisora: Milagros Cerutti (B), porque el cambio toca un texto que ella cita en la 0029 y en su documento 09 · Estado: implementado y probado (ms-observaciones: 1385 tests, 0 fallos, 0 errores, 15/11/2026) · Rama: `fix/d-reevaluacion-pasos` · Decisiones: no hay una decisión nueva, y la 0017 no lleva nota (sección 4) · Origen: mi revisión del MR !76 de A (A.6: [`proceso-b.md`](../../procesos/proceso-b.md) y su [documento 15](../a/15-proceso-b.md), sección 17)
+Autora: Valentina Bolaño (D) · MR: !79 · Revisora: Milagros Cerutti (B), porque el cambio toca un texto que ella cita en la 0029 y en su documento 09 · Estado: implementado y probado (ms-observaciones: 1385 tests, 0 fallos, 0 errores, 15/11/2026) · Rama: `fix/d-reevaluacion-pasos` · Decisiones: no hay una decisión nueva, y la 0017 no lleva nota (sección 4) · Origen: mi revisión del MR !76 de A (A.6: [`proceso-b.md`](../../procesos/proceso-b.md) y su [documento 15](../a/15-proceso-b.md), sección 17)
 
 ## 1. Objetivo funcional
 

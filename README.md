@@ -17,7 +17,7 @@ Esta sección se actualiza en cada hito. La mantiene D, dueña del README.
 | ms-observaciones: cliente real de ms-socios (`SociosClient`) | Integrado (A, MR !38): llama a los endpoints internos de ms-socios con reintentos y circuit breaker. `FakeSociosClient` se mantiene para el perfil `fake` (decisión 0021). Una elegibilidad incompleta se trata como una falla de ms-socios (A, MR !51) |
 | Noches públicas (proceso D) | Implementadas: crear y consultar noches (A, MR !58, decisión 0024), inscripciones y lista de espera (MR !61, decisión 0026), y R19, R20 y fin de la noche (MR !66, decisión 0028). La reevaluación horaria las evalúa en cada pasada |
 | Trazabilidad (V9) | Implementada (B, MR !54, decisión 0025): el mismo traceId en el Gateway y en los tres servicios. Ver [Trazabilidad (V9)](#trazabilidad-v9) |
-| Colecciones E2E | Las cuatro escritas y corridas por el Gateway con el perfil `demo`: proceso A (Hito 1 y rechazos por el socio), B (Hito 3a y V7), C (Hito 2, V5, V6 y servicios caídos) y D (Hito 3b y V8). Ver [Pruebas de punta a punta](#pruebas-de-punta-a-punta) |
+| Colecciones E2E | Las cuatro escritas y corridas por el Gateway con el perfil `demo`: proceso A (Hito 1 y rechazos por el socio), B (Hito 3a y V7), C (Hito 2, V5, V6 y servicios caídos) y D (Hito 3b y V8). También está la matriz de autorización (A, MR !75), con el V4 d: corre con el perfil `demo` y llama además directo a cada servicio. Ver [Pruebas de punta a punta](#pruebas-de-punta-a-punta) |
 | Pendiente | La colección de APIs externas caídas (C) y los recorridos de los procesos A (C), B (A) y D (B). La verificación del Hito 3 desde un clon limpio es una tarea aparte de D |
 
 ## Arquitectura
@@ -312,7 +312,7 @@ Push-Location ms-observaciones; .\mvnw.cmd test; Pop-Location   # PowerShell
 
 ## Pruebas de punta a punta
 
-Colecciones de [Bruno](https://www.usebruno.com/) en [`docs/pruebas/`](docs/pruebas/), una por proceso y una de los endpoints públicos de ms-socios, por el Gateway y con tokens reales de Keycloak (plan 8.1 y 8.2). Están en el formato de Bruno 4.3 (YAML, `opencollection.yml`) y se probaron con Bruno 4.3.0. Las cinco se corren contra el perfil `demo`.
+Colecciones de [Bruno](https://www.usebruno.com/) en [`docs/pruebas/`](docs/pruebas/): una por proceso, una de los endpoints públicos de ms-socios y la matriz de autorización, con tokens reales de Keycloak (plan 8.1 y 8.2). Van por el Gateway, salvo los pedidos de la matriz que llaman directo a cada servicio. Están en el formato de Bruno 4.3 (YAML, `opencollection.yml`) y se probaron con Bruno 4.3.0. Las seis se corren contra el perfil `demo`.
 
 | Colección | Qué prueba | Líder | MR | Documento | Corrida |
 |---|---|---|---|---|---|
@@ -321,9 +321,14 @@ Colecciones de [Bruno](https://www.usebruno.com/) en [`docs/pruebas/`](docs/prue
 | [Proceso C](docs/pruebas/proceso-c/) | Hito 2: cierre, reasignación, V5 y V6. R20 y servicios internos detenidos | B | !62 y !71 | [08](docs/integrantes/b/08-proceso-c-e2e.md) y [09](docs/integrantes/b/09-servicios-caidos.md) de B | 09 y 10/11/2026 (B), en verde |
 | [Proceso D](docs/pruebas/proceso-d/) | Hito 3b: noches públicas, R19, R20, y V8 | A | !69 | [13 de A](docs/integrantes/a/13-noches-e2e.md) | 10/11/2026 (A), en verde |
 | [Socios públicos](docs/pruebas/socios-publicos/) | Fuera de los hitos: los endpoints públicos de ms-socios con los roles COMISION, INSTRUCTOR y SOCIO | A | !42 y !47 | [08 de A](docs/integrantes/a/08-socios-publicos.md), sección 13 | 04/11/2026 (A) |
+| [Matriz de autorización](docs/pruebas/matriz/) | V4 d: un socio no da de alta un equipo (403 `PROHIBIDO`). La matriz de permisos del dominio §9 con tokens reales: los 403 por rol y en los endpoints de sistema, y los 401 directo contra cada servicio. Necesita el [`docker-compose.override.yml`](#swagger) como tercer `-f` | A | !75 | [14 de A](docs/integrantes/a/14-matriz-autorizacion.md) | 14/11/2026 (A), en verde |
 | APIs externas caídas | Horizons y Open-Meteo caídos o con respuestas inválidas | C | — | — | **Pendiente (C).** Open-Meteo caído está en el criterio 4 de la colección del proceso B |
 
 - **Cada colección mueve el reloj de ms-observaciones a su manera** y escribe su propio `.env` en su carpeta, que no se sube. Los bloques para levantar el demo están en la documentación de cada colección (*Docs* en Bruno) y en su documento. Varias piden empezar con `down -v`.
+- **La matriz necesita además el override,** porque llama directo a 8081, 8082 y 8083. Se crea como dice [Swagger](#swagger) y va como tercer `-f`:
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml -f docker-compose.override.yml up --build -d
+  ```
 - **Las instrucciones de B, C y D no se copian acá:** están en el documento de cada una, y el README solo enlaza (plan 7.4).
 
 ### Trazabilidad (V9)

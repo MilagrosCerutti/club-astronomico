@@ -1,4 +1,4 @@
-# 06 · Arquitectura C1/C2
+# 06 · Arquitectura C1/C2 y persistencia
 
 Autora: Trinidad (C) · Revisora prevista: A · MR: pendiente · Estado: documentación preparada para revisión; sin cambios de código
 
@@ -8,7 +8,7 @@ Explicar, con el contexto C1 y los contenedores C2, cómo se conectan las person
 
 ## 2. Relación con el dominio
 
-Presenta la arquitectura de los procesos A–D del dominio v4. No agrega reglas de negocio ni modifica contratos.
+Presenta la arquitectura de los procesos A–D del dominio v4 y el esquema relacional de las noches públicas en `observaciones`. No agrega reglas de negocio ni modifica contratos.
 
 ## 3. Responsabilidad arquitectónica
 
@@ -16,20 +16,20 @@ El plan asigna a C `docs/arquitectura.md`, con los diagramas C1 y C2, la zona de
 
 ## 4. Decisiones de diseño
 
-Se reutiliza C1 y se completa C2 con una vista actual del despliegue. El documento contrasta ambas vistas con el compose y las configuraciones actuales, distingue las bases `club` y `keycloak`, y aclara que el compose local publica HTTP aunque C1 represente la interfaz lógica de uso. Se incorpora V9: `traceparent` y `traceId` en los logs, sin exportador.
+Se reutiliza C1 y se completa C2 con una vista actual del despliegue. El documento contrasta ambas vistas con el compose y las configuraciones actuales, distingue las bases `club` y `keycloak`, y aclara que el compose local publica HTTP aunque C1 represente la interfaz lógica de uso. También incluye el DER de noches públicas, con las claves foráneas y restricciones del esquema separadas de las reglas que valida el código. Se incorpora V9: `traceparent` y `traceId` en los logs, sin exportador.
 
 ## 5. Estructura de archivos
 
 | Archivo | Estado | Responsabilidad |
 |---|---|---|
-| `docs/arquitectura.md` | Nuevo | Contexto, contenedores, rutas, zona de confianza y persistencia. |
+| `docs/arquitectura.md` | Nuevo y actualizado | Contexto, contenedores, rutas, zona de confianza, persistencia y DER de noches públicas. |
 | `docs/C1_contexto.png` | Referenciado | Vista de actores y sistemas externos. |
 | `docs/C2_contenedores.png` | Referenciado y actualizado | Vista de contenedores y comunicaciones. |
 | `docs/C2_contenedores.puml` | Nuevo | Fuente editable de C2; el alcance de V9 está documentado en `09-c2-traceid.md`. |
 
 ## 6. Explicación del documento
 
-La sección C1 presenta los actores y sistemas externos. C2 enumera los contenedores y las seis rutas públicas. Las secciones posteriores explican seguridad y persistencia con referencias a los archivos que las configuran.
+La sección C1 presenta los actores y sistemas externos. C2 enumera los contenedores y las seis rutas públicas. Las secciones posteriores explican seguridad y persistencia con referencias a los archivos que las configuran; el DER detalla `noche_publica`, `noche_equipo` e `inscripcion`.
 
 ## 7. Flujo de ejecución
 
@@ -61,7 +61,7 @@ Las personas obtienen tokens OIDC de Keycloak y llaman al Gateway. Los servicios
 
 ## 9. Persistencia
 
-La base `club` contiene los esquemas `socios`, `equipamiento` y `observaciones`, con un usuario propietario por esquema. Keycloak usa la base separada `keycloak`. No hay claves foráneas entre esquemas; cada servicio consulta los datos ajenos por API.
+La base `club` contiene los esquemas `socios`, `equipamiento` y `observaciones`, con un usuario propietario por esquema. Keycloak usa la base separada `keycloak`. No hay claves foráneas entre esquemas; cada servicio consulta los datos ajenos por API. En las noches, `noche_equipo.noche_id` sí tiene FK a `noche_publica`; `inscripcion.noche_id` es una referencia lógica sin FK y solo forma una restricción única compuesta con `orden`.
 
 ## 10. Validaciones y reglas
 
@@ -85,7 +85,7 @@ El compose publica 8080 para el Gateway y 8180 para Keycloak. PostgreSQL escucha
 
 ## 15. Integración con el resto
 
-El documento ofrece una vista compartida para las cuatro integrantes. Resume componentes de A, B y D sin cambiar su código; la revisión de A es necesaria antes de considerar aceptada la descripción común. V9 usa el header estándar `traceparent` y no cambia contratos ni lógica de negocio.
+El documento ofrece una vista compartida para las cuatro integrantes. Resume componentes de A, B y D sin cambiar su código; las dueñas de noches e inscripciones deben validar el DER además de la revisión de arquitectura de A. V9 usa el header estándar `traceparent` y no cambia contratos ni lógica de negocio.
 
 ## 16. Relación con el enunciado
 
@@ -93,7 +93,7 @@ Cubre el entregable `docs/arquitectura.md` del plan, sección 7.4: C1 y C2, zona
 
 ## 17. Limitaciones y pendientes
 
-- Falta la revisión de A y cualquier ajuste que surja de ella.
+- Falta la revisión de A y la confirmación de D de las restricciones del DER contra el esquema de la base.
 - El compose local usa HTTP; no configura terminación TLS.
 - No hay exportador de spans; V9 se consulta en logs. El DEBUG que muestra cada pedido solo se activa con el compose demo.
 - No se verificó desde un clon limpio en esta tarea; esa comprobación corresponde a la integración del equipo.

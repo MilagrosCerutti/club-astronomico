@@ -79,6 +79,47 @@ Cada servicio lee y escribe sus propios datos. No se crean claves foráneas entr
 
 Las cachés de efemérides y clima viven en memoria en `ms-observaciones`: no son persistencia de negocio y se pueden reconstruir consultando las APIs cuando el servicio reinicia. Las reservas, el catálogo y las noches sí se guardan en PostgreSQL.
 
+### Esquema relacional de noches públicas
+
+Este esquema corresponde al esquema `observaciones`. Las tablas las crea Hibernate (`ddl-auto: update`). La relación sólida representa una clave foránea; la punteada representa una relación lógica sin FK. La notación muestra la cardinalidad de la base: que cada noche tenga al menos un equipo es una regla adicional del código.
+
+```mermaid
+erDiagram
+  noche_publica ||--o{ noche_equipo : "FK noche_id"
+  noche_publica ||..o{ inscripcion : "noche_id, sin FK"
+
+  noche_publica {
+    bigint id PK "identity"
+    timestamptz inicio "NOT NULL"
+    timestamptz fin "NOT NULL"
+    varchar estado "NOT NULL; CHECK: PROGRAMADA, CHARLA o FINALIZADA"
+    integer cupo "NOT NULL; equipos x visitantes por equipo, se guarda al crear"
+    boolean clima_evaluado "NOT NULL; DEFAULT false"
+    boolean aviso_clima_no_confirmado "NOT NULL; DEFAULT false"
+  }
+
+  noche_equipo {
+    bigint noche_id FK "NOT NULL; FK a noche_publica.id; sin PK"
+    bigint equipo_id "NOT NULL; sin FK: id de ms-equipamiento"
+    varchar instructor_sub "NOT NULL; sin FK: sub de Keycloak"
+    varchar instructor_nombre "NOT NULL; se carga al crear la noche"
+  }
+
+  inscripcion {
+    bigint id PK "identity"
+    bigint noche_id "NOT NULL; sin FK; parte de uk_inscripcion_noche_orden"
+    varchar visitante_sub "NOT NULL; sin FK: sub de Keycloak"
+    varchar estado "NOT NULL; CHECK: CONFIRMADA, EN_ESPERA o CANCELADA"
+    integer orden "NOT NULL; parte de uk_inscripcion_noche_orden (noche_id, orden)"
+    varchar aviso_mensaje "NULL hasta el primer aviso"
+    timestamptz aviso_fecha "NULL hasta el primer aviso"
+  }
+```
+
+`equipo_id`, `instructor_sub` y `visitante_sub` no tienen FK porque identifican datos de `ms-equipamiento` o Keycloak. `inscripcion.noche_id` tampoco tiene FK, aunque ambas tablas estén en `observaciones` (decisión 0026, punto 12). En `noche_equipo`, `noche_id` sí tiene FK; la tabla no tiene PK porque representa una colección de valores de la noche.
+
+Las restricciones únicas se aplican a `(noche_id, orden)`, no a `noche_id` por separado. El código también controla que una noche se cree con al menos un equipo, que un equipo no se repita en la misma noche y que una persona no tenga más de una inscripción no cancelada a esa noche. Los estados permitidos tienen restricciones `CHECK` en la base; las transiciones entre estados las controla el código.
+
 ## Referencias
 
 - `docs/dominio-v4.md`, secciones 3 y 9: actores, contenedores, seguridad y zona de confianza.

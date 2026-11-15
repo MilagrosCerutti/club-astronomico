@@ -89,7 +89,7 @@ docs:
 
     Los cinco resultados de crear una reserva, por el Gateway y con un token real de Keycloak, y los
     rechazos por el socio (R1, R3 y R2, documento 09 de D). Se corre contra el perfil `demo`. Los pasos
-    completos están en el README, sección "Pruebas de punta a punta (proceso A)".
+    completos están en el README, sección "Pruebas de punta a punta" → "Proceso A: crear una reserva".
 
     ## Usuarios y carpetas
 
@@ -197,9 +197,11 @@ docs:
 
     ## Perfil fake
 
-    Mientras no exista el `SociosClient` real (A), se puede sumar el perfil `fake` con un archivo fuera
-    del repositorio. Con `fake`, la CONFIRMADA y el 409 pasan; la CONDICIONAL y R8 fallan, porque el
-    evaluador falso siempre confirma, y el 503 no se puede probar.
+    El `SociosClient` real existe desde el MR !38 (A) y es el camino por defecto. El perfil `fake` se
+    mantiene para probar ms-observaciones sin ms-socios ni ms-equipamiento (decisión 0021), y se suma con
+    un archivo fuera del repositorio (README, "Verificar sin el `SociosClient` real: perfil `fake`"). Con
+    `fake`, la CONFIRMADA y el 409 pasan; la CONDICIONAL y R8 fallan, porque el evaluador falso siempre
+    confirma, y el 503 no se puede probar.
   type: text/markdown
 bundled: false
 extensions:

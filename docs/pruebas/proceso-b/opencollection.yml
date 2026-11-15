@@ -252,8 +252,10 @@ docs:
 
     ## Arranque desde cero
 
-    1. `docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v`, compilar (`build-all`) y
-       levantar el demo completo: `docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d`.
+    1. `docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v`, compilar con
+       `./scripts/build-all.sh` en Git Bash (o con el bloque de PowerShell del paso 3 de "Levantar el sistema",
+       en el README) y levantar el demo completo:
+       `docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d`.
        Esperar los siete contenedores `(healthy)`.
        - **El demo tiene sus propias imágenes** (`club-astronomico-demo-*`), distintas de las del stack normal.
          Levantar el stack normal con `--build` no actualiza las del demo, y los reinicios con `--force-recreate`

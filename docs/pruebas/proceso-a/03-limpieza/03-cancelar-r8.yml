@@ -1,5 +1,5 @@
 info:
-  name: Cancelar la reserva que creó R8 (solo en modo fake)
+  name: Cancelar la reserva de R8 (404 si R8 no creó nada)
   type: http
   seq: 3
 

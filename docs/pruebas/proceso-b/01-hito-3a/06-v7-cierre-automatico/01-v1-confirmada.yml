@@ -55,7 +55,8 @@ docs: |-
 
   **Requisito: la imagen del demo con la línea nueva de V7** (`Reserva N cerrada automáticamente, sin horas ni
   inasistencia`, en `ReevaluacionService`). Si la imagen es anterior, el criterio se cumple igual, pero esa línea no
-  aparece: compilar (`build-all`) y levantar el demo con `docker compose -f docker-compose.yml -f docker-compose.demo.yml
+  aparece: compilar con `./scripts/build-all.sh` en Git Bash (o con el bloque de PowerShell del paso 3 de "Levantar el
+  sistema", en el README) y levantar el demo con `docker compose -f docker-compose.yml -f docker-compose.demo.yml
   up --build -d` antes del paso 1, y esperar los siete `(healthy)`. No hace falta `down -v`.
 
   ## Paso 1: reloj en el 18/10 y `.env` de las dos colecciones

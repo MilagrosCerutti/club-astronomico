@@ -53,15 +53,21 @@ public class ReevaluacionService {
     }
 
     /**
-     * Una pasada, con un solo ahora. Cada paso está protegido por separado: que falle uno, por ejemplo porque no se
-     * puede leer la base o falta un bean, no impide los demás. Sin transacción: el cierre automático abre la suya por
-     * cada reserva (decisión 0015, punto 11). R20 como red de seguridad va dentro de evaluarNochesProximas
+     * Una pasada, con un solo ahora. Cada paso está protegido por separado (decisión 0017, punto 2): que falle uno, por
+     * ejemplo porque no se puede leer la base o falta un bean, no impide los demás. Los equipos y las reservas futuras
+     * son dos pasos: el mapa de operativos pasa del primero al segundo y, si no se pudieron listar los equipos, llega
+     * vacío. Entonces ninguna CONFIRMADA ni CONDICIONAL se evalúa, porque sin el equipo no se conoce su umbral de viento
+     * (punto 4), pero las REACOMODO_PENDIENTE se reintentan igual. Sin transacción: el cierre automático abre la suya
+     * por cada reserva (decisión 0015, punto 11). R20 como red de seguridad va dentro de evaluarNochesProximas
      * (0028-noches-r19-r20.md, punto 1).
      */
     public void ejecutar() {
         Instant ahora = reloj.instant();
+        // Variable local y no atributo: es de esta pasada. La lambda no la reasigna, solo la llena
+        Map<Long, Equipo> operativos = new HashMap<>();
         paso("cancelar los reacomodos vencidos", () -> cancelarReacomodosVencidos(ahora));
-        paso("reevaluar las reservas futuras", () -> reevaluarReservasFuturas(ahora));
+        paso("revisar los equipos", () -> operativos.putAll(revisarEquipos(ahora)));
+        paso("reevaluar las reservas futuras", () -> reevaluarReservasFuturas(ahora, operativos));
         paso("cerrar automáticamente", () -> cerrarAutomaticamente(ahora));
         paso("evaluar las noches próximas", noches::evaluarNochesProximas);
         paso("finalizar las noches terminadas", noches::finalizarNochesTerminadas);
@@ -124,9 +130,11 @@ public class ReevaluacionService {
         }
     }
 
-    /** Proceso B, pasos 1 a 4. Primero los equipos: la reasignación cambia el estado de las reservas que se listan después. */
-    private void reevaluarReservasFuturas(Instant ahora) {
-        Map<Long, Equipo> operativos = revisarEquipos(ahora);
+    /**
+     * Proceso B, pasos 1 a 4. Corre después de revisar los equipos y recibe sus operativos: la reasignación cambia el
+     * estado de las reservas, así que se listan recién ahora. Si la revisión falló, operativos llega vacío.
+     */
+    private void reevaluarReservasFuturas(Instant ahora, Map<Long, Equipo> operativos) {
         for (Long reservaId : consultas.futurasActivas(ahora)) {
             try {
                 reevaluarUna(reservaId, operativos, ahora);
@@ -189,17 +197,26 @@ public class ReevaluacionService {
     }
 
     /**
-     * Si procesarEquipoNoOperativo lanza a mitad de camino, las reservas que se reasignaron antes de la falla ya
-     * quedaron guardadas, cada una en su transacción: el WARN no puede decir que quedaron como estaban (sugerencia de
-     * B, 0027-reasignacion-concurrente.md). En la pasada siguiente el equipo sigue sin estar operativo y se vuelve a
-     * llamar; es idempotente (A.6).
+     * procesarEquipoNoOperativo puede lanzar por tres causas, y desde acá no se distinguen (dos son IllegalStateException):
+     * <ul>
+     *   <li>falló una reserva: las demás quedaron guardadas, cada una en su transacción, y la que falló sigue CONFIRMADA
+     *       o CONDICIONAL (0027-reasignacion-concurrente.md);</li>
+     *   <li>falló la consulta del equipo al final, antes de R20: las reservas ya se procesaron, y no se llamó a
+     *       quitarEquipo (0029-evento-atrasado.md);</li>
+     *   <li>falló quitarEquipo en alguna noche: las reservas y las noches anteriores a la falla ya cambiaron
+     *       (0028-noches-r19-r20.md, punto 11).</li>
+     * </ul>
+     * El WARN dice lo que es cierto en las tres, y la causa queda en la excepción. procesarEquipoNoOperativo solo se
+     * vuelve a llamar si al equipo le queda alguna reserva CONFIRMADA o CONDICIONAL, porque solo esas lo traen a la
+     * revisión (equiposConReservasFuturas). Si no, las pendientes se reintentan en las reservas futuras, y R20 lo
+     * aplica la revisión de equipos de evaluarNochesProximas, en esta pasada y en las siguientes.
      */
     private void reasignarReservasDe(Long equipoId) {
         try {
             reasignacion.procesarEquipoNoOperativo(equipoId);
         } catch (RuntimeException e) {
-            log.warn("No se pudieron procesar todas las reservas del equipo {}: se vuelve a intentar en la pasada siguiente",
-                    equipoId, e);
+            log.warn("No se terminó de procesar el equipo {}: lo que ya se guardó queda así, y sus reservas activas y "
+                    + "sus noches se vuelven a revisar en las pasadas siguientes", equipoId, e);
         }
     }
 }

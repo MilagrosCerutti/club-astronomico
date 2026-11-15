@@ -16,12 +16,15 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InOrder;
@@ -259,26 +262,46 @@ class ReevaluacionServiceTest {
         verify(reevaluador).reevaluar(10L, Map.of(4L, otro), AHORA);
         cierreYNochesSeEjecutaron();
         assertThat(salida).contains("No se pudo revisar el equipo 3: sus reservas quedan como estaban")
-                .doesNotContain("No se pudieron procesar todas las reservas del equipo 3");
+                .doesNotContain("No se terminó de procesar el equipo 3");
     }
 
     /**
-     * Documento 12, sección 4: si la reasignación falla a mitad de camino, algunas reservas pudieron quedar guardadas,
-     * así que el WARN no dice que quedaron como estaban.
+     * Las tres causas por las que procesarEquipoNoOperativo lanza. Los mensajes copian los de ReasignacionServiceImpl (B)
+     * y NochePublicaServiceImpl (A) solo para que se lea qué caso es: el WARN no depende de ellos.
      */
-    @Test
-    void unaFallaDeLaReasignacionNoCortaLaPasada(CapturedOutput salida) {
+    static Stream<Arguments> fallasDeLaReasignacion() {
+        return Stream.of(
+                Arguments.of("falló una reserva",
+                        new IllegalStateException("No se pudieron procesar todas las reservas del equipo 3")),
+                Arguments.of("falló la consulta final de la 0029", caido()),
+                Arguments.of("falló quitarEquipo",
+                        new IllegalStateException("No se pudo quitar el equipo 3 de todas sus noches")));
+    }
+
+    /**
+     * Documento 12, sección 4: algunas reservas pudieron quedar guardadas, así que el WARN no dice que quedaron como
+     * estaban. Documento 15: tampoco dice "todas las reservas" ni promete el reintento de procesarEquipoNoOperativo,
+     * porque no es cierto en las tres causas. La causa queda en el log, con la excepción.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("fallasDeLaReasignacion")
+    void unaFallaDeLaReasignacionNoCortaLaPasada(String caso, RuntimeException causa, CapturedOutput salida) {
         hay(List.of(3L, 4L), List.of(10L));
         Equipo otro = equipo(4L, EstadoEquipo.OPERATIVO);
         when(equipamiento.obtenerEquipo(3L)).thenReturn(equipo(3L, EstadoEquipo.FUERA_DE_SERVICIO));
         when(equipamiento.obtenerEquipo(4L)).thenReturn(otro);
-        doThrow(falla()).when(reasignacion).procesarEquipoNoOperativo(3L);
+        doThrow(causa).when(reasignacion).procesarEquipoNoOperativo(3L);
 
         servicio.ejecutar();
 
         verify(reevaluador).reevaluar(10L, Map.of(4L, otro), AHORA);
-        assertThat(salida).contains("No se pudieron procesar todas las reservas del equipo 3: se vuelve a intentar en la pasada siguiente")
-                .doesNotContain("quedan como estaban");
+        cierreYNochesSeEjecutaron();
+        assertThat(lineaCon(salida, "No se terminó de procesar el equipo 3")).contains("WARN")
+                .contains("lo que ya se guardó queda así, y sus reservas activas y sus noches se vuelven a revisar "
+                        + "en las pasadas siguientes");
+        assertThat(salida).contains(causa.getMessage())
+                .doesNotContain("quedan como estaban")
+                .doesNotContain("se vuelve a intentar en la pasada siguiente");
     }
 
     /** Un error en una reserva no puede cortar toda la pasada, y queda en el log. */
@@ -350,6 +373,30 @@ class ReevaluacionServiceTest {
         verify(reevaluador).reevaluar(eq(10L), any(), eq(AHORA));
         cierreYNochesSeEjecutaron();
         assertThat(salida).contains("No se pudo cancelar los reacomodos vencidos");
+    }
+
+    /**
+     * Decisión 0017, punto 2: los equipos y las reservas futuras son pasos separados. Sin la lista de equipos, operativos
+     * llega vacío: la CONFIRMADA va al reevaluador sin su equipo y no se evalúa (ReevaluadorReservaTest,
+     * siElEquipoNoFiguraOperativoLaReservaNoSeToca), y la pendiente se reintenta igual.
+     */
+    @Test
+    void siNoSePuedenListarLosEquiposIgualReintentaLasPendientes(CapturedOutput salida) {
+        when(consultas.equiposConReservasFuturas(AHORA)).thenThrow(falla());
+        when(consultas.futurasActivas(AHORA)).thenReturn(List.of(10L, 11L));
+        Reserva pendiente = ReservasDePrueba.enEstado(EstadoReserva.REACOMODO_PENDIENTE);
+        when(consultas.buscarPorId(10L)).thenReturn(Optional.of(pendiente));
+        when(consultas.buscarPorId(11L)).thenReturn(Optional.of(ReservasDePrueba.enEstado(EstadoReserva.CONFIRMADA)));
+
+        servicio.ejecutar();
+
+        verify(reasignacion).reintentar(pendiente);
+        verify(reevaluador).reevaluar(11L, Map.of(), AHORA);
+        verify(equipamiento, never()).obtenerEquipo(any());
+        verify(reasignacion, never()).procesarEquipoNoOperativo(any());
+        cierreYNochesSeEjecutaron();
+        assertThat(salida).contains("No se pudo revisar los equipos en esta reevaluación")
+                .doesNotContain("No se pudo reevaluar las reservas futuras");
     }
 
     @Test

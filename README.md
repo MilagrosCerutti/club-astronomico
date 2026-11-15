@@ -18,7 +18,9 @@ Esta sección se actualiza en cada hito. La mantiene D, dueña del README.
 | Noches públicas (proceso D) | Implementadas: crear y consultar noches (A, MR !58, decisión 0024), inscripciones y lista de espera (MR !61, decisión 0026), y R19, R20 y fin de la noche (MR !66, decisión 0028). La reevaluación horaria las evalúa en cada pasada |
 | Trazabilidad (V9) | Implementada (B, MR !54, decisión 0025): el mismo traceId en el Gateway y en los tres servicios. Ver [Trazabilidad (V9)](#trazabilidad-v9) |
 | Colecciones E2E | Las cuatro escritas y corridas por el Gateway con el perfil `demo`: proceso A (Hito 1 y rechazos por el socio), B (Hito 3a y V7), C (Hito 2, V5, V6 y servicios caídos) y D (Hito 3b y V8). También está la matriz de autorización (A, MR !75), con el V4 d: corre con el perfil `demo` y llama además directo a cada servicio. Ver [Pruebas de punta a punta](#pruebas-de-punta-a-punta) |
-| Pendiente | La colección de APIs externas caídas (C) y los recorridos de los procesos A (C), B (A) y D (B). La verificación del Hito 3 desde un clon limpio es una tarea aparte de D |
+| Recorridos de los procesos | C · Cierre y reasignación: escrito por D (MR !68) y revisado por B. B · Reevaluación horaria: escrito por A (MR !76) y revisado por D. Ver [Recorridos de los procesos](#recorridos-de-los-procesos) |
+| Verificación del Hito 3 | D la corrió desde un clon limpio, leyendo solo el README, y lo corrigió donde no alcanzaba (MR !78, [documento 14](docs/integrantes/d/14-verificacion-hito-3.md)). Queda sin verificar el recorrido 9 del proceso C |
+| Pendiente | La colección de APIs externas caídas (C) y los recorridos de los procesos A (C) y D (B) |
 
 ## Arquitectura
 
@@ -643,7 +645,7 @@ Recorridos de punta a punta en `docs/procesos/`. Cada uno lo escribe alguien que
 | Proceso | Escribe | Revisa | Estado |
 |---|---|---|---|
 | A · Crear una reserva (`proceso-a.md`) | C | D | **Pendiente (C)** |
-| B · Reevaluación horaria (`proceso-b.md`) | A | D | **Pendiente (A)** |
+| B · Reevaluación horaria ([`proceso-b.md`](docs/procesos/proceso-b.md)) | A | D | Escrito por A (MR !76, [documento 15](docs/integrantes/a/15-proceso-b.md)) y revisado por D |
 | C · Cierre y reasignación ([`proceso-c.md`](docs/procesos/proceso-c.md)) | D | B | Escrito por D (MR !68, [documento 11](docs/integrantes/d/11-proceso-c.md)) y revisado por B |
 | D · Noches públicas (`proceso-d.md`) | B | A | **Pendiente (B)** |
 

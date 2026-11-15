@@ -263,7 +263,7 @@ Después del MR !75, A me pasó dos pendientes, que están en la sección 17 de 
 | Enlazar `docs/pruebas/matriz/` en la tabla "Pruebas de punta a punta" del README | Una fila nueva en la tabla y una viñeta con el comando de los tres `-f`, que enlaza a "Swagger". La matriz también quedó nombrada en el párrafo de la sección y en la fila "Colecciones E2E" de "Estado" | `ea0ccbd` | Bloque 8b de la planilla (sección 4.2): 28 de 28 pedidos en verde |
 | Sumar a `docs/errores.md` los pedidos de la colección y los dos tests nuevos | En la columna "Test o pedido" (la que A llama "Dónde se prueba"): `cambiarCuotaSinTokenResponde401` y `cambiarCategoriaSinTokenResponde401` en `NO_AUTENTICADO` de ms-socios; `03-sin-token/01` a `04` en ms-equipamiento y `05` y `06` en ms-observaciones; los 403 de `01-socio-pleno` y `02-visitante` en `PROHIBIDO`, separados por servicio. Además, `00-preparacion/03` a `05` en `NO_AUTENTICADO`, uno por servicio: A no los nombró, pero también controlan el `codigo` (se le avisa en el MR) | `72f8aab` | No corre nada: son referencias, comprobadas contra los archivos de la colección y contra `SocioControllerTest` |
 
-Cuando se completen las secciones 5 a 17, la 17 nombra esta subsección.
+**En la revisión del MR !78, B pidió corregir la fila "Pendiente" de la tabla "Estado" del README:** todavía nombraba el recorrido del proceso B, ya escrito en el MR !76, y esta verificación. Se sumaron las filas "Recorridos de los procesos" (C y B) y "Verificación del Hito 3", "Pendiente" quedó con lo que falta, y la fila B de la tabla "Recorridos de los procesos" pasó a escrita por A, con enlace a `proceso-b.md`.
 
 ## 5. Estructura de archivos
 
@@ -496,7 +496,7 @@ No aplica: la tarea no cambia dependencias, parámetros, variables ni puertos.
 
 ## 17. Limitaciones y pendientes
 
-**Lo que pidieron otras dueñas durante la verificación:** los dos pendientes de A están hechos (sección 4.4).
+**Lo que pidieron otras dueñas durante la verificación:** los dos pendientes de A están hechos, y el pedido de B en la revisión del MR !78 (la fila "Pendiente" de la tabla "Estado" del README) también (sección 4.4).
 
 **Los F que no entraron en esta tanda** (sección 4.3):
 

@@ -38,9 +38,10 @@ Diagramas: [C1 · contexto](docs/C1_contexto.png) y [C2 · contenedores](docs/C2
 
 ## Requisitos
 
-- **JDK 21.** Se compila en tu máquina; los Dockerfile solo copian el JAR. Maven no hace falta, porque cada proyecto trae su `mvnw`.
+- **JDK 21.** Se compila en tu máquina; los Dockerfile solo copian el JAR. Maven no hace falta, porque cada proyecto trae su `mvnw`. En la terminal donde vas a compilar, `java -version` tiene que mostrar 21. Si `mvnw` dice que no encuentra Java o `JAVA_HOME`, configurá la variable `JAVA_HOME` con la carpeta del JDK 21.
 - **Docker** con Compose v2 (`docker compose`, no `docker-compose`).
-- **Git.** En Windows, Git for Windows, que trae **Git Bash** para correr `scripts/build-all.sh`.
+- **Git.** En Windows, Git for Windows, que trae **Git Bash** para correr `scripts/build-all.sh`. En VS Code, Git Bash se abre desde el panel de la terminal: la flecha ⌄ que está al lado del **+** → *Git Bash*.
+- **Internet.** La primera compilación baja las dependencias de Maven, y el primer `up`, las imágenes de Docker.
 - Para pedir tokens: [Bruno](https://www.usebruno.com/) o Postman.
 
 ## Levantar el sistema desde un clon limpio
@@ -53,6 +54,8 @@ cd tpi-backend-2026-club-astronomico
 git switch develop
 ```
 
+Por HTTPS, GitLab pide tu usuario y un *Personal Access Token*: con permiso `read_repository` alcanza para clonar, y para hacer push hace falta también `write_repository` (plan 6.1). Si Windows ya tiene guardadas tus credenciales de GitLab, no los pide.
+
 **2. Crear el `.env`.** Nunca se sube. Los valores de `.env.example` sirven tal cual para desarrollo: las contraseñas dicen `cambiar` y el secreto de `club-servicio` es el de desarrollo, el mismo que tiene el realm (decisión 0001).
 
 ```bash
@@ -62,7 +65,7 @@ cp .env.example .env                          # bash
 Copy-Item .env.example .env                   # PowerShell
 ```
 
-**3. Compilar.** Instala `club-commons` en el `.m2`, con sus tests, y empaqueta el Gateway y los tres servicios sin tests.
+**3. Compilar.** Instala `club-commons` en el `.m2`, con sus tests, y empaqueta el Gateway y los tres servicios sin tests. La primera vez baja las dependencias de Maven, así que tarda varios minutos.
 
 ```bash
 ./scripts/build-all.sh                        # bash o Git Bash
@@ -99,11 +102,18 @@ docker compose ps
 
 Los seis contenedores tienen que decir `(healthy)` en la columna `STATUS`. Si alguno dice `(unhealthy)` o se reinicia, mirá su log con `docker compose logs -f <servicio>`. En el perfil `demo` son siete (ver más abajo).
 
-**6. Prueba rápida por el Gateway.** En PowerShell usá `curl.exe`, no `curl`: en Windows PowerShell 5.1, `curl` es otro comando.
+**6. Prueba rápida por el Gateway.** En PowerShell va `curl.exe`, no `curl`: en Windows PowerShell 5.1, `curl` es otro comando.
 
-```bash
+```powershell
 curl.exe -s http://localhost:8080/actuator/health        # {"status":"UP"}
 curl.exe -i http://localhost:8080/api/reservas/ping      # 401 con "codigo":"NO_AUTENTICADO"
+```
+
+En bash o Git Bash:
+
+```bash
+curl -s http://localhost:8080/actuator/health            # {"status":"UP"}
+curl -i http://localhost:8080/api/reservas/ping          # 401 con "codigo":"NO_AUTENTICADO"
 ```
 
 Con un token (ver "Tokens"), `GET /api/reservas/ping`, `/api/socios/ping` y `/api/equipos/ping` responden 200 con el `sub` del usuario.

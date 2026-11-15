@@ -53,15 +53,21 @@ public class ReevaluacionService {
     }
 
     /**
-     * Una pasada, con un solo ahora. Cada paso está protegido por separado: que falle uno, por ejemplo porque no se
-     * puede leer la base o falta un bean, no impide los demás. Sin transacción: el cierre automático abre la suya por
-     * cada reserva (decisión 0015, punto 11). R20 como red de seguridad va dentro de evaluarNochesProximas
+     * Una pasada, con un solo ahora. Cada paso está protegido por separado (decisión 0017, punto 2): que falle uno, por
+     * ejemplo porque no se puede leer la base o falta un bean, no impide los demás. Los equipos y las reservas futuras
+     * son dos pasos: el mapa de operativos pasa del primero al segundo y, si no se pudieron listar los equipos, llega
+     * vacío. Entonces ninguna CONFIRMADA ni CONDICIONAL se evalúa, porque sin el equipo no se conoce su umbral de viento
+     * (punto 4), pero las REACOMODO_PENDIENTE se reintentan igual. Sin transacción: el cierre automático abre la suya
+     * por cada reserva (decisión 0015, punto 11). R20 como red de seguridad va dentro de evaluarNochesProximas
      * (0028-noches-r19-r20.md, punto 1).
      */
     public void ejecutar() {
         Instant ahora = reloj.instant();
+        // Variable local y no atributo: es de esta pasada. La lambda no la reasigna, solo la llena
+        Map<Long, Equipo> operativos = new HashMap<>();
         paso("cancelar los reacomodos vencidos", () -> cancelarReacomodosVencidos(ahora));
-        paso("reevaluar las reservas futuras", () -> reevaluarReservasFuturas(ahora));
+        paso("revisar los equipos", () -> operativos.putAll(revisarEquipos(ahora)));
+        paso("reevaluar las reservas futuras", () -> reevaluarReservasFuturas(ahora, operativos));
         paso("cerrar automáticamente", () -> cerrarAutomaticamente(ahora));
         paso("evaluar las noches próximas", noches::evaluarNochesProximas);
         paso("finalizar las noches terminadas", noches::finalizarNochesTerminadas);
@@ -124,9 +130,11 @@ public class ReevaluacionService {
         }
     }
 
-    /** Proceso B, pasos 1 a 4. Primero los equipos: la reasignación cambia el estado de las reservas que se listan después. */
-    private void reevaluarReservasFuturas(Instant ahora) {
-        Map<Long, Equipo> operativos = revisarEquipos(ahora);
+    /**
+     * Proceso B, pasos 1 a 4. Corre después de revisar los equipos y recibe sus operativos: la reasignación cambia el
+     * estado de las reservas, así que se listan recién ahora. Si la revisión falló, operativos llega vacío.
+     */
+    private void reevaluarReservasFuturas(Instant ahora, Map<Long, Equipo> operativos) {
         for (Long reservaId : consultas.futurasActivas(ahora)) {
             try {
                 reevaluarUna(reservaId, operativos, ahora);

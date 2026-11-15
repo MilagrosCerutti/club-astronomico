@@ -352,6 +352,30 @@ class ReevaluacionServiceTest {
         assertThat(salida).contains("No se pudo cancelar los reacomodos vencidos");
     }
 
+    /**
+     * Decisión 0017, punto 2: los equipos y las reservas futuras son pasos separados. Sin la lista de equipos, operativos
+     * llega vacío: la CONFIRMADA va al reevaluador sin su equipo y no se evalúa (ReevaluadorReservaTest,
+     * siElEquipoNoFiguraOperativoLaReservaNoSeToca), y la pendiente se reintenta igual.
+     */
+    @Test
+    void siNoSePuedenListarLosEquiposIgualReintentaLasPendientes(CapturedOutput salida) {
+        when(consultas.equiposConReservasFuturas(AHORA)).thenThrow(falla());
+        when(consultas.futurasActivas(AHORA)).thenReturn(List.of(10L, 11L));
+        Reserva pendiente = ReservasDePrueba.enEstado(EstadoReserva.REACOMODO_PENDIENTE);
+        when(consultas.buscarPorId(10L)).thenReturn(Optional.of(pendiente));
+        when(consultas.buscarPorId(11L)).thenReturn(Optional.of(ReservasDePrueba.enEstado(EstadoReserva.CONFIRMADA)));
+
+        servicio.ejecutar();
+
+        verify(reasignacion).reintentar(pendiente);
+        verify(reevaluador).reevaluar(11L, Map.of(), AHORA);
+        verify(equipamiento, never()).obtenerEquipo(any());
+        verify(reasignacion, never()).procesarEquipoNoOperativo(any());
+        cierreYNochesSeEjecutaron();
+        assertThat(salida).contains("No se pudo revisar los equipos en esta reevaluación")
+                .doesNotContain("No se pudo reevaluar las reservas futuras");
+    }
+
     @Test
     void siNoSePuedenListarLasReservasIgualCierraYRevisaLasNoches(CapturedOutput salida) {
         when(consultas.futurasActivas(AHORA)).thenThrow(falla());

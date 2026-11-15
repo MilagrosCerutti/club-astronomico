@@ -439,3 +439,57 @@ Los dos pendientes de A (sección 4.4): la fila del README se probó con el bloq
 - **En el paso 14:** si hizo falta ↻ para `socio.inicial`.
 - **Los tiempos** de la primera compilación y del primer `up` (pasos 4 y 5): no quedaron anotados.
 - **La colección de APIs externas caídas:** no existe todavía (C; README, "Pruebas de punta a punta").
+
+## 14. Configuración
+
+No aplica: la tarea no cambia dependencias, parámetros, variables ni puertos.
+
+**El entorno de la verificación** (planilla, R1 a R5 y la línea "Fecha"):
+
+| Pieza | Versión o valor |
+|---|---|
+| Sistema | Windows |
+| JDK | Java 21.0.11 |
+| Docker Compose | v5.7.0 |
+| Git | 2.55.0.windows.4, con Git Bash |
+| Bruno | v4.3.0 |
+| curl | 8.22.0 |
+| Terminales | PowerShell 5.1 y Git Bash, en la terminal de VS Code |
+| Clon | `C:\Users\Usuario\verificacion-hito-3\tpi-backend-2026-club-astronomico` |
+
+**Archivos que la verificación crea en el clon y no se suben:**
+- el `.env` de la raíz, copiado de `.env.example` (paso 2);
+- el `.env` de cada colección de proceso: `proceso-a` (12), `proceso-b` (23), `proceso-c` (32) y `proceso-d` (38);
+- `docker-compose.override.yml`, para la matriz (8b, M4).
+
+## 15. Integración con el resto
+
+- **Usa:**
+  - el README;
+  - las colecciones de las cuatro: los procesos A y B (míos), C (B), D, socios públicos y la matriz (A);
+  - los documentos de sus dueñas, donde el README los enlaza;
+  - las decisiones 0006, 0007, 0021, 0025 y 0029;
+  - el plan 6.1 (el clonado por HTTPS) y 8.4 (la verificación por hito).
+- **Ofrece:**
+  - el README con F2, F3, F4, F6 y F7 corregidos y con la matriz de autorización;
+  - `docs/errores.md` con los pedidos de la matriz;
+  - las colecciones de los procesos A y B con los Docs al día (F15 y F20);
+  - la evidencia de la verificación del Hito 3 (plan 8.4): la planilla 4.2 y la sección 13.
+- **Los dos pendientes de A** (sección 4.4) están hechos.
+- **Para otras, avisado el 15/11/2026, sin respuesta todavía:**
+
+  | Dueña | Qué |
+  |---|---|
+  | B | F14, F17 y F21 (sección 4.3). Los "unos 3,5 s" como tiempo total del 503: la decisión 0006 (Consecuencias, línea 73), `docs/pruebas/proceso-c/06-manual-servicios-caidos/02-circuito/folder.yml:39` y su documento 09 (líneas 62 y 179). El paso 5 del recorrido 10, que no vio nadie (sección 13) |
+  | A | F18 (sección 4.3). Los "unos 3,5 s" como tiempo total en su documento 07, línea 156 |
+  | C | F19 (sección 4.3) |
+
+- **No le corresponde** (sección 3): el código, las colecciones de otras, `.env.example`, `api-gateway/mvnw` y el plan 10.1.
+
+## 16. Relación con el enunciado
+
+- **README y despliegue desde un clon limpio:** la tarea comprueba que el README alcanza para levantar el sistema y correr las pruebas del Hito 3 desde un clon nuevo, y lo corrige donde no alcanzaba (F2, F3, F4, F6 y F7). No es el despliegue final en otra máquina (plan 8.2, etapa 12; sección 1).
+- **Robustez:** la verificación vuelve a mostrar los servicios caídos con el sistema levantado: el 503 con ms-socios detenido (21), el evento que queda pendiente y se entrega al volver ms-observaciones (37a) y el circuito de ms-socios (37c). Lo que no se vio queda dicho (sección 13).
+- **Seguridad:** V4 d y la matriz de autorización, con tokens reales de Keycloak (8b).
+- **Trazabilidad:** V9 se sigue desde el README (19), y el traceId de una pasada de la reevaluación también (25).
+- **Documentación técnica:** el documento deja la evidencia paso por paso y lo que quedó pendiente, con su dueña.

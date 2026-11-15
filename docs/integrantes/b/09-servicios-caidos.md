@@ -1,5 +1,5 @@
 # 09 · Servicios internos detenidos, R20 en el proceso C y dos pendientes
-Autora: Milagros Cerutti (B) · MR: !71 · Estado: implementado y probado: suite de ms-observaciones en verde (1366 tests) y colección del proceso C corrida completa contra el perfil `demo` el 10/11/2026, con los recorridos 8, 9 y 10 (sección 13) · Rama: `test/b-servicios-caidos` · Decisión nueva: `docs/decisiones/0029-evento-atrasado.md` (modifica `0018-reasignacion.md`, punto 9; resuelve lo que `0028-noches-r19-r20.md`, Consecuencias, dejó "para hablar con B") · Usa: `0006-clientes-http-observaciones.md`, `0017-reevaluacion-horaria.md`, `0018-reasignacion.md`, `0020-reserva-version.md`, `0027-reasignacion-concurrente.md` y `0028-noches-r19-r20.md` · Origen: tarea B.2 del plan (sección 3), ampliada con lo que dejaron A.3 (documento 12 de A) y D.2 (documentos 10 y 11 de D)
+Autora: Milagros Cerutti (B) · MR: !71 · Estado: implementado y probado: suite de ms-observaciones en verde (1366 tests) y colección del proceso C corrida completa contra el perfil `demo` el 10/11/2026, con los recorridos 8, 9 y 10 (sección 13) · Rama: `test/b-servicios-caidos` · Decisión nueva: `docs/decisiones/0029-evento-atrasado.md` (modifica `0018-reasignacion.md`, punto 9; resuelve lo que `0028-noches-r19-r20.md`, Consecuencias, dejó "para hablar con B") · Usa: `0006-clientes-http-observaciones.md`, `0017-reevaluacion-horaria.md`, `0018-reasignacion.md`, `0020-reserva-version.md`, `0027-reasignacion-concurrente.md` y `0028-noches-r19-r20.md` · Origen: tarea B.2 del plan (sección 3), ampliada con lo que dejaron A.3 (documento 12 de A) y D.2 (documentos 10 y 11 de D) · Correcciones posteriores: [documento 13](13-proceso-d.md), parte 1 (los tiempos del 503, el WARN del MR !79 de D y el recorrido 10)
 
 ## 1. Objetivo funcional
 
@@ -59,7 +59,7 @@ La tarea tiene tres partes.
 | `ReasignacionServiceImpl.decidir` | Por cada reserva, consulta el equipo: si volvió a estar operativo, una CONFIRMADA o CONDICIONAL no se toca (0018, punto 7) | El mismo criterio sirve para las noches, con una diferencia en la falla (4.10) |
 | `ReintentoEventosTarea` (ms-equipamiento) | Manda los eventos pendientes cada minuto, **después** de confirmar la transacción que cambió el equipo, y los marca entregados solo con un 2xx | Cuando llega el evento, `GET /internal/equipos/{id}` ya devuelve el estado nuevo: la comprobación de 4.10 no puede ver el estado viejo |
 | `ClienteObservacionesConfig.TIMEOUT` (ms-equipamiento) | 3 s de conexión y 3 s de lectura | La base del problema de 4.8 |
-| `clientes.yml` | Reintento: 4 intentos, esperas 0,5 + 1 + 2 s. Circuito: ventana de 10, 50 %, 30 s abierto. Valores de A.7 | Con ms-socios detenido, una consulta tarda unos 3,5 s antes de fallar |
+| `clientes.yml` | Reintento: 4 intentos, esperas 0,5 + 1 + 2 s. Circuito: ventana de 10, 50 %, 30 s abierto. Valores de A.7 | Con ms-socios detenido, las esperas entre intentos suman 3,5 s. Medido en el demo, la consulta tarda entre 7 y 13 s en fallar, porque cada intento también tarda (13.3; corregido el 15/11/2026, [documento 13](13-proceso-d.md)) |
 | `@Retry` y `@CircuitBreaker` en `SociosHttp` y `EquipamientoHttp` | Con el orden por defecto de Resilience4j, el reintento envuelve al circuito: **cada intento cuenta en el circuito** | Una consulta fallida suma 4 fallas en la ventana de 10 |
 | `TokenInterceptor` | El token de servicio se pide adentro de la llamada, o sea, adentro del `@CircuitBreaker` | Una falla de Keycloak cuenta como falla de ms-socios o ms-equipamiento (4.7) |
 | Actuator de ms-observaciones | Expone solo `health` | El estado del circuito no se puede consultar por HTTP; hoy tampoco sale en el log (4.6) |
@@ -176,7 +176,7 @@ Al programar verifico cada nombre de test contra el código antes de escribir la
    | Paso | Se hace | Se espera |
    |---|---|---|
    | 1 | Mandar el pedido con todo andando | 422 R8 |
-   | 2 | `stop ms-socios`. Mandarlo hasta que aparezca la línea del circuito (dos o tres veces) | 503, en unos 3,5 s. En el log: "Circuito socios: CLOSED → OPEN". Con 4 fallas por pedido se abre en el segundo o en el tercero, según cuántas llamadas buenas queden en la ventana de 10 |
+   | 2 | `stop ms-socios`. Mandarlo hasta que aparezca la línea del circuito (dos o tres veces) | 503, entre 7 y 13 s (decía "en unos 3,5 s": corregido en 13.3). En el log: "Circuito socios: CLOSED → OPEN". Con 4 fallas por pedido se abre en el segundo o en el tercero, según cuántas llamadas buenas queden en la ventana de 10 |
    | 3 | Mandarlo otra vez | 503 en milisegundos: no espera ni reintenta |
    | 4 | `start ms-socios`, esperar `(healthy)` y mandarlo enseguida (antes de los 30 s del paso 2) | **503 aunque ms-socios ya volvió**, y en el log de ms-socios no aparece el `GET …/elegibilidad` (demo, DEBUG) |
    | 5 | Esperar a que pasen 30 s desde que se abrió y mandarlo | 422 R8. En el log: "OPEN → HALF_OPEN" y, después de llamadas que salen bien, "HALF_OPEN → CLOSED" |
@@ -184,6 +184,7 @@ Al programar verifico cada nombre de test contra el código antes de escribir la
    - **Lo que hay que saber:** pasados los 30 s, el circuito no pasa a HALF_OPEN solo, sino con la llamada siguiente (`automatic-transition-from-open-to-half-open-enabled` no está activado). En HALF_OPEN deja pasar 10 llamadas (valor por defecto) y recién con ellas decide; con ms-socios andando, el pedido ya responde bien.
    - **Cuidado:** la reevaluación también llama a ms-socios cada minuto si hay una reserva en REACOMODO_PENDIENTE. En el momento en que se corre este recorrido no debería haber ninguna; si la hay, solo adelanta la apertura.
    - **No se prueba con un test que pasen 30 s:** Resilience4j mide ese tiempo con su propio reloj, no con nuestro `Clock`. Que la espera sea de 30 s ya lo prueba `ClientesHttpConfigTest.elCircuitoTieneLosValoresDeA7`.
+   - **Corregido después de las corridas (15/11/2026, [documento 13](13-proceso-d.md)):** el paso 4 no se puede ver con `stop` y `start`, porque ms-socios tarda más de 30 s en estar `(healthy)`. Y "HALF_OPEN → CLOSED" del paso 5 necesita 10 llamadas, y el recorrido manda una. Las dos cosas están explicadas en 13.3, y los Docs de `02-circuito` ya no las prometen.
 
 **Keycloak caído abre el circuito aunque ms-socios esté bien.** Es cierto, y lo confirmé en el código: el token de servicio se pide adentro de la llamada (`TokenInterceptor`), así que su falla es una falla más del `@CircuitBreaker`. Pasa solo con las llamadas que usan el token de servicio (tareas programadas y `POST`), y solo cuando el token guardado venció. Con el circuito abierto, también se rechazan las consultas con el token de la persona, que no necesitaban a Keycloak.
 
@@ -195,13 +196,13 @@ Al programar verifico cada nombre de test contra el código antes de escribir la
 ### 4.8 Parte 2 · El evento con ms-socios detenido no se entrega
 
 **Confirmo la lectura del documento 10 de D, con un detalle.**
-- ms-equipamiento espera 3 s. Con ms-socios detenido, cada reserva tarda unos 3,5 s en fallar (solo las esperas del reintento suman 3,5 s), así que el evento nunca recibe el 202 a tiempo.
+- ms-equipamiento espera 3 s. Con ms-socios detenido, cada reserva tarda más que eso en fallar: solo las esperas del reintento suman 3,5 s, y medido en el demo son entre 7 y 13 s (13.3). El evento nunca recibe el 202 a tiempo.
 - El circuito se abre (4 fallas por consulta, ventana de 10), queda abierto 30 s y vence antes de la tanda siguiente. **El detalle:** en HALF_OPEN no decide con la primera llamada, sino con 10 (valor por defecto). Como cada consulta suma 4, una tanda con una sola reserva pendiente no alcanza para volver a abrirlo, y la siguiente tanda vuelve a esperar los reintentos.
 - **El resultado es correcto:** la reserva queda en REACOMODO_PENDIENTE (dominio §8), el reproceso es idempotente (documento 10 de D, sección 17) y, cuando ms-socios vuelve, el evento se entrega. Lo que se pierde es trabajo repetido cada minuto y un WARN por vuelta.
 
 | Ajuste del documento 10 de D | Qué cambia | Problema |
 |---|---|---|
-| a. Tiempo de espera del aviso mayor que el peor caso | `ClienteObservacionesConfig.TIMEOUT` de ms-equipamiento | El peor caso no tiene tope: 3,5 s por reserva con ms-socios detenido, 15,5 s si está colgado, por cada reserva del equipo. Y A.7 fija 3 s para los `RestClient` |
+| a. Tiempo de espera del aviso mayor que el peor caso | `ClienteObservacionesConfig.TIMEOUT` de ms-equipamiento | El peor caso no tiene tope: entre 7 y 13 s por reserva con ms-socios detenido (3,5 s son solo las esperas), 15,5 s si está colgado, por cada reserva del equipo. Y A.7 fija 3 s para los `RestClient` |
 | b. Responder 202 antes de procesar | `EventoEquipoController`: procesar en otro hilo | Es el único que lo resuelve para cualquier cantidad de reservas. Pero A.3 dice "202 **después** de procesar … de forma síncrona; si el procesamiento falla responde 5xx". Se pierde el 5xx como señal de reintento: quedarían solo las redes de seguridad (reevaluación de D y revisión de noches de A) |
 | c. Circuito abierto más de 60 s | `wait-duration-in-open-state` en `clientes.yml` | Cambia A.7. Con ms-socios de vuelta, crear una reserva seguiría dando 503 hasta 90 s. Y no lo resuelve del todo: cada HALF_OPEN vuelve a dejar pasar llamadas lentas |
 
@@ -238,6 +239,7 @@ Al programar verifico cada nombre de test contra el código antes de escribir la
 - **No puede ver el estado viejo:** ms-equipamiento manda el evento desde la tarea programada, después de confirmar el cambio del equipo (4.1).
 - **Una consulta más por evento.** Con ms-equipamiento detenido no hay costo extra: si está detenido, el evento tampoco llega.
 - **Desde la reevaluación de D:** D llama a `procesarEquipoNoOperativo` justo después de ver el equipo no operativo, así que la consulta casi siempre lo confirma. Si en ese momento ms-equipamiento falla, `procesarEquipoNoOperativo` lanza y D escribe su WARN; la pasada siguiente lo repite. Desde el MR !70 de D, ese WARN es "No se pudieron procesar todas las reservas del equipo N: se vuelve a intentar en la pasada siguiente". D es revisora por esto.
+  - **Actualizado con el MR !79 de D ([documento 15 de D](../d/15-reevaluacion-pasos.md)):** el WARN es ahora "No se terminó de procesar el equipo N: lo que ya se guardó queda así, y sus reservas activas y sus noches se vuelven a revisar en las pasadas siguientes". "La pasada siguiente lo repite" vale solo si al equipo le queda una reserva CONFIRMADA o CONDICIONAL. Si no, las pendientes se reintentan en el paso de las reservas futuras y R20 lo aplica la revisión de equipos de las noches de A (0029, Consecuencias).
 - **Lo que no resuelve:** si el equipo se rompió, se reparó y se volvió a romper, el evento viejo encuentra el equipo roto y aplica R20. Es correcto: el equipo está roto de nuevo.
 - **Un test de A cambia (lo autorizó la autora el 10/11/2026; A lo revisa en el MR).**
   - `NochesSinTransaccionTest.quitarEquipoCorreSinTransaccionCuandoLlegaPorElEvento` corre con el perfil `fake`, donde el equipo 3 está OPERATIVO. Con el filtro, `quitarEquipo` ya no se llamaba y el test fallaba.
@@ -515,20 +517,33 @@ Antes hubo una primera corrida que se descartó, por un error de orden: se corri
   - con el circuito abierto, el 503 sale en milisegundos, sin llamar a ms-socios;
   - pasados los 30 s, la llamada siguiente lo pasa a HALF_OPEN y el pedido vuelve a responder 422.
 - **Lo que no se vio:** el paso 4, el 503 rápido con ms-socios ya levantado. Cuando ms-socios estuvo `(healthy)`, los 30 s ya habían pasado: el pedido salió 422. No es una falla del circuito: es que ms-socios tarda más de 30 s en arrancar.
+  - **Por qué no se puede ver con `stop` y `start`** (revisado el 15/11/2026, [documento 13](13-proceso-d.md)). Los 30 s corren desde que se abre el circuito, en el medio del tercer pedido. En ese tiempo tienen que entrar:
+    - el pedido del paso 3 y escribir el `start`: unos segundos;
+    - el arranque de ms-socios: Spring tardó 19 s en una medición de A ("Started SociosApplication in 19.095 seconds", con `restart`; [documento 05 de A](../a/05-socios-inasistencias.md), sección 13, fila 11), sin contar el arranque de la JVM;
+    - el healthcheck: corre cada 10 s (`docker-compose.yml`, `interval: 10s` y `start_period: 60s`), así que `(healthy)` aparece hasta 10 s después de que el servicio ya responde.
+  - **Resultado:** de 20 a 30 s solo desde el `start`, más lo que se tardó en llegar a él. En las dos corridas registradas pasaron más de 30 s: en esta, 76 s entre la apertura (23:07:01) y el pedido con ms-socios `(healthy)` (23:08:17); en la de D, también ([documento 14 de D](../d/14-verificacion-hito-3.md), paso 37c). Mirar el log de ms-socios en lugar de esperar `(healthy)` ahorra hasta 10 s, pero igual queda al límite y no se probó.
+  - **Conclusión:** en la práctica el paso no se puede ver, y los Docs de `02-circuito` ya no lo prometen. Que el circuito abierto no llama a ms-socios lo muestra el paso 3: 61 ms contra los 7,5 s de un 503 con el circuito cerrado.
 - **Diferencia con lo esperado: cada 503 con ms-socios detenido tardó unos 7,5 s, no 3,5 s.**
   - Las esperas del reintento suman 3,5 s; cada uno de los 4 intentos tardó cerca de 1 s más en fallar.
+  - D midió después 9,5 y 12,2 s con el mismo pedido del proceso A ([documento 14 de D](../d/14-verificacion-hito-3.md), sección 4.3). Con las tres mediciones, el rango es **entre 7 y 13 s**, el que dicen hoy el README, la 0006 y los Docs de las colecciones.
   - **Hipótesis, sin comprobar:** con el contenedor detenido, el nombre `ms-socios` deja de existir en el DNS de Docker, y cada intento espera la resolución del nombre en vez de recibir un "conexión rechazada" inmediato.
   - **No cambia ninguna conclusión de 4.8:** si 3,5 s ya superaban los 3 s de ms-equipamiento, 7,5 s también.
 - **"HALF_OPEN -> CLOSED" no apareció:** en HALF_OPEN el circuito decide con 10 llamadas (4.7), y después de ese pedido no se mandaron más.
+  - **Cómo decide** (leído de `clientes.yml` y de Resilience4j 2.3.0; revisado el 15/11/2026). En HALF_OPEN deja pasar un número fijo de llamadas de prueba, `permitted-number-of-calls-in-half-open-state`. `clientes.yml` no lo fija, así que vale el defecto de Resilience4j, 10, y ningún test nuestro lo controla. Recién cuando terminan las 10 calcula la tasa de fallas: con menos del 50 % pasa a CLOSED, y si no, vuelve a OPEN.
+  - **Por qué con el recorrido no alcanza:** un pedido que sale bien hace una sola llamada a ms-socios, y uno que falla hace cuatro, por los reintentos. El recorrido manda un solo pedido después de los 30 s, así que el circuito queda en HALF_OPEN esperando las otras nueve.
+  - **Lo mismo explica lo que vio D** (documento 14 de D, paso 37c): en HALF_OPEN, un pedido con ms-socios todavía detenido sumó cuatro fallas, que no alcanzan para decidir, y el circuito no volvió a OPEN.
+  - **Para verlo** habría que mandar "Con ms-socios andando: 422 R8" unas diez veces seguidas. No se probó.
 - **Una observación de la 0027,** en el recorrido 4, a las 22:26:00.225: "La reserva 10 cambió mientras se buscaba un equivalente: queda como está". El evento y la reevaluación procesaron la misma reserva en el mismo segundo, y el evento respondió 202. Es el arreglo del documento 12 funcionando de punta a punta.
 - **El paso opcional de los 3,7 s (4.8) no se hizo.**
 
 **Cómo ejecutarlo:** la documentación de la colección (`opencollection.yml`, "Orden") y los Docs de `06-manual-servicios-caidos/01-evento-atrasado` y `02-circuito`.
 
+**Prueba de la guarda de F21 (15/11/2026, [documento 13](13-proceso-d.md), parte 1).** En Bruno, el Runner sobre `06-manual-servicios-caidos/01-evento-atrasado`, con el `.env` de la colección de siempre (sin `EVENTO_ATRASADO` ni `OBSERVACIONES_DETENIDO`): **los cinco pedidos frenaron en su `before-request`**, cada uno con su mensaje ("Este pedido se corre a mano…"), y ninguno salió. Antes de la guarda, el Runner creaba la noche, la verificación daba verde y la limpieza la pasaba a CHARLA (documento 14 de D, paso 37b). El recorrido 9 completo, con las dos líneas nuevas del `.env`, no se volvió a correr.
+
 ### 13.4 Lo que NO se probó
 
 - **Cierres con un servicio detenido, de punta a punta.** Solo con tests (13.2). Haría falta detener un contenedor en el medio de la fase B.
-- **El paso 4 del recorrido 10** (13.3).
+- **El paso 4 del recorrido 10:** con `stop` y `start` no se puede ver en la práctica (13.3). Tampoco "HALF_OPEN -> CLOSED": el recorrido manda una sola llamada en HALF_OPEN (13.3).
 - **Keycloak caído.** Solo con tests de los clientes. Detenerlo en el demo afecta además el login de Bruno.
 - **El evento con ms-socios detenido.** No se agregó recorrido: lo registró D en el documento 10 (4.8).
 - **R20 con inscriptos y lista de espera desde el evento.** Lo cubre la colección del proceso D de A (4.4).
@@ -540,6 +555,7 @@ Antes hubo una primera corrida que se descartó, por un error de orden: se corri
 - **Parámetros:** ninguno nuevo; `clientes.yml` no cambia.
 - **Variables del `.env` de la colección** (solo para Bruno, no se sube):
   - `OBSERVACIONES_DETENIDO=si`, durante el recorrido 9, como en el 6;
+  - `EVENTO_ATRASADO=si`, durante todo el recorrido 9 (agregada el 15/11/2026 por F21; [documento 13](13-proceso-d.md));
   - `CIRCUITO=si`, durante el recorrido 10.
 - **Entorno de Bruno:** `instructor2Sub` (`88888888-8888-8888-8888-888888888888`, el `instructor2` del realm de A).
 - **Comandos:** los bloques de los Docs de cada carpeta (`docker compose ... stop` y `start` de ms-observaciones y ms-socios). Para empezar de cero: `./scripts/build-all.sh` y `docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v`.
@@ -594,6 +610,7 @@ Antes hubo una primera corrida que se descartó, por un error de orden: se corri
   - **3.2, la viñeta "si el manual se guarda entre la relectura y el commit del automático…"**, que dice "lo atrapa su `catch` (WARN)", **y el párrafo "Hoy ese conflicto de versión en el automático sale como WARN con stack trace…"**: ahora sale como INFO, sin stack trace: "La reserva N cambió mientras se cerraba automáticamente: …".
   - Revisado contra la versión de `proceso-c.md` del MR !70 de D, que cambió la viñeta de la reevaluación en 2.3. Esa viñeta no hay que cambiarla por la 0029: el caso nuevo ya entra en su segundo WARN (siguiente punto).
 - **Un caso nuevo en la reevaluación** (0029, Consecuencias): si ms-equipamiento falla justo en la consulta del final, `procesarEquipoNoOperativo` lanza. Desde el MR !70, `revisarEquipos` escribe para ese caso el WARN "No se pudieron procesar todas las reservas del equipo N: se vuelve a intentar en la pasada siguiente". La pasada siguiente lo repite. D revisa la 0029 por esto.
+  - **Actualizado con el MR !79 de D ([documento 15 de D](../d/15-reevaluacion-pasos.md)):** el WARN nuevo es "No se terminó de procesar el equipo N: lo que ya se guardó queda así, y sus reservas activas y sus noches se vuelven a revisar en las pasadas siguientes", porque el viejo no valía en dos de sus tres causas. La pasada siguiente vuelve a llamar a `procesarEquipoNoOperativo` solo si al equipo le queda una reserva CONFIRMADA o CONDICIONAL; si no, R20 llega por la revisión de equipos de las noches o por el evento (0029, Consecuencias).
 - **Resuelto en el MR !70 de D: el texto del WARN de la reevaluación** (sugerencia de la 0027 y del documento 12, sección 17). Ahora `revisarEquipos` separa las dos fallas, con un WARN para cada una.
 - **README (de D):** al agregar la sección de la colección del proceso C (documento 08, sección 17), sumar el recorrido 8 y la carpeta manual `06-manual-servicios-caidos`, que detiene ms-observaciones y ms-socios.
 
@@ -608,15 +625,15 @@ Antes hubo una primera corrida que se descartó, por un error de orden: se corri
   - **Por qué no se cambió:** sin Keycloak nadie puede iniciar sesión, y cortar rápido evita insistir. Ignorar esa excepción en el circuito haría esperar 15,5 s por llamada con Keycloak colgado, y amplía la lectura de A.7 de la 0006.
 - **El evento de un equipo roto no se entrega mientras ms-socios está detenido** (4.8). Explicado para el oral:
   - **En ms-equipamiento:** la tarea manda el evento cada minuto y espera 3 s. No llega el 202 a tiempo, así que lo deja pendiente ("sigue pendiente, intento K") y lo vuelve a mandar al minuto siguiente.
-  - **En ms-observaciones:** el evento sí se procesa. Por cada reserva, la consulta a ms-socios falla después de los reintentos: unos 3,5 s solo de esperas, y 7,5 s en el demo (13.3). La reserva queda en REACOMODO_PENDIENTE, sin aviso, y el evento respondería 202, pero tarde: ms-equipamiento ya cortó.
+  - **En ms-observaciones:** el evento sí se procesa. Por cada reserva, la consulta a ms-socios falla después de los reintentos: 3,5 s solo de esperas, y entre 7 y 13 s medidos en el demo (13.3). La reserva queda en REACOMODO_PENDIENTE, sin aviso, y el evento respondería 202, pero tarde: ms-equipamiento ya cortó.
   - **Por qué el resultado final es correcto:** es lo que pide el dominio §8. No se confirma sin validar y no se cancela por falta de datos: la reserva queda pendiente. Cuando ms-socios vuelve, el evento se entrega y la reasignación termina. Mientras tanto, la reevaluación de D retoma las pendientes.
   - **Por qué repetirlo es seguro:** el reproceso es idempotente. Las reservas ya reasignadas no están más en ese equipo y las canceladas no son activas. Una pendiente se vuelve a intentar. Las noches tampoco cambian dos veces: el equipo ya no está o la noche ya no está PROGRAMADA. Y desde la 0029, si el equipo volvió, no se toca la noche.
   - **Por qué no se cambió:** los tres ajustes posibles (4.8) cambian un contrato del Anexo A, el A.3 o el A.7, y eso va en un MR del equipo con las consumidoras como revisoras (CLAUDE.md, regla 2). Lo que se gana es menos trabajo repetido y menos WARN; el resultado ya es el correcto.
   - **Propuesta para el equipo: el ajuste b.** Que el evento responda 202 al recibirlo y procese en otro hilo. Es el único que sirve para cualquier cantidad de reservas.
     - **Costo:** cambia A.3 ("202 después de procesar") y se pierde el 5xx como señal de reintento. Quedarían solo la reevaluación de D y la revisión de noches de A como red de seguridad.
     - Iría en un MR propio, con la revisión de las cuatro.
-- **Cada 503 con ms-socios detenido tardó unos 7,5 s en el demo** (13.3). La hipótesis del DNS de Docker no se comprobó. No cambia el comportamiento, solo el tiempo.
-- **El paso 4 del recorrido 10 depende de que ms-socios arranque en menos de 30 s.** En esta corrida no alcanzó. Se podría ver deteniendo ms-socios con `pause` en vez de `stop`, pero entonces las llamadas esperan el tiempo de espera completo y no fallan enseguida. No lo cambié.
+- **Cada 503 con ms-socios detenido tardó unos 7,5 s en el demo** (13.3), y entre 9,5 y 12,2 s en las mediciones de D: entre 7 y 13 s. La hipótesis del DNS de Docker no se comprobó. No cambia el comportamiento, solo el tiempo.
+- **El paso 4 del recorrido 10 depende de que ms-socios arranque en menos de 30 s,** y con `stop` y `start` eso no pasa en la práctica (13.3). Se podría ver deteniendo ms-socios con `pause` en vez de `stop`, pero entonces las llamadas esperan el tiempo de espera completo y no fallan enseguida. No lo cambié ni lo probé.
 - **Cierres con un servicio detenido:** probados solo con tests (13.4).
 
 ### 17.6 Pendiente mío: `CierreProperties` sin validar
@@ -630,6 +647,7 @@ Antes hubo una primera corrida que se descartó, por un error de orden: se corri
 ### 17.5 Riesgos de la colección
 
 - **Los recorridos 9 y 10 son manuales y detienen contenedores:** si se corren con Run, las guardas los frenan.
+  - **Corregido el 15/11/2026 (F21 del documento 14 de D; [documento 13](13-proceso-d.md), parte 1):** en el recorrido 9 no era cierto. Solo el daño y la reparación tenían guarda: el Runner creaba la noche, la verificación daba verde sin daño ni reparación y la limpieza pasaba la noche a CHARLA, que deja la franja tomada para el instructor (R18). Ahora la noche, la verificación y la limpieza piden además `EVENTO_ATRASADO=si` en el `.env`, que se agrega a mano al empezar el recorrido y se borra al terminar. En el recorrido 10, los dos pedidos sin guarda solo consultan: con ms-socios andando dan 422 R8 y no crean nada.
 - **El recorrido 10 tiene que ir al final:** deja el circuito en HALF_OPEN y ms-socios recién arrancado.
 - **La guarda de 4.13 cubre un solo error de orden.** Correr una carpeta de la fase B antes de tiempo sigue siendo posible en las demás, pero esas no crean datos que llenen un cupo.
 - **Siguen valiendo los riesgos del documento 08, sección 17:**

@@ -43,4 +43,5 @@ settings:
 
 docs: |-
   Dominio §8: sin ms-socios no se puede saber si el socio está habilitado, así que no se crea la reserva. Con el
-  circuito cerrado tarda unos 3,5 s (cuatro intentos, esperas de 0,5, 1 y 2 s); con el circuito abierto, milisegundos.
+  circuito cerrado tarda entre 7 y 13 s: las esperas entre los cuatro intentos (0,5, 1 y 2 s) suman 3,5 s, y cada
+  intento tarda además en fallar. Con el circuito abierto, milisegundos.

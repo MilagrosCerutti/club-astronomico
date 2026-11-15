@@ -1,5 +1,5 @@
 # 14 · Verificación del Hito 3 desde un clon limpio
-Autora: Valentina Bolaño (D) · MR: pendiente · Revisora: Milagros Cerutti (B) · Estado: verificación en curso · Rama: `docs/d-verificacion-hito-3` · Tarea: D.4, última parte (plan 3 y 8.4) · Base: `develop` en `807d61a` (merge del MR !72) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0030 · Continúa: documento 13 (README del Hito 3, MR !72)
+Autora: Valentina Bolaño (D) · MR: pendiente · Revisora: Milagros Cerutti (B) · Estado: verificación corrida; faltan las secciones 5 a 17 · Rama: `docs/d-verificacion-hito-3` · Tarea: D.4, última parte (plan 3 y 8.4) · Base: `develop` en `807d61a` (merge del MR !72) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0030 · Continúa: documento 13 (README del Hito 3, MR !72)
 
 ## 1. Objetivo funcional
 
@@ -55,43 +55,45 @@ No cambia ninguna regla ni ningún comportamiento: la tarea no toca código.
 
 ### 4.2 Planilla
 
-Fecha: ________ · Commit de `develop`: ________ · Bruno: ________ · Shell: PowerShell 5.1 y Git Bash
+Fecha: 13/11/2026 (bloques R a 4) y 14 y 15/11/2026 (8b y 5 a 9) · Commit de `develop`: `807d61a` (R a 4) y `6f87ea9` (8b y 5 a 9) · Bruno: v4.3.0 · Shell: PowerShell 5.1 y Git Bash, en la terminal de VS Code
+
+Clon: `C:\Users\Usuario\verificacion-hito-3\tpi-backend-2026-club-astronomico`. **Antes de clonar** corrí `docker compose down -v` y el `down -v` del demo en mi copia de trabajo, que borraron `club-astronomico_postgres-data` y `club-astronomico-demo_postgres-data`. Los volúmenes se llaman `club-astronomico…` y no según la carpeta, así que otro clon reusaría la base vieja si no se borra.
 
 **R · Requisitos**
 
 | # | Qué hacer | Qué se espera | README | F | Resultado |
 |---|---|---|---|---|---|
-| R1 | `java -version` | 21 | Requisitos | F2 | |
-| R2 | `docker compose version`, con Docker Desktop andando | Compose v2 | Requisitos | | |
-| R3 | `git --version` y abrir Git Bash | Git for Windows, con Git Bash | Requisitos | | |
-| R4 | Bruno → *About* | 4.3.x | Requisitos | F1 | |
-| R5 | `curl.exe --version` en PowerShell | Existe: viene con Windows | Levantar, paso 6 | | |
+| R1 | `java -version` | 21 | Requisitos | F2 | OK: Java 21.0.11 |
+| R2 | `docker compose version`, con Docker Desktop andando | Compose v2 | Requisitos | | OK: Docker Compose v5.7.0. La planilla esperaba "Compose v2"; la 5.7 es más nueva |
+| R3 | `git --version` y abrir Git Bash | Git for Windows, con Git Bash | Requisitos | | OK: Git 2.55.0.windows.4. Git Bash se abre desde la terminal de VS Code (⌄ → Git Bash) |
+| R4 | Bruno → *About* | 4.3.x | Requisitos | F1 | OK: Bruno v4.3.0 |
+| R5 | `curl.exe --version` en PowerShell | Existe: viene con Windows | Levantar, paso 6 | | OK: curl 8.22.0 |
 
 **1 · Clonar y preparar**
 
 | # | Qué hacer | Qué se espera | README | F | Resultado |
 |---|---|---|---|---|---|
-| 1 | `git clone <url>`, `cd tpi-backend-2026-club-astronomico`, `git switch develop`, `git log --oneline -1` | `807d61a` o posterior | Levantar, paso 1 | F2 | |
-| 2 | `Copy-Item .env.example .env` | Aparece `.env` en la raíz | Levantar, paso 2 | F14 | |
-| 3 | `Get-ChildItem docs/pruebas -Recurse -Force -Filter .env` (control mío, no está en el README) | Nada: ninguna colección tiene su `.env` | — | F12 | |
+| 1 | `git clone <url>`, `cd tpi-backend-2026-club-astronomico`, `git switch develop`, `git log --oneline -1` | `807d61a` o posterior | Levantar, paso 1 | F2 | OK: `807d61a`. El `git clone` por HTTPS no pidió usuario ni token porque Windows ya tenía las credenciales; a alguien nuevo se los pediría (F2) |
+| 2 | `Copy-Item .env.example .env` | Aparece `.env` en la raíz | Levantar, paso 2 | F14 | OK: `.env` creado con `Copy-Item` |
+| 3 | `Get-ChildItem docs/pruebas -Recurse -Force -Filter .env` (control mío, no está en el README) | Nada: ninguna colección tiene su `.env` | — | F12 | OK: ningún `.env` de colección en el clon |
 
 **2 · Compilar**
 
 | # | Qué hacer | Qué se espera | README | F | Resultado |
 |---|---|---|---|---|---|
-| 4 | En Git Bash: `./scripts/build-all.sh` | `BUILD SUCCESS` en los cinco proyectos y `Listo. Siguiente paso: docker compose up --build -d`. Anotar el tiempo | Levantar, paso 3 | F2, F19 | |
-| 4b | (Opcional) El bloque de PowerShell del paso 3 | Lo mismo, sin cortar | Levantar, paso 3 | F2 | |
+| 4 | En Git Bash: `./scripts/build-all.sh` | `BUILD SUCCESS` en los cinco proyectos y `Listo. Siguiente paso: docker compose up --build -d`. Anotar el tiempo | Levantar, paso 3 | F2, F19 | OK: `BUILD SUCCESS` en Git Bash. Primero lo corrí sin querer en PowerShell y falló: el README dice "en Git Bash", pero no cómo abrirlo en VS Code. El tiempo no quedó anotado |
+| 4b | (Opcional) El bloque de PowerShell del paso 3 | Lo mismo, sin cortar | Levantar, paso 3 | F2 | No corrido (opcional) |
 
 **3 · Stack normal**
 
 | # | Qué hacer | Qué se espera | README | F | Resultado |
 |---|---|---|---|---|---|
-| 5 | `docker compose up --build -d` | Seis contenedores creados. Anotar el tiempo | Levantar, paso 4 | | |
-| 6 | `docker compose ps` | Los seis `(healthy)` | Levantar, paso 5 | | |
-| 7 | `curl.exe -s http://localhost:8080/actuator/health` y `curl.exe -i http://localhost:8080/api/reservas/ping` | `{"status":"UP"}`, y 401 con `"codigo":"NO_AUTENTICADO"` | Levantar, paso 6 | F3 | |
-| 8 | Un pedido nuevo en Bruno, configurado solo con la tabla de "Tokens": token de `socio.pleno` y `GET` a `/api/reservas/ping`, `/api/socios/ping` y `/api/equipos/ping` | 200 con el `sub` `22222222-…` | Levantar, paso 6, y Tokens | F4 | |
-| 9 | Token de servicio con el `curl.exe` de "Tokens" | JSON con `access_token` | Tokens | | |
-| 10 | `docker compose down` | Se apaga el stack normal | Apagar; El demo es otro proyecto | F5 | |
+| 5 | `docker compose up --build -d` | Seis contenedores creados. Anotar el tiempo | Levantar, paso 4 | | OK. Primero lo corrí por error en mi copia de trabajo; lo bajé con `down -v` y lo levanté desde el clon. El tiempo no quedó anotado |
+| 6 | `docker compose ps` | Los seis `(healthy)` | Levantar, paso 5 | | OK: los seis `(healthy)`; solo publican 8080 y 8180 |
+| 7 | `curl.exe -s http://localhost:8080/actuator/health` y `curl.exe -i http://localhost:8080/api/reservas/ping` | `{"status":"UP"}`, y 401 con `"codigo":"NO_AUTENTICADO"` | Levantar, paso 6 | F3 | OK: `{"status":"UP"}`, y 401 `application/problem+json` con `"codigo":"NO_AUTENTICADO"` |
+| 8 | Un pedido nuevo en Bruno, configurado solo con la tabla de "Tokens": token de `socio.pleno` y `GET` a `/api/reservas/ping`, `/api/socios/ping` y `/api/equipos/ping` | 200 con el `sub` `22222222-…` | Levantar, paso 6, y Tokens | F4 | OK, con observaciones. Los tres pings dan 200 (ms-observaciones, ms-socios y ms-equipamiento), con `usuario` `22222222-2222-2222-2222-222222222222`. El README no dice cómo crear un pedido suelto en Bruno ni dónde están OAuth 2.0, Authorization Code y *Get Access Token* (F4). "Tokens" dice "tabla de abajo" sin nombrar "Usuarios de prueba" ni la contraseña. Bruno no muestra el método de PKCE (usa SHA-256 por defecto). La respuesta del ping trae `usuario`, no `sub` como dicen el README (paso 6) y esta planilla. El bloque del paso 6 está marcado `bash`, usa `curl.exe` y dice "en PowerShell" (F3) |
+| 9 | Token de servicio con el `curl.exe` de "Tokens" | JSON con `access_token` | Tokens | | OK: el bloque de PowerShell de "Tokens" funcionó tal cual: `access_token`, `expires_in` 300, `token_type` Bearer, `scope` `profile email` |
+| 10 | `docker compose down` | Se apaga el stack normal | Apagar; El demo es otro proyecto | F5 | OK: `docker compose down` |
 
 **4 · Proceso A y V9**
 
@@ -99,17 +101,17 @@ Fecha: ________ · Commit de `develop`: ________ · Bruno: ________ · Shell: Po
 
 | # | Qué hacer | Qué se espera | README | F | Resultado |
 |---|---|---|---|---|---|
-| 11 | Bruno: *Open Collection* → `docs/pruebas/proceso-a/`, entorno `demo` | Se abre. Anotar si Bruno pregunta algo al abrirla y si los Docs mandan a una sección que no existe | Proceso A, Cómo correrla, 1 | F1, F15 | |
-| 12 | Bloque de PowerShell del desfase (18/10/2026 08:30 UTC), con su `up --build` | Se crea `docs/pruebas/proceso-a/.env` con `DESFASE_SEGUNDOS=-…` y se construyen las imágenes del demo | Las respuestas guardadas tienen fecha fija; Cómo correrla, 2 | F5, F6, F10, F12 | |
-| 13 | `docker compose ps` (demo) | Siete `(healthy)`, con `wiremock` | Cómo correrla, 3 | | |
-| 14 | Los tres tokens: la colección (`socio.pleno`), `01-hito-1/05-r1-socio-moroso` (`socio.moroso`) y `01-hito-1/07-r2-socio-inicial` (`socio.inicial`), con ↻ para cambiar de usuario | Cada ping devuelve el `sub` de su usuario | Cómo correrla, 4 | F4 | |
-| 15 | Runner (*Run*, no *Recursive Run*) sobre `00-preparacion` | Todo en verde, con el 401 sin token | Cómo correrla, 5 | | |
-| 16 | Runner sobre `01-hito-1` | 201 CONFIRMADA, 201 CONDICIONAL, 422 `R8_ALTURA_MINIMA`, 409 `SOLAPAMIENTO` y 422 `R3_SIN_HABILITACION` | Cómo correrla, 5; Qué prueba | | |
-| 17 | Runner sobre `01-hito-1/05-r1-socio-moroso` | 422 `R1_SOCIO_NO_HABILITADO` | Cómo correrla, 5 | | |
-| 18 | Runner sobre `01-hito-1/07-r2-socio-inicial` | 201, y después 422 `R2_CUPO_AGOTADO` | Cómo correrla, 5 | | |
-| 19 | V9: Send de `02-manual/02-v9-traceid.yml`; buscar `Route matched: reservas` en el log del Gateway y después el traceId en todos los logs (bloques de PowerShell del README) | 422 R8; el traceId aparece en `api-gateway`, `ms-observaciones`, `ms-equipamiento` y `ms-socios` | Trazabilidad (V9) | F8 | |
-| 20 | Runner sobre `03-limpieza` y sobre `03-limpieza/04-socio-inicial` | 200 `CANCELADA`, o 404 `RESERVA_NO_ENCONTRADA` donde no se creó nada | Cómo correrla, 5 | | |
-| 21 | 503: `stop ms-socios` (demo), agregar `SOCIOS_DETENIDO=si` al `.env` de la colección, Send de `02-manual/01-socios-detenido-503.yml`, `start ms-socios` (demo) y borrar la línea | 503 `SERVICIO_NO_DISPONIBLE` | Cómo correrla, 6 | F7 | |
+| 11 | Bruno: *Open Collection* → `docs/pruebas/proceso-a/`, entorno `demo` | Se abre. Anotar si Bruno pregunta algo al abrirla y si los Docs mandan a una sección que no existe | Proceso A, Cómo correrla, 1 | F1, F15 | OK: *Open Collection* sobre `docs/pruebas/proceso-a/` del clon, entorno `demo`. Antes saqué de Bruno las colecciones de mi copia de trabajo |
+| 12 | Bloque de PowerShell del desfase (18/10/2026 08:30 UTC), con su `up --build` | Se crea `docs/pruebas/proceso-a/.env` con `DESFASE_SEGUNDOS=-…` y se construyen las imágenes del demo | Las respuestas guardadas tienen fecha fija; Cómo correrla, 2 | F5, F6, F10, F12 | OK: el bloque de "Las respuestas guardadas tienen fecha fija", desde la raíz del clon: `DESFASE_SEGUNDOS=-2277454`. "Cómo correrla", paso 2, no tiene el comando y manda a otra sección; el bloque usa una ruta relativa y el README no dice que hay que estar en la raíz (F6) |
+| 13 | `docker compose ps` (demo) | Siete `(healthy)`, con `wiremock` | Cómo correrla, 3 | | OK: siete `(healthy)`, con `wiremock`; los contenedores se llaman `club-astronomico-demo-…` |
+| 14 | Los tres tokens: la colección (`socio.pleno`), `01-hito-1/05-r1-socio-moroso` (`socio.moroso`) y `01-hito-1/07-r2-socio-inicial` (`socio.inicial`), con ↻ para cambiar de usuario | Cada ping devuelve el `sub` de su usuario | Cómo correrla, 4 | F4 | OK: los tres tokens: la colección (`socio.pleno`), `05-r1-socio-moroso` (`socio.moroso`, con ↻, como dice el README) y `07-r2-socio-inicial` (no quedó registrado si hizo falta ↻). "Cómo correrla" no dice cómo se pide el token de una carpeta, ni avisa que Ctrl+S modifica archivos del clon |
+| 15 | Runner (*Run*, no *Recursive Run*) sobre `00-preparacion` | Todo en verde, con el 401 sin token | Cómo correrla, 5 | | OK: 4/4 (token de `socio.pleno`; 401 `NO_AUTENTICADO` sin token) |
+| 16 | Runner sobre `01-hito-1` | 201 CONFIRMADA, 201 CONDICIONAL, 422 `R8_ALTURA_MINIMA`, 409 `SOLAPAMIENTO` y 422 `R3_SIN_HABILITACION` | Cómo correrla, 5; Qué prueba | | OK: 5/5 (CONFIRMADA con FACTIBLE y el desfase coincidente, CONDICIONAL, 422 R8, 409 `SOLAPAMIENTO` y 422 R3). El Runner no entró a las subcarpetas, como dice el README; después de *Reset* muestra la colección entera |
+| 17 | Runner sobre `01-hito-1/05-r1-socio-moroso` | 422 `R1_SOCIO_NO_HABILITADO` | Cómo correrla, 5 | | OK: 2/2 (422 `R1_SOCIO_NO_HABILITADO`) |
+| 18 | Runner sobre `01-hito-1/07-r2-socio-inicial` | 201, y después 422 `R2_CUPO_AGOTADO` | Cómo correrla, 5 | | OK: 3/3 (201 y 422 `R2_CUPO_AGOTADO`) |
+| 19 | V9: Send de `02-manual/02-v9-traceid.yml`; buscar `Route matched: reservas` en el log del Gateway y después el traceId en todos los logs (bloques de PowerShell del README) | 422 R8; el traceId aparece en `api-gateway`, `ms-observaciones`, `ms-equipamiento` y `ms-socios` | Trazabilidad (V9) | F8 | OK: 422 R8. El traceId `6af746d1f72607a8457d0af1f6c91628` aparece en `api-gateway`, `ms-socios`, `ms-observaciones` y `ms-equipamiento`. El comando del Gateway devuelve todas las líneas de la corrida (12), y la de V9 es la última |
+| 20 | Runner sobre `03-limpieza` y sobre `03-limpieza/04-socio-inicial` | 200 `CANCELADA`, o 404 `RESERVA_NO_ENCONTRADA` donde no se creó nada | Cómo correrla, 5 | | OK: `03-limpieza` 3/3 y `04-socio-inicial` 1/1. El pedido de R8 dice "(solo en modo fake)", que quedó viejo (F15) |
+| 21 | 503: `stop ms-socios` (demo), agregar `SOCIOS_DETENIDO=si` al `.env` de la colección, Send de `02-manual/01-socios-detenido-503.yml`, `start ms-socios` (demo) y borrar la línea | 503 `SERVICIO_NO_DISPONIBLE` | Cómo correrla, 6 | F7 | OK: 503 `SERVICIO_NO_DISPONIBLE` en 9,5 s, con ms-socios detenido y `SOCIOS_DETENIDO=si`. El README no da los comandos para agregar y borrar la línea (F7; en PowerShell funcionaron `Add-Content` y `Set-Content` con `-Encoding ascii`), ni avisa que tarda unos 10 s |
 
 **5 · Proceso B**
 
@@ -167,12 +169,14 @@ Se corrió el 15/11/2026, en el clon de verificación. `.env`: `docs/pruebas/pro
 
 **8 · Socios públicos**
 
-No usa ningún `.env` de colección. Los pasos a mano leen el secreto de `club-servicio` del `.env` de la raíz.
+Esta parte se corre sobre `develop` en `6f87ea9`, no en `807d61a`.
+
+Se corrió el 15/11/2026, en el clon de verificación. No usa ningún `.env` de colección. Los pasos a mano leen el secreto de `club-servicio` del `.env` de la raíz.
 
 | # | Qué hacer | Qué se espera | README | F | Resultado |
 |---|---|---|---|---|---|
-| 44 | Con el demo como lo dejó D, abrir la colección y correr `00-preparacion` a `03-socio` con el Runner, cerrando la sesión de Keycloak entre carpetas | 401 sin token; alta 201 y repetida 409; habilitación 201 y después 200; `/yo` 200 y lo ajeno 403 | Tabla de colecciones → Docs | F9, F18 | |
-| 45 | (Opcional) Pasos a mano A a E, en Git Bash | Los valores que dicen los Docs | Docs, Pasos a mano | F18 | |
+| 44 | Con el demo como lo dejó D, abrir la colección y correr `00-preparacion` a `03-socio` con el Runner, cerrando la sesión de Keycloak entre carpetas | 401 sin token; alta 201 y repetida 409; habilitación 201 y después 200; `/yo` 200 y lo ajeno 403 | Tabla de colecciones → Docs | F9, F18 | OK, con el demo como lo dejó D: `00-preparacion` (401 sin token), `01-comision`, `02-instructor` y `03-socio` en verde. La primera corrida de `02-instructor` tomó el token de `comision` (`7777…` en lugar de `6666…`: Keycloak conservó la sesión) y dio 403 en el otorgamiento. La repetí con *Clear Cache*, *Get Access Token* y ↻, y pasó: habilitación 201 y después 200, con una sola fila |
+| 45 | (Opcional) Pasos a mano A a E, en Git Bash | Los valores que dicen los Docs | Docs, Pasos a mano | F18 | No corrido (opcional) |
 
 **8b · Matriz de autorización**
 
@@ -198,11 +202,15 @@ La colección entró a `develop` después de `807d61a` (MR !75), y la fila del R
 
 **9 · Cierre**
 
+Esta parte se corre sobre `develop` en `6f87ea9`, no en `807d61a`.
+
+Se corrió el 15/11/2026, en el clon de verificación.
+
 | # | Qué hacer | Qué se espera | README | F | Resultado |
 |---|---|---|---|---|---|
-| 46 | `down -v` (demo) | Se apaga y se borra el volumen | El demo es otro proyecto | | |
-| 47 | En GitLab, en la vista del README: los enlaces `#documentación` (línea 5, el único con tilde), `#pruebas-de-punta-a-punta` y `#trazabilidad-v9` | Cada uno lleva a su sección | — | | |
-| 48 | (Opcional, **con el demo apagado**) `Push-Location <proyecto>; .\mvnw.cmd test; Pop-Location` en los cinco proyectos | Sin fallos | Tests | | |
+| 46 | `down -v` (demo) | Se apaga y se borra el volumen | El demo es otro proyecto | | OK: se borraron los siete contenedores, la red y el volumen `club-astronomico-demo_postgres-data` |
+| 47 | En GitLab, en la vista del README: los enlaces `#documentación` (línea 5, el único con tilde), `#pruebas-de-punta-a-punta` y `#trazabilidad-v9` | Cada uno lleva a su sección | — | | OK: en el README de `develop`, en GitLab, los enlaces a "Documentación", "Pruebas de punta a punta" y "Trazabilidad (V9)" llevan a su sección |
+| 48 | (Opcional, **con el demo apagado**) `Push-Location <proyecto>; .\mvnw.cmd test; Pop-Location` en los cinco proyectos | Sin fallos | Tests | | No corrido (opcional) |
 
 ### 4.3 Lo que se ve flojo al leer
 

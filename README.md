@@ -17,8 +17,10 @@ Esta sección se actualiza en cada hito. La mantiene D, dueña del README.
 | ms-observaciones: cliente real de ms-socios (`SociosClient`) | Integrado (A, MR !38): llama a los endpoints internos de ms-socios con reintentos y circuit breaker. `FakeSociosClient` se mantiene para el perfil `fake` (decisión 0021). Una elegibilidad incompleta se trata como una falla de ms-socios (A, MR !51) |
 | Noches públicas (proceso D) | Implementadas: crear y consultar noches (A, MR !58, decisión 0024), inscripciones y lista de espera (MR !61, decisión 0026), y R19, R20 y fin de la noche (MR !66, decisión 0028). La reevaluación horaria las evalúa en cada pasada |
 | Trazabilidad (V9) | Implementada (B, MR !54, decisión 0025): el mismo traceId en el Gateway y en los tres servicios. Ver [Trazabilidad (V9)](#trazabilidad-v9) |
-| Colecciones E2E | Las cuatro escritas y corridas por el Gateway con el perfil `demo`: proceso A (Hito 1 y rechazos por el socio), B (Hito 3a y V7), C (Hito 2, V5, V6 y servicios caídos) y D (Hito 3b y V8). Ver [Pruebas de punta a punta](#pruebas-de-punta-a-punta) |
-| Pendiente | La colección de APIs externas caídas (C) y los recorridos de los procesos A (C), B (A) y D (B). La verificación del Hito 3 desde un clon limpio es una tarea aparte de D |
+| Colecciones E2E | Las cuatro escritas y corridas por el Gateway con el perfil `demo`: proceso A (Hito 1 y rechazos por el socio), B (Hito 3a y V7), C (Hito 2, V5, V6 y servicios caídos) y D (Hito 3b y V8). También está la matriz de autorización (A, MR !75), con el V4 d: corre con el perfil `demo` y llama además directo a cada servicio. Ver [Pruebas de punta a punta](#pruebas-de-punta-a-punta) |
+| Recorridos de los procesos | C · Cierre y reasignación: escrito por D (MR !68) y revisado por B. B · Reevaluación horaria: escrito por A (MR !76) y revisado por D. Ver [Recorridos de los procesos](#recorridos-de-los-procesos) |
+| Verificación del Hito 3 | D la corrió desde un clon limpio, leyendo solo el README, y lo corrigió donde no alcanzaba (MR !78, [documento 14](docs/integrantes/d/14-verificacion-hito-3.md)). Queda sin verificar el recorrido 9 del proceso C |
+| Pendiente | La colección de APIs externas caídas (C) y los recorridos de los procesos A (C) y D (B) |
 
 ## Arquitectura
 
@@ -38,9 +40,10 @@ Diagramas: [C1 · contexto](docs/C1_contexto.png) y [C2 · contenedores](docs/C2
 
 ## Requisitos
 
-- **JDK 21.** Se compila en tu máquina; los Dockerfile solo copian el JAR. Maven no hace falta, porque cada proyecto trae su `mvnw`.
+- **JDK 21.** Se compila en tu máquina; los Dockerfile solo copian el JAR. Maven no hace falta, porque cada proyecto trae su `mvnw`. En la terminal donde vas a compilar, `java -version` tiene que mostrar 21. Si `mvnw` dice que no encuentra Java o `JAVA_HOME`, configurá la variable `JAVA_HOME` con la carpeta del JDK 21.
 - **Docker** con Compose v2 (`docker compose`, no `docker-compose`).
-- **Git.** En Windows, Git for Windows, que trae **Git Bash** para correr `scripts/build-all.sh`.
+- **Git.** En Windows, Git for Windows, que trae **Git Bash** para correr `scripts/build-all.sh`. En VS Code, Git Bash se abre desde el panel de la terminal: la flecha ⌄ que está al lado del **+** → *Git Bash*.
+- **Internet.** La primera compilación baja las dependencias de Maven, y el primer `up`, las imágenes de Docker.
 - Para pedir tokens: [Bruno](https://www.usebruno.com/) o Postman.
 
 ## Levantar el sistema desde un clon limpio
@@ -53,6 +56,8 @@ cd tpi-backend-2026-club-astronomico
 git switch develop
 ```
 
+Por HTTPS, GitLab pide tu usuario y un *Personal Access Token*: con permiso `read_repository` alcanza para clonar, y para hacer push hace falta también `write_repository` (plan 6.1). Si Windows ya tiene guardadas tus credenciales de GitLab, no los pide.
+
 **2. Crear el `.env`.** Nunca se sube. Los valores de `.env.example` sirven tal cual para desarrollo: las contraseñas dicen `cambiar` y el secreto de `club-servicio` es el de desarrollo, el mismo que tiene el realm (decisión 0001).
 
 ```bash
@@ -62,7 +67,7 @@ cp .env.example .env                          # bash
 Copy-Item .env.example .env                   # PowerShell
 ```
 
-**3. Compilar.** Instala `club-commons` en el `.m2`, con sus tests, y empaqueta el Gateway y los tres servicios sin tests.
+**3. Compilar.** Instala `club-commons` en el `.m2`, con sus tests, y empaqueta el Gateway y los tres servicios sin tests. La primera vez baja las dependencias de Maven, así que tarda varios minutos.
 
 ```bash
 ./scripts/build-all.sh                        # bash o Git Bash
@@ -99,14 +104,21 @@ docker compose ps
 
 Los seis contenedores tienen que decir `(healthy)` en la columna `STATUS`. Si alguno dice `(unhealthy)` o se reinicia, mirá su log con `docker compose logs -f <servicio>`. En el perfil `demo` son siete (ver más abajo).
 
-**6. Prueba rápida por el Gateway.** En PowerShell usá `curl.exe`, no `curl`: en Windows PowerShell 5.1, `curl` es otro comando.
+**6. Prueba rápida por el Gateway.** En PowerShell va `curl.exe`, no `curl`: en Windows PowerShell 5.1, `curl` es otro comando.
 
-```bash
+```powershell
 curl.exe -s http://localhost:8080/actuator/health        # {"status":"UP"}
 curl.exe -i http://localhost:8080/api/reservas/ping      # 401 con "codigo":"NO_AUTENTICADO"
 ```
 
-Con un token (ver "Tokens"), `GET /api/reservas/ping`, `/api/socios/ping` y `/api/equipos/ping` responden 200 con el `sub` del usuario.
+En bash o Git Bash:
+
+```bash
+curl -s http://localhost:8080/actuator/health            # {"status":"UP"}
+curl -i http://localhost:8080/api/reservas/ping          # 401 con "codigo":"NO_AUTENTICADO"
+```
+
+Con un token (ver "Un pedido suelto en Bruno", en [Tokens](#tokens)), `GET /api/reservas/ping`, `/api/socios/ping` y `/api/equipos/ping` responden 200 con `servicio` y `usuario`, que es el `sub` del token.
 
 ### Apagar
 
@@ -175,7 +187,7 @@ docker compose -f docker-compose.yml -f docker-compose.demo.yml up --build -d
 
 Los fixtures de WireMock son del **20/10/2026, de 08:30 a 09:30 UTC**: Marte, el Sol y la Luna en Horizons, y las horas de 08:00 a 10:00 en Open-Meteo. El evaluador exige las muestras exactas de cada turno, así que **solo un turno en ese horario puede quedar CONFIRMADO**. Cualquier otra fecha sale CONDICIONAL: falta el cielo (CIELO_SIN_VERIFICAR) y el pronóstico queda fuera de alcance.
 
-Para un turno en esa fecha, el reloj del servicio tiene que estar antes. Si `DEMO_DESFASERELOJ` se calcula para que ms-observaciones crea que es el **18/10/2026 a las 08:30 UTC**, el turno queda a 2 días:
+Para un turno en esa fecha, el reloj del servicio tiene que estar antes. Si `DEMO_DESFASERELOJ` se calcula para que ms-observaciones crea que es el **18/10/2026 a las 08:30 UTC**, el turno queda a 2 días. Los bloques se corren **desde la raíz del repositorio**, porque escriben `docs/pruebas/proceso-a/.env` con una ruta relativa:
 
 ```powershell
 # PowerShell
@@ -221,9 +233,18 @@ Tampoco se usan archivos `.http` del REST Client de VS Code, porque no soportan 
 
 **Cómo se usa:**
 
-- Al pedir el token se abre el login de Keycloak: ahí elegís con qué usuario entrar (tabla de abajo).
+- Al pedir el token se abre el login de Keycloak: ahí elegís con qué usuario entrar, de la tabla de [Usuarios de prueba](#usuarios-de-prueba). La contraseña de todos es `club123`.
 - Si querés cambiar de usuario y la herramienta entra directo con el anterior, es porque reusa la sesión de Keycloak: cerrá esa sesión o borrá las cookies de la herramienta.
 - El token dura 5 minutos (el valor por defecto de Keycloak), así que hay que renovarlo seguido.
+
+**Un pedido suelto en Bruno.** Sirve para probar un endpoint fuera de las colecciones, por ejemplo los pings del paso 6 de "Levantar":
+
+1. *Create Collection*. En *Location*, fijate que la colección **no quede dentro del repositorio**, así no queda nada para subir por error. Después, en la lista de la izquierda, debajo de la colección, *+ Add request* (o Ctrl+N).
+2. El método y la URL van en la barra de arriba del pedido, por ejemplo `GET http://localhost:8080/api/reservas/ping`. No la pegues en *Callback URL*: ese campo es del token.
+3. Pestaña *Auth* → **OAuth 2.0** → *Grant Type* **Authorization Code**. Los campos salen de la tabla de arriba: *Callback URL* (la de Bruno), *Authorization URL*, *Access Token URL*, *Client ID* `club-web`, sin *Client Secret*, y *Scope* `openid`.
+4. Activar *Use PKCE*. Bruno usa SHA-256 sin mostrarlo, y es lo que exige `club-web` (decisión 0007). *Token ID*, *Add token to* y *Refresh Token URL* se dejan como vienen.
+5. *Get Access Token*: se abre el login de Keycloak. Entrar con un usuario de prueba y `club123`.
+6. *Send*.
 
 **Token de servicio desde la terminal.** Solo hace falta para probar endpoints internos directo contra un servicio. El secreto es el de desarrollo, nunca uno real:
 
@@ -312,7 +333,7 @@ Push-Location ms-observaciones; .\mvnw.cmd test; Pop-Location   # PowerShell
 
 ## Pruebas de punta a punta
 
-Colecciones de [Bruno](https://www.usebruno.com/) en [`docs/pruebas/`](docs/pruebas/), una por proceso y una de los endpoints públicos de ms-socios, por el Gateway y con tokens reales de Keycloak (plan 8.1 y 8.2). Están en el formato de Bruno 4.3 (YAML, `opencollection.yml`) y se probaron con Bruno 4.3.0. Las cinco se corren contra el perfil `demo`.
+Colecciones de [Bruno](https://www.usebruno.com/) en [`docs/pruebas/`](docs/pruebas/): una por proceso, una de los endpoints públicos de ms-socios y la matriz de autorización, con tokens reales de Keycloak (plan 8.1 y 8.2). Van por el Gateway, salvo los pedidos de la matriz que llaman directo a cada servicio. Están en el formato de Bruno 4.3 (YAML, `opencollection.yml`) y se probaron con Bruno 4.3.0. Las seis se corren contra el perfil `demo`.
 
 | Colección | Qué prueba | Líder | MR | Documento | Corrida |
 |---|---|---|---|---|---|
@@ -321,9 +342,14 @@ Colecciones de [Bruno](https://www.usebruno.com/) en [`docs/pruebas/`](docs/prue
 | [Proceso C](docs/pruebas/proceso-c/) | Hito 2: cierre, reasignación, V5 y V6. R20 y servicios internos detenidos | B | !62 y !71 | [08](docs/integrantes/b/08-proceso-c-e2e.md) y [09](docs/integrantes/b/09-servicios-caidos.md) de B | 09 y 10/11/2026 (B), en verde |
 | [Proceso D](docs/pruebas/proceso-d/) | Hito 3b: noches públicas, R19, R20, y V8 | A | !69 | [13 de A](docs/integrantes/a/13-noches-e2e.md) | 10/11/2026 (A), en verde |
 | [Socios públicos](docs/pruebas/socios-publicos/) | Fuera de los hitos: los endpoints públicos de ms-socios con los roles COMISION, INSTRUCTOR y SOCIO | A | !42 y !47 | [08 de A](docs/integrantes/a/08-socios-publicos.md), sección 13 | 04/11/2026 (A) |
+| [Matriz de autorización](docs/pruebas/matriz/) | V4 d: un socio no da de alta un equipo (403 `PROHIBIDO`). La matriz de permisos del dominio §9 con tokens reales: los 403 por rol y en los endpoints de sistema, y los 401 directo contra cada servicio. Necesita el [`docker-compose.override.yml`](#swagger) como tercer `-f` | A | !75 | [14 de A](docs/integrantes/a/14-matriz-autorizacion.md) | 14/11/2026 (A), en verde |
 | APIs externas caídas | Horizons y Open-Meteo caídos o con respuestas inválidas | C | — | — | **Pendiente (C).** Open-Meteo caído está en el criterio 4 de la colección del proceso B |
 
 - **Cada colección mueve el reloj de ms-observaciones a su manera** y escribe su propio `.env` en su carpeta, que no se sube. Los bloques para levantar el demo están en la documentación de cada colección (*Docs* en Bruno) y en su documento. Varias piden empezar con `down -v`.
+- **La matriz necesita además el override,** porque llama directo a 8081, 8082 y 8083. Se crea como dice [Swagger](#swagger) y va como tercer `-f`:
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.demo.yml -f docker-compose.override.yml up --build -d
+  ```
 - **Las instrucciones de B, C y D no se copian acá:** están en el documento de cada una, y el README solo enlaza (plan 7.4).
 
 ### Trazabilidad (V9)
@@ -393,9 +419,9 @@ Las respuestas guardadas de WireMock son del 20/10/2026, de 08:30 a 09:30 UTC (v
 #### Cómo correrla
 
 1. En Bruno, *Open Collection* sobre `docs/pruebas/proceso-a/`. Elegir el entorno `demo`.
-2. Compilar (paso 3 de "Levantar el sistema") y levantar el demo con el desfase calculado (bloque de "Las respuestas guardadas tienen fecha fija"). Ese bloque también escribe `docs/pruebas/proceso-a/.env` con `DESFASE_SEGUNDOS`. Si ya se corrió alguna colección, empezar con `docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v`.
+2. Compilar (paso 3 de "Levantar el sistema") y levantar el demo con el desfase calculado: el bloque de [Las respuestas guardadas tienen fecha fija](#las-respuestas-guardadas-tienen-fecha-fija), desde la raíz del repositorio. Ese bloque también escribe `docs/pruebas/proceso-a/.env` con `DESFASE_SEGUNDOS`. Si ya se corrió alguna colección, empezar con `docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v`.
 3. Esperar a que los siete contenedores digan `(healthy)`.
-4. **Pedir los tres tokens** (contraseña `club123`), en la pestaña *Auth* (OAuth 2.0) de cada lugar:
+4. **Pedir los tres tokens** (contraseña `club123`), con *Get Access Token* en la pestaña *Auth* (OAuth 2.0) de cada lugar. La *Auth* de la colección se abre con clic en su nombre; la de una carpeta, con clic derecho en la carpeta → *Settings* → *Auth*:
    - la colección, como `socio.pleno`: la heredan todos los pedidos que no están en una de las dos subcarpetas de abajo, salvo `04-sin-token`;
    - la subcarpeta `01-hito-1/05-r1-socio-moroso`, como `socio.moroso`;
    - la subcarpeta `01-hito-1/07-r2-socio-inicial`, como `socio.inicial`. `03-limpieza/04-socio-inicial` usa el mismo token, porque Bruno lo comparte por `tokenConfig.id`.
@@ -406,15 +432,29 @@ Las respuestas guardadas de WireMock son del 20/10/2026, de 08:30 a 09:30 UTC (v
 
    Si Keycloak no responde, Bruno no manda los pedidos: antes intenta pedir el token.
 5. **Seis corridas del *Runner*, en este orden,** porque el *Runner* de una carpeta no entra a sus subcarpetas: `00-preparacion` → `01-hito-1` → `01-hito-1/05-r1-socio-moroso` → `01-hito-1/07-r2-socio-inicial` → `03-limpieza` → `03-limpieza/04-socio-inicial`.
-6. **El 503, a mano:**
+6. **El 503, a mano,** desde la raíz del repositorio. Los `docker compose` sirven igual en PowerShell y en Git Bash.
    ```bash
    docker compose -f docker-compose.yml -f docker-compose.demo.yml stop ms-socios
    ```
-   - Agregar `SOCIOS_DETENIDO=si` al `.env` de la colección y enviar el pedido de `02-manual`.
+   - Agregar `SOCIOS_DETENIDO=si` al `.env` de la colección:
+     ```powershell
+     Add-Content -Path docs/pruebas/proceso-a/.env -Value "SOCIOS_DETENIDO=si" -Encoding ascii
+     ```
+     ```bash
+     echo "SOCIOS_DETENIDO=si" >> docs/pruebas/proceso-a/.env
+     ```
+   - Enviar el pedido de `02-manual`. **El 503 tarda entre 7 y 13 s:** las esperas entre los cuatro intentos suman 3,5 s (decisión 0006), y en el demo cada intento tarda además en fallar. Se midieron 7,5 s ([documento 09 de B](docs/integrantes/b/09-servicios-caidos.md), sección 13.3), 9,5 s ([documento 14 de D](docs/integrantes/d/14-verificacion-hito-3.md), paso 21) y 12,2 s (D, 15/11/2026, el primer pedido después de levantar el demo).
    - Después, levantar ms-socios otra vez y borrar esa línea:
      ```bash
      docker compose -f docker-compose.yml -f docker-compose.demo.yml start ms-socios
      ```
+     ```powershell
+     Set-Content -Path docs/pruebas/proceso-a/.env -Value (Get-Content docs/pruebas/proceso-a/.env | Where-Object { $_ -ne "SOCIOS_DETENIDO=si" }) -Encoding ascii
+     ```
+     ```bash
+     sed -i '/^SOCIOS_DETENIDO=/d' docs/pruebas/proceso-a/.env
+     ```
+   - Para ver cómo quedó: `Get-Content docs/pruebas/proceso-a/.env` en PowerShell o `cat docs/pruebas/proceso-a/.env` en bash. Con ms-socios detenido tiene dos líneas, `DESFASE_SEGUNDOS=…` y `SOCIOS_DETENIDO=si`; al terminar, solo la primera.
    - El pedido no sale si falta esa línea, así el *Runner* no lo manda por error con ms-socios andando.
 
 #### Verificar con el `SociosClient` real
@@ -605,7 +645,7 @@ Recorridos de punta a punta en `docs/procesos/`. Cada uno lo escribe alguien que
 | Proceso | Escribe | Revisa | Estado |
 |---|---|---|---|
 | A · Crear una reserva (`proceso-a.md`) | C | D | **Pendiente (C)** |
-| B · Reevaluación horaria (`proceso-b.md`) | A | D | **Pendiente (A)** |
+| B · Reevaluación horaria ([`proceso-b.md`](docs/procesos/proceso-b.md)) | A | D | Escrito por A (MR !76, [documento 15](docs/integrantes/a/15-proceso-b.md)) y revisado por D |
 | C · Cierre y reasignación ([`proceso-c.md`](docs/procesos/proceso-c.md)) | D | B | Escrito por D (MR !68, [documento 11](docs/integrantes/d/11-proceso-c.md)) y revisado por B |
 | D · Noches públicas (`proceso-d.md`) | B | A | **Pendiente (B)** |
 

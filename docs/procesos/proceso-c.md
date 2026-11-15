@@ -139,7 +139,7 @@ sequenceDiagram
     end
     Note over S,SO: si una llamada falla después de los reintentos: 503 o 404, y no se guarda nada
     S->>RC: guardar(reserva)
-    Note over RC: @Version: si otro pedido la guardó en el medio, 409 MODIFICACION_CONCURRENTE
+    Note over RC: control de versión (decisión 0020): si otro pedido la guardó en el medio, 409 MODIFICACION_CONCURRENTE
     S-->>C: ReservaDTO
     C-->>P: 200, sin aviso al socio
 ```
@@ -451,7 +451,7 @@ sequenceDiagram
             R-->>CI: 409 sin cambiar nada
             CI->>CI: INFO, y sigue con la siguiente
         end
-        Note over CI,RG: si otro cambio la guardó en el medio, @Version: INFO sin stack trace, y sigue
+        Note over CI,RG: si otro cambio la guardó en el medio, choque de versión (decisión 0020): INFO sin stack trace, y sigue
     end
     CI-->>RV: sin valor de retorno (A.6)
     RV->>RC: buscarPorId de cada id listado antes

@@ -145,7 +145,8 @@ Commits:
 | 2 | `cdbb80f` | `docs(obs-cierre): proceso-c.md con la decisión 0029, el INFO del cierre automático y los seis pasos de la reevaluación` | `proceso-c.md` |
 | 3 | `6e151f5` | `docs(obs-cierre): corrige la sintaxis Mermaid de proceso-c.md` | Las dos notas con `@Version:` (sección 13) |
 | 4 | `db780d4` | `docs(obs-reserva): documento 16, fuentes de la tabla de colecciones y avisos a C` | El README, la línea del documento 14 y las secciones 4.2 y 4.3 de este documento. Iban a ser dos commits, y quedaron en uno con el mensaje del segundo |
-| 5 | — | `docs(obs-reserva): documento 16 de D, secciones 5 a 17` | Este documento, secciones 5 a 17 |
+| 5 | `9cc9fdc` | `docs(obs-reserva): documento 16 de D, secciones 5 a 17` | Este documento, secciones 5 a 17 |
+| 6 | — | `docs(obs-cierre): proceso-c.md con el tiempo medido del 503 con ms-socios detenido` | Pedido de B en la revisión: `proceso-c.md` (1.5 y "Si cae ms-socios") y este documento (secciones 5, 6 y 15) |
 
 ## 6. Explicación de los cambios
 
@@ -167,6 +168,7 @@ No hay código. Esta sección dice qué cambió en cada documento y por qué.
 | Evidencia del flujo 2 | "R20 con un equipo que estaba en una noche PROGRAMADA no se probó de punta a punta" | Los recorridos 8, 4 y 9 de B (documento 09, sección 13, 10/11/2026), y los tests de la 0029. No estaba en la lista de pendientes: salió al verificar |
 | "Qué pasa si cae", ms-observaciones | — | Un evento que llega atrasado después de la caída no toca nada (recorrido 9) |
 | "Si cae ms-socios" | — | Una línea: esa corrida fue con el código anterior a la 0029 |
+| 1.5 y "Si cae ms-socios", punto 2: el tiempo con ms-socios detenido (pedido de B en la revisión) | "Con el contenedor detenido, unos 3,5 s por llamada" y "cada intento falla enseguida" | Las esperas entre los cuatro intentos suman 3,5 s, pero lo medido es más: 7,5 s, 9,5 s y 12,23 s para el 503 al crear una reserva con el demo, con el enlace a la sección 11 del documento 14. "Cada intento falla enseguida" se sacó, porque lo medido no lo sostiene. No se agregó ninguna causa: el documento 14 no la explica. El dato de los 3,5 s viene del documento 05 de B (sección 17), que B corrige en su MR de correcciones |
 | 3.1 | "cinco pasos", "el cierre es el tercero" | "seis pasos", "el cuarto", con el enlace a [ReevaluacionService.java:68-73](../../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/reevaluacion/ReevaluacionService.java#L68-L73) |
 | 3.2, "Qué atrapa" y "Si igual coinciden" | El choque de versión caía en el WARN general | El catch de `OptimisticLockingFailureException`, con su INFO y el enlace a [CierreServiceImpl.java:54-57](../../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/cierre/CierreServiceImpl.java#L54-L57) |
 | 3.2, el párrafo final | "Hoy ese conflicto… sale como WARN con stack trace" | "Es INFO, sin stack trace, desde el MR !71 de B", con sus dos tests |
@@ -304,6 +306,7 @@ No aplica: no cambia ninguna dependencia, parámetro, perfil ni variable.
 Lo que le toca revisar a A en este MR: la tabla de colecciones del README (sus filas del proceso D, socios públicos y matriz, sección 4.2) y la medición de sus avisos (sección 4.1: ninguno pasa de 89 caracteres).
 
 **B (revisora).** `proceso-c.md`, que revisó en el MR !68, cambió en las partes de su código: la 0029, el INFO del cierre y la evidencia de sus recorridos 8, 4 y 9 (sección 6). La fila del proceso C de la tabla de colecciones sale de sus Docs (sección 4.2).
+- **Pedido de B en la revisión de este MR:** `proceso-c.md` decía "unos 3,5 s" con el contenedor detenido (1.5 y "Si cae ms-socios") y que "cada intento falla enseguida". Ahora dice lo medido en el [documento 14, sección 11](14-verificacion-hito-3.md#11-manejo-de-errores): 7,5 s, 9,5 s y 12,23 s (sección 6). El dato original viene del documento 05 de B, sección 17, que ella corrige en su MR de correcciones. Ese archivo es de B y no se toca acá.
 
 **C.** Los avisos de la sección 4.3 y el resultado de la zona horaria (sección 10). Se los pasa Valentina por el grupo.
 

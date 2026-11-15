@@ -98,7 +98,7 @@ Recién cuando pasaron todos los controles:
 
 **Por qué en este orden y sin `@Transactional`** (C.3; 0015, punto 6):
 - Si una llamada remota falla, la excepción sale antes de `guardar`. La reserva FINALIZADA solo existía en memoria: con `open-in-view: false` y sin transacción abierta, JPA no la sigue, y en la base no cambió nada. Quien cierra recibe el error y puede reintentar.
-- No se retiene una conexión a la base mientras se espera a otro servicio. Cuánto se puede esperar depende de cómo falle. Con el contenedor detenido, unos 3,5 s por llamada: solo las esperas entre intentos. El máximo teórico, con conexiones que tardan casi 3 s y un token que hay que pedir, es de 33,5 s por llamada (documento 05 de B, sección 17, que hace la cuenta caso por caso).
+- No se retiene una conexión a la base mientras se espera a otro servicio. Cuánto se puede esperar depende de cómo falle. Con el contenedor detenido, las esperas entre los cuatro intentos suman 3,5 s por llamada, pero lo medido es más: con ms-socios detenido, el 503 al crear una reserva por el Gateway, con el demo, tardó 7,5 s, 9,5 s y 12,23 s ([documento 14, sección 11](../integrantes/d/14-verificacion-hito-3.md#11-manejo-de-errores)). El máximo teórico, con conexiones que tardan casi 3 s y un token que hay que pedir, es de 33,5 s por llamada (documento 05 de B, sección 17, que hace la cuenta caso por caso).
 - **Reintentar es seguro** porque las tres llamadas son idempotentes por `reservaId`: las horas no se suman dos veces, ni la inasistencia ni el daño se registran dos veces.
 
 **Lo que este orden no resuelve:** no hay transacción distribuida.
@@ -523,7 +523,7 @@ Lo que queda se traduce a `ServicioNoDisponibleException` (503) en `SociosClient
 
 **Qué pasa, leído del código:**
 1. `ReintentoEventosTarea` manda el evento en el segundo 0 y espera la respuesta **3 s** como máximo (`ClienteObservacionesConfig.TIMEOUT`).
-2. `EventoEquipoController` responde recién después de procesar. Para cada reserva con un candidato libre, `SelectorEquivalente` llega a `SociosClient.consultarElegibilidad`. Con el contenedor de ms-socios detenido, cada intento falla enseguida, pero el `@Retry` hace 4, y solo las esperas entre ellos suman 0,5 + 1 + 2 = **3,5 s** (documento 05 de B, sección 17, fila "contenedor detenido"). Es más que los 3 s de ms-equipamiento, y eso para una sola reserva.
+2. `EventoEquipoController` responde recién después de procesar. Para cada reserva con un candidato libre, `SelectorEquivalente` llega a `SociosClient.consultarElegibilidad`. Con el contenedor de ms-socios detenido, el `@Retry` hace 4 intentos, y solo las esperas entre ellos suman 0,5 + 1 + 2 = **3,5 s** (documento 05 de B, sección 17, fila "contenedor detenido"). Lo medido es más: con ms-socios detenido, el 503 al crear una reserva por el Gateway, con el demo, tardó 7,5 s, 9,5 s y 12,23 s ([documento 14, sección 11](../integrantes/d/14-verificacion-hito-3.md#11-manejo-de-errores)). Cualquiera de esos tiempos es más que los 3 s de ms-equipamiento, y eso para una sola reserva.
 3. ms-equipamiento corta con `Read timed out`, cuenta un fallo y deja el evento pendiente. **ms-observaciones no se entera del corte:** termina de procesar, deja la reserva en REACOMODO_PENDIENTE y responde un 202 que ya nadie escucha.
 4. Al minuto siguiente se repite todo: el evento llega otra vez, y además la reevaluación (cada minuto en el demo) hace lo mismo con la misma reserva, por `reintentar`.
 

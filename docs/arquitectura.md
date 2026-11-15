@@ -10,7 +10,7 @@ Socios, instructores, comisión directiva y visitantes usan el backend según su
 
 ## C2 · Contenedores
 
-![Diagrama C2 original del dominio v4](C2_contenedores.png)
+![Diagrama C2 actualizado: contenedores, validación JWT, tokens de servicio y propagación traceparent](C2_contenedores.png)
 
 Esta vista se completa abajo con el despliegue actual. En particular, el PostgreSQL del compose contiene la base `club` para los servicios y la base separada `keycloak` para Keycloak.
 
@@ -20,7 +20,7 @@ flowchart LR
   K -->|JWT| U
   U -->|JWT| G[API Gateway: 8080 host]
   G -->|JWKS| K
-  G -->|rutas + traceparent| S[ms-socios: 8081 interno]
+  G -->|/api/socios/**, /api/habilitaciones/** + traceparent| S[ms-socios: 8081 interno]
   G -->|rutas + traceparent| E[ms-equipamiento: 8082 interno]
   G -->|rutas + traceparent| O[ms-observaciones: 8083 interno]
   S -->|JDBC · socios| P["PostgreSQL: club (tres esquemas) + keycloak (base separada)"]
@@ -78,6 +78,47 @@ PostgreSQL aloja la base `club`, con los esquemas `socios`, `equipamiento` y `ob
 Cada servicio lee y escribe sus propios datos. No se crean claves foráneas entre esquemas: cuando un servicio necesita información o una acción de otro, se comunica por la API REST interna en JSON. Esto conserva la propiedad de los datos y evita que un servicio consulte directamente las tablas de otro. En el perfil académico actual, Hibernate actualiza el esquema (`ddl-auto: update`) y los archivos SQL cargan datos de prueba de forma idempotente; el plan no incorpora Flyway.
 
 Las cachés de efemérides y clima viven en memoria en `ms-observaciones`: no son persistencia de negocio y se pueden reconstruir consultando las APIs cuando el servicio reinicia. Las reservas, el catálogo y las noches sí se guardan en PostgreSQL.
+
+### Esquema relacional de noches públicas
+
+Este esquema corresponde al esquema `observaciones`. Las tablas las crea Hibernate (`ddl-auto: update`). La relación sólida representa una clave foránea; la punteada representa una relación lógica sin FK. La notación muestra la cardinalidad de la base: que cada noche tenga al menos un equipo es una regla adicional del código.
+
+```mermaid
+erDiagram
+  noche_publica ||--o{ noche_equipo : "FK noche_id"
+  noche_publica ||..o{ inscripcion : "noche_id, sin FK"
+
+  noche_publica {
+    bigint id PK "identity"
+    timestamptz inicio "NOT NULL"
+    timestamptz fin "NOT NULL"
+    varchar estado "NOT NULL; CHECK: PROGRAMADA, CHARLA o FINALIZADA"
+    integer cupo "NOT NULL; equipos x visitantes por equipo, se guarda al crear"
+    boolean clima_evaluado "NOT NULL; DEFAULT false"
+    boolean aviso_clima_no_confirmado "NOT NULL; DEFAULT false"
+  }
+
+  noche_equipo {
+    bigint noche_id FK "NOT NULL; FK a noche_publica.id; sin PK"
+    bigint equipo_id "NOT NULL; sin FK: id de ms-equipamiento"
+    varchar instructor_sub "NOT NULL; sin FK: sub de Keycloak"
+    varchar instructor_nombre "NOT NULL; se carga al crear la noche"
+  }
+
+  inscripcion {
+    bigint id PK "identity"
+    bigint noche_id "NOT NULL; sin FK; parte de uk_inscripcion_noche_orden"
+    varchar visitante_sub "NOT NULL; sin FK: sub de Keycloak"
+    varchar estado "NOT NULL; CHECK: CONFIRMADA, EN_ESPERA o CANCELADA"
+    integer orden "NOT NULL; parte de uk_inscripcion_noche_orden (noche_id, orden)"
+    varchar aviso_mensaje "NULL hasta el primer aviso"
+    timestamptz aviso_fecha "NULL hasta el primer aviso"
+  }
+```
+
+`equipo_id`, `instructor_sub` y `visitante_sub` no tienen FK porque identifican datos de `ms-equipamiento` o Keycloak. `inscripcion.noche_id` tampoco tiene FK, aunque ambas tablas estén en `observaciones` (decisión 0026, punto 12). En `noche_equipo`, `noche_id` sí tiene FK; la tabla no tiene PK porque representa una colección de valores de la noche.
+
+Las restricciones únicas se aplican a `(noche_id, orden)`, no a `noche_id` por separado. El código también controla que una noche se cree con al menos un equipo, que un equipo no se repita en la misma noche y que una persona no tenga más de una inscripción no cancelada a esa noche. Los estados permitidos tienen restricciones `CHECK` en la base; las transiciones entre estados las controla el código.
 
 ## Referencias
 

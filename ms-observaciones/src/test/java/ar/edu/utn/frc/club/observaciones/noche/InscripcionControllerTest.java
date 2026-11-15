@@ -17,6 +17,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -140,7 +141,8 @@ class InscripcionControllerTest {
     void inscribirConUnIdNoNumericoEs400() throws Exception {
         mvc.perform(post("/api/noches/abc/inscripciones").with(visitante()))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.codigo").value("VALIDACION"));
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores[0].campo").value("id"));
         verifyNoInteractions(servicio);
     }
 
@@ -223,11 +225,12 @@ class InscripcionControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "/api/noches/abc/inscripciones/11/cancelacion", "/api/noches/7/inscripciones/abc/cancelacion" })
-    void cancelarConUnIdNoNumericoEs400(String ruta) throws Exception {
+    @CsvSource({ "/api/noches/abc/inscripciones/11/cancelacion, id", "/api/noches/7/inscripciones/abc/cancelacion, iid" })
+    void cancelarConUnIdNoNumericoEs400(String ruta, String campo) throws Exception {
         mvc.perform(post(ruta).with(visitante()))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.codigo").value("VALIDACION"));
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores[0].campo").value(campo));
         verifyNoInteractions(servicio);
     }
 
@@ -317,7 +320,8 @@ class InscripcionControllerTest {
     void losInscriptosConUnIdNoNumericoSon400() throws Exception {
         mvc.perform(get("/api/noches/abc/inscripciones").with(conRoles("INSTRUCTOR")))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.codigo").value("VALIDACION"));
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores[0].campo").value("id"));
         verifyNoInteractions(servicio);
     }
 

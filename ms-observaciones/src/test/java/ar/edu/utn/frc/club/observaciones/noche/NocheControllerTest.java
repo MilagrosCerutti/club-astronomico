@@ -372,7 +372,8 @@ class NocheControllerTest {
     void unIdQueNoEsNumeroEs400() throws Exception {
         mvc.perform(get("/api/noches/abc").with(conRol("VISITANTE")))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.codigo").value("VALIDACION"));
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores[0].campo").value("id"));
         verifyNoInteractions(servicio);
     }
 

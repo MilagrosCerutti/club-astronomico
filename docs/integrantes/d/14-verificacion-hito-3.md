@@ -218,29 +218,31 @@ Salió de leer el README, los Docs de las cinco colecciones y los documentos que
 
 **Del README (D).** Se corrigen en el paso 2 los que la verificación confirme, y siempre F1, F3, F6, F8, F11 y F12, porque son un dato incorrecto o faltante. F13 va en el cierre.
 
-| F | Qué | Dónde |
-|---|---|---|
-| F1 | "Requisitos" dice "Bruno o Postman", pero las colecciones solo se abren en Bruno, y la versión (4.3) recién aparece en "Pruebas de punta a punta" | Requisitos |
-| F2 | Da por sabido que `JAVA_HOME` tiene que estar configurado para `mvnw`, que hace falta Internet y que la primera compilación y el primer `up` tardan. Clonar del GitLab pide usuario y token de acceso (plan 6.1), y el README no lo dice | Requisitos; Levantar, pasos 1 y 3 |
-| F3 | El bloque del paso 6 está marcado `bash` y usa `curl.exe`, que no existe en Linux ni en Mac | Levantar, paso 6 |
-| F4 | "Con un token (ver Tokens)" no dice cómo mandar un pedido con token fuera de las colecciones, ni dónde está *Get Access Token* en Bruno | Levantar, paso 6; Tokens |
-| F5 | El recorrido del clon limpio termina con el stack normal levantado, y las colecciones usan el demo. Ni "Cómo correrla" ni la tabla de colecciones dicen que antes hay que hacer `docker compose down`; solo lo dice "El demo es otro proyecto". Sin eso, `port is already allocated` | Levantar; Cómo correrla, 2 |
-| F6 | El bloque del desfase escribe una ruta relativa (`docs/pruebas/proceso-a/.env`), así que tiene que correr desde la raíz, y no lo dice | Las respuestas guardadas tienen fecha fija |
-| F7 | El 503 dice "agregar `SOCIOS_DETENIDO=si`" y "borrar esa línea" sin el comando. En PowerShell 5.1, un `echo … >>` puede escribir en UTF-16, y Bruno no lo lee | Cómo correrla, 6 |
-| F8 | La sección V9 está antes que la del proceso A y manda a "Cómo correrla, más abajo" | Trazabilidad (V9) |
-| F9 | "Varias piden empezar con `down -v`" es vago: A, solo si antes se corrió otra colección; B y D, en su arranque desde cero; C, siempre; socios públicos, nunca. Tampoco recuerda que después de un `down -v` hay que volver a pedir todos los tokens | Pruebas de punta a punta |
-| F10 | El bloque de A fija solo `DEMO_DESFASERELOJ`. Si en la misma terminal quedó un `DEMO_OPENMETEO_URL` o un `DEMO_HORIZONS_URL` de otra colección, la CONFIRMADA falla | Las respuestas guardadas tienen fecha fija |
-| F11 | El resumen del proceso B no dice que V7 usa la colección del proceso A y escribe `proceso-a/.env` | Proceso B |
-| F12 | No dice qué `.env` necesita cada colección ni que en un clon nuevo no existen | Pruebas de punta a punta |
-| F13 | "Estado al 10/11/2026" | Estado |
+| F | Qué | Dónde | Corregido |
+|---|---|---|---|
+| F1 | "Requisitos" dice "Bruno o Postman", pero las colecciones solo se abren en Bruno, y la versión (4.3) recién aparece en "Pruebas de punta a punta" | Requisitos | |
+| F2 | Da por sabido que `JAVA_HOME` tiene que estar configurado para `mvnw`, que hace falta Internet y que la primera compilación y el primer `up` tardan. Clonar del GitLab pide usuario y token de acceso (plan 6.1), y el README no lo dice | Requisitos; Levantar, pasos 1 y 3 | `03c4374`: Requisitos suma `JAVA_HOME`, Internet y cómo abrir Git Bash en VS Code; el paso 1, el usuario y el *Personal Access Token* de GitLab; el paso 3, que la primera compilación tarda |
+| F3 | El bloque del paso 6 está marcado `bash` y usa `curl.exe`, que no existe en Linux ni en Mac | Levantar, paso 6 | `03c4374`: el paso 6 tiene un bloque `powershell` con `curl.exe` y otro `bash` con `curl` |
+| F4 | "Con un token (ver Tokens)" no dice cómo mandar un pedido con token fuera de las colecciones, ni dónde está *Get Access Token* en Bruno | Levantar, paso 6; Tokens | `6d53422`: "Un pedido suelto en Bruno", en Tokens; "tabla de abajo" enlaza a "Usuarios de prueba", con la contraseña; el ping responde `usuario`, no `sub`; el paso 4 de "Cómo correrla" dice dónde se pide el token de una carpeta |
+| F5 | El recorrido del clon limpio termina con el stack normal levantado, y las colecciones usan el demo. Ni "Cómo correrla" ni la tabla de colecciones dicen que antes hay que hacer `docker compose down`; solo lo dice "El demo es otro proyecto". Sin eso, `port is already allocated` | Levantar; Cómo correrla, 2 | |
+| F6 | El bloque del desfase escribe una ruta relativa (`docs/pruebas/proceso-a/.env`), así que tiene que correr desde la raíz, y no lo dice | Las respuestas guardadas tienen fecha fija | `193a2cc`: el bloque del desfase y el paso 2 de "Cómo correrla" dicen que va desde la raíz del repositorio; el paso 2 enlaza al bloque, sin copiarlo |
+| F7 | El 503 dice "agregar `SOCIOS_DETENIDO=si`" y "borrar esa línea" sin el comando. En PowerShell 5.1, un `echo … >>` puede escribir en UTF-16, y Bruno no lo lee | Cómo correrla, 6 | `193a2cc`: los comandos para agregar y borrar la línea en PowerShell (`-Encoding ascii`) y en Git Bash, cómo ver el `.env`, y que el 503 tarda entre 7 y 13 s, también en los Docs del pedido del 503 |
+| F8 | La sección V9 está antes que la del proceso A y manda a "Cómo correrla, más abajo" | Trazabilidad (V9) | |
+| F9 | "Varias piden empezar con `down -v`" es vago: A, solo si antes se corrió otra colección; B y D, en su arranque desde cero; C, siempre; socios públicos, nunca. Tampoco recuerda que después de un `down -v` hay que volver a pedir todos los tokens | Pruebas de punta a punta | |
+| F10 | El bloque de A fija solo `DEMO_DESFASERELOJ`. Si en la misma terminal quedó un `DEMO_OPENMETEO_URL` o un `DEMO_HORIZONS_URL` de otra colección, la CONFIRMADA falla | Las respuestas guardadas tienen fecha fija | |
+| F11 | El resumen del proceso B no dice que V7 usa la colección del proceso A y escribe `proceso-a/.env` | Proceso B | |
+| F12 | No dice qué `.env` necesita cada colección ni que en un clon nuevo no existen | Pruebas de punta a punta | |
+| F13 | "Estado al 10/11/2026" | Estado | |
+
+**Medición nueva para F7.** El 15/11/2026, al probar en Git Bash el paso 6 corregido, el 503 tardó 12,23 s: fue el primer pedido después de levantar el demo. Con los 7,5 s de B (documento 09, sección 13.3) y los 9,5 s del paso 21, da el rango "entre 7 y 13 s" que quedó en el README y en los Docs del pedido.
 
 **De mis colecciones (D).** Se corrigen en el paso 2, en un commit aparte.
 
-| F | Qué | Dónde |
-|---|---|---|
-| F15 | Los Docs mandan al README, sección "Pruebas de punta a punta (proceso A)", que el MR !72 renombró. "Perfil fake: mientras no exista el `SociosClient` real" quedó viejo: existe desde el MR !38 | `docs/pruebas/proceso-a/opencollection.yml` |
-| F16 | "En cada pasada aparecen dos WARN de las noches" quedó viejo desde el MR !66 (A.3) | `docs/pruebas/proceso-b/opencollection.yml` |
-| F20 | "Arranque desde cero" dice "compilar (`build-all`)", sin el comando (`./scripts/build-all.sh`) y sin decir en qué terminal va. Los bloques de las configuraciones sí traen una versión para PowerShell y otra para Git Bash. Salió en la verificación (paso 22) | `docs/pruebas/proceso-b/opencollection.yml`, "Arranque desde cero" |
+| F | Qué | Dónde | Corregido |
+|---|---|---|---|
+| F15 | Los Docs mandan al README, sección "Pruebas de punta a punta (proceso A)", que el MR !72 renombró. "Perfil fake: mientras no exista el `SociosClient` real" quedó viejo: existe desde el MR !38 | `docs/pruebas/proceso-a/opencollection.yml` | `ed2dea0`: los Docs remiten a "Proceso A: crear una reserva"; "Perfil fake" dice que el real existe desde el MR !38 y que `fake` sigue por la decisión 0021; el pedido de R8 pasa a llamarse "Cancelar la reserva de R8 (404 si R8 no creó nada)" |
+| F16 | "En cada pasada aparecen dos WARN de las noches" quedó viejo desde el MR !66 (A.3) | `docs/pruebas/proceso-b/opencollection.yml` | |
+| F20 | "Arranque desde cero" dice "compilar (`build-all`)", sin el comando (`./scripts/build-all.sh`) y sin decir en qué terminal va. Los bloques de las configuraciones sí traen una versión para PowerShell y otra para Git Bash. Salió en la verificación (paso 22) | `docs/pruebas/proceso-b/opencollection.yml`, "Arranque desde cero" | `ed2dea0`: "Arranque desde cero" y los Docs de `06-v7-cierre-automatico/01-v1-confirmada` dicen "compilar con `./scripts/build-all.sh` en Git Bash", o con el bloque de PowerShell del paso 3 del README |
 
 **De otras.** No se tocan: van al mensaje para el grupo.
 

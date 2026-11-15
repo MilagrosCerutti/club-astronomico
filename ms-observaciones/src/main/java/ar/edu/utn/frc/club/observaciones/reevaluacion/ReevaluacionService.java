@@ -197,17 +197,26 @@ public class ReevaluacionService {
     }
 
     /**
-     * Si procesarEquipoNoOperativo lanza a mitad de camino, las reservas que se reasignaron antes de la falla ya
-     * quedaron guardadas, cada una en su transacción: el WARN no puede decir que quedaron como estaban (sugerencia de
-     * B, 0027-reasignacion-concurrente.md). En la pasada siguiente el equipo sigue sin estar operativo y se vuelve a
-     * llamar; es idempotente (A.6).
+     * procesarEquipoNoOperativo puede lanzar por tres causas, y desde acá no se distinguen (dos son IllegalStateException):
+     * <ul>
+     *   <li>falló una reserva: las demás quedaron guardadas, cada una en su transacción, y la que falló sigue CONFIRMADA
+     *       o CONDICIONAL (0027-reasignacion-concurrente.md);</li>
+     *   <li>falló la consulta del equipo al final, antes de R20: las reservas ya se procesaron, y no se llamó a
+     *       quitarEquipo (0029-evento-atrasado.md);</li>
+     *   <li>falló quitarEquipo en alguna noche: las reservas y las noches anteriores a la falla ya cambiaron
+     *       (0028-noches-r19-r20.md, punto 11).</li>
+     * </ul>
+     * El WARN dice lo que es cierto en las tres, y la causa queda en la excepción. procesarEquipoNoOperativo solo se
+     * vuelve a llamar si al equipo le queda alguna reserva CONFIRMADA o CONDICIONAL, porque solo esas lo traen a la
+     * revisión (equiposConReservasFuturas). Si no, las pendientes se reintentan en las reservas futuras, y R20 lo
+     * aplica la revisión de equipos de evaluarNochesProximas, en esta pasada y en las siguientes.
      */
     private void reasignarReservasDe(Long equipoId) {
         try {
             reasignacion.procesarEquipoNoOperativo(equipoId);
         } catch (RuntimeException e) {
-            log.warn("No se pudieron procesar todas las reservas del equipo {}: se vuelve a intentar en la pasada siguiente",
-                    equipoId, e);
+            log.warn("No se terminó de procesar el equipo {}: lo que ya se guardó queda así, y sus reservas activas y "
+                    + "sus noches se vuelven a revisar en las pasadas siguientes", equipoId, e);
         }
     }
 }

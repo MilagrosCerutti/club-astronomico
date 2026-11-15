@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import ar.edu.utn.frc.club.socios.socio.dto.PingDTO;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
@@ -17,6 +18,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class PingController {
 
     @GetMapping("/api/socios/ping")
+    @Operation(summary = "Probar el servicio", description = "Responde el nombre del servicio y el sub del token")
     public PingDTO ping(@AuthenticationPrincipal Jwt jwt) {
         return new PingDTO("ms-socios", jwt.getSubject());
     }

@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import ar.edu.utn.frc.club.socios.elegibilidad.dto.ElegibilidadDTO;
 import ar.edu.utn.frc.club.socios.habilitacion.TipoHabilitacion;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
@@ -36,6 +37,8 @@ public class ElegibilidadInternoController {
      */
     @GetMapping("/{sub}/elegibilidad")
     @PreAuthorize("hasAnyRole('SERVICIO', 'INSTRUCTOR', 'COMISION') or (hasRole('SOCIO') and #sub == authentication.name)")
+    @Operation(summary = "Consultar la elegibilidad de un socio",
+            description = "Para R1, R2 y R3 al reservar. habilitacion es opcional: si no viene, habilitado es true")
     public ElegibilidadDTO consultar(@PathVariable String sub,
                                      @RequestParam(required = false) TipoHabilitacion habilitacion) {
         return servicio.consultar(sub, habilitacion);

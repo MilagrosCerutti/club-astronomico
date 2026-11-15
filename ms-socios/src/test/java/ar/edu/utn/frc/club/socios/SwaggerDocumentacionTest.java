@@ -112,6 +112,15 @@ class SwaggerDocumentacionTest {
                 assertThat(operaciones.get(operacion)).as(operacion).endsWith(roles));
     }
 
+    /** Cada operación tiene título (summary): sin @Operation, Swagger UI muestra solo la ruta. */
+    @Test
+    void cadaOperacionTieneTitulo() {
+        documentacion.path("paths").fields().forEachRemaining(ruta -> ruta.getValue().fields().forEachRemaining(
+                metodo -> assertThat(metodo.getValue().path("summary").asText())
+                        .as(metodo.getKey().toUpperCase() + " " + ruta.getKey())
+                        .isNotBlank()));
+    }
+
     @Test
     void elTokenJwtEstaDeclaradoYSeAplicaATodo() {
         JsonNode esquema = documentacion.path("components").path("securitySchemes").path("bearer-jwt");

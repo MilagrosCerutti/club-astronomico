@@ -207,7 +207,7 @@ No aplica: ningún parámetro, dependencia, variable ni puerto cambia.
 | B | Confirmar sus códigos en `docs/errores.md`. Recorrido `proceso-d.md`. Plan 10.1: parecen hechas las filas 1, 4, 6, 7, 17, 18, 19 y 23 |
 | C | Confirmar sus códigos en `docs/errores.md`: el 403 del Gateway sin test, R9 y R10 sin el `codigo` verificado, el 404 del Gateway con el `codigo` sin verificar, y el 500 sin `codigo`. El encabezado de su documento 06 dice "MR: pendiente" (es el !57). `api-gateway/mvnw` sin permiso de ejecución. La colección de APIs externas caídas y el recorrido `proceso-a.md`. Plan 10.1: parecen hechas las filas 3 y 8 a 12; la 24 queda hasta que esté la colección de APIs caídas |
 | D (yo) | Plan 10.1: parecen hechas las filas 13 a 16. La 26 (README y despliegue desde un clon limpio) queda para la verificación de la etapa 12 |
-| Todas | Plan 10.1, fila 25 (Swagger en los tres servicios): parece hecha; cada una confirma la de su servicio |
+| Todas | Plan 10.1, fila 25 (Swagger en los tres servicios): parece hecha; cada una confirma la de su servicio. **Resuelto en el MR del [documento 17](17-validaciones-swagger.md), para los endpoints de reservas de D:** roles y respuestas en Swagger, `SwaggerReservasTest` y revisión en Swagger UI el 16/11/2026. El pendiente de los pedidos de R5 (arriba) sigue abierto |
 
 "Parecen hechas" quiere decir que lo que figura en esa fila está fusionado en `develop`. No lo verifiqué fila por fila, y cada dueña tiene que marcarla con su evidencia.
 

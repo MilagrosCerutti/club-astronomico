@@ -1,6 +1,7 @@
 package ar.edu.utn.frc.club.observaciones.reserva;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -97,6 +98,23 @@ class ReservaControllerTest {
 
     private ResultActions modificar(String cuerpo) throws Exception {
         return mvc.perform(put("/api/reservas/42").with(socio()).contentType(MediaType.APPLICATION_JSON).content(cuerpo));
+    }
+
+    /** El pedido de A.5 con el inicio a las 02:00 y el fin que se pasa. */
+    private static String pedidoConFin(String fin) {
+        return """
+                { "equipoId": 3, "objetoId": 6, "sitioId": 1, "inicio": "2026-11-15T02:00:00Z", "fin": "%s" }
+                """.formatted(fin);
+    }
+
+    /** Un {id} que no es un número: commons nombra el parámetro de la ruta (decisión 0022, punto 4). */
+    private static void esperar400DelId(ResultActions respuesta) throws Exception {
+        respuesta
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores.length()").value(1))
+                .andExpect(jsonPath("$.errores[0].campo").value("id"))
+                .andExpect(jsonPath("$.errores[0].mensaje").value("No tiene el tipo esperado"));
     }
 
     // --- POST: éxito -----------------------------------------------------------------------------
@@ -214,15 +232,46 @@ class ReservaControllerTest {
         verifyNoInteractions(servicio);
     }
 
+    /**
+     * Cuerpo que no se puede leer: commons no nombra un campo (decisión 0022, punto 4). Solo se comprueba que errores
+     * sea una lista, no que esté vacía, para que un cambio de commons que nombre el campo no rompa este test.
+     */
     @Test
     void unJsonMalFormadoEs400() throws Exception {
         crear("{ esto no es JSON")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.codigo").value("VALIDACION"));
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores").isArray());
         verifyNoInteractions(servicio);
     }
 
-    /** Decisión 0002: la franja al revés la rechaza FranjaHoraria, dentro del servicio, y commons la traduce a 400. */
+    /** Igual que el JSON mal formado: con Content-Type JSON y sin cuerpo, Spring no tiene qué leer. */
+    @Test
+    void unCuerpoAusenteEs400() throws Exception {
+        crear("")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores").isArray());
+        verifyNoInteractions(servicio);
+    }
+
+    /** Jackson no puede leer "tres" como Long: es un cuerpo ilegible para commons (0022, punto 4). */
+    @Test
+    void unCampoConElTipoEquivocadoEs400() throws Exception {
+        crear("""
+                { "equipoId": "tres", "objetoId": 6, "inicio": "2026-11-15T02:00:00Z", "fin": "2026-11-15T04:00:00Z" }
+                """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores").isArray());
+        verifyNoInteractions(servicio);
+    }
+
+    /**
+     * Traducción de commons (decisión 0002): si FranjaHorariaInvalidaException llega desde el servicio, sale 400. Con
+     * el pedido de A.5, que es válido, y la excepción simulada. El cuerpo invertido de verdad lo rechaza antes
+     * ReservaPedido.isInicioAnteriorAlFin (crearConInicioIgualOPosteriorAlFinEs400SinLlamarAlServicio).
+     */
     @Test
     void unInicioPosteriorAlFinEs400() throws Exception {
         when(servicio.crear(any(), any())).thenThrow(new FranjaHorariaInvalidaException("El inicio tiene que ser anterior al fin"));
@@ -230,6 +279,19 @@ class ReservaControllerTest {
         crear(PEDIDO)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.codigo").value("VALIDACION"));
+    }
+
+    /** Franja semiabierta (plan 2.1): el inicio igual al fin también es inválido. Inicio fijo a las 02:00. */
+    @ParameterizedTest
+    @ValueSource(strings = { "2026-11-15T01:00:00Z", "2026-11-15T02:00:00Z" })
+    void crearConInicioIgualOPosteriorAlFinEs400SinLlamarAlServicio(String fin) throws Exception {
+        crear(pedidoConFin(fin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores.length()").value(1))
+                .andExpect(jsonPath("$.errores[0].campo").value("inicioAnteriorAlFin"))
+                .andExpect(jsonPath("$.errores[0].mensaje").value("El inicio tiene que ser anterior al fin"));
+        verify(servicio, never()).crear(any(), any());
     }
 
     // --- POST: errores del servicio, con el formato de A.4 ----------------------------------------
@@ -417,9 +479,7 @@ class ReservaControllerTest {
 
     @Test
     void consultarConUnIdQueNoEsUnNumeroEs400() throws Exception {
-        mvc.perform(get("/api/reservas/abc").with(socio()))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.codigo").value("VALIDACION"));
+        esperar400DelId(mvc.perform(get("/api/reservas/abc").with(socio())));
         verifyNoInteractions(servicio);
     }
 
@@ -452,21 +512,54 @@ class ReservaControllerTest {
         verifyNoInteractions(servicio);
     }
 
+    /** Un error por campo obligatorio, ordenados por campo (commons, Problemas.validacion). */
     @Test
     void modificarConUnCuerpoInvalidoEs400() throws Exception {
         modificar("{}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.codigo").value("VALIDACION"))
-                .andExpect(jsonPath("$.errores").isNotEmpty());
+                .andExpect(jsonPath("$.errores.length()").value(4))
+                .andExpect(jsonPath("$.errores[0].campo").value("equipoId"))
+                .andExpect(jsonPath("$.errores[1].campo").value("fin"))
+                .andExpect(jsonPath("$.errores[2].campo").value("inicio"))
+                .andExpect(jsonPath("$.errores[3].campo").value("objetoId"));
         verifyNoInteractions(servicio);
     }
 
     @Test
     void unIdQueNoEsUnNumeroEs400() throws Exception {
-        mvc.perform(put("/api/reservas/abc").with(socio()).contentType(MediaType.APPLICATION_JSON).content(PEDIDO))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.codigo").value("VALIDACION"));
+        esperar400DelId(mvc.perform(put("/api/reservas/abc").with(socio())
+                .contentType(MediaType.APPLICATION_JSON).content(PEDIDO)));
         verifyNoInteractions(servicio);
+    }
+
+    /** El PUT usa el mismo ReservaPedido que el POST: el minuto exacto también se controla (0013, punto 4). */
+    @Test
+    void modificarConUnInicioConSegundosEs400() throws Exception {
+        modificar("""
+                { "equipoId": 3, "objetoId": 6, "inicio": "2026-11-15T02:00:30Z", "fin": "2026-11-15T04:00:00Z" }
+                """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores.length()").value(1))
+                .andExpect(jsonPath("$.errores[0].campo").value("instantesEnMinutoExacto"));
+        verifyNoInteractions(servicio);
+    }
+
+    /**
+     * Sale al validar el cuerpo, antes de que el servicio busque la reserva: con este cuerpo ya no se llega al 404, al
+     * 403 de una ajena, al 409 de un estado inválido ni al 422 de R15 (documento 17 de D, sección 4.1).
+     */
+    @ParameterizedTest
+    @ValueSource(strings = { "2026-11-15T01:00:00Z", "2026-11-15T02:00:00Z" })
+    void modificarConInicioIgualOPosteriorAlFinEs400SinLlamarAlServicio(String fin) throws Exception {
+        modificar(pedidoConFin(fin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores.length()").value(1))
+                .andExpect(jsonPath("$.errores[0].campo").value("inicioAnteriorAlFin"))
+                .andExpect(jsonPath("$.errores[0].mensaje").value("El inicio tiene que ser anterior al fin"));
+        verify(servicio, never()).modificar(any(), any(), any());
     }
 
     /** Plan 2.1: reserva ajena, 403 PROHIBIDO. El rol alcanzó: lo decide el servicio al comparar el dueño. */
@@ -578,9 +671,7 @@ class ReservaControllerTest {
 
     @Test
     void cancelarConUnIdQueNoEsUnNumeroEs400() throws Exception {
-        mvc.perform(post("/api/reservas/abc/cancelacion").with(socio()))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.codigo").value("VALIDACION"));
+        esperar400DelId(mvc.perform(post("/api/reservas/abc/cancelacion").with(socio())));
         verifyNoInteractions(servicio);
     }
 

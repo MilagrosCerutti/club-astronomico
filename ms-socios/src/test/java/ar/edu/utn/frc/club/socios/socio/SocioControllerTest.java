@@ -591,6 +591,13 @@ class SocioControllerTest {
     }
 
     @Test
+    void cambiarCategoriaConIdInvalidoResponde400() throws Exception {
+        esperar400DelCampo(mvc.perform(categoria("no-es-un-uuid", "{ \"categoria\": \"PLENO\" }").with(Tokens.comision())),
+                "/api/socios/no-es-un-uuid/categoria", "id");
+        verifyNoInteractions(servicio);
+    }
+
+    @Test
     void cambiarCategoriaSinTokenResponde401() throws Exception {
         esperar401(mvc.perform(categoria(PLENO, "{ \"categoria\": \"PLENO\" }")),
                 "/api/socios/" + PLENO + "/categoria");

@@ -1,5 +1,6 @@
 package ar.edu.utn.frc.club.observaciones.reserva;
 
+import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE;
 
 import java.net.URI;
@@ -23,7 +24,9 @@ import ar.edu.utn.frc.club.commons.seguridad.Roles;
 import ar.edu.utn.frc.club.observaciones.reserva.dto.ReservaDTO;
 import ar.edu.utn.frc.club.observaciones.reserva.dto.ReservaPedido;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -37,6 +40,8 @@ import jakarta.validation.Valid;
  * <li>los roles van escritos a mano al final de cada descripción, con el texto de A.5;</li>
  * <li>cada @ApiResponse declara el éxito y los errores que docs/errores.md tiene para ese endpoint. No se declaran los
  * genéricos de commons que no están en A.4 (404 de ruta, 405, 415, 500), que valen igual para cualquier endpoint;</li>
+ * <li>el éxito declara application/json con su esquema: sin content, springdoc pone el tipo comodín (asterisco
+ * barra asterisco);</li>
  * <li>los errores llevan content con solo el tipo application/problem+json. Sin eso, springdoc les pone el esquema del
  * éxito (un 404 diría que devuelve una ReservaDTO), y con el esquema de ProblemDetail mostraría codigo y errores dentro
  * de un campo "properties", cuando van al mismo nivel que status (A.4).</li>
@@ -80,7 +85,9 @@ public class ReservaController {
     @PreAuthorize("hasAnyRole('SOCIO', 'INSTRUCTOR', 'COMISION')")
     @Operation(summary = "Listar reservas",
             description = "Ordenadas por id.\n\nRoles: SOCIO (solo las propias), INSTRUCTOR y COMISION (todas)")
-    @ApiResponse(responseCode = "200", description = "Las reservas, ordenadas por id (lista vacía si no hay)")
+    @ApiResponse(responseCode = "200", description = "Las reservas, ordenadas por id (lista vacía si no hay)",
+            content = @Content(mediaType = APPLICATION_JSON_VALUE,
+                    array = @ArraySchema(schema = @Schema(implementation = ReservaDTO.class))))
     @ApiResponse(responseCode = "401", description = NO_AUTENTICADO,
             content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE))
     @ApiResponse(responseCode = "403", description = "PROHIBIDO: un rol que no puede consultar reservas",
@@ -93,7 +100,8 @@ public class ReservaController {
     @PreAuthorize("hasAnyRole('SOCIO', 'INSTRUCTOR', 'COMISION')")
     @Operation(summary = "Consultar una reserva",
             description = "Roles: SOCIO (solo la propia: si es ajena, 403), INSTRUCTOR y COMISION (cualquiera)")
-    @ApiResponse(responseCode = "200", description = "La reserva")
+    @ApiResponse(responseCode = "200", description = "La reserva",
+            content = @Content(mediaType = APPLICATION_JSON_VALUE, schema = @Schema(implementation = ReservaDTO.class)))
     @ApiResponse(responseCode = "400", description = ID_INVALIDO,
             content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE))
     @ApiResponse(responseCode = "401", description = NO_AUTENTICADO,
@@ -117,7 +125,8 @@ public class ReservaController {
     @PreAuthorize("hasRole('SOCIO')")
     @Operation(summary = "Crear una reserva",
             description = "Queda CONFIRMADA o CONDICIONAL, o se rechaza con la regla que no se cumple.\n\nRoles: SOCIO")
-    @ApiResponse(responseCode = "201", description = "Reserva CONFIRMADA o CONDICIONAL; Location con su URL")
+    @ApiResponse(responseCode = "201", description = "Reserva CONFIRMADA o CONDICIONAL; Location con su URL",
+            content = @Content(mediaType = APPLICATION_JSON_VALUE, schema = @Schema(implementation = ReservaDTO.class)))
     @ApiResponse(responseCode = "400", description = CUERPO_INVALIDO,
             content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE))
     @ApiResponse(responseCode = "401", description = NO_AUTENTICADO,
@@ -142,7 +151,8 @@ public class ReservaController {
     @Operation(summary = "Modificar una reserva propia",
             description = "Solo CONFIRMADA o CONDICIONAL, con el inicio actual y el nuevo a 2 h o más. Si falla, queda "
                     + "como estaba.\n\nRoles: SOCIO dueño")
-    @ApiResponse(responseCode = "200", description = "La reserva modificada, CONFIRMADA o CONDICIONAL")
+    @ApiResponse(responseCode = "200", description = "La reserva modificada, CONFIRMADA o CONDICIONAL",
+            content = @Content(mediaType = APPLICATION_JSON_VALUE, schema = @Schema(implementation = ReservaDTO.class)))
     @ApiResponse(responseCode = "400", description = CUERPO_INVALIDO + "; o " + ID_INVALIDO + ". El cuerpo se valida "
             + "antes de buscar la reserva: con el inicio igual o posterior al fin sale 400, aunque la reserva no "
             + "exista, sea ajena o no se pueda modificar", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE))
@@ -173,7 +183,8 @@ public class ReservaController {
     @Operation(summary = "Cancelar una reserva propia",
             description = "Solo antes de que empiece. Con menos de 3 h cuenta como inasistencia, salvo con la "
                     + "advertencia CLIMA_DESFAVORABLE o en REACOMODO_PENDIENTE. Sin cuerpo.\n\nRoles: SOCIO dueño")
-    @ApiResponse(responseCode = "200", description = "La reserva CANCELADA, con motivo SOCIO")
+    @ApiResponse(responseCode = "200", description = "La reserva CANCELADA, con motivo SOCIO",
+            content = @Content(mediaType = APPLICATION_JSON_VALUE, schema = @Schema(implementation = ReservaDTO.class)))
     @ApiResponse(responseCode = "400", description = ID_INVALIDO,
             content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE))
     @ApiResponse(responseCode = "401", description = NO_AUTENTICADO,

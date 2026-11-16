@@ -6,19 +6,22 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHorariaInvalidaException;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
 
 /**
  * Cuerpo de POST y PUT /api/reservas (Anexo A.5). sitioId es opcional: por defecto, reservas.sitio-por-defecto.
  * No tiene socioId: el socio es siempre el sub del JWT, y si el cuerpo lo trae se ignora.
+ * Los ejemplos de Swagger son el pedido de A.5: muestran el formato. Como la fecha es fija, con "Try it out" después
+ * de esa fecha la reserva se rechaza con 422 R13_ANTICIPACION (documento 17 de D, sección 4).
  */
 public record ReservaPedido(
-        @NotNull(message = "El equipo es obligatorio") Long equipoId,
-        @NotNull(message = "El objeto es obligatorio") Long objetoId,
-        Long sitioId,
-        @NotNull(message = "El inicio es obligatorio") Instant inicio,
-        @NotNull(message = "El fin es obligatorio") Instant fin) {
+        @Schema(example = "3") @NotNull(message = "El equipo es obligatorio") Long equipoId,
+        @Schema(example = "6") @NotNull(message = "El objeto es obligatorio") Long objetoId,
+        @Schema(example = "1") Long sitioId,
+        @Schema(example = "2026-11-15T02:00:00Z") @NotNull(message = "El inicio es obligatorio") Instant inicio,
+        @Schema(example = "2026-11-15T04:00:00Z") @NotNull(message = "El fin es obligatorio") Instant fin) {
 
     /** HorizonsAdapter exige minutos exactos: sin este control, un inicio con segundos daría 500 (decisión 0013, punto 4). */
     @JsonIgnore

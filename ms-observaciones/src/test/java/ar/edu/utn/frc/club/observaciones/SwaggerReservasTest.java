@@ -97,6 +97,32 @@ class SwaggerReservasTest {
                 assertThat(operaciones.get(operacion)).as(operacion).endsWith(roles));
     }
 
+    /** Sin content explícito, springdoc declara el tipo comodín (asterisco barra asterisco) en vez de application/json. */
+    @Test
+    void losExitosSonApplicationJsonConSuEsquema() {
+        ESPERADAS.keySet().forEach(operacion -> {
+            String[] partes = operacion.split(" ");
+            JsonNode respuestas = respuestas(partes[1], partes[0].toLowerCase());
+            String exito = partes[0].equals("POST") && partes[1].equals("/api/reservas") ? "201" : "200";
+            JsonNode contenido = respuestas.path(exito).path("content");
+            assertThat(claves(contenido)).as(operacion + " " + exito).containsExactly("application/json");
+            assertThat(contenido.path("application/json").has("schema")).as(operacion + " " + exito).isTrue();
+        });
+        assertThat(respuestas("/api/reservas", "get").at("/200/content/application~1json/schema/type").asText())
+                .isEqualTo("array");
+    }
+
+    /** El ejemplo del cuerpo es el pedido de A.5: con inicio y fin iguales o con segundos, "Try it out" daría 400. */
+    @Test
+    void elEjemploDelPedidoEsElDeA5() {
+        JsonNode campos = documentacion.at("/components/schemas/ReservaPedido/properties");
+        assertThat(campos.at("/equipoId/example").asLong()).isEqualTo(3);
+        assertThat(campos.at("/objetoId/example").asLong()).isEqualTo(6);
+        assertThat(campos.at("/sitioId/example").asLong()).isEqualTo(1);
+        assertThat(campos.at("/inicio/example").asText()).isEqualTo("2026-11-15T02:00:00Z");
+        assertThat(campos.at("/fin/example").asText()).isEqualTo("2026-11-15T04:00:00Z");
+    }
+
     /**
      * Sin content explícito, springdoc les pone a los errores el esquema del éxito (un 404 diría que devuelve una
      * ReservaDTO). Cada error de D declara solo el tipo application/problem+json, sin esquema (documento 17, sección 4).

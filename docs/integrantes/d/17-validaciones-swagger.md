@@ -1,5 +1,5 @@
 # 17 · Validaciones y Swagger de los endpoints de reservas (etapa 11)
-Autora: Valentina Bolaño (D) · MR: pendiente · Revisora: Milagros Cerutti (B), en lugar de C (anillo, plan 6.5), como en los MR !70, !72 y !82, según lo acordado en el grupo; además, la sección 17 tiene una sugerencia para `club-commons/error/`, que es suyo · Estado: implementado y probado (ms-observaciones: 1402 tests, 0 fallos, 0 errores, 16/11/2026; sección 13); Swagger UI revisado a mano el 16/11/2026 con la imagen reconstruida (sección 13) · Rama: `test/d-validaciones-swagger` · Base: `develop` en `4ccc14c` (merge del MR !82) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre sigue siendo la 0030 · Continúa: documentos 03 y 04 (los endpoints), 13 (`docs/errores.md` y el pendiente de la etapa 11)
+Autora: Valentina Bolaño (D) · MR: !90 · Revisora: Milagros Cerutti (B), en lugar de C (anillo, plan 6.5), como en los MR !70, !72 y !82, según lo acordado en el grupo; además, la sección 17 tiene una sugerencia para `club-commons/error/`, que es suyo · Estado: implementado y probado (ms-observaciones: 1402 tests, 0 fallos, 0 errores, 16/11/2026; sección 13); Swagger UI revisado a mano el 16/11/2026 con la imagen reconstruida (sección 13) · Rama: `test/d-validaciones-swagger` · Base: `develop` en `4ccc14c` (merge del MR !82) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre sigue siendo la 0030 · Continúa: documentos 03 y 04 (los endpoints), 13 (`docs/errores.md` y el pendiente de la etapa 11)
 
 ## 1. Objetivo funcional
 
@@ -179,7 +179,9 @@ Commits:
 | 2 | `a937850` | `test(obs-reserva): 400 con campo en los endpoints de reservas e inicio anterior al fin en ReservaPedido` | `ReservaPedido`, sus tests y los de `ReservaControllerTest`; en este documento, los cuatro casos del `PUT` que pasan a 400 (paso 2) |
 | 3 | `68b53c0` | `docs(obs-reserva): Swagger de los endpoints de reservas con roles y respuestas, y SwaggerReservasTest` | Los dos controllers y `SwaggerReservasTest`; en este documento, las filas de los errores genéricos y de `problem+json` (paso 3) |
 | 4 | `0a79762` | `docs(obs-reserva): respuestas 2xx como application/json y ejemplo de A.5 en el cuerpo de las reservas` | Las dos correcciones que salieron de la revisión en Swagger UI (paso 4; secciones 4 y 13) |
-| 5 | — | `docs(obs-reserva): documento 17 de D, secciones 5 a 17, y errores.md de reservas` | Este documento, secciones 5 a 17; `docs/errores.md`; el README y el documento 13 |
+| 5 | `8bffab8` | `docs(obs-reserva): documento 17 de D, secciones 5 a 17, y errores.md de reservas` | Este documento, secciones 5 a 17; `docs/errores.md`; el README y el documento 13 |
+| 6 | `f9434c9` | Merge de `origin/develop` | Trae lo fusionado en `develop` desde la base: los MR de A (`test/a-etapa-11-400`, `docs/a-problemdetail-401-403` y `test/a-swagger-inscripciones`) y de B (`docs/b-proceso-d`). No cambia ningún archivo de este MR |
+| 7 | este commit | `docs(obs-reserva): numero del MR !90 en los documentos 17 y 13, y en errores.md` | El número del MR en el encabezado de este documento, en la línea "Resuelto en…" del documento 13 y en la línea de fecha de `docs/errores.md`; esta tabla |
 
 ## 6. Explicación del código
 

@@ -2,7 +2,7 @@
 
 Todos los `codigo` de ProblemDetail que pueden responder el Gateway y los tres servicios: quién responde cada uno, cuándo, y qué test o pedido de colección lo prueba. Lo mantiene D ([documento 13](integrantes/d/13-readme-hito-3.md)), pero **cada fila es de la dueña del servicio o del paquete que responde ese código**, que la confirma o la corrige.
 
-Revisado contra `develop` en `1a8c141`, el 10/11/2026. Matriz sumada el 14/11/2026 (MR !75). Filas de reservas actualizadas el 16/11/2026 ([documento 17 de D](integrantes/d/17-validaciones-swagger.md)): `VALIDACION`, `SOLAPAMIENTO`, R8 a R11 y R13.
+Revisado contra `develop` en `1a8c141`, el 10/11/2026. Matriz sumada el 14/11/2026 (MR !75). Filas de reservas actualizadas el 16/11/2026 (MR !90, [documento 17 de D](integrantes/d/17-validaciones-swagger.md)): `VALIDACION`, `SOLAPAMIENTO`, R8 a R11 y R13.
 
 ## Formato
 

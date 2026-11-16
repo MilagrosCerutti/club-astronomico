@@ -229,6 +229,31 @@ docs:
     (`04-cierre/02-pleno`) falla en "el reloj del servidor coincide", el `.env` no coincide con el desfase del
     contenedor.
 
+    ## Los pasos a mano y el `.env`
+
+    `02-manual` y `06-manual-servicios-caidos` agregan una línea al `.env` de la colección mientras dura el paso y la
+    borran al terminar. Sus Docs traen los comandos para las dos terminales, desde la raíz del repositorio, como el
+    README (proceso A, "Cómo correrla", paso 6):
+
+    - **PowerShell:** `Add-Content … -Encoding ascii` para agregar y `Set-Content … -Encoding ascii` para borrar. Sin
+      `-Encoding ascii`, un `echo … >>` de PowerShell 5.1 puede escribir el archivo en UTF-16, y Bruno no lo lee
+      (documento 14 de D, F7).
+    - **Git Bash:** `echo … >>` para agregar y `sed -i` para borrar.
+
+    Para ver cómo quedó el `.env`. Fuera de los pasos a mano tiene una sola línea, `DESFASE_SEGUNDOS=…`.
+
+    PowerShell:
+
+    ```powershell
+    Get-Content docs/pruebas/proceso-c/.env
+    ```
+
+    Git Bash:
+
+    ```bash
+    cat docs/pruebas/proceso-c/.env
+    ```
+
     ## Usuarios y carpetas
 
     Todos con contraseña `club123`. Cada token se pide con OAuth 2.0 y PKCE contra `club-web`, igual que en

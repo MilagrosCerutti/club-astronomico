@@ -24,6 +24,12 @@ http:
 
 runtime:
   scripts:
+    - type: before-request
+      code: |-
+        if (bru.getProcessEnv("EVENTO_ATRASADO") !== "si") {
+          throw new Error("Este pedido se corre a mano: agregá EVENTO_ATRASADO=si al .env de la colección "
+              + "(Docs de 06-manual-servicios-caidos/01-evento-atrasado).");
+        }
     - type: after-response
       code: |-
         if (res.getStatus() === 201) {
@@ -47,3 +53,5 @@ settings:
 
 docs: |-
   POST /api/noches (A.5). Con ms-observaciones andando: después se detiene para que el evento quede pendiente.
+  No sale sin EVENTO_ATRASADO=si en el .env (paso 1 de la carpeta): una noche creada por error deja la franja tomada
+  para el instructor, aunque pase a CHARLA (R18).

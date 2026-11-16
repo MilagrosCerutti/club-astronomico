@@ -370,10 +370,10 @@ class SuspensionControllerTest {
                 ruta(PLENO) + "/99");
     }
 
-    /** Un sid que no es número: 400 por tipo incorrecto. Sin mirar errores (cambia entre commons 1.1.0 y 1.1.1). */
+    /** Un sid que no es número: 400 por tipo incorrecto, y desde commons 1.1.1 errores nombra el parámetro. */
     @Test
     void levantarConUnSidQueNoEsNumeroResponde400() throws Exception {
-        esperar400(mvc.perform(levantar(PLENO, "abc").with(Tokens.comision())), ruta(PLENO) + "/abc");
+        esperar400DelCampo(mvc.perform(levantar(PLENO, "abc").with(Tokens.comision())), ruta(PLENO) + "/abc", "sid");
         verifyNoInteractions(servicio);
     }
 

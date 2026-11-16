@@ -12,6 +12,10 @@ runtime:
   scripts:
     - type: before-request
       code: |-
+        if (bru.getProcessEnv("EVENTO_ATRASADO") !== "si") {
+          throw new Error("Este pedido se corre a mano: agregá EVENTO_ATRASADO=si al .env de la colección "
+              + "(Docs de 06-manual-servicios-caidos/01-evento-atrasado).");
+        }
         if (bru.getProcessEnv("OBSERVACIONES_DETENIDO") === "si") {
           throw new Error("Levantá ms-observaciones (start) y borrá OBSERVACIONES_DETENIDO del .env antes de este pedido.");
         }
@@ -41,3 +45,5 @@ settings:
 docs: |-
   Decisión 0029: el evento llega, se entrega (202), y la reasignación consulta el equipo antes de quitarEquipo.
   Lo encuentra OPERATIVO y no lo quita. La prueba de que el evento sí llegó está en los logs (Docs de la carpeta).
+  No sale sin EVENTO_ATRASADO=si en el .env, ni con OBSERVACIONES_DETENIDO=si. Así el Runner no lo manda: con el
+  Runner daba verde sin que el equipo se hubiera roto ni reparado (documento 14 de D, paso 37b).

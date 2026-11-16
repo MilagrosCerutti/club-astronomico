@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import ar.edu.utn.frc.club.socios.inasistencia.InasistenciaService.Resultado;
 import ar.edu.utn.frc.club.socios.inasistencia.dto.InasistenciaPedido;
 import ar.edu.utn.frc.club.socios.inasistencia.dto.InasistenciaRespuestaDTO;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -40,6 +41,9 @@ public class InasistenciaInternoController {
      */
     @PostMapping("/{sub}/inasistencias")
     @PreAuthorize("hasRole('SERVICIO')")
+    @Operation(summary = "Registrar una inasistencia",
+            description = "La registra el cierre de sesión o la cancelación tardía, y aplica R4. "
+                    + "Idempotente por reservaId")
     @ApiResponse(responseCode = "201", description = "Inasistencia nueva, con R4 aplicada")
     @ApiResponse(responseCode = "200", description = "Esa reservaId ya estaba registrada: no se crea nada (idempotencia)")
     public ResponseEntity<InasistenciaRespuestaDTO> registrar(@PathVariable String sub,

@@ -112,6 +112,15 @@ class SwaggerDocumentacionTest {
                 assertThat(operaciones.get(operacion)).as(operacion).endsWith(roles));
     }
 
+    /** Cada operación tiene título (summary): sin @Operation, Swagger UI muestra solo la ruta. */
+    @Test
+    void cadaOperacionTieneTitulo() {
+        documentacion.path("paths").fields().forEachRemaining(ruta -> ruta.getValue().fields().forEachRemaining(
+                metodo -> assertThat(metodo.getValue().path("summary").asText())
+                        .as(metodo.getKey().toUpperCase() + " " + ruta.getKey())
+                        .isNotBlank()));
+    }
+
     @Test
     void elTokenJwtEstaDeclaradoYSeAplicaATodo() {
         JsonNode esquema = documentacion.path("components").path("securitySchemes").path("bearer-jwt");
@@ -175,6 +184,15 @@ class SwaggerDocumentacionTest {
         assertThat(id.path("name").asText()).isEqualTo("id");
         assertThat(id.path("schema").path("type").asText()).isEqualTo("string");
         assertThat(id.path("schema").path("pattern").asText()).isEqualTo(IdSocio.PATRON);
+    }
+
+    /** En los cuerpos, el patrón lo pone el @Schema: swagger-core no ve el @Pattern que está dentro de @IdSocio. */
+    @Test
+    void elIdDelAltaYElSocioIdDeLaHabilitacionMuestranElPatronDeIdSocio() {
+        assertThat(documentacion.at("/components/schemas/SocioAltaPedido/properties/id/pattern").asText())
+                .isEqualTo(IdSocio.PATRON);
+        assertThat(documentacion.at("/components/schemas/HabilitacionPedido/properties/socioId/pattern").asText())
+                .isEqualTo(IdSocio.PATRON);
     }
 
     @Test

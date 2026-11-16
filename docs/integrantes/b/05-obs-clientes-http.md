@@ -372,7 +372,8 @@ Comando: `cd ms-observaciones && ./mvnw test` (Docker corriendo, por los tests d
   | La conexión no se establece (red que descarta paquetes) | 3 s y falla | 4 × 3 + 3,5 | **15,5 s** |
   | Keycloak acepta la conexión pero no contesta cuando hay que pedir el token | 0 + 3 = 3 s y falla | 4 × 3 + 3,5 | **15,5 s** (antes del arreglo: **sin tope**) |
   | Keycloak con la conexión que no se establece cuando hay que pedir el token | 3 + 3 = 6 s y falla | 4 × 6 + 3,5 | **27,5 s** |
-  | Contenedor de ms-equipamiento o de Keycloak detenido (el nombre no resuelve o la conexión se rechaza) o 5xx inmediato | ≈ 0 s | 4 × 0 + 3,5 | **≈ 3,5 s** |
+  | La conexión se rechaza enseguida o 5xx inmediato | ≈ 0 s | 4 × 0 + 3,5 | **≈ 3,5 s** |
+  | Contenedor detenido (el nombre no resuelve). **Corregido el 15/11/2026 ([documento 13](13-proceso-d.md), parte 1):** esta fila decía "≈ 0 s" por intento y "≈ 3,5 s" en total, como si cada intento fallara enseguida | Medido con ms-socios detenido en el demo: entre 1 y 2,2 s | 4 × (1 a 2,2) + 3,5 | **entre 7 y 13 s** medidos: 7,5 s ([documento 09](09-servicios-caidos.md), sección 13.3), 9,5 y 12,2 s ([documento 14 de D](../d/14-verificacion-hito-3.md), sección 4.3). Con ms-equipamiento o Keycloak detenidos no se midió |
 
   **El circuito acorta las fallas que se repiten.** Cada intento cuenta en la ventana de 10. Con ms-equipamiento colgado, la décima falla llega durante el tercer pedido y el circuito se abre: el resto de ese pedido y los de los próximos 30 s fallan enseguida (`CallNotPermittedException`, que no se reintenta). Los números de la tabla son lo que espera cada uno de los primeros pedidos.
 

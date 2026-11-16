@@ -28,25 +28,69 @@ docs: |-
   Recorrido 10: el circuit breaker de ms-socios (A.7: ventana de 10, 50 %, 30 s abierto; decisión 0006). Con el
   token de socio.pleno. Los dos pedidos son la misma reserva de M42 en la hora en que está más bajo: ms-observaciones
   consulta a ms-equipamiento y a ms-socios antes de R8, así que con ms-socios andando responde 422 R8 y nunca crea
-  nada. Cada test muestra en su nombre cuánto tardó. Pasos:
+  nada. Cada test muestra en su nombre cuánto tardó. Los comandos, desde la raíz del repositorio (Docs de la
+  colección, "Los pasos a mano y el .env"). Pasos:
 
   1. "Ping con el token de socio.pleno" y "Con ms-socios andando: 422 R8".
   2. docker compose -f docker-compose.yml -f docker-compose.demo.yml stop ms-socios
-     y agregar CIRCUITO=si a docs/pruebas/proceso-c/.env
-     (Git Bash: echo "CIRCUITO=si" >> docs/pruebas/proceso-c/.env).
+     y agregar CIRCUITO=si a docs/pruebas/proceso-c/.env:
+
+     PowerShell:
+
+     ```powershell
+     Add-Content -Path docs/pruebas/proceso-c/.env -Value "CIRCUITO=si" -Encoding ascii
+     ```
+
+     Git Bash:
+
+     ```bash
+     echo "CIRCUITO=si" >> docs/pruebas/proceso-c/.env
+     ```
+
   3. "Con ms-socios detenido o el circuito abierto: 503", varias veces, hasta que en el log de ms-observaciones
      aparezca "Circuito socios: CLOSED -> OPEN" (dos o tres veces: cada pedido suma 4 fallas a la ventana de 10).
-     Cada uno de estos tarda unos 3,5 s: son los reintentos.
+     Con el circuito cerrado, cada uno tarda entre 7 y 13 s: las esperas entre los cuatro intentos suman 3,5 s, y
+     cada intento tarda además en fallar (7,5 s en el documento 09 de B; 9,5 y 12,2 s en el documento 14 de D). El
+     que abre el circuito tarda menos, porque corta en el medio. Para ver la línea del circuito:
+
+     PowerShell:
+
+     ```powershell
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | Select-String "Circuito socios"
+     ```
+
+     Git Bash:
+
+     ```bash
      docker compose -f docker-compose.yml -f docker-compose.demo.yml logs ms-observaciones | grep "Circuito socios"
-  4. El mismo pedido otra vez: 503 en milisegundos. El circuito corta sin llamar ni reintentar.
-  5. docker compose -f docker-compose.yml -f docker-compose.demo.yml start ms-socios, esperar (healthy), y enseguida,
-     antes de que pasen 30 s desde la línea OPEN, el mismo pedido: 503 rápido aunque ms-socios ya volvió. En el log de
-     ms-socios no aparece ningún GET ".../elegibilidad" nuevo (el demo escribe una línea por pedido).
-     Si ms-socios tardó más de 30 s en estar (healthy), este paso no se puede ver: repetir desde el paso 2.
-  6. Borrar CIRCUITO del .env (Git Bash: sed -i '/^CIRCUITO=/d' docs/pruebas/proceso-c/.env), esperar a que pasen
-     los 30 s y mandar "Con ms-socios andando: 422 R8". En el log: "Circuito socios: OPEN -> HALF_OPEN". El circuito
-     pasa a HALF_OPEN con la primera llamada después de los 30 s, no solo; vuelve a CLOSED después de 10 llamadas que
-     salen bien, así que la línea "HALF_OPEN -> CLOSED" puede tardar.
+     ```
+
+  4. El mismo pedido otra vez: 503 en milisegundos. El circuito corta sin llamar ni reintentar: es la diferencia
+     con los 7 a 13 s del paso 3.
+  5. docker compose -f docker-compose.yml -f docker-compose.demo.yml start ms-socios y esperar (healthy).
+     Con el circuito abierto, un pedido daría 503 rápido aunque ms-socios ya hubiera vuelto, pero con stop y start
+     no se llega a ver: ms-socios tarda más que los 30 s del circuito en estar (healthy) (documento 09 de B,
+     sección 13.3).
+  6. Borrar CIRCUITO del .env:
+
+     PowerShell:
+
+     ```powershell
+     Set-Content -Path docs/pruebas/proceso-c/.env -Value (Get-Content docs/pruebas/proceso-c/.env | Where-Object { $_ -ne "CIRCUITO=si" }) -Encoding ascii
+     ```
+
+     Git Bash:
+
+     ```bash
+     sed -i '/^CIRCUITO=/d' docs/pruebas/proceso-c/.env
+     ```
+
+     Con ms-socios (healthy), mandar "Con ms-socios andando: 422 R8". En el log: "Circuito socios: OPEN -> HALF_OPEN".
+     El circuito pasa a HALF_OPEN con la primera llamada después de los 30 s, no solo.
+  7. "HALF_OPEN -> CLOSED" no aparece con este recorrido. En HALF_OPEN el circuito deja pasar 10 llamadas de
+     prueba y decide recién cuando terminan todas; un pedido que sale bien hace una sola. Si el pedido del paso 6
+     sale con ms-socios todavía detenido, da 503 y el circuito sigue en HALF_OPEN: sus cuatro fallas tampoco
+     alcanzan para decidir.
 
   Si hay una reserva en REACOMODO_PENDIENTE, la reevaluación también llama a ms-socios cada minuto y suma fallas: el
   circuito se abre antes. Después de las limpiezas no debería haber ninguna.

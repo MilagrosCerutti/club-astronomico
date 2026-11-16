@@ -198,4 +198,20 @@ class NocheFlujoTest {
                 .andExpect(jsonPath("$.components.schemas.NochePedido.properties.fin").exists())
                 .andExpect(jsonPath("$.components.schemas.NochePedido.properties.equipos").exists());
     }
+
+    /** Los roles están escritos a mano en cada @Operation de InscripcionController: este test los fija a los de A.5. */
+    @Test
+    void swaggerMuestraLasInscripcionesConSusRoles() throws Exception {
+        String mias = "$.paths['/api/noches/inscripciones/mias']";
+        String deNoche = "$.paths['/api/noches/{id}/inscripciones']";
+        String cancelacion = "$.paths['/api/noches/{id}/inscripciones/{iid}/cancelacion']";
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(mias + ".get.description").value(containsString("Roles: VISITANTE")))
+                .andExpect(jsonPath(deNoche + ".get.description").value(containsString("Roles: INSTRUCTOR, COMISION")))
+                .andExpect(jsonPath(deNoche + ".post.description").value(containsString("Roles: VISITANTE")))
+                .andExpect(jsonPath(deNoche + ".post.responses['201']").exists())
+                .andExpect(jsonPath(deNoche + ".post.requestBody").doesNotExist())
+                .andExpect(jsonPath(cancelacion + ".post.description").value(containsString("Roles: VISITANTE")));
+    }
 }

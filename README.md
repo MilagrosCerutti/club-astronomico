@@ -636,6 +636,7 @@ Una decisión por archivo, con contexto, decisión, alternativas y consecuencias
 | [0027](docs/decisiones/0027-reasignacion-concurrente.md) | Reasignación: el evento y la reevaluación sobre la misma reserva | B |
 | [0028](docs/decisiones/0028-noches-r19-r20.md) | Noches públicas: R19, R20 y fin de la noche | A |
 | [0029](docs/decisiones/0029-evento-atrasado.md) | Evento atrasado: R20 solo si el equipo sigue sin estar operativo | B |
+| [0030](docs/decisiones/0030-noche-franja-en-el-cuerpo.md) | Noches públicas: la franja invertida se rechaza al validar el cuerpo | A |
 
 Hay dos archivos con el número 0006, uno de B y otro de C. La 0007 lo aclara y sigue con la numeración siguiente.
 

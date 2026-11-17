@@ -1,5 +1,6 @@
 package ar.edu.utn.frc.club.observaciones.noche;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -251,14 +252,67 @@ class NocheControllerTest {
         verifyNoInteractions(servicio);
     }
 
-    /** Decisión 0024, punto 5: la franja al revés la rechaza FranjaHoraria en el servicio, y commons la traduce a 400. */
+    /**
+     * Segunda defensa (decisión 0030, que modifica la 0024, punto 5): si una franja inválida llegara igual al servicio,
+     * FranjaHoraria la rechaza y commons la traduce a 400 con errores vacío (0022, punto 4). Con el cuerpo de la API no
+     * pasa, porque NochePedido la rechaza antes: por eso acá el servicio está simulado.
+     */
     @Test
     void unFinAnteriorAlInicioEs400() throws Exception {
         when(servicio.crear(any())).thenThrow(new FranjaHorariaInvalidaException("El inicio tiene que ser anterior al fin"));
 
         crear(PEDIDO)
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.codigo").value("VALIDACION"));
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores.length()").value(0));
+    }
+
+    // --- POST: franja invertida en el cuerpo (decisión 0030) ---------------------------------------
+
+    /** Inicio igual al fin (el valor límite de la franja semiabierta) e inicio después del fin. */
+    @ParameterizedTest(name = "fin = {0}")
+    @ValueSource(strings = { "2026-11-20T00:00:00Z", "2026-11-19T23:00:00Z" })
+    void unaFranjaInvertidaEs400ConElCampoSinLlamarAlServicio(String fin) throws Exception {
+        ObjectNode cuerpo = pedidoEditable();
+        cuerpo.put("fin", fin);
+
+        crear(cuerpo.toString())
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.instance").value("/api/noches"))
+                .andExpect(jsonPath("$.errores.length()").value(1))
+                .andExpect(jsonPath("$.errores[0].campo").value("inicioAnteriorAlFin"))
+                .andExpect(jsonPath("$.errores[0].mensaje").value("El inicio tiene que ser anterior al fin"));
+        verifyNoInteractions(servicio);
+    }
+
+    /** Decisión 0030: antes era 403, porque el cuerpo pasaba @Valid y frenaba @PreAuthorize. Ahora el 400 sale antes. */
+    @ParameterizedTest
+    @ValueSource(strings = { "SOCIO", "COMISION", "VISITANTE" })
+    void conOtroRolUnaFranjaInvertidaEs400AntesQueEl403(String rol) throws Exception {
+        ObjectNode cuerpo = pedidoEditable();
+        cuerpo.put("fin", "2026-11-19T23:00:00Z");
+
+        mvc.perform(post("/api/noches").with(conRol(rol)).contentType(MediaType.APPLICATION_JSON).content(cuerpo.toString()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores[0].campo").value("inicioAnteriorAlFin"));
+        verifyNoInteractions(servicio);
+    }
+
+    /** Decisión 0030: con la franja invertida y otro campo inválido, salen los dos. Antes salía solo el otro. */
+    @Test
+    void unaFranjaInvertidaSinEquiposInformaLosDosCampos() throws Exception {
+        ObjectNode cuerpo = pedidoEditable();
+        cuerpo.put("fin", "2026-11-19T23:00:00Z");
+        cuerpo.remove("equipos");
+
+        crear(cuerpo.toString())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.length()").value(2))
+                .andExpect(jsonPath("$.errores[*].campo", containsInAnyOrder("inicioAnteriorAlFin", "equipos")));
+        verifyNoInteractions(servicio);
     }
 
     // --- POST: errores del servicio, con el formato del Anexo A.4 ---------------------------------

@@ -731,3 +731,4 @@ Un documento por tarea, con la plantilla de 17 secciones del plan (7.2). Cada un
 - [14 · Verificación del Hito 3 desde un clon limpio](docs/integrantes/d/14-verificacion-hito-3.md)
 - [15 · Reevaluación: los equipos en su propio paso y el aviso de procesarEquipoNoOperativo](docs/integrantes/d/15-reevaluacion-pasos.md)
 - [16 · Pendientes de documentación después del Hito 3](docs/integrantes/d/16-pendientes-documentacion.md)
+- [17 · Validaciones y Swagger de los endpoints de reservas (etapa 11)](docs/integrantes/d/17-validaciones-swagger.md)

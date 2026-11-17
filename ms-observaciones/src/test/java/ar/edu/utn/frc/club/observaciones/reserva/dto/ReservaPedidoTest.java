@@ -71,4 +71,31 @@ class ReservaPedidoTest {
         assertThat(camposConError(new ReservaPedido(3L, 6L, 1L, INICIO, FIN.plusNanos(1))))
                 .containsExactly("instantesEnMinutoExacto");
     }
+
+    // --- Inicio anterior al fin (franja semiabierta, plan 2.1; documento 17 de D) ------------------
+
+    @Test
+    void unInicioPosteriorAlFinEsInvalido() {
+        assertThat(camposConError(new ReservaPedido(3L, 6L, 1L, FIN, INICIO)))
+                .containsExactly("inicioAnteriorAlFin");
+    }
+
+    /** Valor límite: con la franja semiabierta [inicio, fin), inicio igual al fin es una franja vacía. */
+    @Test
+    void unInicioIgualAlFinEsInvalido() {
+        assertThat(camposConError(new ReservaPedido(3L, 6L, 1L, INICIO, INICIO)))
+                .containsExactly("inicioAnteriorAlFin");
+    }
+
+    /** Valor límite del otro lado: un minuto de diferencia es una franja válida. La duración la controla R13 (422). */
+    @Test
+    void unFinUnMinutoDespuesDelInicioEsValidoParaElPedido() {
+        assertThat(camposConError(new ReservaPedido(3L, 6L, 1L, INICIO, INICIO.plusSeconds(60)))).isEmpty();
+    }
+
+    /** Sin fin, informa solo @NotNull: el control de inicio y fin no agrega un error más. */
+    @Test
+    void sinFinSeInformaSoloElFin() {
+        assertThat(camposConError(new ReservaPedido(3L, 6L, 1L, INICIO, null))).containsExactly("fin");
+    }
 }

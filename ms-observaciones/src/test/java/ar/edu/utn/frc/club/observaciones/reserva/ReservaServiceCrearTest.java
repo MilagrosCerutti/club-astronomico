@@ -450,6 +450,25 @@ class ReservaServiceCrearTest {
         verifyNoInteractions(evaluador);
     }
 
+    /** Con cupo 1, el detail va en singular (documento 18). A.4 fija codigo y regla; el texto es de D. */
+    @Test
+    void conCupoUnoElDetailVaEnSingular() {
+        when(socios.consultarElegibilidad(SOCIO, TipoHabilitacion.BASICA))
+                .thenReturn(new Elegibilidad(SOCIO, true, true, null, true, CategoriaSocio.INICIAL, 1));
+        conActivasEnLaSemana(1);
+
+        assertThatThrownBy(() -> servicio.crear(SOCIO, PEDIDO)).isInstanceOf(ReglaNegocioException.class)
+                .hasMessage("Tu cupo es de 1 reserva activa por semana y ya está completo en la semana de ese turno");
+    }
+
+    @Test
+    void conCupoDosElDetailVaEnPlural() {
+        conActivasEnLaSemana(2);
+
+        assertThatThrownBy(() -> servicio.crear(SOCIO, PEDIDO)).isInstanceOf(ReglaNegocioException.class)
+                .hasMessage("Tu cupo es de 2 reservas activas por semana y ya está completo en la semana de ese turno");
+    }
+
     @Test
     void conUnLugarLibreEnElCupoPasa() {
         conActivasEnLaSemana(1);

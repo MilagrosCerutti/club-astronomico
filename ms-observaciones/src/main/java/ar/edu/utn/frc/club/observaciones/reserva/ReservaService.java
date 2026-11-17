@@ -285,8 +285,16 @@ public class ReservaService {
         long activas = repositorio.contarDeSocioEnSemana(socioId, ReservaConsultasImpl.ACTIVAS, semana.inicio(),
                 semana.fin(), excluirReservaId);
         if (activas >= elegibilidad.cupoSemanal()) {
-            throw new ReglaNegocioException("R2", "R2_CUPO_AGOTADO",
-                    "Ya usaste las " + elegibilidad.cupoSemanal() + " reservas de tu cupo para esa semana");
+            throw new ReglaNegocioException("R2", "R2_CUPO_AGOTADO", detalleCupoCompleto(elegibilidad.cupoSemanal()));
         }
+    }
+
+    /**
+     * Dice el cupo y no cuántas activas tiene: pueden ser más si el cupo bajó. "La semana de ese turno" porque R2 toma
+     * la semana que contiene el inicio del turno, que puede no ser la actual (dominio, R2; SemanaCupo).
+     */
+    private static String detalleCupoCompleto(int cupo) {
+        String reservas = cupo == 1 ? "1 reserva activa" : cupo + " reservas activas";
+        return "Tu cupo es de " + reservas + " por semana y ya está completo en la semana de ese turno";
     }
 }

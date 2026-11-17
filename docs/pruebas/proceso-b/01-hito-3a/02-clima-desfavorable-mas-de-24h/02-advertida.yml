@@ -51,7 +51,8 @@ runtime:
           expect(cuerpo.ultimaEvaluacion.codigo).to.equal("R11_CLIMA_DESFAVORABLE");
         });
         test("aviso al socio por el cambio de advertencias", () => {
-          expect(cuerpo.ultimoAviso.mensaje).to.equal("Cambiaron las advertencias de tu reserva: [CLIMA_DESFAVORABLE]");
+          expect(cuerpo.ultimoAviso.mensaje).to.equal(
+              "Cambiaron las advertencias de tu reserva: pronóstico desfavorable que todavía puede cambiar");
         });
         test("el aviso es de la reevaluación, después de la creación", () => {
           expect(Date.parse(cuerpo.ultimoAviso.fecha),
@@ -149,7 +150,7 @@ docs: |-
      Línea esperada (hilo `scheduling-1`, con el traceId de la pasada entre corchetes; la hora es la real, no la del
      reloj desplazado):
 
-     `… [   scheduling-1] [<traceId>-<spanId>] a.e.u.f.c.o.aviso.AvisoServiceImpl : Aviso al socio 22222222-2222-2222-2222-222222222222 sobre la reserva 8: Cambiaron las advertencias de tu reserva: [CLIMA_DESFAVORABLE]`
+     `… [   scheduling-1] [<traceId>-<spanId>] a.e.u.f.c.o.aviso.AvisoServiceImpl : Aviso al socio 22222222-2222-2222-2222-222222222222 sobre la reserva 8: Cambiaron las advertencias de tu reserva: pronóstico desfavorable que todavía puede cambiar`
 
   4. Enviar este pedido.
 

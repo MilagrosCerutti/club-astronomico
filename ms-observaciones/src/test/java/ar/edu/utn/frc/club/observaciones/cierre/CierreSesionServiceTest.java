@@ -422,4 +422,18 @@ class CierreSesionServiceTest {
                 .hasFieldOrPropertyWithValue("codigo", "EQUIPO_NO_ENCONTRADO");
         verify(comandos, never()).guardar(any());
     }
+
+    /** El mismo 404 en el daño, que va después de las horas (decisión 0015, punto 7): tampoco se traduce ni se guarda. */
+    @Test
+    void el404DeEquipoAlReportarElDanioNoSeTraduceYNoGuarda() {
+        existe(EstadoReserva.CONFIRMADA);
+        doThrow(new RecursoNoEncontradoException("EQUIPO_NO_ENCONTRADO", "No existe el equipo 3"))
+                .when(equipamiento).reportarDanio(EQUIPO, ID, DUENIO, DANIO.descripcion());
+
+        assertThatThrownBy(() -> cerrarComoDuenio(new CierrePedido(true, 1.5, DANIO)))
+                .isInstanceOf(RecursoNoEncontradoException.class)
+                .hasFieldOrPropertyWithValue("codigo", "EQUIPO_NO_ENCONTRADO");
+        verify(equipamiento).registrarHoras(EQUIPO, ID, 1.5);
+        verify(comandos, never()).guardar(any());
+    }
 }

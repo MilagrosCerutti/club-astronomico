@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -107,7 +108,22 @@ class EndpointsInternosTest {
     void unaAptitudQueNoExisteEs400() throws Exception {
         mvc.perform(get("/internal/equipos?aptitud=GALACTICA").with(Tokens.servicio()))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.codigo").value("VALIDACION"));
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores.length()").value(1))
+                .andExpect(jsonPath("$.errores[0].campo").value("aptitud"))
+                .andExpect(jsonPath("$.errores[0].mensaje").value("No tiene el tipo esperado"));
+        verifyNoInteractions(equipos);
+    }
+
+    @Test
+    void unIdQueNoEsUnNumeroEs400ConElCampoId() throws Exception {
+        mvc.perform(get("/internal/equipos/abc").with(Tokens.servicio()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores.length()").value(1))
+                .andExpect(jsonPath("$.errores[0].campo").value("id"))
+                .andExpect(jsonPath("$.errores[0].mensaje").value("No tiene el tipo esperado"));
+        verifyNoInteractions(equipos);
     }
 
     @Test
@@ -144,8 +160,12 @@ class EndpointsInternosTest {
     void horasSinReservaOCeroEs400() throws Exception {
         postear("/internal/equipos/3/horas", "{ \"horas\": 0 }", Tokens.servicio())
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errores[*].campo").value(
-                        org.hamcrest.Matchers.containsInAnyOrder("horas", "reservaId")));
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores.length()").value(2))
+                .andExpect(jsonPath("$.errores[0].campo").value("horas"))
+                .andExpect(jsonPath("$.errores[0].mensaje").value("tiene que ser mayor que 0"))
+                .andExpect(jsonPath("$.errores[1].campo").value("reservaId"))
+                .andExpect(jsonPath("$.errores[1].mensaje").value("es obligatorio"));
     }
 
     @Test

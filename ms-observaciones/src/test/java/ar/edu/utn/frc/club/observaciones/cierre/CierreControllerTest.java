@@ -168,42 +168,47 @@ class CierreControllerTest {
 
     // --- 400 -------------------------------------------------------------------------------------
 
-    private void es400SobreElCampo(String cuerpo, String campo) throws Exception {
+    private static final String HORAS_OBLIGATORIAS = "Si el socio asistió, las horas de uso son obligatorias y mayores que 0";
+    private static final String DESCRIPCION_OBLIGATORIA = "La descripción del daño es obligatoria";
+    private static final String DESCRIPCION_LARGA = "La descripción del daño admite hasta 1000 caracteres";
+
+    private void es400SobreElCampo(String cuerpo, String campo, String mensaje) throws Exception {
         cerrarComoSocio(cuerpo)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.codigo").value("VALIDACION"))
                 .andExpect(jsonPath("$.instance").value(RUTA))
                 .andExpect(jsonPath("$.errores.length()").value(1))
-                .andExpect(jsonPath("$.errores[0].campo").value(campo));
+                .andExpect(jsonPath("$.errores[0].campo").value(campo))
+                .andExpect(jsonPath("$.errores[0].mensaje").value(mensaje));
         verifyNoInteractions(servicio);
     }
 
     /** Un cuerpo sin asistio no es false: para un socio, false sería un 403 sin sentido. */
     @Test
     void sinAsistenciaEs400() throws Exception {
-        es400SobreElCampo("{ \"horasUso\": 2.0 }", "asistio");
+        es400SobreElCampo("{ \"horasUso\": 2.0 }", "asistio", "La asistencia es obligatoria");
     }
 
     @Test
     void siAsistioSinHorasEs400() throws Exception {
-        es400SobreElCampo(SIN_HORAS, "horasUsoValidas");
+        es400SobreElCampo(SIN_HORAS, "horasUsoValidas", HORAS_OBLIGATORIAS);
     }
 
     @ParameterizedTest
     @ValueSource(strings = { "0", "-1.5" })
     void siAsistioConHorasNoPositivasEs400(String horas) throws Exception {
-        es400SobreElCampo("{ \"asistio\": true, \"horasUso\": " + horas + " }", "horasUsoValidas");
+        es400SobreElCampo("{ \"asistio\": true, \"horasUso\": " + horas + " }", "horasUsoValidas", HORAS_OBLIGATORIAS);
     }
 
     @Test
     void unDanioSinDescripcionEs400() throws Exception {
-        es400SobreElCampo("{ \"asistio\": true, \"horasUso\": 2.0, \"danio\": { } }", "danio.descripcion");
+        es400SobreElCampo("{ \"asistio\": true, \"horasUso\": 2.0, \"danio\": { } }", "danio.descripcion", DESCRIPCION_OBLIGATORIA);
     }
 
     @Test
     void unaDescripcionDeMasDe1000CaracteresEs400() throws Exception {
         es400SobreElCampo("{ \"asistio\": true, \"horasUso\": 2.0, \"danio\": { \"descripcion\": \""
-                + "x".repeat(1001) + "\" } }", "danio.descripcion");
+                + "x".repeat(1001) + "\" } }", "danio.descripcion", DESCRIPCION_LARGA);
     }
 
     @ParameterizedTest

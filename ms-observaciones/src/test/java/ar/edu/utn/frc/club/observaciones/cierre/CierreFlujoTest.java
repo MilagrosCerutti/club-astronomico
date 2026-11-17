@@ -3,6 +3,7 @@ package ar.edu.utn.frc.club.observaciones.cierre;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.reset;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -33,6 +34,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.MockMvc;
 
 import ar.edu.utn.frc.club.commons.error.ServicioNoDisponibleException;
+import ar.edu.utn.frc.club.observaciones.aviso.Aviso;
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.observaciones.PostgresDePrueba;
 import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EquipamientoClient;
@@ -106,6 +108,31 @@ class CierreFlujoTest {
         assertThat(leida(id).getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
         assertThat(leida(id).getAsistio()).isNull();
         assertThat(leida(id).getHorasUso()).isNull();
+    }
+
+    /**
+     * Decisión 0020, punto 6: el cierre guarda después de las llamadas remotas. Si mientras espera a ms-equipamiento otro
+     * cambio guarda la misma reserva, @Version rechaza el guardado del cierre y ConcurrenciaAdvice (D) responde 409. El
+     * otro cambio es real: se guarda en PostgreSQL desde la llamada simulada a registrarHoras, y sube la versión.
+     */
+    @Test
+    void siOtroCambioGuardaLaReservaMientrasSeCierraEs409YQuedaElOtroCambio() throws Exception {
+        Long id = guardada(EstadoReserva.CONFIRMADA);
+        doAnswer(llamada -> {
+            Reserva otraCopia = leida(id);
+            otraCopia.registrarAviso(new Aviso("Otro cambio mientras se cerraba", AHORA));
+            repositorio.save(otraCopia);
+            return null;
+        }).when(equipamiento).registrarHoras(any(), any(), anyDouble());
+
+        cerrar(id, DUENIO, "SOCIO", ASISTIO)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("MODIFICACION_CONCURRENTE"))
+                .andExpect(jsonPath("$.instance").value("/api/reservas/" + id + "/cierre"));
+
+        assertThat(leida(id).getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
+        assertThat(leida(id).getAsistio()).isNull();
+        assertThat(leida(id).getUltimoAviso().mensaje()).isEqualTo("Otro cambio mientras se cerraba");
     }
 
     @Test

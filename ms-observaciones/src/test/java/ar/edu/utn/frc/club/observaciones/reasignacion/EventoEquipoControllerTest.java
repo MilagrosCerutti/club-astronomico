@@ -106,18 +106,19 @@ class EventoEquipoControllerTest {
 
     @ParameterizedTest
     @CsvSource({
-            "eventoId,'{ \"equipoId\": 3, \"estadoNuevo\": \"FUERA_DE_SERVICIO\", \"motivo\": \"DANIO\", \"ocurridoEn\": \"2026-10-30T23:40:00Z\" }'",
-            "equipoId,'{ \"eventoId\": \"0b6f5f6e-6a1f-4d8a-9d2a-1f6b2e7c9a10\", \"estadoNuevo\": \"FUERA_DE_SERVICIO\", \"motivo\": \"DANIO\", \"ocurridoEn\": \"2026-10-30T23:40:00Z\" }'",
-            "estadoNuevo,'{ \"eventoId\": \"0b6f5f6e-6a1f-4d8a-9d2a-1f6b2e7c9a10\", \"equipoId\": 3, \"motivo\": \"DANIO\", \"ocurridoEn\": \"2026-10-30T23:40:00Z\" }'",
-            "motivo,'{ \"eventoId\": \"0b6f5f6e-6a1f-4d8a-9d2a-1f6b2e7c9a10\", \"equipoId\": 3, \"estadoNuevo\": \"FUERA_DE_SERVICIO\", \"ocurridoEn\": \"2026-10-30T23:40:00Z\" }'",
-            "ocurridoEn,'{ \"eventoId\": \"0b6f5f6e-6a1f-4d8a-9d2a-1f6b2e7c9a10\", \"equipoId\": 3, \"estadoNuevo\": \"FUERA_DE_SERVICIO\", \"motivo\": \"DANIO\" }'"
+            "eventoId,El id del evento es obligatorio,'{ \"equipoId\": 3, \"estadoNuevo\": \"FUERA_DE_SERVICIO\", \"motivo\": \"DANIO\", \"ocurridoEn\": \"2026-10-30T23:40:00Z\" }'",
+            "equipoId,El equipo es obligatorio,'{ \"eventoId\": \"0b6f5f6e-6a1f-4d8a-9d2a-1f6b2e7c9a10\", \"estadoNuevo\": \"FUERA_DE_SERVICIO\", \"motivo\": \"DANIO\", \"ocurridoEn\": \"2026-10-30T23:40:00Z\" }'",
+            "estadoNuevo,El estado nuevo es obligatorio,'{ \"eventoId\": \"0b6f5f6e-6a1f-4d8a-9d2a-1f6b2e7c9a10\", \"equipoId\": 3, \"motivo\": \"DANIO\", \"ocurridoEn\": \"2026-10-30T23:40:00Z\" }'",
+            "motivo,El motivo es obligatorio,'{ \"eventoId\": \"0b6f5f6e-6a1f-4d8a-9d2a-1f6b2e7c9a10\", \"equipoId\": 3, \"estadoNuevo\": \"FUERA_DE_SERVICIO\", \"ocurridoEn\": \"2026-10-30T23:40:00Z\" }'",
+            "ocurridoEn,La fecha es obligatoria,'{ \"eventoId\": \"0b6f5f6e-6a1f-4d8a-9d2a-1f6b2e7c9a10\", \"equipoId\": 3, \"estadoNuevo\": \"FUERA_DE_SERVICIO\", \"motivo\": \"DANIO\" }'"
     })
-    void siFaltaUnCampoEs400ConEseCampo(String campo, String cuerpo) throws Exception {
+    void siFaltaUnCampoEs400ConEseCampo(String campo, String mensaje, String cuerpo) throws Exception {
         avisar("SERVICIO", cuerpo)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.codigo").value("VALIDACION"))
                 .andExpect(jsonPath("$.errores.length()").value(1))
-                .andExpect(jsonPath("$.errores[0].campo").value(campo));
+                .andExpect(jsonPath("$.errores[0].campo").value(campo))
+                .andExpect(jsonPath("$.errores[0].mensaje").value(mensaje));
         verifyNoInteractions(servicio);
     }
 

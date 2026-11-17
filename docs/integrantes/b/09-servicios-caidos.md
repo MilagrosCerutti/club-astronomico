@@ -636,13 +636,14 @@ Antes hubo una primera corrida que se descartó, por un error de orden: se corri
 - **El paso 4 del recorrido 10 depende de que ms-socios arranque en menos de 30 s,** y con `stop` y `start` eso no pasa en la práctica (13.3). Se podría ver deteniendo ms-socios con `pause` en vez de `stop`, pero entonces las llamadas esperan el tiempo de espera completo y no fallan enseguida. No lo cambié ni lo probé.
 - **Cierres con un servicio detenido:** probados solo con tests (13.4).
 
-### 17.6 Pendiente mío: `CierreProperties` sin validar
+### 17.6 Resuelto: `CierreProperties` sin validar
 
 - **Lo marcó D en el MR !70** (documento 12 de D, sección 17).
 - **El hueco:** `CierreProperties` lee `reservas.cierre-automatico-horas` con un `int`, sin `@Validated`. Si falta la clave, vale 0.
 - **La consecuencia:** una reserva se podría cerrar a mano solo hasta su fin, y se cerraría sola apenas termina (decisión 0015, punto 10). Hoy no pasa, porque la clave está en `reservas.yml` (24); el problema aparece si alguien la borra o la escribe mal.
 - **El arreglo propuesto:** el mismo que hizo D con `ReservasProperties` (`@Validated` y `@NotNull Integer`), con su test.
 - **No se arregló en esta rama:** queda para una tarea mía aparte.
+- **Resuelto en el [documento 14](14-validaciones-swagger.md) (KAN-33 y KAN-34):** `@Validated` y `@NotNull Integer`. Sin la clave, ms-observaciones no arranca y el mensaje nombra `cierreAutomaticoHoras` (`CierrePropertiesTest`).
 
 ### 17.5 Riesgos de la colección
 

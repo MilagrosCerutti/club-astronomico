@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -100,7 +101,27 @@ class NochePublicaServiceQuitarEquipoFallasTest {
         assertThatCode(() -> servicio().evaluarNochesProximas()).doesNotThrowAnyException();
 
         verify(equipamiento).obtenerEquipo(2L);
-        assertThat(salida).contains("No se pudo revisar el equipo 1");
+        assertThat(salida)
+                .contains("No se terminó de quitar el equipo 1 de sus noches: las que ya se guardaron quedan así, "
+                        + "y las demás se vuelven a revisar en las pasadas siguientes")
+                .doesNotContain("sus noches quedan como estaban");
+    }
+
+    /** 0028-noches-r19-r20.md, punto 4: si ms-equipamiento no responde por un equipo, no se toca ninguna de sus noches. */
+    @Test
+    void siNoSePuedeConsultarUnEquipoSusNochesQuedanComoEstabanYSeRevisaElSiguiente(CapturedOutput salida) {
+        when(repositorio.findByEstadoAndFinAfterOrderByIdAsc(EstadoNoche.PROGRAMADA, AHORA))
+                .thenReturn(List.of(noche(EstadoNoche.PROGRAMADA)));
+        when(equipamiento.obtenerEquipo(ROTO)).thenThrow(new IllegalStateException("ms-equipamiento no responde"));
+        when(equipamiento.obtenerEquipo(2L)).thenReturn(NochesDePrueba.equipo(2L, EstadoEquipo.OPERATIVO, 20.0));
+
+        assertThatCode(() -> servicio().evaluarNochesProximas()).doesNotThrowAnyException();
+
+        verify(equipamiento).obtenerEquipo(2L);
+        verify(repositorio, never()).idsSinTerminarConEquipo(any(), any(), any());
+        assertThat(salida)
+                .contains("No se pudo revisar el equipo 1: sus noches quedan como estaban en esta pasada")
+                .doesNotContain("No se terminó de quitar el equipo");
     }
 
     /** Sin esto, NochePublica.quitarEquipo respondería el 409 de 0024-noches-crear.md, punto 10. */

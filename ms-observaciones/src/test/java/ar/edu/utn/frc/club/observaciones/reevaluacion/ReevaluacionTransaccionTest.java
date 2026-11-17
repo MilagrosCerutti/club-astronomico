@@ -487,7 +487,7 @@ class ReevaluacionTransaccionTest {
 
         servicio.ejecutar();
         var primerAviso = enLaBase(reserva).getUltimoAviso();
-        assertThat(primerAviso.mensaje()).contains("RIESGO_ROCIO");
+        assertThat(primerAviso.mensaje()).isEqualTo("Cambiaron las advertencias de tu reserva: riesgo de rocío por la humedad");
 
         reloj.poner(AHORA.plus(Duration.ofHours(1)));
         servicio.ejecutar();
@@ -536,7 +536,8 @@ class ReevaluacionTransaccionTest {
         assertThat(sinPronostico.getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
         assertThat(sinPronostico.getAdvertencias()).containsExactly(Advertencia.ESTADO_NO_CONFIRMADO);
         assertThat(sinPronostico.getUltimaEvaluacion()).isEqualTo(ultima);
-        assertThat(sinPronostico.getUltimoAviso().mensaje()).contains("ESTADO_NO_CONFIRMADO");
+        assertThat(sinPronostico.getUltimoAviso().mensaje())
+                .isEqualTo("Cambiaron las advertencias de tu reserva: no se pudo actualizar el pronóstico");
 
         elClimaDa(climaFactible());
         reloj.poner(AHORA.plus(Duration.ofHours(1)));

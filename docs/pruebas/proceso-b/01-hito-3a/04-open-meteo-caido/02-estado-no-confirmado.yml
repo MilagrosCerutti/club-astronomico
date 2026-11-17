@@ -60,7 +60,8 @@ runtime:
               + "no tendría que haberse reemplazado").to.be.above(12 * HORA);
         });
         test("aviso al socio por el cambio de advertencias", () => {
-          expect(cuerpo.ultimoAviso.mensaje).to.equal("Cambiaron las advertencias de tu reserva: [ESTADO_NO_CONFIRMADO]");
+          expect(cuerpo.ultimoAviso.mensaje).to.equal(
+              "Cambiaron las advertencias de tu reserva: no se pudo actualizar el pronóstico");
         });
         test("pasó a 24 h o menos del turno, donde un pronóstico malo cancelaría (reloj del servidor)", () => {
           const faltaban = inicio - Date.parse(cuerpo.ultimoAviso.fecha);
@@ -127,7 +128,7 @@ docs: |-
 
      Línea esperada (hilo `scheduling-1`, con el traceId de la pasada; la hora es la real):
 
-     `… [   scheduling-1] [<traceId>-<spanId>] a.e.u.f.c.o.aviso.AvisoServiceImpl : Aviso al socio 22222222-2222-2222-2222-222222222222 sobre la reserva 11: Cambiaron las advertencias de tu reserva: [ESTADO_NO_CONFIRMADO]`
+     `… [   scheduling-1] [<traceId>-<spanId>] a.e.u.f.c.o.aviso.AvisoServiceImpl : Aviso al socio 22222222-2222-2222-2222-222222222222 sobre la reserva 11: Cambiaron las advertencias de tu reserva: no se pudo actualizar el pronóstico`
 
   4. Enviar este pedido. Después, 4.3: una pasada más tarde, la reserva sigue igual y no se vuelve a avisar.
 

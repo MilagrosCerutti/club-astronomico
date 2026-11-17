@@ -249,8 +249,32 @@ public class ReevaluadorReserva {
                 List.copyOf(advertencias), false, false, ultima.evaluadoEn());
     }
 
-    private static String mensajeDeAdvertencias(Set<Advertencia> advertencias) {
-        return advertencias.isEmpty() ? "Tu reserva ya no tiene advertencias"
-                : "Cambiaron las advertencias de tu reserva: " + advertencias;
+    /**
+     * Las frases en el orden del enum, el de getAdvertencias, unidas con ", " y con " y " antes de la última. El JSON
+     * de la reserva sigue mostrando los códigos en "advertencias": la frase es solo para el texto del aviso.
+     */
+    static String mensajeDeAdvertencias(Set<Advertencia> advertencias) {
+        if (advertencias.isEmpty()) {
+            return "Tu reserva ya no tiene advertencias";
+        }
+        List<String> frases = advertencias.stream().map(ReevaluadorReserva::frase).toList();
+        String unidas = frases.size() == 1 ? frases.get(0)
+                : String.join(", ", frases.subList(0, frases.size() - 1)) + " y " + frases.get(frases.size() - 1);
+        return "Cambiaron las advertencias de tu reserva: " + unidas;
+    }
+
+    /**
+     * Advertencia es de C (Anexo A.2), así que la frase vive acá y no en el enum. Quien agregue un valor tiene que sumar
+     * su frase: lo avisa ReevaluadorReservaTest. Hasta entonces, el default usa el nombre del valor, y el aviso sale igual.
+     */
+    static String frase(Advertencia advertencia) {
+        return switch (advertencia) {
+            case RIESGO_ROCIO -> "riesgo de rocío por la humedad";
+            case CLIMA_DESFAVORABLE -> "pronóstico desfavorable que todavía puede cambiar";
+            case CIELO_SIN_VERIFICAR -> "falta verificar el cielo";
+            case CLIMA_SIN_VERIFICAR -> "falta verificar el clima";
+            case ESTADO_NO_CONFIRMADO -> "no se pudo actualizar el pronóstico";
+            default -> advertencia.name();
+        };
     }
 }

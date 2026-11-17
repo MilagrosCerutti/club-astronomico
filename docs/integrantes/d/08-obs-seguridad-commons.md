@@ -268,4 +268,5 @@ Conclusión: el test del token mal formado detecta si falta el entry point de `o
   Les alcanza con sumar `.andExpect(jsonPath("$.codigo").value("NO_AUTENTICADO"))`. Sus tests de 403 ya tenían cuerpo antes de esta tarea, porque los responde el manejador global.
 - **Test de C en ms-observaciones:** `catalogo/CatalogoControllerTest.losTresRolesConsultanYElVisitanteNo` verifica el 401 sin token solo por el estado. Puede sumar la misma línea.
 - **La línea de `exceptionHandling` no tiene un test que la proteja** (sección 13). Si alguien la borra, todo sigue en verde mientras el resource server sea el único configurador con entry point.
+  - **Resuelto en el [documento 18](18-textos-y-seguridad.md)** (`fix/d-textos-y-seguridad`): `SeguridadConfigTest` suma a propósito un segundo entry point (`httpBasic()`) antes de armar la cadena con `SeguridadConfig`, y falla si se borra la línea. No cubre su `accessDeniedHandler`. El mismo test compara el 403 con el JSON completo.
 - **Sin prueba de punta a punta** con el compose y un token real (sección 13).

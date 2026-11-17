@@ -2,7 +2,7 @@
 
 Todos los `codigo` de ProblemDetail que pueden responder el Gateway y los tres servicios: quién responde cada uno, cuándo, y qué test o pedido de colección lo prueba. Lo mantiene D ([documento 13](integrantes/d/13-readme-hito-3.md)), pero **cada fila es de la dueña del servicio o del paquete que responde ese código**, que la confirma o la corrige.
 
-Revisado contra `develop` en `1a8c141`, el 10/11/2026. Matriz sumada el 14/11/2026 (MR !75). Filas de reservas actualizadas el 16/11/2026 (MR !90, [documento 17 de D](integrantes/d/17-validaciones-swagger.md)): `VALIDACION`, `SOLAPAMIENTO`, R8 a R11 y R13. Filas de B actualizadas el 17/11/2026 (MR !88, [documento 14 de B](integrantes/b/14-validaciones-swagger.md)): `VALIDACION` de ms-equipamiento y de ms-observaciones, y `EQUIPO_NO_ENCONTRADO` y `MODIFICACION_CONCURRENTE` de ms-observaciones. Fila de `VALIDACION` de ms-observaciones actualizada en la parte de noches el 17/11/2026 (MR por abrir, [documento 21 de A](integrantes/a/21-noche-inicio-anterior-al-fin.md), decisión 0030).
+Revisado contra `develop` en `1a8c141`, el 10/11/2026. Matriz sumada el 14/11/2026 (MR !75). Filas de reservas actualizadas el 16/11/2026 (MR !90, [documento 17 de D](integrantes/d/17-validaciones-swagger.md)): `VALIDACION`, `SOLAPAMIENTO`, R8 a R11 y R13. Filas de B actualizadas el 17/11/2026 (MR !88, [documento 14 de B](integrantes/b/14-validaciones-swagger.md)): `VALIDACION` de ms-equipamiento y de ms-observaciones, y `EQUIPO_NO_ENCONTRADO` y `MODIFICACION_CONCURRENTE` de ms-observaciones. Fila de `VALIDACION` de ms-observaciones actualizada en la parte de noches el 17/11/2026 (MR !94, [documento 21 de A](integrantes/a/21-noche-inicio-anterior-al-fin.md), decisión 0030).
 
 ## Formato
 

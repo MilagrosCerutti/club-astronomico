@@ -1,6 +1,6 @@
 # 21 · Una noche con la franja invertida: 400 con el campo, al validar el cuerpo
 
-Autora: Trinidad Sivoff (A) · MR: (por abrir) · Revisora: Valentina Bolaño (D), por la revisión en anillo (plan 6.5) y porque es lo mismo que hizo en reservas (MR !90) · Estado: implementado y probado (sección 13) · Rama: `fix/a-noche-inicio-anterior-al-fin`, desde `develop` en `8116009` (con el MR !90 de D y el !93 de A) · Decisiones: **0030** (nueva), que modifica la 0024, punto 5; usa la 0022, punto 4 · Continúa: documento 10 (crear noches) y documento 17 de D (lo mismo en reservas)
+Autora: Trinidad Sivoff (A) · MR: !94 · Revisora: Valentina Bolaño (D), por la revisión en anillo (plan 6.5) y porque es lo mismo que hizo en reservas (MR !90) · Estado: implementado y probado (sección 13) · Rama: `fix/a-noche-inicio-anterior-al-fin`, desde `develop` en `8116009` (con el MR !90 de D y el !93 de A) · Decisiones: **0030** (nueva), que modifica la 0024, punto 5; usa la 0022, punto 4 · Continúa: documento 10 (crear noches) y documento 17 de D (lo mismo en reservas)
 
 ## 1. Objetivo funcional
 
@@ -54,6 +54,9 @@ Ahora la rechaza `NochePedido` al validar el cuerpo, igual que hizo D en reserva
 | `docs/decisiones/0030-noche-franja-en-el-cuerpo.md` | Nuevo | La decisión |
 | `docs/errores.md` | Modificado | La parte de noches de la fila `VALIDACION` de ms-observaciones, y la línea "Revisado contra develop" |
 | `README.md` | Modificado | Una fila en la tabla de decisiones: la 0030 |
+| `docs/procesos/proceso-d.md` | Modificado, **de B, con su permiso** | Encabezado con el código de `develop` en `8116009` más esta rama; líneas 83 (la validación del cuerpo), 89 (la franja en el servicio, como segunda defensa) y 546 (la tabla de errores, con los tests nuevos) |
+| `docs/procesos/proceso-b.md` | Modificado | El encabezado y "Fuentes": `develop` en `8116009`, con el MR !93. En "Lo demás que encontré", el WARN de las noches queda resuelto en el MR !93 |
+| `docs/integrantes/b/13-proceso-d.md` | Modificado, **de B, con su permiso** | Solo una línea "Resuelto en el MR !93 de A" en la pregunta 3 de la sección 17.1 (los dos WARN, documento 20). La pregunta no cambia |
 | `docs/integrantes/a/21-noche-inicio-anterior-al-fin.md` | Nuevo | Este documento |
 
 | # | Commit | Mensaje |
@@ -153,7 +156,7 @@ No cambia ninguna dependencia, parámetro ni perfil.
 - **Swagger:** no documenta ningún 400 de `POST /api/noches` (solo el 201), así que no queda nada desactualizado. `inicioAnteriorAlFin` no aparece como campo, por el `@JsonIgnore`, y lo fija `NocheFlujoTest`.
 - **Documentos que describen el caso y no se tocan:**
   - de A, de MR fusionados: `a/10-noches-crear.md`, líneas 51 y 253 (MR !58);
-  - de B: `docs/procesos/proceso-d.md`, que escribió B. La línea 83 dice qué valida el cuerpo, la 89 pone la franja como primer control del servicio, y la 546 lista el 400 con sus tests. Se le avisa en el MR. También `b/13-proceso-d.md:98` (MR !85);
+  - de B, de un MR fusionado: `b/13-proceso-d.md:98` (MR !85). `docs/procesos/proceso-d.md`, también de B, **sí se corrigió** en este MR, con su permiso (sección 5);
   - de D, de un MR fusionado: `d/17-validaciones-swagger.md`, líneas 288, 387 y 435 (MR !90). La 435 es la observación para A que esta tarea resuelve;
   - de B: `b/03-commons-errores.md`, que describe `FranjaHorariaInvalidaException` en commons y sigue siendo cierto.
 - **Las colecciones:** ningún pedido crea una noche con la franja invertida, así que ninguna espera `errores: []` en este caso.
@@ -172,4 +175,4 @@ No cambia ninguna dependencia, parámetro ni perfil.
 
 ## 17. Limitaciones y pendientes
 
-- **Avisar a B:** la tabla "Errores de los endpoints de noches" de `proceso-d.md` (línea 546) no nombra los tests nuevos, y las líneas 83 y 89 no dicen que ahora la franja se controla primero en el cuerpo.
+- **Ninguno de esta tarea.** Lo de `proceso-d.md` se corrigió en este MR, con permiso de B (sección 5).

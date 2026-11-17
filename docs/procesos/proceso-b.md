@@ -1,6 +1,6 @@
 # Proceso B · Reevaluación horaria
 
-Escribe: Trinidad Sivoff (A) · Revisa: Valentina Bolaño (D) (plan 7.4) · Código de `develop` al 17/11/2026 (`a6bd836`, con el MR !92 de D) más la rama `fix/a-warn-noches-y-avisos` (MR por abrir), que separa los dos WARN de la revisión de equipos de las noches · Tarea: A.6 · Cómo se escribió: `docs/integrantes/a/15-proceso-b.md`
+Escribe: Trinidad Sivoff (A) · Revisa: Valentina Bolaño (D) (plan 7.4) · Código de `develop` al 17/11/2026 (`8116009`, con el MR !92 de D y el MR !93 de A, que separa los dos WARN de la revisión de equipos de las noches) · Tarea: A.6 · Cómo se escribió: `docs/integrantes/a/15-proceso-b.md`
 
 Recorrido de punta a punta del proceso B del dominio (§6, pasos 1 a 7): la tarea que, una vez por hora, revisa las reservas y las noches públicas sin que nadie lo pida. Sigue una pasada por `ReevaluacionTarea` → `ReevaluacionService` → `ReevaluadorReserva`, en el orden de `0017-reevaluacion-horaria.md`, punto 2. Cada paso nombra la clase y el método que lo hacen, para seguirlo con el código abierto.
 
@@ -336,7 +336,7 @@ Lo que encontré al comparar el código de `a444362` (actualizado a `a380711`, c
 
 **Lo demás que encontré** está en el documento 15, sección 17:
 - dos puntos de `proceso-c.md` que ya no describen el código (avisado a D);
-- un WARN mío, de la revisión de equipos de las noches, que no decía bien qué pasó: resuelto en la rama `fix/a-warn-noches-y-avisos`, con dos WARN (documento 20). El de la 0029 lo resolvió D en el MR !79;
+- un WARN mío, de la revisión de equipos de las noches, que no decía bien qué pasó: resuelto en el MR !93, con dos WARN (documento 20). El de la 0029 lo resolvió D en el MR !79;
 - lo que este recorrido marca como *leído del código, sin fuente ni prueba*.
 
 ## Fuentes
@@ -345,7 +345,7 @@ Lo que encontré al comparar el código de `a444362` (actualizado a `a380711`, c
 - **Plan v2:** 2.2 (tokens), Anexo A.1 (rutas del Gateway), A.3 (endpoints internos), A.6 (interfaces), A.7 (parámetros y Resilience4j), C.5 (advertencias), C.6 (alcance del pronóstico), C.9 (ventanas de 24 h), 7.4, 8.5 (perfil `demo`) y 9.2 (preguntas de práctica).
 - **Decisiones:** `0006-clientes-http-observaciones.md`, `0008-reserva-state.md`, `0015-cierre-sesion.md`, `0017-reevaluacion-horaria.md`, `0018-reasignacion.md`, `0020-reserva-version.md`, `0028-noches-r19-r20.md` y `0029-evento-atrasado.md`.
 - **Documentos de D:** 05 (reevaluación horaria), 10 (colección del proceso B), 12 (validación de properties y los dos WARN de la revisión de equipos) y 15 (los equipos en su propio paso y el WARN de `reasignarReservasDe`, MR !79). **De A:** 12 (R19 y R20) y 13 (colección del proceso D). **Recorridos:** `proceso-a.md` (C) y `proceso-c.md` (D).
-- **Código:** `develop` al 17/11/2026 (`a6bd836`, con el MR !92 de D), más la rama `fix/a-warn-noches-y-avisos` (MR por abrir). Las clases están en la tabla de [Piezas](#piezas).
+- **Código:** `develop` al 17/11/2026 (`8116009`, con el MR !92 de D y el MR !93 de A). Las clases están en la tabla de [Piezas](#piezas).
 
 ## Para el oral
 

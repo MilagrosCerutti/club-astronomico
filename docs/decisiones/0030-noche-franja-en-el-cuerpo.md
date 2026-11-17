@@ -1,6 +1,6 @@
 # 0030 · Noches públicas: la franja invertida se rechaza al validar el cuerpo
 
-Propone: Trinidad Sivoff (A) · Fecha: 17/11/2026 · Estado: propuesta (MR por abrir) · Revisora: D (lo mismo en reservas, MR !90) · Modifica: `0024-noches-crear.md`, punto 5
+Propone: Trinidad Sivoff (A) · Fecha: 17/11/2026 · Estado: propuesta (MR !94) · Revisora: D (lo mismo en reservas, MR !90) · Modifica: `0024-noches-crear.md`, punto 5
 
 ## Contexto
 

@@ -1,6 +1,6 @@
 # Proceso D · Noches públicas
 
-Escribe: Milagros Cerutti (B) · Revisa: Trinidad Sivoff (A) (plan 7.4) · Código de `develop` al 17/11/2026 (`8116009`) más la rama `fix/a-noche-inicio-anterior-al-fin` (MR !94 de A, con permiso de B), que valida la franja en el cuerpo · Cómo se escribió: [`docs/integrantes/b/13-proceso-d.md`](../integrantes/b/13-proceso-d.md)
+Escribe: Milagros Cerutti (B) · Revisa: Trinidad Sivoff (A) (plan 7.4) · Código de `develop` al 17/11/2026 (`285173a`, con el MR !94 de A, que valida la franja en el cuerpo; editado por A con permiso de B) · Cómo se escribió: [`docs/integrantes/b/13-proceso-d.md`](../integrantes/b/13-proceso-d.md)
 
 Recorrido de punta a punta del proceso D del dominio (§6, pasos 1 a 6), con el paso 7 del proceso B (la reevaluación sobre las noches) y el paso 6 del proceso C (R20 cuando un equipo se rompe). Cada paso nombra la clase y el método que lo hacen, para seguirlo con el código abierto.
 

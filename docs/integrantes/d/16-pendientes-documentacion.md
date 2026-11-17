@@ -344,6 +344,7 @@ Lo que le toca revisar a A en este MR: la tabla de colecciones del README (sus f
 - **d) `aviso_mensaje`: riesgo conocido, no pendiente de código** (sección 4.1). Por la API ningún aviso pasa de 255 caracteres. Solo pasaría con un nombre de equipo de más de 222 caracteres escrito directo en la base de ms-equipamiento.
 
 **Mejora posible, mía y sin fuente que la pida:** el aviso de advertencias muestra los nombres del enum (`Cambiaron las advertencias de tu reserva: [CLIMA_DESFAVORABLE, ESTADO_NO_CONFIRMADO]`). En el log se entiende, pero para el socio es técnico (`ReevaluadorReserva.mensajeDeAdvertencias`).
+- **Resuelto en el [documento 18](18-textos-y-seguridad.md)** (`fix/d-textos-y-seguridad`): una frase por advertencia, unidas con comas e "y". El peor caso del aviso pasa de 140 a 213 caracteres, de los 255 de `aviso_mensaje`; la medición nueva está en el documento 18 y en `ReevaluadorReservaTest`, y la sección 4.1 de este documento queda como estaba.
 
 **Avisos a otras dueñas** (se los pasa Valentina):
 

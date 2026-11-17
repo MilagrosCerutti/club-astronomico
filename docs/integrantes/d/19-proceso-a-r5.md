@@ -110,5 +110,10 @@ Se corren en orden y después de `01-hito-1`, así que ninguna subcarpeta corre 
 
 **Consecuencias.**
 - Correr la colección completa pide cuatro usuarios (`socio.pleno`, `socio.moroso`, `socio.inicial` e `instructor`) y **ocho corridas del Runner** en lugar de seis: se suman `01-hito-1/09-r5-equipo-no-operativo` y `03-limpieza/06-instructor-repara`. Con el plan B, nueve.
-- Cada corrida deja un registro de daño del Dobson B en ms-equipamiento (`GET /api/equipos/4/danios`). La reparación no lo borra. No cambia ninguna regla, porque el estado es lo que cuenta.
+- Cada corrida deja un registro de daño del Dobson B en ms-equipamiento (`GET /api/equipos/4/danios`). La reparación no lo borra. No cambia ninguna regla, porque el estado es lo que cuenta. **Nadie cuenta los daños** (revisado el 17/11/2026):
+  - los únicos `GET .../danios` de las colecciones son de la matriz (`01-socio-pleno/06-danios-de-un-equipo` y `03-sin-token/03-equipamiento-danios-de-un-equipo`), sobre el equipo 3, y esperan 403 y 401 sin leer la lista;
+  - los pedidos que crean daños en las colecciones de B, C y D miran el 201 y el estado, no el `danioId` ni cuántos hay;
+  - los tests de ms-equipamiento usan Testcontainers, con una base propia, y no ven la del demo.
+
+  Igual, el `down -v` del README entre colecciones también limpia estos registros.
 - Si una corrida se corta con el Dobson B roto, la siguiente se frena en `00-preparacion/03-equipos`, que dice que hay que correr `03-limpieza/06-instructor-repara`.

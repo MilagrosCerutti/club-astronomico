@@ -435,6 +435,7 @@ Para mirar Swagger: la sección [Swagger](../../../README.md#swagger) del README
 **Observación para A, solo como referencia:** en `POST /api/noches`, una franja invertida sale de `FranjaHorariaInvalidaException` en `NocheService.crear`, con `errores: []`. Si A quiere que nombre el campo, el patrón es el mismo de `SuspensionPedido` y `ReservaPedido`, en su `NochePedido`. Es de A, en otro MR.
 
 **Sigue abierto, del documento 13:** los pedidos de colección para `R5_EQUIPO_NO_APTO` y `R5_EQUIPO_NO_OPERATIVO`. Este MR no toca colecciones.
+  - **Resuelto en el [documento 19](19-proceso-a-r5.md)** (`test/d-proceso-a-r5`): los dos pedidos están en la colección del proceso A, en verde por el Gateway el 17/11/2026.
 
 **Riesgos conocidos:**
 - **Los roles están escritos a mano.** Si cambia un `@PreAuthorize`, hay que cambiar el texto. `SwaggerReservasTest.cadaOperacionTerminaConSusRoles` falla si el texto de `ESPERADAS` y el de la anotación no coinciden, pero no los compara con el `@PreAuthorize`: hay que acordarse de cambiar los tres.

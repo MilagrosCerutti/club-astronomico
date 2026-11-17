@@ -198,6 +198,7 @@ No aplica: ningún parámetro, dependencia, variable ni puerto cambia.
 **Pendiente mío para la etapa 11** (plan 8.2, "Validaciones, errores y Swagger"):
 
 - pedidos de colección para `R5_EQUIPO_NO_APTO` y `R5_EQUIPO_NO_OPERATIVO`, en la colección del proceso A. Hoy los prueban `ReservaServiceCrearTest` y `ReservaServiceModificarTest`, sin un pedido por el Gateway.
+  - **Resuelto en el [documento 19](19-proceso-a-r5.md)** (`test/d-proceso-a-r5`): `01-hito-1/08-r5-equipo-no-apto` (M31 con el Refractor) y la subcarpeta `01-hito-1/09-r5-equipo-no-operativo` (el instructor rompe el Dobson B, `socio.pleno` recibe el 422 y el instructor lo repara), con su limpieza. En verde por el Gateway el 17/11/2026. `docs/errores.md` y el README ya los nombran.
 
 **Pendiente de otras**, para el mensaje al grupo:
 

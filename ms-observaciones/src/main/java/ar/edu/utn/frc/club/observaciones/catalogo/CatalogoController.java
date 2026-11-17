@@ -16,6 +16,7 @@ import ar.edu.utn.frc.club.observaciones.catalogo.dto.ObjetoPedido;
 import ar.edu.utn.frc.club.observaciones.catalogo.dto.SitioDTO;
 import ar.edu.utn.frc.club.observaciones.catalogo.dto.SitioPedido;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
@@ -32,21 +33,22 @@ public class CatalogoController {
 
     @GetMapping("/objetos")
     @PreAuthorize("hasAnyRole('SOCIO', 'INSTRUCTOR', 'COMISION')")
-    @Operation(summary = "Listar objetos celestes")
+    @Operation(summary = "Listar objetos celestes", description = "Roles: SOCIO, INSTRUCTOR, COMISION")
     public List<ObjetoDTO> listarObjetos() {
         return servicio.listarObjetos();
     }
 
     @GetMapping("/objetos/{id}")
     @PreAuthorize("hasAnyRole('SOCIO', 'INSTRUCTOR', 'COMISION')")
-    @Operation(summary = "Obtener un objeto celeste")
+    @Operation(summary = "Obtener un objeto celeste", description = "Roles: SOCIO, INSTRUCTOR, COMISION")
     public ObjetoDTO obtenerObjeto(@PathVariable Long id) {
         return servicio.obtenerObjeto(id);
     }
 
     @PostMapping("/objetos")
     @PreAuthorize("hasRole('INSTRUCTOR')")
-    @Operation(summary = "Agregar un objeto celeste")
+    @Operation(summary = "Agregar un objeto celeste", description = "Roles: INSTRUCTOR")
+    @ApiResponse(responseCode = "201", description = "Objeto creado; Location con su URL")
     public ResponseEntity<ObjetoDTO> crearObjeto(@Valid @RequestBody ObjetoPedido pedido) {
         ObjetoDTO creado = servicio.crearObjeto(pedido);
         return ResponseEntity.created(URI.create("/api/catalogo/objetos/" + creado.id())).body(creado);
@@ -54,21 +56,22 @@ public class CatalogoController {
 
     @PutMapping("/objetos/{id}")
     @PreAuthorize("hasRole('INSTRUCTOR')")
-    @Operation(summary = "Modificar un objeto celeste")
+    @Operation(summary = "Modificar un objeto celeste", description = "Roles: INSTRUCTOR")
     public ObjetoDTO modificarObjeto(@PathVariable Long id, @Valid @RequestBody ObjetoPedido pedido) {
         return servicio.modificarObjeto(id, pedido);
     }
 
     @GetMapping("/sitios")
     @PreAuthorize("hasAnyRole('SOCIO', 'INSTRUCTOR', 'COMISION')")
-    @Operation(summary = "Listar sitios de observación")
+    @Operation(summary = "Listar sitios de observación", description = "Roles: SOCIO, INSTRUCTOR, COMISION")
     public List<SitioDTO> listarSitios() {
         return servicio.listarSitios();
     }
 
     @PostMapping("/sitios")
     @PreAuthorize("hasRole('INSTRUCTOR')")
-    @Operation(summary = "Agregar un sitio de observación")
+    @Operation(summary = "Agregar un sitio de observación", description = "Roles: INSTRUCTOR")
+    @ApiResponse(responseCode = "201", description = "Sitio creado; Location con su URL")
     public ResponseEntity<SitioDTO> crearSitio(@Valid @RequestBody SitioPedido pedido) {
         SitioDTO creado = servicio.crearSitio(pedido);
         return ResponseEntity.created(URI.create("/api/catalogo/sitios/" + creado.id())).body(creado);

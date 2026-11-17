@@ -125,6 +125,31 @@ class CatalogoControllerTest {
     }
 
     @Test
+    void consultarUnIdNoNumericoEs400() throws Exception {
+        mvc.perform(get("/api/catalogo/objetos/abc").with(rol("SOCIO")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores[0].campo").value("id"));
+        verify(servicio, never()).obtenerObjeto(any());
+    }
+
+    @Test
+    void modificarConIdNoNumericoOCuerpoInvalidoEs400() throws Exception {
+        mvc.perform(put("/api/catalogo/objetos/abc").with(rol("INSTRUCTOR"))
+                        .contentType(MediaType.APPLICATION_JSON).content(MARTE))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores[0].campo").value("id"));
+        mvc.perform(put("/api/catalogo/objetos/2").with(rol("INSTRUCTOR"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(MARTE.replace("\"horizonsId\":\"499\"", "\"horizonsId\":null")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores[0].campo").value("datosSegunFuenteValidos"));
+        verify(servicio, never()).modificarObjeto(any(), any());
+    }
+
+    @Test
     void objetoInexistenteDevuelve404() throws Exception {
         when(servicio.obtenerObjeto(99L)).thenThrow(new RecursoNoEncontradoException(
                 "OBJETO_NO_ENCONTRADO", "No existe el objeto 99"));

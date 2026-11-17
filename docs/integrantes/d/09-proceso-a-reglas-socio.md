@@ -285,4 +285,5 @@ Errores que la colección anticipa con un mensaje propio:
 - **README general desactualizado** hasta la tarea D.4: "Qué prueba" no tiene R1, R3 ni R2, y "Cómo correrla" dice que hay un solo token y tres corridas.
 - **Fuera de alcance:** R1 con `socio.suspendido` y `socio.inactivo`, el 404 de un socio inexistente traducido a R1, y R3 con `socio.investigador` (AVANZADA) para mostrar el caso que pasa.
 - **Detalle menor del código (D, otra tarea):** el `detail` de R2 dice "Ya usaste las 1 reservas" con cupo 1. No es parte de esta tarea ni de ningún contrato (A.4 fija `codigo` y `regla`, no el texto).
+  - **Resuelto en el [documento 18](18-textos-y-seguridad.md)** (`fix/d-textos-y-seguridad`): ahora dice "Tu cupo es de 1 reserva activa por semana y ya está completo en la semana de ese turno", y "N reservas activas" con cupo 2 o más. Las líneas 185 y 194 de este documento muestran el texto de entonces.
 - **El documento de la colección del proceso B (D.2) es el 10,** porque este ocupa el 09 (lo avisó D en el grupo).

@@ -15,6 +15,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -410,7 +411,8 @@ class ReevaluadorReservaTest {
         assertThat(reserva.getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
         assertThat(reserva.getMotivoCancelacion()).isNull();
         assertThat(reserva.getAdvertencias()).containsExactly(Advertencia.CLIMA_DESFAVORABLE);
-        assertThat(reserva.getUltimoAviso().mensaje()).contains("CLIMA_DESFAVORABLE");
+        assertThat(reserva.getUltimoAviso().mensaje())
+                .isEqualTo("Cambiaron las advertencias de tu reserva: pronóstico desfavorable que todavía puede cambiar");
     }
 
     /** Tabla de §11: una CONDICIONAL también se cancela por CLIMA. */
@@ -463,7 +465,8 @@ class ReevaluadorReservaTest {
 
         assertThat(reserva.getEstado()).isEqualTo(EstadoReserva.CONFIRMADA);
         assertThat(reserva.getAdvertencias()).containsExactly(Advertencia.RIESGO_ROCIO);
-        assertThat(reserva.getUltimoAviso().mensaje()).contains("RIESGO_ROCIO");
+        assertThat(reserva.getUltimoAviso().mensaje())
+                .isEqualTo("Cambiaron las advertencias de tu reserva: riesgo de rocío por la humedad");
     }
 
     /** C.5: se avisa solo si cambió el conjunto. La evaluación se actualiza igual. */
@@ -502,6 +505,45 @@ class ReevaluadorReservaTest {
         assertThat(reserva.getUltimoAviso()).isNull();
     }
 
+    // --- El texto del aviso de advertencias (documento 18) ---------------------------------------
+
+    /**
+     * Si alguien agrega un valor a Advertencia sin su frase, el aviso sale igual con el nombre (el default de frase),
+     * pero este test falla para que la sume en ReevaluadorReserva.frase.
+     */
+    @ParameterizedTest
+    @EnumSource(Advertencia.class)
+    void cadaAdvertenciaTieneSuFraseYNoElNombreDelEnum(Advertencia advertencia) {
+        assertThat(ReevaluadorReserva.frase(advertencia)).isNotBlank().isNotEqualTo(advertencia.name());
+    }
+
+    @Test
+    void dosAdvertenciasSeUnenConY() {
+        assertThat(ReevaluadorReserva.mensajeDeAdvertencias(
+                EnumSet.of(Advertencia.CIELO_SIN_VERIFICAR, Advertencia.CLIMA_SIN_VERIFICAR)))
+                .isEqualTo("Cambiaron las advertencias de tu reserva: falta verificar el cielo y falta verificar el clima");
+    }
+
+    /**
+     * Las cinco juntas, en el orden del enum, con comas e "y" antes de la última. Es el aviso más largo posible:
+     * 213 caracteres, y aviso_mensaje es un varchar(255), el largo por defecto de @Column (documento 16, sección 4.1).
+     */
+    @Test
+    void lasCincoAdvertenciasEnElOrdenDelEnumEntranEnLaColumna() {
+        String mensaje = ReevaluadorReserva.mensajeDeAdvertencias(EnumSet.allOf(Advertencia.class));
+
+        assertThat(mensaje).isEqualTo("Cambiaron las advertencias de tu reserva: riesgo de rocío por la humedad, "
+                + "pronóstico desfavorable que todavía puede cambiar, falta verificar el cielo, falta verificar el clima "
+                + "y no se pudo actualizar el pronóstico");
+        assertThat(mensaje).hasSize(213).hasSizeLessThanOrEqualTo(255);
+    }
+
+    @Test
+    void sinAdvertenciasElAvisoDiceQueYaNoTiene() {
+        assertThat(ReevaluadorReserva.mensajeDeAdvertencias(EnumSet.noneOf(Advertencia.class)))
+                .isEqualTo("Tu reserva ya no tiene advertencias");
+    }
+
     // --- Dominio §8: Open-Meteo no responde ------------------------------------------------------
 
     /** Nunca se cancela por falta de datos, ni a menos de 24 h. Se mantiene la última evaluación. */
@@ -517,7 +559,8 @@ class ReevaluadorReservaTest {
         assertThat(reserva.getUltimaEvaluacion()).isEqualTo(ultima);
         assertThat(reserva.getAdvertencias())
                 .containsExactlyInAnyOrder(Advertencia.RIESGO_ROCIO, Advertencia.ESTADO_NO_CONFIRMADO);
-        assertThat(reserva.getUltimoAviso().mensaje()).contains("ESTADO_NO_CONFIRMADO");
+        assertThat(reserva.getUltimoAviso().mensaje()).isEqualTo(
+                "Cambiaron las advertencias de tu reserva: riesgo de rocío por la humedad y no se pudo actualizar el pronóstico");
     }
 
     /** Si el clima venía mal, la excepción de R15 se conserva: "se mantiene la última evaluación". */

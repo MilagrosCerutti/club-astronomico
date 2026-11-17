@@ -118,10 +118,39 @@ class CatalogoControllerTest {
                         {"nombre":"M31", "fuente":"CATALOGO", "categoria":"CIELO_PROFUNDO",
                          "ascensionRectaGrados":361, "declinacionGrados":41}
                         """))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("VALIDACION"));
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores[0].campo").value("ascensionRectaGrados"));
         mvc.perform(post("/api/catalogo/sitios").with(rol("INSTRUCTOR"))
                         .contentType(MediaType.APPLICATION_JSON).content(SITIO.replace("-34.6037", "null")))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("VALIDACION"));
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores[0].campo").value("latitud"));
+        verify(servicio, never()).crearObjeto(any(ObjetoPedido.class));
+        verify(servicio, never()).crearSitio(any());
+    }
+
+    @Test
+    void consultarUnIdNoNumericoEs400() throws Exception {
+        mvc.perform(get("/api/catalogo/objetos/abc").with(rol("SOCIO")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores[0].campo").value("id"));
+        verify(servicio, never()).obtenerObjeto(any());
+    }
+
+    @Test
+    void modificarConIdNoNumericoOCuerpoInvalidoEs400() throws Exception {
+        mvc.perform(put("/api/catalogo/objetos/abc").with(rol("INSTRUCTOR"))
+                        .contentType(MediaType.APPLICATION_JSON).content(MARTE))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores[0].campo").value("id"));
+        mvc.perform(put("/api/catalogo/objetos/2").with(rol("INSTRUCTOR"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(MARTE.replace("\"horizonsId\":\"499\"", "\"horizonsId\":null")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores[0].campo").value("datosSegunFuenteValidos"));
+        verify(servicio, never()).modificarObjeto(any(), any());
     }
 
     @Test

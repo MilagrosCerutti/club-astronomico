@@ -146,6 +146,16 @@ public class NochePublicaServiceImpl implements NochePublicaService {
     /**
      * Una consulta por equipo y por pasada, sin transacción (0028-noches-r19-r20.md, punto 3). Devuelve los operativos que
      * respondieron. Si un equipo no responde, se saltea en esta pasada y no se asume que se rompió (punto 4).
+     * <p>
+     * Las dos fallas se atrapan por separado porque dejan las noches distintas, con el mismo criterio que
+     * ReevaluacionService.revisarEquipos (documento 15 de D, sección 4):
+     * <ul>
+     *   <li>si falla la consulta del equipo, no se llamó a quitarEquipo y ninguna de sus noches cambió;</li>
+     *   <li>si falla quitarEquipo, las noches anteriores a la falla ya se guardaron, cada una en su transacción
+     *       (punto 11). La que falló sigue PROGRAMADA con el equipo, así que la pasada siguiente lo vuelve a encontrar y
+     *       repite quitarEquipo, que se puede repetir (punto 8).</li>
+     * </ul>
+     * La causa exacta queda en la excepción, último argumento de cada WARN.
      */
     private Map<Long, Equipo> revisarEquipos(Instant ahora) {
         Map<Long, Equipo> operativos = new HashMap<>();
@@ -154,15 +164,22 @@ public class NochePublicaServiceImpl implements NochePublicaService {
                 .map(EquipoAsignado::equipoId)
                 .collect(Collectors.toCollection(TreeSet::new));
         for (Long equipoId : equipos) {
+            Equipo equipo;
             try {
-                Equipo equipo = equipamiento.obtenerEquipo(equipoId);
-                if (equipo.estado() == EstadoEquipo.OPERATIVO) {
-                    operativos.put(equipoId, equipo);
-                } else {
-                    quitarEquipo(equipoId);
-                }
+                equipo = equipamiento.obtenerEquipo(equipoId);
             } catch (RuntimeException e) {
                 log.warn("No se pudo revisar el equipo {}: sus noches quedan como estaban en esta pasada", equipoId, e);
+                continue;
+            }
+            if (equipo.estado() == EstadoEquipo.OPERATIVO) {
+                operativos.put(equipoId, equipo);
+                continue;
+            }
+            try {
+                quitarEquipo(equipoId);
+            } catch (RuntimeException e) {
+                log.warn("No se terminó de quitar el equipo {} de sus noches: las que ya se guardaron quedan así, "
+                        + "y las demás se vuelven a revisar en las pasadas siguientes", equipoId, e);
             }
         }
         return operativos;

@@ -118,10 +118,14 @@ class CatalogoControllerTest {
                         {"nombre":"M31", "fuente":"CATALOGO", "categoria":"CIELO_PROFUNDO",
                          "ascensionRectaGrados":361, "declinacionGrados":41}
                         """))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("VALIDACION"));
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores[0].campo").value("ascensionRectaGrados"));
         mvc.perform(post("/api/catalogo/sitios").with(rol("INSTRUCTOR"))
                         .contentType(MediaType.APPLICATION_JSON).content(SITIO.replace("-34.6037", "null")))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("VALIDACION"));
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.errores[0].campo").value("latitud"));
+        verify(servicio, never()).crearObjeto(any(ObjetoPedido.class));
+        verify(servicio, never()).crearSitio(any());
     }
 
     @Test

@@ -1,0 +1,58 @@
+info:
+  name: 201 · Daño en el Dobson B (queda FUERA_DE_SERVICIO)
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{gateway}}/api/equipos/{{equipoDobsonB}}/danios"
+  body:
+    type: json
+    data: |-
+      {
+        "descripcion": "Colección E2E del proceso A: rotura simulada para probar R5_EQUIPO_NO_OPERATIVO"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Bruno conserva las variables entre corridas: se borra antes, así 04 solo ve la rotura de esta corrida
+        bru.setVar("dobsonBRoto", "");
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          bru.setVar("dobsonBRoto", "si");
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        test("201 Created", () => {
+          const pistas = { 403: "403: el token de esta carpeta no es de instructor (correr 01-ping-instructor)" };
+          expect(res.getStatus(), pistas[res.getStatus()]).to.equal(201);
+        });
+        test("el Dobson B queda FUERA_DE_SERVICIO", () => {
+          expect(cuerpo.equipoId).to.equal(Number(bru.getEnvVar("equipoDobsonB")));
+          expect(cuerpo.estado).to.equal("FUERA_DE_SERVICIO");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  El instructor reporta un daño en el Dobson B (POST /api/equipos/4/danios, rol INSTRUCTOR, Anexo A.5). El cuerpo
+  lleva solo la descripción: reportadoPor sale del token. ms-equipamiento lo deja FUERA_DE_SERVICIO (R7) y, como
+  estaba OPERATIVO (00-preparacion/03-equipos lo comprueba), guarda un evento pendiente en la misma transacción (C.8).
+
+  El evento llega a ms-observaciones en el segundo 0 del minuto siguiente. Sin reservas del Dobson B no reasigna ni
+  avisa nada, y sin noches (down -v del README) no quita nada. Si ya se reparó, solo lo deja en el log
+  (decisión 0029; documento 19, sección 4).
+
+  Guarda dobsonBRoto = "si" solo con el 201, y la borra antes de mandar el pedido: 04 la exige, así el 422 que sigue
+  sale de la rotura de esta corrida.
+  Cada corrida deja un registro de daño del Dobson B; ninguna colección ni test cuenta los daños.

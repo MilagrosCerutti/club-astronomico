@@ -1,0 +1,103 @@
+info:
+  name: 422 R5 · socio.pleno pide el Dobson B roto
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas"
+  body:
+    type: json
+    data: |-
+      {
+        "equipoId": {{equipoDobsonB}},
+        "objetoId": {{objetoM31}},
+        "sitioId": {{sitioClub}},
+        "inicio": "{{turnoR5NoOperativoInicio}}",
+        "fin": "{{turnoR5NoOperativoFin}}"
+      }
+  auth:
+    type: oauth2
+    flow: authorization_code
+    authorizationUrl: http://localhost:8180/realms/club/protocol/openid-connect/auth?prompt=login&login_hint=socio.pleno
+    accessTokenUrl: http://localhost:8180/realms/club/protocol/openid-connect/token
+    callbackUrl: https://oauth.usebruno.com/callback
+    credentials:
+      clientId: club-web
+      placement: body
+    scope: openid
+    pkce: {}
+    tokenConfig:
+      id: socio
+      placement:
+        header: Bearer
+      source: access_token
+    settings:
+      autoFetchToken: true
+      autoRefreshToken: false
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Bruno conserva las variables entre corridas: el id de una corrida anterior no se cancela dos veces
+        bru.setVar("idR5NoOperativo", "");
+    - type: after-response
+      code: |-
+        // Solo si R5 no frenó el pedido: 03-limpieza/05-cancelar-r5-no-operativo la cancela
+        if (res.getStatus() === 201) {
+          bru.setVar("idR5NoOperativo", res.getBody().id);
+        }
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        const estado = res.getStatus();
+        const codigo = cuerpo && cuerpo.codigo;
+        const pistas = {
+          R8_ALTURA_MINIMA: "Respondió R8_ALTURA_MINIMA: R5 dejó de controlar el estado del equipo. El pedido pasó el "
+              + "equipo y el socio y llegó al cielo (ReservaService.controlarEquipo)",
+          R5_EQUIPO_NO_APTO: "Respondió R5_EQUIPO_NO_APTO: R5 miró la aptitud antes que el estado (Anexo C.2), o el "
+              + "Dobson B ya no es CIELO_PROFUNDO (00-preparacion/03-equipos)",
+          PROHIBIDO: "403 PROHIBIDO: el token no es de socio.pleno. Correr 03-ping-socio-pleno"
+        };
+        const pista = estado === 201
+            ? "Respondió 201: se creó una reserva en el Dobson B. Con el perfil fake es lo esperado (el EquipamientoClient "
+              + "falso lo da OPERATIVO); si no, R5 no se aplicó. 03-limpieza/05-cancelar-r5-no-operativo la cancela"
+            : pistas[codigo] || "Respondió " + estado + (codigo ? " " + codigo : "");
+        test("el Dobson B se rompió en esta corrida", () => {
+          expect(bru.getVar("dobsonBRoto"), "02-romper-dobson-b no respondió 201 en esta corrida, así que este pedido "
+              + "no prueba R5_EQUIPO_NO_OPERATIVO").to.equal("si");
+        });
+        test("422 regla de negocio", () => expect(estado, pista).to.equal(422));
+        test("codigo R5_EQUIPO_NO_OPERATIVO", () => expect(codigo, pista).to.equal("R5_EQUIPO_NO_OPERATIVO"));
+        test("regla R5", () => expect(cuerpo.regla, pista).to.equal("R5"));
+        test("detail del equipo no operativo", () =>
+            expect(cuerpo.detail, pista).to.equal("El equipo no está operativo"));
+        test("no creó ninguna reserva: la respuesta no tiene id", () => expect(cuerpo.id, pista).to.be.undefined);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  M31 (CIELO_PROFUNDO) con el Dobson B (equipo 4, CIELO_PROFUNDO, FUERA_DE_SERVICIO desde 02), a 8 días, con el token
+  de socio.pleno (auth propia, como 03).
+
+  Pasa todos los controles anteriores a R5 (Anexo C.2 y decisión 0013, punto 2):
+  - R13: el turno dura 1 h, empieza en punto y está entre 2 h y 30 días del "ahora" del servidor;
+  - R17: ningún otro pedido de la colección usa el Dobson B;
+  - objeto 5 y sitio 1 existen;
+  - ms-equipamiento: el Dobson B existe. Está roto, y ReservaService.controlarEquipo mira el estado antes que la
+    aptitud: responde R5_EQUIPO_NO_OPERATIVO. M31 es apto para el Dobson B, así que el estado es el único motivo.
+
+  El primer test exige que 02-romper-dobson-b haya respondido 201 en esta corrida (variable dobsonBRoto). Sin eso,
+  el 422 podría venir de otra cosa.
+
+  Si R5 dejara de mirar el estado, el pedido seguiría de largo y M31 caería en R8 (desde el club nunca sube más de
+  unos 14°): 422 R8_ALTURA_MINIMA, sin crear nada, y el test lo dice. Con el perfil fake el EquipamientoClient falso da
+  el Dobson B OPERATIVO y el evaluador falso confirma: 201. Por eso, y por si cambia el objeto o R8, el after-response
+  guarda el id solo con un 201 (lo borra antes de mandar el pedido) y 03-limpieza/05-cancelar-r5-no-operativo la cancela
+  (documento 19, sección 4).

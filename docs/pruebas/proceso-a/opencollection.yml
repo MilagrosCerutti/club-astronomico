@@ -64,6 +64,7 @@ request:
         turno(7, "turnoR3");
         // Rechazos por el equipo (documento 19): también un día libre, así R17 no choca con el Refractor
         turno(5, "turnoR5NoApto");
+        turno(8, "turnoR5NoOperativo");
 
         // R2: dos turnos de socio.inicial en la misma semana de R2 (lunes 00:00 a lunes 00:00 en hora argentina,
         // como SemanaCupo). America/Argentina/Cordoba es UTC−3 todo el año: no tiene horario de verano.
@@ -90,8 +91,8 @@ docs:
     # Proceso A · Hito 1 (plan 8.2, etapa 5)
 
     Los cinco resultados de crear una reserva, por el Gateway y con un token real de Keycloak, los
-    rechazos por el socio (R1, R3 y R2, documento 09 de D) y el rechazo por el equipo (R5, documento 19
-    de D). Se corre contra el perfil `demo`. Los pasos
+    rechazos por el socio (R1, R3 y R2, documento 09 de D) y los rechazos por el equipo (R5 no apto y no
+    operativo, documento 19 de D). Se corre contra el perfil `demo`. Los pasos
     completos están en el README, sección "Pruebas de punta a punta" → "Proceso A: crear una reserva".
 
     ## Usuarios y carpetas
@@ -104,6 +105,9 @@ docs:
     | `01-hito-1/05-r1-socio-moroso` (`moroso`) | `socio.moroso` (cuota atrasada) | R1 |
     | `01-hito-1/07-r2-socio-inicial` (`inicial`) | `socio.inicial` (INICIAL, cupo 1) | R2: la reserva que llena el cupo y la que da 422 |
     | `03-limpieza/04-socio-inicial` (`inicial`) | `socio.inicial` | Cancelar su reserva: solo la cancela el dueño (R15) |
+    | `01-hito-1/09-r5-equipo-no-operativo` (`instructor`) | `instructor` (rol INSTRUCTOR, no es socio) | R5 no operativo: los dos pings de instructor, romper el Dobson B y repararlo |
+    | Los pedidos `03` y `04` de esa carpeta (auth propia, `socio`) | `socio.pleno` | El ping de socio y la reserva que da 422. Comparten el `tokenConfig.id` de la colección |
+    | `03-limpieza/06-instructor-repara` (`instructor`) | `instructor` | Reparar el Dobson B si una corrida se cortó con el equipo roto |
 
     R3 (`01-hito-1/06-r3-sin-habilitacion`) usa el token de `socio.pleno` de la colección: tiene BASICA y
     pide el telescopio principal, que exige AVANZADA.
@@ -142,6 +146,13 @@ docs:
       entrar, la corrida sigue.
     - `01-hito-1/07-r2-socio-inicial` y `03-limpieza/04-socio-inicial` tienen el mismo `tokenConfig.id`
       (`inicial`), y Bruno comparte el token: si sigue vigente, la limpieza no vuelve a pedir el login.
+    - Lo mismo con `instructor`: `01-hito-1/09-r5-equipo-no-operativo` y `03-limpieza/06-instructor-repara`.
+    - **Auth por pedido, sin comprobar todavía:** en `01-hito-1/09-r5-equipo-no-operativo`, los pedidos `03` y `04`
+      tienen su propia auth con el `tokenConfig.id` de la colección (`socio`), para usar `socio.pleno` dentro de una
+      carpeta de `instructor`. Si Bruno comparte el token como entre carpetas, usan el de la colección. Hay un ping
+      antes de cada cambio de usuario (`01`, `03` y `05`), y después de esa carpeta conviene volver a correr
+      `00-preparacion/01-ping` para ver que el token de la colección sigue siendo de `socio.pleno` (documento 19,
+      sección 4).
 
     ## Fechas
 
@@ -171,13 +182,23 @@ docs:
     | 2 | `01-hito-1` (corre los pedidos sueltos 01 a 04, 06 y 08: CONFIRMADA, CONDICIONAL, R8, 409, R3 y R5 no apto) | `socio.pleno` |
     | 3 | `01-hito-1/05-r1-socio-moroso` | `socio.moroso` |
     | 4 | `01-hito-1/07-r2-socio-inicial` | `socio.inicial` |
-    | 5 | `03-limpieza` (las tres cancelaciones de `socio.pleno`) | `socio.pleno` |
-    | 6 | `03-limpieza/04-socio-inicial` | `socio.inicial` |
+    | 5 | `01-hito-1/09-r5-equipo-no-operativo` | `instructor`, y `socio.pleno` en los pedidos `03` y `04` |
+    | 6 | `03-limpieza` (las cuatro cancelaciones de `socio.pleno`) | `socio.pleno` |
+    | 7 | `03-limpieza/04-socio-inicial` | `socio.inicial` |
+    | 8 | `03-limpieza/06-instructor-repara` | `instructor` |
 
     - El 409 (`01-hito-1/04`) necesita la CONFIRMADA de la misma corrida, y R2 (4) necesita que `02-primera-reserva`
       cree la reserva: por eso el orden importa.
-    - La limpieza de `socio.inicial` (6) cancela la reserva que creó la 4: correrla en la misma sesión de Bruno.
+    - En la 5, el 422 (`04`) exige que `02` haya roto el Dobson B en esa misma corrida, y `06` lo repara enseguida.
+    - La limpieza de `socio.inicial` (7) cancela la reserva que creó la 4: correrla en la misma sesión de Bruno.
     - `02-manual` (503) va a mano, aparte: con ms-socios detenido y `SOCIOS_DETENIDO=si` en el `.env`.
+
+    ### Si una corrida se cortó con el Dobson B roto
+
+    Si la 5 se corta entre `02` (romper) y `06` (reparar), el Dobson B queda FUERA_DE_SERVICIO, y en la
+    corrida siguiente `00-preparacion/03-equipos` falla con "quedó roto de una corrida cortada". Correr
+    `03-limpieza/06-instructor-repara` (como `instructor`) y empezar de nuevo por `00-preparacion`. Ningún
+    otro pedido de la colección usa el Dobson B, así que los demás resultados no cambian.
 
     ## Volver a correrla
 
@@ -189,13 +210,16 @@ docs:
       una segunda CONDICIONAL en la misma semana (`socio.pleno` tiene cupo 2), y a la tercera corrida da
       422 `R2_CUPO_AGOTADO`;
     - los 422 (R8, R1, R3 y R5 no apto) no cambian: no crean nada;
+    - R5 no operativo tampoco cambia: rompe y repara el Dobson B en la misma corrida, y cada vez deja un
+      registro de daño más, que nadie cuenta;
     - la primera reserva de `socio.inicial` da 409 si se corre en la misma hora (el turno es el mismo), o
       422 `R2_CUPO_AGOTADO` si la reserva vieja cae en la misma semana que la nueva. El mensaje del test lo
       dice. Entonces `03-r2-cupo-agotado` falla a propósito, con "La primera reserva no se creó, así que este
       422 no prueba R2": el cupo lo llenó la reserva vieja, no la de esta corrida. Si la nueva cae en otra
       semana, se crea y R2 se prueba igual, pero la vieja queda sin cancelar.
 
-    Arreglo: correr `03-limpieza` y también `03-limpieza/04-socio-inicial` (el Runner no la corre sola), en
+    Arreglo: correr `03-limpieza` y también `03-limpieza/04-socio-inicial` y `03-limpieza/06-instructor-repara`
+    (el Runner no entra solo a las subcarpetas), en
     la misma sesión de Bruno, que guarda los ids en variables de ejecución.
     Si Bruno se cerró, los ids se perdieron: cancelar las reservas a mano (`GET /api/reservas` muestra
     las de cada socio) o levantar el demo de nuevo con `down -v`.
@@ -205,9 +229,12 @@ docs:
     El `SociosClient` real existe desde el MR !38 (A) y es el camino por defecto. El perfil `fake` se
     mantiene para probar ms-observaciones sin ms-socios ni ms-equipamiento (decisión 0021), y se suma con
     un archivo fuera del repositorio (README, "Verificar sin el `SociosClient` real: perfil `fake`"). Con
-    `fake`, la CONFIRMADA, el 409 y R5 no apto pasan; la CONDICIONAL y R8 fallan, porque el evaluador falso
-    siempre confirma, y el 503 no se puede probar. R5 no apto pasa porque el control está en `ReservaService` y el
-    `EquipamientoClient` falso tiene las mismas aptitudes que el `data.sql`.
+    `fake`, la CONFIRMADA, el 409 y el pedido de R5 no apto quedan en verde; la CONDICIONAL y R8 fallan, porque el
+    evaluador falso siempre confirma, y el 503 no se puede probar. El pedido de R5 no apto también da 422 porque el
+    control está en `ReservaService` y el `EquipamientoClient` falso tiene las mismas aptitudes que el `data.sql`.
+    El de R5 no operativo, en cambio, falla a propósito: el `EquipamientoClient` falso dice que el Dobson B está
+    OPERATIVO aunque el real esté roto, y el evaluador falso confirma. El after-response guarda el id y
+    `03-limpieza/05-cancelar-r5-no-operativo` la cancela.
   type: text/markdown
 bundled: false
 extensions:

@@ -1,0 +1,52 @@
+info:
+  name: Cancelar la reserva del Dobson B (404 si R5 no creó nada)
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{gateway}}/api/reservas/{{idCancelarR5NoOperativo}}/cancelacion"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Lo normal: R5 responde 422 y no crea nada, así que se cancela la reserva 0, que no existe (404).
+        bru.setVar("idCancelarR5NoOperativo", bru.getVar("idR5NoOperativo") || 0);
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          bru.setVar("idR5NoOperativo", "");
+        }
+    - type: tests
+      code: |-
+        if (Number(bru.getVar("idCancelarR5NoOperativo")) === 0) {
+          test("no había reserva del Dobson B: 404 RESERVA_NO_ENCONTRADA", () => {
+            expect(res.getStatus()).to.equal(404);
+            expect(res.getBody().codigo).to.equal("RESERVA_NO_ENCONTRADA");
+          });
+        } else {
+          test("200 cancelada", () => expect(res.getStatus()).to.equal(200));
+          test("estado CANCELADA, motivo SOCIO", () => {
+            expect(res.getBody().estado).to.equal("CANCELADA");
+            expect(res.getBody().motivoCancelacion).to.equal("SOCIO");
+          });
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Protección, como 03-cancelar-r8: si 01-hito-1/09-r5-equipo-no-operativo/04 respondió 201, quedó una reserva de
+  socio.pleno en el Dobson B, y este pedido la cancela con el token de la colección (es su dueño, R15). El turno está a
+  8 días: no genera inasistencia. Con el 200 borra idR5NoOperativo, así la corrida siguiente no la cancela otra vez.
+
+  Con el stack real no debería pasar: R5 responde 422 y, si dejara de mirar el estado, M31 caería en R8. Pasa con el
+  perfil fake (el EquipamientoClient falso da el Dobson B OPERATIVO y el evaluador falso confirma), o si cambia el
+  objeto del pedido o R8 (documento 19, sección 4).
+  Sin id guardado, cancela la reserva 0, que responde 404 RESERVA_NO_ENCONTRADA (ver 01-cancelar-confirmada).

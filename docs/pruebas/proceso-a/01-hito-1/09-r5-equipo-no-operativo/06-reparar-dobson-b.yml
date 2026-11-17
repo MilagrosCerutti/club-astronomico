@@ -1,0 +1,51 @@
+info:
+  name: Reparar el Dobson B (vuelve a OPERATIVO)
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{gateway}}/api/equipos/{{equipoDobsonB}}/reparacion"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        const cuerpo = res.getBody();
+        if (res.getStatus() === 409) {
+          test("el Dobson B ya estaba OPERATIVO: 409 TRANSICION_INVALIDA", () => {
+            expect(cuerpo.codigo).to.equal("TRANSICION_INVALIDA");
+            expect(cuerpo.detail, "No está OPERATIVO. Si está EN_MANTENIMIENTO, cumplió las horas de mantenimiento "
+                + "(decisión 0003): terminarlo con POST /api/equipos/4/mantenimiento/fin").to.include("está OPERATIVO");
+          });
+        } else {
+          test("200 OK", () => {
+            const pistas = { 403: "403: el token de esta carpeta no es de instructor (correr 05-ping-instructor)" };
+            expect(res.getStatus(), pistas[res.getStatus()]).to.equal(200);
+          });
+          test("el Dobson B vuelve a OPERATIVO", () => {
+            expect(cuerpo.id).to.equal(Number(bru.getEnvVar("equipoDobsonB")));
+            expect(cuerpo.estado, "Si quedó EN_MANTENIMIENTO, cumplió las horas de mantenimiento (decisión 0003): "
+                + "terminarlo con POST /api/equipos/4/mantenimiento/fin").to.equal("OPERATIVO");
+          });
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Deja el Dobson B como estaba. POST /api/equipos/4/reparacion (rol INSTRUCTOR, Anexo A.5, sin cuerpo) lo pasa de
+  FUERA_DE_SERVICIO a OPERATIVO sin reiniciar sus horas (C.8), y no genera un evento nuevo.
+
+  El test es el de proceso-b/03-limpieza/05-instructor-repara/02-reparar-refractor.yml. Con 200, exige OPERATIVO. Si
+  ya estaba OPERATIVO, responde 409 TRANSICION_INVALIDA con "porque está OPERATIVO" en el detail, y el test lo acepta.
+  Con EN_MANTENIMIENTO, en la respuesta o en el detail, falla y dice qué hacer.
+
+  Si el evento del daño todavía no llegó, llega después con el equipo ya reparado: ms-observaciones no lo saca de sus
+  noches y solo lo deja en el log (decisión 0029).
+  Si la corrida se corta antes de este pedido, 03-limpieza/06-instructor-repara hace lo mismo.

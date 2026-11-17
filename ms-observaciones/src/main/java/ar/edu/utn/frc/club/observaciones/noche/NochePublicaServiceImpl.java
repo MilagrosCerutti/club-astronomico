@@ -151,9 +151,9 @@ public class NochePublicaServiceImpl implements NochePublicaService {
      * ReevaluacionService.revisarEquipos (documento 15 de D, sección 4):
      * <ul>
      *   <li>si falla la consulta del equipo, no se llamó a quitarEquipo y ninguna de sus noches cambió;</li>
-     *   <li>si falla quitarEquipo, las noches anteriores a la falla ya se guardaron, cada una en su transacción
-     *       (punto 11). La que falló sigue PROGRAMADA con el equipo, así que la pasada siguiente lo vuelve a encontrar y
-     *       repite quitarEquipo, que se puede repetir (punto 8).</li>
+     *   <li>si falla quitarEquipo, ya se guardaron todas las noches que no fallaron, antes o después de la que falló,
+     *       cada una en su transacción (punto 11). La que falló sigue PROGRAMADA con el equipo, así que la pasada
+     *       siguiente lo vuelve a encontrar y repite quitarEquipo, que se puede repetir (punto 8).</li>
      * </ul>
      * La causa exacta queda en la excepción, último argumento de cada WARN.
      */

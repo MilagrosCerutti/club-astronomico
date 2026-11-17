@@ -1,6 +1,6 @@
 # Proceso B · Reevaluación horaria
 
-Escribe: Trinidad Sivoff (A) · Revisa: Valentina Bolaño (D) (plan 7.4) · Código de `develop` al 17/11/2026 (`a6bd836`, con el MR !92 de D) más la rama `fix/a-warn-noches-y-avisos` (MR por abrir), que separa los dos WARN de la revisión de equipos de las noches · Tarea: A.6 · Cómo se escribió: `docs/integrantes/a/15-proceso-b.md`
+Escribe: Trinidad Sivoff (A) · Revisa: Valentina Bolaño (D) (plan 7.4) · Código de `develop` al 17/11/2026 (`8116009`, con el MR !92 de D y el MR !93 de A, que separa los dos WARN de la revisión de equipos de las noches) · Tarea: A.6 · Cómo se escribió: `docs/integrantes/a/15-proceso-b.md`
 
 Recorrido de punta a punta del proceso B del dominio (§6, pasos 1 a 7): la tarea que, una vez por hora, revisa las reservas y las noches públicas sin que nadie lo pida. Sigue una pasada por `ReevaluacionTarea` → `ReevaluacionService` → `ReevaluadorReserva`, en el orden de `0017-reevaluacion-horaria.md`, punto 2. Cada paso nombra la clase y el método que lo hacen, para seguirlo con el código abierto.
 
@@ -134,7 +134,7 @@ Son dos bloques, uno por método de `NochePublicaService`. Los dos leen el `Cloc
 **`evaluarNochesProximas()`** ([NochePublicaServiceImpl.java:132-231](../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/noche/NochePublicaServiceImpl.java#L132-L231); 0028, puntos 1, 3 y 4):
 
 1. **Revisión de equipos (R20 como red de seguridad).** Toma los equipos, sin repetir, de las noches PROGRAMADAS con `fin > ahora`, que incluyen las que están en curso (0028, punto 10). Consulta cada uno una vez a ms-equipamiento:
-   - si no está operativo, `quitarEquipo(equipoId)`: R20, una transacción con bloqueo por noche. Si era el último equipo, la noche pasa a CHARLA sin bajar el cupo, y se avisa a las inscripciones CONFIRMADA y EN_ESPERA. Si no, baja el cupo, y las confirmadas que quedan afuera vuelven al principio de la lista de espera; se avisa solo a ellas (0028, puntos 8 y 9). Si `quitarEquipo` lanza porque falló alguna de sus noches, WARN `No se terminó de quitar el equipo N de sus noches: las que ya se guardaron quedan así, y las demás se vuelven a revisar en las pasadas siguientes` ([180-183](../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/noche/NochePublicaServiceImpl.java#L180-L183)). Las noches anteriores a la falla ya se guardaron, cada una en su transacción, y la que falló sigue PROGRAMADA con el equipo, así que la pasada siguiente repite `quitarEquipo` (0028, puntos 8 y 11);
+   - si no está operativo, `quitarEquipo(equipoId)`: R20, una transacción con bloqueo por noche. Si era el último equipo, la noche pasa a CHARLA sin bajar el cupo, y se avisa a las inscripciones CONFIRMADA y EN_ESPERA. Si no, baja el cupo, y las confirmadas que quedan afuera vuelven al principio de la lista de espera; se avisa solo a ellas (0028, puntos 8 y 9). Si `quitarEquipo` lanza porque falló alguna de sus noches, WARN `No se terminó de quitar el equipo N de sus noches: las que ya se guardaron quedan así, y las demás se vuelven a revisar en las pasadas siguientes` ([180-183](../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/noche/NochePublicaServiceImpl.java#L180-L183)). `quitarEquipo` no se corta en la que falla: sigue con las demás y lanza al final. Por eso quedan sin el equipo todas las noches que no fallaron, antes o después de la que falló, cada una en su transacción. La que falló sigue PROGRAMADA con el equipo, así que la pasada siguiente repite `quitarEquipo` (0028, puntos 8 y 11);
    - si no responde, se saltea en esta pasada, sin asumir que se rompió, con el WARN `No se pudo revisar el equipo N: sus noches quedan como estaban en esta pasada` ([170-173](../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/noche/NochePublicaServiceImpl.java#L170-L173)). No se llamó a `quitarEquipo`, así que ninguna noche cambió (0028, punto 4).
 
    Las dos fallas se atrapan por separado, con el mismo criterio que la revisión de equipos de las reservas (documento 15 de D, sección 4; documento 20 de A).
@@ -336,7 +336,7 @@ Lo que encontré al comparar el código de `a444362` (actualizado a `a380711`, c
 
 **Lo demás que encontré** está en el documento 15, sección 17:
 - dos puntos de `proceso-c.md` que ya no describen el código (avisado a D);
-- un WARN mío, de la revisión de equipos de las noches, que no decía bien qué pasó: resuelto en la rama `fix/a-warn-noches-y-avisos`, con dos WARN (documento 20). El de la 0029 lo resolvió D en el MR !79;
+- un WARN mío, de la revisión de equipos de las noches, que no decía bien qué pasó: resuelto en el MR !93, con dos WARN (documento 20). El de la 0029 lo resolvió D en el MR !79;
 - lo que este recorrido marca como *leído del código, sin fuente ni prueba*.
 
 ## Fuentes
@@ -345,7 +345,7 @@ Lo que encontré al comparar el código de `a444362` (actualizado a `a380711`, c
 - **Plan v2:** 2.2 (tokens), Anexo A.1 (rutas del Gateway), A.3 (endpoints internos), A.6 (interfaces), A.7 (parámetros y Resilience4j), C.5 (advertencias), C.6 (alcance del pronóstico), C.9 (ventanas de 24 h), 7.4, 8.5 (perfil `demo`) y 9.2 (preguntas de práctica).
 - **Decisiones:** `0006-clientes-http-observaciones.md`, `0008-reserva-state.md`, `0015-cierre-sesion.md`, `0017-reevaluacion-horaria.md`, `0018-reasignacion.md`, `0020-reserva-version.md`, `0028-noches-r19-r20.md` y `0029-evento-atrasado.md`.
 - **Documentos de D:** 05 (reevaluación horaria), 10 (colección del proceso B), 12 (validación de properties y los dos WARN de la revisión de equipos) y 15 (los equipos en su propio paso y el WARN de `reasignarReservasDe`, MR !79). **De A:** 12 (R19 y R20) y 13 (colección del proceso D). **Recorridos:** `proceso-a.md` (C) y `proceso-c.md` (D).
-- **Código:** `develop` al 17/11/2026 (`a6bd836`, con el MR !92 de D), más la rama `fix/a-warn-noches-y-avisos` (MR por abrir). Las clases están en la tabla de [Piezas](#piezas).
+- **Código:** `develop` al 17/11/2026 (`8116009`, con el MR !92 de D y el MR !93 de A). Las clases están en la tabla de [Piezas](#piezas).
 
 ## Para el oral
 

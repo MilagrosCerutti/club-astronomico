@@ -69,4 +69,4 @@ Hace visible cómo cooperan el Gateway y los tres servicios en una solicitud rea
 
 ## 17. Limitaciones y pendientes
 
-La revisión posterior de Valentina (D) ya se recibió; las correcciones están preparadas en este seguimiento documental y el MR aún está pendiente. El 503 E2E ejemplifica ms-socios detenido; ms-equipamiento también puede causar 503. Las APIs externas fallidas se describen como respuestas CONDICIONAL de A.6, no como 503.
+**Resuelto en el MR de seguimiento de proceso A (rama `codex/docs-proceso-a-review`):** la revisión de Valentina (D) posterior al MR !74 quedó incorporada en `docs/procesos/proceso-a.md` y reflejada en este documento. El 503 E2E ejemplifica ms-socios detenido; ms-equipamiento también puede causar 503. Las APIs externas fallidas se describen como respuestas CONDICIONAL de A.6, no como 503.

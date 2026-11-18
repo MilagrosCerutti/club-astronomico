@@ -1,12 +1,14 @@
 # 20 · Dos WARN en la revisión de equipos de las noches, y el texto del aviso en `proceso-b.md`
 
-Autora: Trinidad Sivoff (A) · MR: (por abrir) · Revisora: Valentina Bolaño (D), por la revisión en anillo (plan 6.5) y porque el criterio es el de su MR !79 · Estado: el arreglo del WARN, con sus tests, y la corrección de `proceso-b.md` (sección 6.2) · Rama: `fix/a-warn-noches-y-avisos`, desde `develop` en `1de842d`, con `develop` traído en `a6bd836` (MR !92 de D) · Decisiones: no hay una decisión nueva; usa la 0028 (puntos 4, 8 y 11) · Continúa: documento 15, sección 17 ("Dos WARN que no decían bien qué pasó", punto 1), y documento 15 de D, sección 4
+Autora: Trinidad Sivoff (A) · MR: !93 · Revisora: Valentina Bolaño (D), por la revisión en anillo (plan 6.5) y porque el criterio es el de su MR !79 · Estado: el arreglo del WARN, con sus tests, y la corrección de `proceso-b.md` (sección 6.2) · Rama: `fix/a-warn-noches-y-avisos`, desde `develop` en `1de842d`, con `develop` traído en `a6bd836` (MR !92 de D) · Decisiones: no hay una decisión nueva; usa la 0028 (puntos 4, 8 y 11) · Continúa: documento 15, sección 17 ("Dos WARN que no decían bien qué pasó", punto 1), y documento 15 de D, sección 4
 
 ## 1. Objetivo funcional
 
 En el documento 15, sección 17, dejé anotados dos WARN que no decían bien qué había pasado. El segundo, el de `ReevaluacionService.reasignarReservasDe`, lo resolvió D en el MR !79. **El primero, el mío, se resuelve acá.** Está en `NochePublicaServiceImpl.revisarEquipos`.
 
 Antes, la consulta del equipo y `quitarEquipo` iban dentro del mismo `try`, y las dos fallas escribían el mismo WARN: `No se pudo revisar el equipo N: sus noches quedan como estaban en esta pasada`. Cuando la que fallaba era `quitarEquipo`, el texto era falso: las noches procesadas antes de la falla ya habían cambiado, cada una en su transacción (0028, punto 11).
+
+**Aclaración, por la revisión de D después de fusionado:** no son solo las noches anteriores a la falla. `quitarEquipo` no se corta en la noche que falla: sigue con las demás y lanza al final (0028, punto 11), así que quedan sin el equipo todas las que no fallaron, antes o después de la que falló. Ya está corregido en el Javadoc de `revisarEquipos`, en `proceso-b.md` y en `proceso-d.md` (MR !95).
 
 Ahora cada falla se atrapa por separado y escribe su propio WARN.
 
@@ -66,7 +68,7 @@ En [NochePublicaServiceImpl.java](../../../ms-observaciones/src/main/java/ar/edu
 | WARN | Cuándo sale | Qué quedó en las noches |
 |---|---|---|
 | `No se pudo revisar el equipo N: sus noches quedan como estaban en esta pasada` | Falló la consulta del equipo a ms-equipamiento: no respondió, el circuito está abierto, respondió 404, etc. (0028, punto 4) | Nada cambió: no se llamó a `quitarEquipo` |
-| `No se terminó de quitar el equipo N de sus noches: las que ya se guardaron quedan así, y las demás se vuelven a revisar en las pasadas siguientes` | El equipo no está operativo y `quitarEquipo` lanzó porque falló alguna de sus noches (0028, punto 11) | Las noches anteriores a la falla ya se guardaron sin el equipo. La que falló sigue PROGRAMADA con el equipo, así que la pasada siguiente vuelve a encontrarlo y repite `quitarEquipo`, que se puede repetir (punto 8) |
+| `No se terminó de quitar el equipo N de sus noches: las que ya se guardaron quedan así, y las demás se vuelven a revisar en las pasadas siguientes` | El equipo no está operativo y `quitarEquipo` lanzó porque falló alguna de sus noches (0028, punto 11) | Las noches anteriores a la falla ya se guardaron sin el equipo. La que falló sigue PROGRAMADA con el equipo, así que la pasada siguiente vuelve a encontrarlo y repite `quitarEquipo`, que se puede repetir (punto 8). **Aclaración, por la revisión de D después de fusionado:** no solo las anteriores. `quitarEquipo` sigue con las demás noches y lanza al final, así que quedan sin el equipo todas las que no fallaron, antes o después de la que falló. Ya está corregido en el Javadoc, en `proceso-b.md` y en `proceso-d.md` (MR !95) |
 
 **La fila de la línea 177 del documento 15 describe el comportamiento anterior.** Dice que `No se pudo revisar el equipo N: sus noches quedan como estaban en esta pasada` sale si *"ms-equipamiento no respondió, o falló `quitarEquipo`"*. Desde esta rama, ese texto sale solo si falló la consulta, y la falla de `quitarEquipo` tiene su propio WARN (el segundo de la tabla). No se corrige ahí porque el documento 15 es de un MR fusionado.
 
@@ -87,7 +89,7 @@ Lo que cambió en [`proceso-b.md`](../../procesos/proceso-b.md):
 
 | Dónde | Antes | Ahora |
 |---|---|---|
-| Encabezado y "Fuentes" | Código de `develop` al 15/11/2026 (`a380711`, con el MR !79 de D) | Código de `develop` al 17/11/2026 (`a6bd836`, con el MR !92 de D) más esta rama (MR por abrir). Entre `a380711` y `a6bd836`, `ReevaluadorReserva` cambia solo desde la línea 252 y `NochePublicaServiceImpl` no cambia, así que sus líneas citadas siguen valiendo. Las que se corren son las de `NochePublicaServiceImpl`, por el commit 1 (abajo) |
+| Encabezado y "Fuentes" | Código de `develop` al 15/11/2026 (`a380711`, con el MR !79 de D) | Código de `develop` al 17/11/2026 (`a6bd836`, con el MR !92 de D) más esta rama (MR !93). Entre `a380711` y `a6bd836`, `ReevaluadorReserva` cambia solo desde la línea 252 y `NochePublicaServiceImpl` no cambia, así que sus líneas citadas siguen valiendo. Las que se corren son las de `NochePublicaServiceImpl`, por el commit 1 (abajo) |
 | "Cuándo corre", el cron | El valor del perfil `demo` | Suma que ese valor es el de `DEMO_REEVALUACION_CRON` por defecto, que `docker-compose.demo.yml:30` pasa como `REEVALUACION_CRON`. C lo usa en su documento 07 para apagar la pasada. El resto coincide con `reservas.yml`: `0 0 * * * *`, y `0 * * * * *` en `demo` |
 | Paso 3, avisos | "Cambiaron las advertencias de tu reserva: […]" | El texto con las frases, con un ejemplo |
 | Evidencia, criterio 2 | Lo que se vio el 10/11/2026 | **Lo mismo,** porque es lo que pasó en esa corrida, más una aclaración: desde el MR !92 el aviso dice "… pronóstico desfavorable que todavía puede cambiar", y la colección ya lo espera así (`02-advertida.yml:54-55`) |

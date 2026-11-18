@@ -1,5 +1,5 @@
 # 20 · README al día y pendientes resueltos de los MR !92, !93 y !96
-Autora: Valentina Bolaño (D) · MR: (por abrir) · Revisora: Milagros Cerutti (B), revisora del README (plan 7.4) y en lugar de C (anillo, plan 6.5), como en los MR !70, !72, !82, !90, !92 y !96, según lo acordado en el grupo · Estado: en curso; paso 1 (el Javadoc y las líneas "Resuelto en…") · Rama: `docs/d-readme-y-resueltos` · Base: `develop` en `e68f979` (merge del MR !96) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0031 · Continúa: las secciones 17 de los documentos [12](12-reservas-properties-validacion.md), [15](15-reevaluacion-pasos.md) y [16](16-pendientes-documentacion.md), mi revisión del MR !93 de A y el README (documento [13](13-readme-hito-3.md))
+Autora: Valentina Bolaño (D) · MR: (por abrir) · Revisora: Milagros Cerutti (B), revisora del README (plan 7.4) y en lugar de C (anillo, plan 6.5), como en los MR !70, !72, !82, !90, !92 y !96, según lo acordado en el grupo · Estado: escrito y verificado contra el código de `develop` en `e68f979`. Solo cambia un comentario de código: ms-observaciones compila y `ReevaluacionServiceTest` da 31 tests, 0 fallos, 0 errores (18/11/2026); la suite completa no se corrió (sección 13) · Rama: `docs/d-readme-y-resueltos` · Base: `develop` en `e68f979` (merge del MR !96) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0031 · Continúa: las secciones 17 de los documentos [12](12-reservas-properties-validacion.md), [15](15-reevaluacion-pasos.md), [16](16-pendientes-documentacion.md) y [19](19-proceso-a-r5.md), mi revisión del MR !93 de A y el README (documento [13](13-readme-hito-3.md))
 
 ## 1. Objetivo funcional
 
@@ -26,7 +26,7 @@ Al final, quien abre el README encuentra todos los documentos de las cuatro y el
 - **Lo que modifico, todo mío:**
   - el Javadoc de `ReevaluacionService` (`reevaluacion/`, plan 2.6);
   - el README (plan 7.4, y la tabla de dueñas de la 6.4: "Las demás escriben en `docs/integrantes/<x>/` y D enlaza");
-  - una línea "Resuelto en…" en las secciones 17 de mis documentos 12, 15 y 16.
+  - una línea "Resuelto en…" en las secciones 17 de mis documentos 12, 15, 16 y 19.
 - **Lo que solo se describe, sin tocarlo:**
   - `NochePublicaServiceImpl.quitarEquipo` (A) y `ReasignacionServiceImpl.procesarEquipoNoOperativo` (B): de ahí sale lo que corrige el Javadoc;
   - los documentos de A, B y C que nombra el README: el README solo los enlaza, con el título de su primera línea.
@@ -67,3 +67,181 @@ Al final, quien abre el README encuentra todos los documentos de las cuatro y el
 |---|---|
 | ¿Decisión nueva? | **No.** No cambia ningún contrato del Anexo A ni de `docs/contratos/`, ninguna regla ni ningún texto que un test compare. Es un comentario y documentación |
 | ¿Se corrigen los documentos de las demás? | **No** (CLAUDE.md, regla 3). Los datos viejos que encontré van como avisos en la sección 17, para que cada una los corrija en un MR suyo |
+
+## 5. Estructura de archivos
+
+| Archivo | Nuevo o modificado | Responsabilidad |
+|---|---|---|
+| `ms-observaciones/src/main/.../reevaluacion/ReevaluacionService.java` | Modificado | Solo el Javadoc de `reasignarReservasDe`, la tercera causa (líneas 206 a 208). El código, el WARN y los tests no cambian |
+| `docs/integrantes/d/12-reservas-properties-validacion.md` | Modificado | Una línea "Resuelto en…" en la sección 17, con dos subpuntos: la línea 22 (las reservas) y la línea 42 (el WARN de A) |
+| `docs/integrantes/d/15-reevaluacion-pasos.md` | Modificado | Una línea "Resuelto en…" al final de la sección 17, por la fila "Falla `quitarEquipo` en una noche" de la sección 4 |
+| `docs/integrantes/d/16-pendientes-documentacion.md` | Modificado | Dos líneas "Resuelto en…" en la sección 17: debajo del punto c (el WARN de A) y debajo de la tabla de avisos (la fila "C y D", mi revisión del MR !74) |
+| `docs/integrantes/d/19-proceso-a-r5.md` | Modificado | Una línea "Resuelto en…" en la sección 17, debajo del pendiente "Estado al 15/11/2026" del README |
+| `README.md` | Modificado | "Estado al 18/11/2026": las filas de ms-observaciones, noches públicas, recorridos y pendiente, y la fila nueva de la etapa 11. La tabla "Recorridos de los procesos" (filas A, B y D). La lista de documentos: A 17 a 21, B 13 y 14, D 18 a 20 |
+| `docs/integrantes/d/20-readme-y-resueltos.md` | Nuevo | Este documento |
+
+Commits:
+
+| # | Commit | Mensaje | Qué lleva |
+|---|---|---|---|
+| 1 | `4a016bc` | `docs(obs-reevaluacion): documento 20, secciones 1 a 4, Javadoc de reasignarReservasDe y lineas Resuelto en los documentos 12, 15 y 16` | El Javadoc, las cuatro líneas "Resuelto en…" y este documento, secciones 1 a 4 |
+| 2 | `bc65870` | `docs(readme): estado al 18/11/2026, fila de la etapa 11, recorridos y documentos que faltaban de A, B y D` | El README |
+| 3 | — | El de este documento, secciones 5 a 17 | Este documento completo y la línea "Resuelto en…" del documento 19 |
+
+## 6. Explicación de los cambios
+
+**El Javadoc de `reasignarReservasDe`** ([ReevaluacionService.java:199-214](../../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/reevaluacion/ReevaluacionService.java#L199-L214)). Explica las tres causas por las que `procesarEquipoNoOperativo` puede lanzar, y por qué un solo WARN vale para las tres. Cambia solo la tercera:
+
+| | Texto |
+|---|---|
+| Antes | "falló quitarEquipo en alguna noche: las reservas y las noches anteriores a la falla ya cambiaron (0028-noches-r19-r20.md, punto 11)." |
+| Ahora | "falló quitarEquipo en alguna noche: las reservas ya se procesaron, y quitarEquipo siguió con las demás noches antes de lanzar, así que todas las que no fallaron ya cambiaron, antes o después de la que falló (0028-noches-r19-r20.md, punto 11)." |
+
+Sale de leer dos métodos que no son míos:
+
+- [ReasignacionServiceImpl.java:72-93](../../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/reasignacion/ReasignacionServiceImpl.java#L72-L93) (B): recorre todas las reservas, cada una en su transacción, y recién después consulta el equipo y llama a `quitarEquipo` (línea 86). Si alguna reserva falló, lanza al final (línea 91);
+- [NochePublicaServiceImpl.java:79-93](../../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/noche/NochePublicaServiceImpl.java#L79-L93) (A): recorre todas las noches programadas del equipo, cada una en su transacción. Si una falla, escribe su WARN, sigue con las demás y lanza al final (línea 91).
+
+Cuando la excepción llega a `reasignarReservasDe`, ya pasó todo lo anterior. "Anteriores a la falla" no era exacto, porque la falla de una noche no frena a las que vienen después.
+
+**Las líneas "Resuelto en…".** Todas empiezan con "**Resuelto en el [documento 20](20-readme-y-resueltos.md)** (`docs/d-readme-y-resueltos`)", como las de los MR anteriores, y no reescriben nada del documento:
+
+| Documento | Dónde va la línea | Qué resuelve |
+|---|---|---|
+| 12 | Sección 17, línea 246 | La sección 1, línea 22 ("las que se reasignaron antes de la falla"), y la sección 3, línea 42 (el WARN de A, resuelto en el MR !93) |
+| 15 | Sección 17, línea 220 | La fila "Falla `quitarEquipo` en una noche" de la segunda tabla de la sección 4 |
+| 16 | Sección 17, línea 344 | El punto c (el WARN de A), con la misma aclaración sobre "anteriores a la falla" |
+| 16 | Sección 17, línea 358 | La fila "C y D": revisé el MR !74 después del merge, el 15/11/2026, y las correcciones son de C |
+| 19 | Sección 17, línea 367 | El pendiente "Estado al 15/11/2026" del README: se agregó "y por el equipo" sin cambiar la fecha, y quedaba para la próxima revisión del estado, que es la de este MR |
+
+**El README.** El texto de cada fila está en el README, en las líneas que nombra la tabla. De dónde sale cada una:
+
+| Dónde | De dónde sale |
+|---|---|
+| Fila de ms-observaciones (línea 16) | `CierreProperties` con `@Validated` y `@NotNull Integer` ([CierreProperties.java:16-18](../../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/cierre/CierreProperties.java#L16-L18), B, MR !88); mis documentos 17 (MR !90) y 18 (MR !92) |
+| Fila de noches públicas (línea 18) | El documento 20 de A (MR !93) y el campo `inicioAnteriorAlFin` de `NochePedido.isInicioAnteriorAlFin` (MR !94, decisión 0030) |
+| Fila de la etapa 11 (línea 20) | La sección 1 de los documentos 17, 18 y 19 de A, 14 de B y 17 mío. No dice "etapa completa": dice qué cubrió cada dueña |
+| Fila de recorridos (línea 22) y tabla de recorridos (líneas 671 a 674) | Los encabezados de los recorridos y de los documentos 08 de C y 13 de B, y mi revisión del MR !74 del 15/11/2026 |
+| Fila "Pendiente" (línea 24) | Plan 8.2, etapa 12, y plan 5.1, semana 7 (`entrega-final`) |
+| Lista de documentos (líneas 699 a 703, 718 y 719, 750 a 752) | El título de la primera línea de cada documento, con los nombres de código entre backticks, como el resto de la lista |
+
+**Lo que se revisó y no cambió en el README:** la fila "Colecciones E2E" y la tabla de colecciones (ya tenían R5 y el MR !96), la tabla de decisiones (ya tenía la 0030), la fila "Verificación del Hito 3" (el recorrido 9 del proceso C sigue sin verificar), y las secciones Swagger y Tests.
+
+## 7. Flujo de ejecución
+
+No cambia ningún flujo. Este es el camino que describe el Javadoc corregido: una pasada de la reevaluación con un equipo que dejó de estar operativo, cuando falla una de sus noches.
+
+```mermaid
+sequenceDiagram
+    participant R as ReevaluacionService
+    participant B as ReasignacionServiceImpl
+    participant E as ms-equipamiento
+    participant N as NochePublicaServiceImpl
+    R->>B: procesarEquipoNoOperativo(equipo)
+    loop cada reserva futura activa del equipo
+        B->>B: procesar(reserva) en su transacción
+    end
+    B->>E: obtenerEquipo(equipo)
+    E-->>B: sigue sin estar operativo
+    B->>N: quitarEquipo(equipo)
+    loop cada noche programada con el equipo
+        N->>N: aplicarR20(noche) en su transacción
+    end
+    Note over N: una noche falla, se registra y se sigue con las demás
+    N-->>B: IllegalStateException al final
+    B-->>R: la excepción sigue de largo
+    R->>R: WARN No se terminó de procesar el equipo N
+```
+
+1. **Las reservas:** `procesarEquipoNoOperativo` las recorre todas. Las que se reasignan o cancelan quedan guardadas, cada una en su transacción.
+2. **La consulta del equipo:** si sigue sin estar operativo, se aplica R20 (decisión 0029).
+3. **Las noches:** `quitarEquipo` las recorre todas. La que falla escribe "No se pudo quitar el equipo N de la noche M" y queda PROGRAMADA con el equipo. Las otras, antes o después, quedan sin el equipo.
+4. **La excepción:** `quitarEquipo` lanza al final. `procesarEquipoNoOperativo` no la atrapa, y llega a `reasignarReservasDe`, que escribe el WARN y sigue con el próximo equipo.
+5. **La pasada siguiente:** la revisión de equipos de `evaluarNochesProximas` encuentra la noche que falló, todavía con el equipo, y vuelve a llamar a `quitarEquipo`, que se puede repetir (0028, punto 8).
+
+## 8. Interacciones
+
+No cambia ninguna llamada entre componentes ni entre servicios.
+
+## 9. Persistencia
+
+No aplica: no cambia ninguna entidad, consulta ni transacción.
+
+## 10. Validaciones y reglas
+
+No cambia ninguna regla. Lo que describe el Javadoc corregido:
+
+| Regla | Qué queda guardado cuando algo falla | Dónde |
+|---|---|---|
+| R16 (reasignación) | Todas las reservas que no fallaron, antes o después de la que falló. La que falló sigue CONFIRMADA o CONDICIONAL | `procesarEquipoNoOperativo`, decisión 0027 |
+| R20 (equipo fuera de las noches) | Todas las noches que no fallaron, antes o después de la que falló. La que falló sigue PROGRAMADA con el equipo | `quitarEquipo`, decisión 0028, punto 11 |
+| 0029 (evento atrasado) | Si falla la consulta del equipo, las reservas ya se procesaron y no se llamó a `quitarEquipo` | `sigueNoOperativo` |
+
+## 11. Manejo de errores
+
+El WARN de `reasignarReservasDe` no cambia:
+
+```
+No se terminó de procesar el equipo N: lo que ya se guardó queda así, y sus reservas activas y sus noches se vuelven a revisar en las pasadas siguientes
+```
+
+Con la tercera causa es cierto tal como está: "lo que ya se guardó" son todas las reservas y todas las noches que no fallaron, y la noche que falló vuelve por la revisión de las noches. Lo controla `ReevaluacionServiceTest` (el texto completo del WARN, y que no aparezca "quedan como estaban"), que no cambia.
+
+## 12. Seguridad
+
+No aplica.
+
+## 13. Pruebas
+
+**Corrida del 18/11/2026, en `ms-observaciones`, después del commit 1:**
+
+| Qué | Comando | Resultado |
+|---|---|---|
+| Compilar y la clase del Javadoc | `./mvnw test -Dtest=ReevaluacionServiceTest` | Compila, y 31 tests, 0 fallos, 0 errores |
+
+**La suite completa no se corrió.** El único cambio de código es un comentario, que no se compila a nada que un test pueda ver. Además, Docker Desktop no estaba andando, y los tests de repositorio necesitan Testcontainers. La última suite completa sobre `develop` es la de mi revisión del MR !93: 1443 tests, 0 fallos, 0 errores (17/11/2026, en `c6cb3b2`). Entre ese commit y la base de este MR (`e68f979`) solo entró el MR !96, que no cambia código ni tests.
+
+**El README, verificado así:**
+- todos los enlaces a `docs/` existen (un script que recorre los `](docs/…)` del README y comprueba cada ruta);
+- la lista de documentos de cada integrante coincide con los archivos de su carpeta en `docs/integrantes/`, para A, B, C y D;
+- lo que dice cada fila sale de los documentos de cada MR, y lo que es código (el cierre automático y el campo de la franja) se leyó en el código.
+
+**Lo que no se verificó:** el README completo desde un clon limpio. Es la etapa 12, y queda en la fila "Pendiente".
+
+## 14. Configuración
+
+No cambia ninguna dependencia, parámetro ni perfil.
+
+## 15. Integración con el resto
+
+- **No cambia ningún contrato:** ni el Anexo A, ni `docs/contratos/`, ni commons. Ningún test compara el Javadoc.
+- **A y B:** el Javadoc describe su código (`quitarEquipo` y `procesarEquipoNoOperativo`) sin tocarlo. Si alguna de las dos cambia el orden o deja de seguir después de una falla, hay que revisar este comentario.
+- **El README nombra los documentos y los MR de las cuatro.** No cambia ningún documento de las demás. Los datos viejos que encontré en los suyos van como avisos en la sección 17.
+- **B** revisa este MR como revisora del README (plan 7.4).
+
+## 16. Relación con el enunciado
+
+- **Plan 7.2 y 7.4:** cada tarea tiene su documento, y el README enlaza todos. Ahora la lista tiene los documentos de las cuatro.
+- **Plan 7.4, recorridos:** la tabla dice quién escribió y quién revisó cada recorrido, y qué falta: la revisión de A en el proceso D y las correcciones de C en el proceso A.
+- **Plan 8.2, etapa 11:** el README dice qué cubrió cada dueña. **Etapa 12:** queda como lo único pendiente del estado.
+- **Checklist del plan:** "El README alcanza para levantar todo desde cero". Este MR no cambia las instrucciones para levantar el sistema. Lo comprueba la etapa 12.
+
+**Para el oral:** "¿Por qué el WARN era cierto y el comentario no?"
+
+> Porque el WARN no dice cuáles cambiaron: dice que lo que se guardó queda así, y eso es cierto en cualquier caso. El comentario sí lo decía, y decía "las anteriores a la falla". Pero `quitarEquipo` no se corta en la noche que falla: sigue con las demás y lanza al final. Entonces cambian todas las que no fallaron, antes o después.
+
+## 17. Limitaciones y pendientes
+
+**Pendientes**
+- **El número del MR:** va en el encabezado de este documento en un commit chico después de abrir el MR, como en los documentos 18 y 19.
+- **La etapa 12:** el despliegue limpio final y el MR de `develop` a `main` con el tag `entrega-final`. Está en la fila "Pendiente" del README.
+- **"Estado al…" del README:** describe `develop` al 18/11/2026. Hay que volver a revisarlo con los MR que se fusionen después, por lo menos antes de la etapa 12.
+
+**Riesgos conocidos**
+- **El README cita números de MR, decisiones y campos de código.** Si cambia el código de la etapa 11, de las noches o de la reevaluación, hay que revisar sus filas.
+- **El Javadoc describe código de A y de B** (sección 15).
+
+**Avisos a otras dueñas, sin pedido de revisión** (van en el texto del MR)
+- **A:** los encabezados de sus documentos [18](../a/18-etapa-11-400.md) ("!89 (Draft)") y [19](../a/19-catalogo-etapa-11.md) ("MR: !91 (Draft)") dicen que sus MR son Draft, pero los dos se fusionaron: el !89 el 16/11/2026 (`de2a86c`) y el !91 el 17/11/2026 (`81f946d`). El "MR: (por abrir)" de su [documento 20](../a/20-warn-noches-y-avisos.md) (es el !93) ya se lo pasé en mi revisión del !93.
+- **B:** el encabezado de su [documento 13](../b/13-proceso-d.md) dice "Falta la revisión de A". El README pone lo mismo ("revisión de A pendiente"). Cuando A revise `proceso-d.md`, B lo anota en su documento y yo actualizo el README.
+- **C:** su [documento 08](../c/08-proceso-a.md) dice "revisión posterior pendiente" y "comentarios de D pendientes". Revisé el MR !74 el 15/11/2026 y le pasé las correcciones por el grupo. Cuando las aplique en su MR, actualiza su documento 08 y yo el README ("correcciones pendientes de C").

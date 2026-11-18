@@ -4,7 +4,7 @@ Backend de un club astronómico (Backend de Aplicaciones, UTN FRC). Coordina los
 
 Las reglas del negocio están en [`docs/dominio-v4.md`](docs/dominio-v4.md) y las decisiones técnicas en [`docs/plan-v2.md`](docs/plan-v2.md). El índice de toda la documentación está al final, en [Documentación](#documentación).
 
-## Estado al 15/11/2026
+## Estado al 18/11/2026
 
 Esta sección se actualiza en cada hito. La mantiene D, dueña del README.
 
@@ -13,14 +13,15 @@ Esta sección se actualiza en cada hito. La mantiene D, dueña del README.
 | Infraestructura: compose, PostgreSQL, Keycloak, Gateway | Funciona; los seis contenedores quedan healthy |
 | ms-equipamiento | Implementado: ABM, mantenimiento, daños, endpoints internos y aviso de eventos. Usa la seguridad de club-commons (B, MR !55) |
 | ms-socios | Implementados el ping, los endpoints internos de elegibilidad e inasistencias, y los públicos de socios, habilitaciones, inasistencias y suspensiones, con Swagger (A, MR !42 y !47, decisión 0023). A los probó por el Gateway el 04/11/2026 con la colección [`docs/pruebas/socios-publicos/`](docs/pruebas/socios-publicos/) |
-| ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación | Implementados, con sus tests. Usa la seguridad de club-commons (D, MR !50). La reasignación resuelve la carrera entre el evento y la reevaluación (B, MR !63, decisión 0027) y el evento que llega atrasado (B, MR !71, decisión 0029). Si falta un parámetro de `reservas.*` o de la reevaluación, no arranca (D, MR !70). La reevaluación revisa los equipos en un paso propio, así una falla ahí no frena el reintento de las reservas pendientes (D, MR !79). Horizons y Open-Meteo caídos o con respuestas inválidas dejan la reserva CONDICIONAL, y la causa queda en el log (C, MR !73) |
+| ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación | Implementados, con sus tests. Usa la seguridad de club-commons (D, MR !50). La reasignación resuelve la carrera entre el evento y la reevaluación (B, MR !63, decisión 0027) y el evento que llega atrasado (B, MR !71, decisión 0029). Si falta un parámetro de `reservas.*` o de la reevaluación, no arranca (D, MR !70), y tampoco si falta el del cierre automático (B, MR !88). La reevaluación revisa los equipos en un paso propio, así una falla ahí no frena el reintento de las reservas pendientes (D, MR !79). Horizons y Open-Meteo caídos o con respuestas inválidas dejan la reserva CONDICIONAL, y la causa queda en el log (C, MR !73). Los endpoints de reservas tienen un 400 probado por entrada y su Swagger con roles y respuestas (D, MR !90; ver la fila de la etapa 11). El `detail` de R2 distingue el singular del plural, el aviso de advertencias nombra cada una con una frase en castellano, y el 403 y el manejo de errores de la seguridad tienen tests propios (D, MR !92) |
 | ms-observaciones: cliente real de ms-socios (`SociosClient`) | Integrado (A, MR !38): llama a los endpoints internos de ms-socios con reintentos y circuit breaker. `FakeSociosClient` se mantiene para el perfil `fake` (decisión 0021). Una elegibilidad incompleta se trata como una falla de ms-socios (A, MR !51) |
-| Noches públicas (proceso D) | Implementadas: crear y consultar noches (A, MR !58, decisión 0024), inscripciones y lista de espera (MR !61, decisión 0026), y R19, R20 y fin de la noche (MR !66, decisión 0028). La reevaluación horaria las evalúa en cada pasada |
+| Noches públicas (proceso D) | Implementadas: crear y consultar noches (A, MR !58, decisión 0024), inscripciones y lista de espera (MR !61, decisión 0026), y R19, R20 y fin de la noche (MR !66, decisión 0028). La reevaluación horaria las evalúa en cada pasada, y su revisión de equipos escribe un WARN distinto si no pudo consultar el equipo o si falló al quitarlo de sus noches (A, MR !93). Una noche con el inicio igual o posterior al fin responde 400 con el campo `inicioAnteriorAlFin`, al validar el cuerpo (A, MR !94, decisión 0030) |
 | Trazabilidad (V9) | Implementada (B, MR !54, decisión 0025): el mismo traceId en el Gateway y en los tres servicios. Ver [Trazabilidad (V9)](#trazabilidad-v9) |
+| Validaciones y Swagger (etapa 11) | Hecha por cada dueña sobre lo suyo (plan 8.2): cada endpoint con entrada tiene al menos un 400 probado, con el campo que falla, y Swagger muestra los endpoints públicos con sus roles y ninguno que no exista. A: el ProblemDetail del 401 y el 403, comprobado igual en los tres servicios y el Gateway (MR !86), ms-socios, las noches y las inscripciones (MR !87 y !89) y el catálogo, con el acuerdo de C (MR !91). B: ms-equipamiento, el cierre y el evento (MR !88). D: las reservas (MR !90) |
 | Colecciones E2E | Las cuatro escritas y corridas por el Gateway con el perfil `demo`: proceso A (Hito 1, rechazos por el socio y por el equipo), B (Hito 3a y V7), C (Hito 2, V5, V6 y servicios caídos) y D (Hito 3b y V8). También está la matriz de autorización (A, MR !75), con el V4 d: corre con el perfil `demo` y llama además directo a cada servicio. Las APIs externas caídas se prueban con pedidos a mano en la colección del proceso A (C, MR !73). Ver [Pruebas de punta a punta](#pruebas-de-punta-a-punta) |
-| Recorridos de los procesos | A · Crear una reserva: escrito por C (MR !74). B · Reevaluación horaria: escrito por A (MR !76) y revisado por D. C · Cierre y reasignación: escrito por D (MR !68), revisado por B y actualizado con la decisión 0029. Ver [Recorridos de los procesos](#recorridos-de-los-procesos) |
+| Recorridos de los procesos | Los cuatro escritos. A · Crear una reserva: escrito por C (MR !74), revisado por D después del merge (15/11/2026); correcciones pendientes de C. B · Reevaluación horaria: escrito por A (MR !76), revisado por D y actualizado por A en el MR !93. C · Cierre y reasignación: escrito por D (MR !68), revisado por B y actualizado con la decisión 0029. D · Noches públicas: escrito por B (MR !85, documento 13 de B); revisión de A pendiente. Ver [Recorridos de los procesos](#recorridos-de-los-procesos) |
 | Verificación del Hito 3 | D la corrió desde un clon limpio, leyendo solo el README, y lo corrigió donde no alcanzaba (MR !78, [documento 14](docs/integrantes/d/14-verificacion-hito-3.md)). Queda sin verificar el recorrido 9 del proceso C |
-| Pendiente | El recorrido del proceso D (B) |
+| Pendiente | La etapa 12: el despliegue limpio final desde un clon, en una máquina distinta (plan 8.2), y el MR de `develop` a `main` con el tag `entrega-final` (plan 5.1) |
 
 ## Arquitectura
 
@@ -667,10 +668,10 @@ Recorridos de punta a punta en `docs/procesos/`. Cada uno lo escribe alguien que
 
 | Proceso | Escribe | Revisa | Estado |
 |---|---|---|---|
-| A · Crear una reserva ([`proceso-a.md`](docs/procesos/proceso-a.md)) | C | D | Escrito por C (MR !74, [documento 08 de C](docs/integrantes/c/08-proceso-a.md)) |
-| B · Reevaluación horaria ([`proceso-b.md`](docs/procesos/proceso-b.md)) | A | D | Escrito por A (MR !76, [documento 15](docs/integrantes/a/15-proceso-b.md)) y revisado por D |
+| A · Crear una reserva ([`proceso-a.md`](docs/procesos/proceso-a.md)) | C | D | Escrito por C (MR !74, [documento 08 de C](docs/integrantes/c/08-proceso-a.md)), revisado por D después del merge (15/11/2026); correcciones pendientes de C |
+| B · Reevaluación horaria ([`proceso-b.md`](docs/procesos/proceso-b.md)) | A | D | Escrito por A (MR !76, [documento 15](docs/integrantes/a/15-proceso-b.md)) y revisado por D. Actualizado por A en el MR !93 ([documento 20 de A](docs/integrantes/a/20-warn-noches-y-avisos.md)) |
 | C · Cierre y reasignación ([`proceso-c.md`](docs/procesos/proceso-c.md)) | D | B | Escrito por D (MR !68, [documento 11](docs/integrantes/d/11-proceso-c.md)) y revisado por B. Actualizado con la decisión 0029 y los seis pasos de la reevaluación ([documento 16](docs/integrantes/d/16-pendientes-documentacion.md)) |
-| D · Noches públicas (`proceso-d.md`) | B | A | **Pendiente (B)** |
+| D · Noches públicas ([`proceso-d.md`](docs/procesos/proceso-d.md)) | B | A | Escrito por B (MR !85, [documento 13 de B](docs/integrantes/b/13-proceso-d.md)); revisión de A pendiente |
 
 Las colecciones de Bruno, con su líder, sus MR y sus corridas, están en [Pruebas de punta a punta](#pruebas-de-punta-a-punta).
 
@@ -695,6 +696,11 @@ Un documento por tarea, con la plantilla de 17 secciones del plan (7.2). Cada un
 - [14 · Matriz de autorización probada (etapa 10)](docs/integrantes/a/14-matriz-autorizacion.md)
 - [15 · Recorrido del proceso B: reevaluación horaria](docs/integrantes/a/15-proceso-b.md)
 - [16 · Por qué la colección de socios públicos no tiene limpieza](docs/integrantes/a/16-socios-limpieza.md)
+- [17 · El ProblemDetail del 401 y el 403, igual en los tres servicios y el Gateway](docs/integrantes/a/17-problemdetail-401-403.md)
+- [18 · La etapa 11: un 400 probado por endpoint y Swagger igual a la API](docs/integrantes/a/18-etapa-11-400.md)
+- [19 · La etapa 11 en el catálogo: un 400 probado por endpoint y Swagger igual a la API](docs/integrantes/a/19-catalogo-etapa-11.md)
+- [20 · Dos WARN en la revisión de equipos de las noches, y el texto del aviso en `proceso-b.md`](docs/integrantes/a/20-warn-noches-y-avisos.md)
+- [21 · Una noche con la franja invertida: 400 con el campo, al validar el cuerpo](docs/integrantes/a/21-noche-inicio-anterior-al-fin.md)
 
 **B · Milagros Cerutti** (equipamiento, base común y proceso C)
 - [01 · Estructura inicial del repositorio](docs/integrantes/b/01-estructura-inicial.md)
@@ -709,6 +715,8 @@ Un documento por tarea, con la plantilla de 17 secciones del plan (7.2). Cada un
 - [10 · Trazabilidad con traceId en el Gateway y en los tres servicios (V9)](docs/integrantes/b/10-trazabilidad.md)
 - [11 · Seguridad de ms-equipamiento con club-commons](docs/integrantes/b/11-equipamiento-seguridad-commons.md)
 - [12 · Reasignación: el evento y la reevaluación sobre la misma reserva](docs/integrantes/b/12-reasignacion-concurrencia.md)
+- [13 · Recorrido del proceso D (noches públicas) y correcciones de la verificación del Hito 3](docs/integrantes/b/13-proceso-d.md)
+- [14 · Un 400 por endpoint, Swagger igual a la API y `CierreProperties` validado](docs/integrantes/b/14-validaciones-swagger.md)
 
 **C · María Trinidad Iglesias** (factibilidad astronómica, APIs externas y Gateway)
 - [01 · Gateway y rutas](docs/integrantes/c/01-gateway.md)
@@ -739,3 +747,6 @@ Un documento por tarea, con la plantilla de 17 secciones del plan (7.2). Cada un
 - [15 · Reevaluación: los equipos en su propio paso y el aviso de procesarEquipoNoOperativo](docs/integrantes/d/15-reevaluacion-pasos.md)
 - [16 · Pendientes de documentación después del Hito 3](docs/integrantes/d/16-pendientes-documentacion.md)
 - [17 · Validaciones y Swagger de los endpoints de reservas (etapa 11)](docs/integrantes/d/17-validaciones-swagger.md)
+- [18 · Textos de R2 y de las advertencias, y pruebas de seguridad de ms-observaciones](docs/integrantes/d/18-textos-y-seguridad.md)
+- [19 · Colección E2E del proceso A: equipo no apto y equipo no operativo (R5)](docs/integrantes/d/19-proceso-a-r5.md)
+- [20 · README al día y pendientes resueltos de los MR !92, !93 y !96](docs/integrantes/d/20-readme-y-resueltos.md)

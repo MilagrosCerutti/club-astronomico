@@ -364,6 +364,7 @@ Ningún aviso del evento: las únicas líneas "Aviso al socio" son de las reserv
 **Pendientes**
 - **El número del MR (!96):** ya está en el encabezado de este documento y en la fila de la colección A de "Pruebas de punta a punta" del README, en un commit chico después de abrir el MR, como en el documento 18.
 - **"Estado al 15/11/2026" del README:** se agregó "y por el equipo" en la fila de colecciones E2E, sin cambiar la fecha, porque el resto de la tabla no se volvió a revisar. Se actualiza en la próxima revisión del estado.
+  - **Resuelto en el [documento 20](20-readme-y-resueltos.md)** (`docs/d-readme-y-resueltos`): la tabla se revisó entera contra `develop` en `e68f979`, y el título pasó a "Estado al 18/11/2026". La fila de colecciones E2E quedó como la dejó este MR.
 
 **Avisos a otras dueñas, sin pedido de revisión** (van en el texto del MR)
 - **C:** `docs/procesos/proceso-a.md`, sección "Cinco resultados de la colección E2E" (líneas 48 a 58): lista los cinco resultados del Hito 1, pero no los rechazos por el socio (R1, R3 y R2, MR !52) ni por el equipo (R5, este MR). Si quiere sumarlos, los pedidos son `01-hito-1/05-r1-socio-moroso/02-r1-cuota-atrasada`, `06-r3-sin-habilitacion`, `07-r2-socio-inicial/03-r2-cupo-agotado`, `08-r5-equipo-no-apto` y `09-r5-equipo-no-operativo/04-r5-equipo-no-operativo`.

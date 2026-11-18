@@ -203,7 +203,8 @@ public class ReevaluacionService {
      *       o CONDICIONAL (0027-reasignacion-concurrente.md);</li>
      *   <li>falló la consulta del equipo al final, antes de R20: las reservas ya se procesaron, y no se llamó a
      *       quitarEquipo (0029-evento-atrasado.md);</li>
-     *   <li>falló quitarEquipo en alguna noche: las reservas y las noches anteriores a la falla ya cambiaron
+     *   <li>falló quitarEquipo en alguna noche: las reservas ya se procesaron, y quitarEquipo siguió con las demás
+     *       noches antes de lanzar, así que todas las que no fallaron ya cambiaron, antes o después de la que falló
      *       (0028-noches-r19-r20.md, punto 11).</li>
      * </ul>
      * El WARN dice lo que es cierto en las tres, y la causa queda en la excepción. procesarEquipoNoOperativo solo se

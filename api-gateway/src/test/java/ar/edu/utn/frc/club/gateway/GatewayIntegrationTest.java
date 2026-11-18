@@ -1,5 +1,7 @@
 package ar.edu.utn.frc.club.gateway;
 
+import java.io.IOException;
+import java.net.ServerSocket;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.interfaces.RSAPrivateKey;
@@ -20,6 +22,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.cloud.gateway.route.RouteLocator;
+import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
@@ -35,7 +39,7 @@ import reactor.netty.DisposableServer;
 import reactor.netty.http.server.HttpServer;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(GatewayIntegrationTest.DecodificadorDePrueba.class)
+@Import({ GatewayIntegrationTest.DecodificadorDePrueba.class, GatewayIntegrationTest.DestinosDePrueba.class })
 class GatewayIntegrationTest {
 
     private static final String EMISOR = "http://localhost:8180/realms/club";
@@ -44,6 +48,7 @@ class GatewayIntegrationTest {
     private static final DisposableServer SOCIOS = destinoDePrueba("socios");
     private static final DisposableServer EQUIPAMIENTO = destinoDePrueba("equipamiento");
     private static final DisposableServer OBSERVACIONES = destinoDePrueba("observaciones");
+    private static final int PUERTO_DESTINO_CERRADO = puertoCerrado();
 
     private static DisposableServer destinoDePrueba(String nombre) {
         return HttpServer.create()
@@ -54,6 +59,14 @@ class GatewayIntegrationTest {
                     .header("X-Authorization-Prueba", pedido.requestHeaders().get("Authorization"))
                     .sendString(Mono.just(pedido.uri())))
             .bindNow();
+    }
+
+    private static int puertoCerrado() {
+        try (ServerSocket socket = new ServerSocket(0)) {
+            return socket.getLocalPort();
+        } catch (IOException error) {
+            throw new IllegalStateException("No se pudo reservar un puerto de prueba", error);
+        }
     }
 
     @LocalServerPort
@@ -105,10 +118,27 @@ class GatewayIntegrationTest {
                 .exchange()
                 .expectStatus().isUnauthorized()
                 .expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
-                .expectBody()
-                .jsonPath("$.type").isEqualTo("https://club-astronomico.local/errores/no-autenticado")
-                .jsonPath("$.codigo").isEqualTo("NO_AUTENTICADO")
-                .jsonPath("$.instance").isEqualTo("/api/equipos/3");
+                .expectBody().json("""
+                        {"type":"https://club-astronomico.local/errores/no-autenticado",
+                         "title":"No autenticado","status":401,
+                         "detail":"Se requiere un token válido para acceder a este recurso",
+                         "instance":"/api/equipos/3","codigo":"NO_AUTENTICADO"}
+                        """, true);
+    }
+
+    @Test
+    void destinoCaidoRespondeProblemDetail503() {
+        cliente().get().uri("/pruebas/destino-caido")
+                .headers(cabeceras -> cabeceras.setBearerAuth(token(CLAVES, Instant.now().plusSeconds(600))))
+                .exchange()
+                .expectStatus().isEqualTo(503)
+                .expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody().json("""
+                        {"type":"https://club-astronomico.local/errores/servicio-no-disponible",
+                         "title":"Servicio no disponible","status":503,
+                         "detail":"El servicio de destino no está disponible",
+                         "instance":"/pruebas/destino-caido","codigo":"SERVICIO_NO_DISPONIBLE"}
+                        """, true);
     }
 
     @Test
@@ -195,6 +225,18 @@ class GatewayIntegrationTest {
                     .build();
             decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(EMISOR));
             return decoder;
+        }
+    }
+
+    @TestConfiguration
+    static class DestinosDePrueba {
+
+        @Bean
+        RouteLocator rutaAUnDestinoCaido(RouteLocatorBuilder builder) {
+            return builder.routes()
+                    .route("destino-caido", ruta -> ruta.path("/pruebas/destino-caido")
+                            .uri("http://127.0.0.1:" + PUERTO_DESTINO_CERRADO))
+                    .build();
         }
     }
 }

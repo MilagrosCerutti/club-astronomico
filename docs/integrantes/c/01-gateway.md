@@ -1,6 +1,6 @@
 # 01 · Gateway y rutas
 
-Autora: Trinidad (C) · MR de rutas: !9; corrección 403: integrada en !14; F19 (modo ejecutable de mvnw): pendiente de MR · Estado: implementado e integrado en develop; 12 pruebas locales aprobadas el 08/11/2026; Gateway verificado en stack real el 08/11/2026; colección E2E completa del proceso A pendiente
+Autora: Trinidad (C) · MR de rutas: !9; corrección 403: integrada en !14; F19 (modo ejecutable de mvnw): pendiente de MR · Estado: implementado e integrado en develop; 13 pruebas locales aprobadas el 18/11/2026 (corridas con Temurin 25.0.4.1 y compilación `--release 21`); Gateway verificado en stack real el 08/11/2026; colección E2E completa del proceso A pendiente
 
 ## 1. Objetivo funcional
 
@@ -36,6 +36,7 @@ Se conserva el Maven Wrapper y se corrige únicamente el modo Git de `api-gatewa
 | `api-gateway/src/main/java/ar/edu/utn/frc/club/gateway/GatewayApplication.java` | Nuevo | Arranque Spring Boot. |
 | `api-gateway/src/main/java/ar/edu/utn/frc/club/gateway/config/SeguridadConfig.java` | Nuevo | Reglas públicas y validación JWT. |
 | `api-gateway/src/main/java/ar/edu/utn/frc/club/gateway/config/RespuestasSeguridad.java` | Nuevo | Respuestas 401 y 403 en formato ProblemDetail. |
+| `api-gateway/src/main/java/ar/edu/utn/frc/club/gateway/config/FallaDestinoGlobalFilter.java` | Nuevo | Traduce fallas de conexión con un destino a 503 ProblemDetail. |
 | `api-gateway/src/main/resources/application.yml` | Nuevo | Seis rutas, URLs de Keycloak y healthcheck. |
 | `api-gateway/src/test/java/ar/edu/utn/frc/club/gateway/GatewayIntegrationTest.java` | Nuevo | Pruebas HTTP reales del enrutamiento y de la seguridad. |
 | `api-gateway/Dockerfile` | Nuevo | Imagen Java 21 que ejecuta el JAR. |
@@ -46,7 +47,7 @@ Se conserva el Maven Wrapper y se corrige únicamente el modo Git de `api-gatewa
 
 `SeguridadConfig.seguridad` crea la cadena reactiva de Spring Security. Deja público el healthcheck y las rutas de documentación; para el resto exige autenticación. `oauth2ResourceServer().jwt()` conecta la validación del token. Spring obtiene las claves por `jwk-set-uri` y comprueba el emisor indicado por `issuer-uri`.
 
-`RespuestasSeguridad.commence` atiende los fallos de autenticación y `handle` las denegaciones de acceso. Ambos llaman a `responder`, que escribe el cuerpo JSON con `type`, `title`, `status`, `detail`, `instance` y `codigo`, igual que el contrato de errores del equipo. No hay controlador de negocio en este proyecto.
+`RespuestasSeguridad.commence` atiende los fallos de autenticación y `handle` las denegaciones de acceso. Ambos llaman a `responder`, que escribe el cuerpo JSON con `type`, `title`, `status`, `detail`, `instance` y `codigo`, igual que el contrato de errores del equipo. No hay controlador de negocio en este proyecto. `FallaDestinoGlobalFilter` intercepta fallas de transporte de las rutas, registra la causa en el log y devuelve `SERVICIO_NO_DISPONIBLE` en formato ProblemDetail 503; no expone el detalle interno al cliente.
 
 ## 7. Flujo de ejecución
 
@@ -55,6 +56,8 @@ Cliente con JWT -> Gateway :8080 -> filtro de seguridad -> predicado Path
     -> ms-socios :8081 / ms-equipamiento :8082 / ms-observaciones :8083
     -> respuesta del servicio -> cliente
 ```
+
+Si el Gateway no logra conectar con el servicio de destino, la ruta responde 503 `SERVICIO_NO_DISPONIBLE` en formato ProblemDetail.
 
 Sin token válido, el filtro devuelve 401 antes de elegir destino. Con token válido y una ruta `/internal/**`, no hay predicado que coincida y el Gateway devuelve 404.
 
@@ -88,7 +91,7 @@ Son públicas únicamente `/actuator/health`, `/v3/api-docs/**`, `/swagger-ui/**
 
 F19 no modifica código ejecutable: se verifica el metadato con `git diff --cached --summary`, que debe mostrar `mode change 100644 => 100755 api-gateway/mvnw`. No se requiere una prueba funcional por este cambio de modo.
 
-Ejecutar en `api-gateway/`: `./mvnw test` (Git Bash) o `.\mvnw.cmd test` (PowerShell). Última corrida local, 08/11/2026 con Java 21.0.12: 12 pruebas, 0 fallos, 0 errores. Se prueban los seis prefijos contra tres servidores HTTP locales distintos y se confirma que path, query y encabezado Bearer llegan intactos. Se prueban token ausente, vencido, firmado con otra clave y con emisor ajeno (401), `/internal/**` con token válido (404) y healthcheck sin token (200). El test firma JWT RSA propios y usa un decodificador con clave pública de prueba, por lo que no depende de un Keycloak real. Además, `.\mvnw.cmd -q package -DskipTests` produjo el JAR, `docker build -t club-gateway:local .` construyó la imagen y un contenedor temporal respondió `UP` en `/actuator/health`. El 08/11/2026 el compose quedó con los seis contenedores saludables. En el stack real, `GET /api/equipos/ping` sin token respondió 401 con `application/problem+json` y `NO_AUTENTICADO`; con un token `client_credentials` de `club-servicio` respondió 200 desde `ms-equipamiento`; con ese token, `POST /internal/eventos/equipos-no-operativos` respondió 404. Los casos de token vencido y firma inválida se cubren en las pruebas automatizadas.
+Ejecutar en `api-gateway/`: `./mvnw test` (Git Bash) o `.\mvnw.cmd test` (PowerShell). Corrida local anterior, 08/11/2026 con Java 21.0.12: 12 pruebas, 0 fallos, 0 errores. Última corrida local, 18/11/2026 con Temurin 25.0.4.1 (el entorno no tiene instalado JDK 21 y el proyecto compila con `--release 21`): 13 pruebas, 0 fallos, 0 errores. Incluye el destino caído con respuesta 503 ProblemDetail y la comprobación estricta del ProblemDetail completo del 401. Se prueban los seis prefijos contra tres servidores HTTP locales distintos y se confirma que path, query y encabezado Bearer llegan intactos. Se prueban token ausente, vencido, firmado con otra clave y con emisor ajeno (401), `/internal/**` con token válido (404) y healthcheck sin token (200). El test firma JWT RSA propios y usa un decodificador con clave pública de prueba, por lo que no depende de un Keycloak real. Además, `.\mvnw.cmd -q package -DskipTests` produjo el JAR, `docker build -t club-gateway:local .` construyó la imagen y un contenedor temporal respondió `UP` en `/actuator/health`. El 08/11/2026 el compose quedó con los seis contenedores saludables. En el stack real, `GET /api/equipos/ping` sin token respondió 401 con `application/problem+json` y `NO_AUTENTICADO`; con un token `client_credentials` de `club-servicio` respondió 200 desde `ms-equipamiento`; con ese token, `POST /internal/eventos/equipos-no-operativos` respondió 404. Los casos de token vencido y firma inválida se cubren en las pruebas automatizadas.
 
 ## 14. Configuración
 
@@ -109,4 +112,4 @@ Materializa el único punto de entrada de la arquitectura de microservicios, la 
 - La prueba real con Keycloak usó `client_credentials` para verificar el reenvío al servicio y el 404 de `/internal/**`. Las autorizaciones por rol de usuarias se aplican y se verifican en los servicios.
 - El Gateway no agrega Swagger de los tres servicios; el plan lo considera opcional. Las rutas de documentación están permitidas, pero actualmente no hay proxy ni UI agregada para ellas en este proyecto.
 - El Gateway solo exige autenticación; las autorizaciones por rol viven en los servicios. Por eso, el handler 403 no se activa en las rutas actuales de integración. Su detalle quedó alineado con el de los servicios en el MR !14. La prueba de stack de la sección 13 demuestra 401, reenvío con 200 e interno 404, pero no reemplaza la colección completa del proceso A.
-- Si un destino no está disponible, no hay reintento ni fallback en el Gateway. El cliente recibe un error de proxy; las reglas de resiliencia entre servicios se implementan en sus clientes HTTP.
+- Si un destino no está disponible, no hay reintento ni fallback en el Gateway; el cliente recibe 503 `SERVICIO_NO_DISPONIBLE` en formato ProblemDetail. Las reglas de resiliencia entre servicios se implementan en sus clientes HTTP.

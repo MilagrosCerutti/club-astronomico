@@ -101,10 +101,12 @@ class NochePublicaServiceQuitarEquipoFallasTest {
         assertThatCode(() -> servicio().evaluarNochesProximas()).doesNotThrowAnyException();
 
         verify(equipamiento).obtenerEquipo(2L);
-        assertThat(salida)
+        assertThat(lineaCon(salida, "No se terminó de quitar el equipo 1")).contains("WARN")
                 .contains("No se terminó de quitar el equipo 1 de sus noches: las que ya se guardaron quedan así, "
-                        + "y las demás se vuelven a revisar en las pasadas siguientes")
-                .doesNotContain("sus noches quedan como estaban");
+                        + "y las demás se vuelven a revisar en las pasadas siguientes");
+        assertThat(salida).contains("se cayó la base")
+                .contains("No se pudo quitar el equipo 1 de todas sus noches")
+                .doesNotContain("quedan como estaban");
     }
 
     /** 0028-noches-r19-r20.md, punto 4: si ms-equipamiento no responde por un equipo, no se toca ninguna de sus noches. */
@@ -119,9 +121,14 @@ class NochePublicaServiceQuitarEquipoFallasTest {
 
         verify(equipamiento).obtenerEquipo(2L);
         verify(repositorio, never()).idsSinTerminarConEquipo(any(), any(), any());
-        assertThat(salida)
-                .contains("No se pudo revisar el equipo 1: sus noches quedan como estaban en esta pasada")
+        assertThat(lineaCon(salida, "No se pudo revisar el equipo 1")).contains("WARN")
+                .contains("No se pudo revisar el equipo 1: sus noches quedan como estaban en esta pasada");
+        assertThat(salida).contains("ms-equipamiento no responde")
                 .doesNotContain("No se terminó de quitar el equipo");
+    }
+
+    private static String lineaCon(CapturedOutput salida, String texto) {
+        return salida.getOut().lines().filter(linea -> linea.contains(texto)).findFirst().orElseThrow();
     }
 
     /** Sin esto, NochePublica.quitarEquipo respondería el 409 de 0024-noches-crear.md, punto 10. */

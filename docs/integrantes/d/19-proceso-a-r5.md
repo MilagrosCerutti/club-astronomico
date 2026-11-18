@@ -1,5 +1,5 @@
 # 19 · Colección E2E del proceso A: equipo no apto y equipo no operativo (R5)
-Autora: Valentina Bolaño (D) · MR: pendiente · Revisora: Milagros Cerutti (B), en lugar de C (anillo, plan 6.5), como en los MR !70, !72, !82, !90 y !92, según lo acordado en el grupo · Estado: probado (ocho corridas del Runner, dos veces completas y en verde, y una corrida cortada, por el Gateway con el perfil `demo` y Bruno 4.3.0, 17/11/2026; sección 13). No cambia código ni tests de ningún servicio · Rama: `test/d-proceso-a-r5` · Base: `develop` en `a6bd836` (incluye los MR !90 y !92) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre sigue siendo la 0030 · Continúa: las secciones 17 de los documentos [13](13-readme-hito-3.md), [17](17-validaciones-swagger.md) y [18](18-textos-y-seguridad.md)
+Autora: Valentina Bolaño (D) · MR: !96 · Revisora: Milagros Cerutti (B), en lugar de C (anillo, plan 6.5), como en los MR !70, !72, !82, !90 y !92, según lo acordado en el grupo · Estado: probado (ocho corridas del Runner, dos veces completas y en verde, y una corrida cortada, por el Gateway con el perfil `demo` y Bruno 4.3.0, 17/11/2026; sección 13). No cambia código ni tests de ningún servicio · Rama: `test/d-proceso-a-r5` · Base: `develop` en `a6bd836` (incluye los MR !90 y !92) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre sigue siendo la 0030 · Continúa: las secciones 17 de los documentos [13](13-readme-hito-3.md), [17](17-validaciones-swagger.md) y [18](18-textos-y-seguridad.md)
 
 ## 1. Objetivo funcional
 
@@ -165,8 +165,7 @@ Commits:
 | 1 | `a6e895b` | `docs(obs-reserva): documento 19, secciones 1 a 4, pedidos de R5 en la coleccion del proceso A` | Este documento, secciones 1 a 4 |
 | 2 | `4a4c773` | `test(obs-reserva): pedido de R5_EQUIPO_NO_APTO en la coleccion del proceso A` | `08-r5-equipo-no-apto`, el turno a +5 y las Docs; en este documento, que nadie cuenta los daños |
 | 3 | `fa0ef8a` | `test(obs-reserva): pedido de R5_EQUIPO_NO_OPERATIVO con rotura y reparacion del Dobson B, y su limpieza` | La subcarpeta, las dos piezas de la limpieza, el entorno, `03-equipos`, el turno a +8 y las Docs; en este documento, el objeto M31 y la razón de la protección |
-| 4 | — | `docs(obs-reserva): documento 19, secciones 5 a 17, README, errores y lineas Resuelto en los documentos 13, 17 y 18` | Este documento completo, el README, `docs/errores.md`, las Docs de la colección (tokens) y las líneas "Resuelto en…" |
-
+| 4 | `b6fcbd0` | `docs(obs-reserva): documento 19, secciones 5 a 17, README, errores y lineas Resuelto en los documentos 13, 17 y 18` | Este documento completo, el README, `docs/errores.md`, las Docs de la colección (tokens) y las líneas "Resuelto en…" |
 ## 6. Explicación de los cambios
 
 **`08-r5-equipo-no-apto`.** Es un `POST /api/reservas` suelto en `01-hito-1`, con `auth: inherit` (el token de `socio.pleno` de la colección). El cuerpo lleva `equipoRefractor`, `objetoM31`, `sitioClub` y el turno a +5 días. Los tests exigen 422, `codigo`, `regla`, el `detail` exacto y que la respuesta no tenga `id`. Todos comparten una pista: si el `codigo` es `R8_ALTURA_MINIMA`, dice "R5 dejó de controlarse"; si no, muestra el estado y el `codigo` que llegaron.
@@ -363,9 +362,15 @@ Ningún aviso del evento: las únicas líneas "Aviso al socio" son de las reserv
 - **Cada corrida suma un registro de daño** del Dobson B. Hoy nadie los cuenta.
 
 **Pendientes**
-- **El número del MR:** va en el encabezado de este documento y en la fila de la colección A de "Pruebas de punta a punta" del README (hoy "R5: MR pendiente"), en un commit chico después de abrir el MR, como en el documento 18.
+- **El número del MR (!96):** ya está en el encabezado de este documento y en la fila de la colección A de "Pruebas de punta a punta" del README, en un commit chico después de abrir el MR, como en el documento 18.
 - **"Estado al 15/11/2026" del README:** se agregó "y por el equipo" en la fila de colecciones E2E, sin cambiar la fecha, porque el resto de la tabla no se volvió a revisar. Se actualiza en la próxima revisión del estado.
 
 **Avisos a otras dueñas, sin pedido de revisión** (van en el texto del MR)
 - **C:** `docs/procesos/proceso-a.md`, sección "Cinco resultados de la colección E2E" (líneas 48 a 58): lista los cinco resultados del Hito 1, pero no los rechazos por el socio (R1, R3 y R2, MR !52) ni por el equipo (R5, este MR). Si quiere sumarlos, los pedidos son `01-hito-1/05-r1-socio-moroso/02-r1-cuota-atrasada`, `06-r3-sin-habilitacion`, `07-r2-socio-inicial/03-r2-cupo-agotado`, `08-r5-equipo-no-apto` y `09-r5-equipo-no-operativo/04-r5-equipo-no-operativo`.
+- **A, por un posible conflicto en `docs/errores.md`:** A quedó en cambiar `NochePedido` y actualizar en su MR la fila de `VALIDACION` de ms-observaciones (línea 39). Este MR cambia en ese archivo:
+  - la línea de revisión del encabezado (línea 5);
+  - las filas 43 (`NO_AUTENTICADO`), 47 (`PROHIBIDO`), 65 (`TRANSICION_INVALIDA`), 70 (`R2_CUPO_AGOTADO`), 72 y 73 (R5);
+  - la línea de D en "Para confirmar" (110).
+
+  No toca la 39. Git marca conflicto cuando dos cambios caen en las mismas líneas o en líneas pegadas, así que si este MR se fusiona antes, al traer `develop` lo más probable es que choque solo la línea 5, si A suma ahí su propia entrada. Se resuelve dejando las dos.
 - **B y A:** las colecciones de los procesos C (B) y D (A) también rompen el Dobson B. No hace falta cambiar nada: el `down -v` del README las separa, y la del proceso A deja el equipo OPERATIVO al terminar.

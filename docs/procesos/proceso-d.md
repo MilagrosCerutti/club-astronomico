@@ -1,6 +1,6 @@
 # Proceso D · Noches públicas
 
-Escribe: Milagros Cerutti (B) · Revisa: Trinidad Sivoff (A) (plan 7.4) · Código de `develop` al 15/11/2026 (`4ccc14c`) · Cómo se escribió: [`docs/integrantes/b/13-proceso-d.md`](../integrantes/b/13-proceso-d.md)
+Escribe: Milagros Cerutti (B) · Revisa: Trinidad Sivoff (A) (plan 7.4) · Código de `develop` al 17/11/2026 (`285173a`, con el MR !94 de A, que valida la franja en el cuerpo; editado por A con permiso de B) · Cómo se escribió: [`docs/integrantes/b/13-proceso-d.md`](../integrantes/b/13-proceso-d.md)
 
 Recorrido de punta a punta del proceso D del dominio (§6, pasos 1 a 6), con el paso 7 del proceso B (la reevaluación sobre las noches) y el paso 6 del proceso C (R20 cuando un equipo se rompe). Cada paso nombra la clase y el método que lo hacen, para seguirlo con el código abierto.
 
@@ -80,13 +80,13 @@ Dominio: proceso D, pasos 1 y 4 (el pase manual); R17 y R18. Plan: Anexo A.5 y C
                { "equipoId": 2, "instructorSub": "88888888-8888-8888-8888-888888888888", "instructorNombre": "Instructor Dos" } ] }
 ```
 
-**`NocheController.crear`:** valida el cuerpo (`@Valid NochePedido`): `inicio`, `fin` y `equipos` obligatorios; en cada equipo, `equipoId` obligatorio, e `instructorSub` e `instructorNombre` con texto y hasta 255 caracteres. Si falla, 400 `VALIDACION` con el campo (`siFaltaUnCampoEs400ConElCampo`, `unInstructorEnBlancoEs400ConElCampo`). Una lista **vacía** no es 400: el pedido está bien formado y lo que no se cumple es R18 (`unaListaVaciaNoEs400`; 0024, punto 3).
+**`NocheController.crear`:** valida el cuerpo (`@Valid NochePedido`): `inicio`, `fin` y `equipos` obligatorios; en cada equipo, `equipoId` obligatorio, e `instructorSub` e `instructorNombre` con texto y hasta 255 caracteres. Si falla, 400 `VALIDACION` con el campo (`siFaltaUnCampoEs400ConElCampo`, `unInstructorEnBlancoEs400ConElCampo`). También controla la franja: con el inicio igual o posterior al fin, 400 `VALIDACION` con el campo `inicioAnteriorAlFin` (`NochePedido.isInicioAnteriorAlFin`, que le pregunta a `FranjaHoraria`; decisión 0030, que modifica la 0024, punto 5). Como el cuerpo se valida antes de `@PreAuthorize`, quien no es INSTRUCTOR recibe ese 400 y no el 403, y si además falta otro campo salen los dos (`unaFranjaInvertidaEs400ConElCampoSinLlamarAlServicio`, `conOtroRolUnaFranjaInvertidaEs400AntesQueEl403`, `unaFranjaInvertidaSinEquiposInformaLosDosCampos`; `NochePedidoTest`). Una lista **vacía** no es 400: el pedido está bien formado y lo que no se cumple es R18 (`unaListaVaciaNoEs400`; 0024, punto 3).
 
 **`NocheService.crear`:** el primer control que falla define la respuesta (0024, punto 2). Los que se deciden con los datos del pedido van antes de llamar a ms-equipamiento, y **todo va antes de guardar**, porque `NocheConsultas` no puede excluir una noche y se encontraría a sí misma:
 
 | # | Control | Dónde | Si falla | Prueba |
 |---|---|---|---|---|
-| 1 | La franja es válida: `inicio < fin` | `new FranjaHoraria(…)` (commons) | 400 `VALIDACION` | `NocheServiceCrearTest.conFinIgualOAnteriorAlInicioEs400SinLlamarANadie`; `NocheControllerTest.unFinAnteriorAlInicioEs400` |
+| 1 | La franja es válida: `inicio < fin`. **Segunda defensa:** desde la decisión 0030, el cuerpo ya la controló, así que con un pedido de la API no falla acá | `new FranjaHoraria(…)` (commons) | 400 `VALIDACION`, con `errores: []` (`FranjaHorariaInvalidaException`) | `NocheServiceCrearTest.conFinIgualOAnteriorAlInicioEs400SinLlamarANadie`; `NocheControllerTest.unFinAnteriorAlInicioEs400`, con el servicio simulado |
 | 2 | `inicio >= ahora + 48 h`, con el `Clock` | `controlarAnticipacion` | 422 `R18_NOCHE_INVALIDA` | `conExactamente48HorasSeCrea`, `conUnSegundoMenosDe48HorasSeRechaza`. De punta a punta: 1.3, a 47 h 59 min (V8) |
 | 3 | Al menos un equipo, ninguno repetido, un instructor por equipo | `controlarLista` | 422 `R18_NOCHE_INVALIDA` | `sinEquiposEs422SinLlamarANadie`, `equipoRepetidoEs422`, `unInstructorConDosEquiposEs422` |
 | 4 | Cada equipo existe y está OPERATIVO: `obtenerEquipo` | `controlarOperativo` | 404 `EQUIPO_NO_ENCONTRADO`, 422 `R18_NOCHE_INVALIDA` o 503 `SERVICIO_NO_DISPONIBLE` | `equipoInexistenteEs404YNoGuarda`, `equipoNoOperativoEs422`, `equipamientoCaidoEs503YNoGuarda`; `NocheFlujoTest.conEquipamientoCaidoNoSeCreaLaNoche` |
@@ -297,6 +297,9 @@ Dominio: proceso D, paso 4; proceso B, paso 7; R19 y R11; §8 (Open-Meteo no res
 3. **OPERATIVO:** al mapa de operativos, con su umbral de viento.
 4. **No operativo:** `quitarEquipo(equipoId)`, R20 (flujo 4.3). Es la red de seguridad del evento (`unEquipoQueNoEstaOperativoAplicaR20`, `siSeRompeElUltimoEquipoLaNochePasaACharla`).
 5. **No responde:** WARN "No se pudo revisar el equipo N: sus noches quedan como estaban en esta pasada", y se sigue con el siguiente. **No se asume que se rompió** (dominio §8; `siUnEquipoNoRespondeEsaNocheNoCambiaYElSiguienteSeRevisa`).
+6. **No operativo, pero `quitarEquipo` falla en alguna noche:** WARN "No se terminó de quitar el equipo N de sus noches: las que ya se guardaron quedan así, y las demás se vuelven a revisar en las pasadas siguientes", y se sigue con el siguiente. Antes, `quitarEquipo` dejó su propio WARN por cada noche que falló, "No se pudo quitar el equipo N de la noche M", siguió con las demás y lanzó recién al final (flujo 4.3). Las noches que no fallaron, antes o después de la que falló, ya quedaron sin el equipo, cada una en su transacción. La que falló sigue PROGRAMADA con el equipo, así que la pasada siguiente lo vuelve a encontrar y repite `quitarEquipo`, que se puede repetir (0028, puntos 8 y 11; `siFallaQuitarUnEquipoDuranteLaRevisionSeRevisaElSiguiente`).
+
+**Cuál de los dos WARN sale** depende de dónde falló. Si falla la consulta del equipo (paso 5), no se llamó a `quitarEquipo` y ninguna noche cambió. Si falla `quitarEquipo` (paso 6), algunas noches pueden haber cambiado. Antes del MR !93 los dos casos escribían el texto del paso 5; desde ese MR se atrapan por separado ([documento 20 de A](../integrantes/a/20-warn-noches-y-avisos.md); `siNoSePuedeConsultarUnEquipoSusNochesQuedanComoEstabanYSeRevisaElSiguiente` controla el del paso 5).
 
 Después **vuelve a leer las noches**, para que R19 vea lo que R20 acaba de cambiar (`siR20QuitaElEquipoDeVientoMasBajoUsaElQueQueda`, `siSeRompeElUltimoEquipoNoSeConsultaElClima`).
 
@@ -543,7 +546,7 @@ Los traduce `ManejadorGlobalErrores` (commons) a ProblemDetail con `codigo`, y e
 | Todos | 401 `NO_AUTENTICADO` | Sin token, o vencido | `sinTokenCrearEs401`, `sinTokenListarEs401`, `sinTokenInscribirEs401`, … |
 | Todos, salvo los `GET /api/noches` | 403 `PROHIBIDO` | Sin el rol (sección 1.1) | `conOtroRolCrearEs403`, `sinElRolVisitanteInscribirEs403`, … |
 | Los que tienen `{id}` o `{iid}` | 400 `VALIDACION` | El id no es un número | `unIdQueNoEsNumeroEs400`, `inscribirConUnIdNoNumericoEs400`, `cancelarConUnIdNoNumericoEs400`, `losInscriptosConUnIdNoNumericoSon400` |
-| `POST /api/noches` | 400 `VALIDACION` | Falta un campo, un instructor en blanco o de más de 255 caracteres, JSON mal formado, fin igual o anterior al inicio | `siFaltaUnCampoEs400ConElCampo`, `unEquipoIncompletoEs400ConElCampo`, `unInstructorDeMasDe255CaracteresEs400`, `unJsonMalFormadoEs400`, `unFinAnteriorAlInicioEs400` |
+| `POST /api/noches` | 400 `VALIDACION` | Falta un campo, un instructor en blanco o de más de 255 caracteres, JSON mal formado, fin igual o anterior al inicio (campo `inicioAnteriorAlFin`, antes que el 403; decisión 0030) | `siFaltaUnCampoEs400ConElCampo`, `unEquipoIncompletoEs400ConElCampo`, `unInstructorDeMasDe255CaracteresEs400`, `unJsonMalFormadoEs400`, `unaFranjaInvertidaEs400ConElCampoSinLlamarAlServicio`, `conOtroRolUnaFranjaInvertidaEs400AntesQueEl403`, `unaFranjaInvertidaSinEquiposInformaLosDosCampos`; la segunda defensa, `unFinAnteriorAlInicioEs400` |
 | `POST /api/noches` | 422 `R18_NOCHE_INVALIDA` | Menos de 48 h, sin equipos, equipo repetido, instructor con dos equipos, equipo no operativo | `NocheServiceCrearTest` (sección 1.2); 1.3 |
 | `POST /api/noches` | 404 `EQUIPO_NO_ENCONTRADO` | ms-equipamiento no conoce el equipo | `equipoInexistenteEs404` |
 | `POST /api/noches` | 409 `SOLAPAMIENTO` | Equipo con reserva activa o en otra noche PROGRAMADA; instructor en otra noche PROGRAMADA o CHARLA | `solapamientoEs409`; paso 37b del documento 14 de D |

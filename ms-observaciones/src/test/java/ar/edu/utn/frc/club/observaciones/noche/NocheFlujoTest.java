@@ -196,7 +196,9 @@ class NocheFlujoTest {
                 .andExpect(jsonPath(charla + ".post.description").value(containsString("Roles: INSTRUCTOR")))
                 .andExpect(jsonPath("$.components.schemas.NochePedido.properties.inicio").exists())
                 .andExpect(jsonPath("$.components.schemas.NochePedido.properties.fin").exists())
-                .andExpect(jsonPath("$.components.schemas.NochePedido.properties.equipos").exists());
+                .andExpect(jsonPath("$.components.schemas.NochePedido.properties.equipos").exists())
+                // Decisión 0030: el control de la franja tiene @JsonIgnore, así que no es un campo del cuerpo
+                .andExpect(jsonPath("$.components.schemas.NochePedido.properties.inicioAnteriorAlFin").doesNotExist());
     }
 
     /** Los roles están escritos a mano en cada @Operation de InscripcionController: este test los fija a los de A.5. */

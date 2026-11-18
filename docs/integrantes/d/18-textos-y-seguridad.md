@@ -267,3 +267,4 @@ No cambia ningún parámetro ni ningún archivo de configuración.
 **Avisos a otras dueñas, sin pedido de revisión** (van en el texto del MR)
 - **C:** `cadaAdvertenciaTieneSuFraseYNoElNombreDelEnum` falla si se agrega un valor a `Advertencia` sin su frase en `ReevaluadorReserva.frase`.
 - **A:** `docs/procesos/proceso-b.md`, líneas 107 y 308, cita el texto viejo del aviso ("Cambiaron las advertencias de tu reserva: [CLIMA_DESFAVORABLE]").
+  - **Resuelto en el MR !93 de A** (`fix/a-warn-noches-y-avisos`, commit `8f26d2b`): la línea 107 describe el aviso con una frase por advertencia, unidas con comas y con "y" antes de la última. La tabla de la corrida (hoy línea 310) conserva el texto que se vio entonces y agrega lo que dice el mismo aviso desde el MR !92.

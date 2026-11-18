@@ -153,7 +153,7 @@ Rutas relativas a `docs/pruebas/proceso-a/`, salvo las que empiezan con `README.
 | `03-limpieza/06-instructor-repara/02-reparar-dobson-b.yml` | Nuevo | El mismo test que el 06 de la subcarpeta |
 | `README.md` | Modificado | "Estado al…" (colecciones E2E), la fila de la colección A, la tabla "Para repetirla", "Qué prueba", los pasos 4 y 5 de "Cómo correrla" y la corrida de R5 |
 | `docs/errores.md` | Modificado | Filas de `NO_AUTENTICADO` y `PROHIBIDO` de ms-observaciones, `R2_CUPO_AGOTADO`, las dos de R5, `TRANSICION_INVALIDA` de ms-equipamiento, la línea de D en "Para confirmar" y la línea de revisión |
-| `docs/integrantes/d/13`, `17` y `18` | Modificados | Una línea "Resuelto en…" en la sección 17 de cada uno (en el 18, dos). Nada más cambia |
+| `docs/integrantes/d/13`, `17` y `18` | Modificados | Una línea "Resuelto en…" en la sección 17 de cada uno, por R5 (en el 18, dos: también las filas de `docs/errores.md`). Después del merge de `develop`, una más en el 17 (`NochePedido`, MR !94 de A) y otra en el 18 (`proceso-b.md`, MR !93 de A). Nada más cambia |
 | `docs/integrantes/d/19-proceso-a-r5.md` | Nuevo | Este documento |
 
 No se tocó código ni tests de ningún servicio.
@@ -367,7 +367,7 @@ Ningún aviso del evento: las únicas líneas "Aviso al socio" son de las reserv
 
 **Avisos a otras dueñas, sin pedido de revisión** (van en el texto del MR)
 - **C:** `docs/procesos/proceso-a.md`, sección "Cinco resultados de la colección E2E" (líneas 48 a 58): lista los cinco resultados del Hito 1, pero no los rechazos por el socio (R1, R3 y R2, MR !52) ni por el equipo (R5, este MR). Si quiere sumarlos, los pedidos son `01-hito-1/05-r1-socio-moroso/02-r1-cuota-atrasada`, `06-r3-sin-habilitacion`, `07-r2-socio-inicial/03-r2-cupo-agotado`, `08-r5-equipo-no-apto` y `09-r5-equipo-no-operativo/04-r5-equipo-no-operativo`.
-- **A, por un posible conflicto en `docs/errores.md`:** A quedó en cambiar `NochePedido` y actualizar en su MR la fila de `VALIDACION` de ms-observaciones (línea 39). Este MR cambia en ese archivo:
+- **A, por un posible conflicto en `docs/errores.md`:** A quedó en cambiar `NochePedido` y actualizar en su MR la fila de `VALIDACION` de ms-observaciones (línea 39). Lo hizo en el MR !94 (decisión 0030), y el documento 17 suma su línea "Resuelto en…". Este MR cambia en ese archivo:
   - la línea de revisión del encabezado (línea 5);
   - las filas 43 (`NO_AUTENTICADO`), 47 (`PROHIBIDO`), 65 (`TRANSICION_INVALIDA`), 70 (`R2_CUPO_AGOTADO`), 72 y 73 (R5);
   - la línea de D en "Para confirmar" (110).

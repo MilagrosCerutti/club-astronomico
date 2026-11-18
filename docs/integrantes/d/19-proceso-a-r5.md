@@ -1,5 +1,5 @@
 # 19 · Colección E2E del proceso A: equipo no apto y equipo no operativo (R5)
-Autora: Valentina Bolaño (D) · MR: !96 · Revisora: Milagros Cerutti (B), en lugar de C (anillo, plan 6.5), como en los MR !70, !72, !82, !90 y !92, según lo acordado en el grupo · Estado: probado (ocho corridas del Runner, dos veces completas y en verde, y una corrida cortada, por el Gateway con el perfil `demo` y Bruno 4.3.0, 17/11/2026; sección 13). No cambia código ni tests de ningún servicio · Rama: `test/d-proceso-a-r5` · Base: `develop` en `a6bd836` (incluye los MR !90 y !92) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre sigue siendo la 0030 · Continúa: las secciones 17 de los documentos [13](13-readme-hito-3.md), [17](17-validaciones-swagger.md) y [18](18-textos-y-seguridad.md)
+Autora: Valentina Bolaño (D) · MR: !96 · Revisora: Milagros Cerutti (B), en lugar de C (anillo, plan 6.5), como en los MR !70, !72, !82, !90 y !92, según lo acordado en el grupo · Estado: probado (ocho corridas del Runner, dos veces completas y en verde, y una corrida cortada, por el Gateway con el perfil `demo` y Bruno 4.3.0, 17/11/2026; sección 13). No cambia código ni tests de ningún servicio · Rama: `test/d-proceso-a-r5` · Base: `develop` en `a6bd836` (incluye los MR !90 y !92) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0031 (la 0030 la usó A en el MR !94) · Continúa: las secciones 17 de los documentos [13](13-readme-hito-3.md), [17](17-validaciones-swagger.md) y [18](18-textos-y-seguridad.md)
 
 ## 1. Objetivo funcional
 
@@ -373,4 +373,6 @@ Ningún aviso del evento: las únicas líneas "Aviso al socio" son de las reserv
   - la línea de D en "Para confirmar" (110).
 
   No toca la 39. Git marca conflicto cuando dos cambios caen en las mismas líneas o en líneas pegadas, así que si este MR se fusiona antes, al traer `develop` lo más probable es que choque solo la línea 5, si A suma ahí su propia entrada. Se resuelve dejando las dos.
+
+  **Pasó al revés, y ya está resuelto:** el MR !94 de A se fusionó primero, y al traer `develop` a esta rama chocó solo la línea 5, como se esperaba. Quedaron las dos oraciones sin cambios, primero la del !94 y después la de D. La fila 39 quedó como la dejó el !94, y las filas de este MR, como estaban. A no tiene que hacer nada.
 - **B y A:** las colecciones de los procesos C (B) y D (A) también rompen el Dobson B. No hace falta cambiar nada: el `down -v` del README las separa, y la del proceso A deja el equipo OPERATIVO al terminar.

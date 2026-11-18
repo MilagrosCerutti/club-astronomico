@@ -433,8 +433,10 @@ Para mirar Swagger: la sección [Swagger](../../../README.md#swagger) del README
 - No se agrega un filtro solo para tener un 400, porque A.5 no lo pide. El criterio de la etapa 11 ("cada endpoint tiene al menos un 400 probado") se cumple en los cuatro que reciben un `{id}` o un cuerpo.
 
 **Observación para A, solo como referencia:** en `POST /api/noches`, una franja invertida sale de `FranjaHorariaInvalidaException` en `NocheService.crear`, con `errores: []`. Si A quiere que nombre el campo, el patrón es el mismo de `SuspensionPedido` y `ReservaPedido`, en su `NochePedido`. Es de A, en otro MR.
+  - **Resuelto en el MR !94 de A** (`fix/a-noche-inicio-anterior-al-fin`, [decisión 0030](../../decisiones/0030-noche-franja-en-el-cuerpo.md), [documento 21 de A](../a/21-noche-inicio-anterior-al-fin.md)): `NochePedido` tiene `@JsonIgnore @AssertTrue isInicioAnteriorAlFin()`, como `ReservaPedido`. Una franja invertida sale 400 `VALIDACION` con el campo `inicioAnteriorAlFin`, antes que el 403. `FranjaHoraria` queda en el servicio como segunda defensa. A actualizó la fila de `VALIDACION` de ms-observaciones en `docs/errores.md`.
 
 **Sigue abierto, del documento 13:** los pedidos de colección para `R5_EQUIPO_NO_APTO` y `R5_EQUIPO_NO_OPERATIVO`. Este MR no toca colecciones.
+  - **Resuelto en el [documento 19](19-proceso-a-r5.md)** (`test/d-proceso-a-r5`): los dos pedidos están en la colección del proceso A, en verde por el Gateway el 17/11/2026.
 
 **Riesgos conocidos:**
 - **Los roles están escritos a mano.** Si cambia un `@PreAuthorize`, hay que cambiar el texto. `SwaggerReservasTest.cadaOperacionTerminaConSusRoles` falla si el texto de `ESPERADAS` y el de la anotación no coinciden, pero no los compara con el `@PreAuthorize`: hay que acordarse de cambiar los tres.

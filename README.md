@@ -17,7 +17,7 @@ Esta sección se actualiza en cada hito. La mantiene D, dueña del README.
 | ms-observaciones: cliente real de ms-socios (`SociosClient`) | Integrado (A, MR !38): llama a los endpoints internos de ms-socios con reintentos y circuit breaker. `FakeSociosClient` se mantiene para el perfil `fake` (decisión 0021). Una elegibilidad incompleta se trata como una falla de ms-socios (A, MR !51) |
 | Noches públicas (proceso D) | Implementadas: crear y consultar noches (A, MR !58, decisión 0024), inscripciones y lista de espera (MR !61, decisión 0026), y R19, R20 y fin de la noche (MR !66, decisión 0028). La reevaluación horaria las evalúa en cada pasada |
 | Trazabilidad (V9) | Implementada (B, MR !54, decisión 0025): el mismo traceId en el Gateway y en los tres servicios. Ver [Trazabilidad (V9)](#trazabilidad-v9) |
-| Colecciones E2E | Las cuatro escritas y corridas por el Gateway con el perfil `demo`: proceso A (Hito 1 y rechazos por el socio), B (Hito 3a y V7), C (Hito 2, V5, V6 y servicios caídos) y D (Hito 3b y V8). También está la matriz de autorización (A, MR !75), con el V4 d: corre con el perfil `demo` y llama además directo a cada servicio. Las APIs externas caídas se prueban con pedidos a mano en la colección del proceso A (C, MR !73). Ver [Pruebas de punta a punta](#pruebas-de-punta-a-punta) |
+| Colecciones E2E | Las cuatro escritas y corridas por el Gateway con el perfil `demo`: proceso A (Hito 1, rechazos por el socio y por el equipo), B (Hito 3a y V7), C (Hito 2, V5, V6 y servicios caídos) y D (Hito 3b y V8). También está la matriz de autorización (A, MR !75), con el V4 d: corre con el perfil `demo` y llama además directo a cada servicio. Las APIs externas caídas se prueban con pedidos a mano en la colección del proceso A (C, MR !73). Ver [Pruebas de punta a punta](#pruebas-de-punta-a-punta) |
 | Recorridos de los procesos | A · Crear una reserva: escrito por C (MR !74). B · Reevaluación horaria: escrito por A (MR !76) y revisado por D. C · Cierre y reasignación: escrito por D (MR !68), revisado por B y actualizado con la decisión 0029. Ver [Recorridos de los procesos](#recorridos-de-los-procesos) |
 | Verificación del Hito 3 | D la corrió desde un clon limpio, leyendo solo el README, y lo corrigió donde no alcanzaba (MR !78, [documento 14](docs/integrantes/d/14-verificacion-hito-3.md)). Queda sin verificar el recorrido 9 del proceso C |
 | Pendiente | El recorrido del proceso D (B) |
@@ -340,7 +340,7 @@ Colecciones de [Bruno](https://www.usebruno.com/) en [`docs/pruebas/`](docs/prue
 
 | Colección | Qué prueba | Líder | MR | Documento | Corrida |
 |---|---|---|---|---|---|
-| [Proceso A](docs/pruebas/proceso-a/) | Hito 1: CONFIRMADA, CONDICIONAL, R8, 409 y 503. Rechazos por el socio: R1, R3 y R2. V9 | D | !37, !49 y !52; V9 en el !54 | [07](docs/integrantes/d/07-readme-general.md) y [09](docs/integrantes/d/09-proceso-a-reglas-socio.md) de D | 04/11/2026 (A) y 08/11/2026 (D), en verde |
+| [Proceso A](docs/pruebas/proceso-a/) | Hito 1: CONFIRMADA, CONDICIONAL, R8, 409 y 503. Rechazos por el socio: R1, R3 y R2. Rechazos por el equipo: R5 no apto y no operativo. V9 | D | !37, !49 y !52; V9 en el !54; R5 en el !96 | [07](docs/integrantes/d/07-readme-general.md), [09](docs/integrantes/d/09-proceso-a-reglas-socio.md) y [19](docs/integrantes/d/19-proceso-a-r5.md) de D | 04/11/2026 (A), 08/11/2026 y 17/11/2026 (D), en verde |
 | [Proceso B](docs/pruebas/proceso-b/) | Hito 3a: la reevaluación horaria, y V7 (cierre automático) | D | !65 | [10 de D](docs/integrantes/d/10-proceso-b-e2e.md) | 10/11/2026 (D), en verde |
 | [Proceso C](docs/pruebas/proceso-c/) | Hito 2: cierre, reasignación, V5 y V6. R20 y servicios internos detenidos | B | !62 y !71 | [08](docs/integrantes/b/08-proceso-c-e2e.md) y [09](docs/integrantes/b/09-servicios-caidos.md) de B | 09 y 10/11/2026 (B), en verde |
 | [Proceso D](docs/pruebas/proceso-d/) | Hito 3b: noches públicas, R19, R20, y V8 | A | !69 | [13 de A](docs/integrantes/a/13-noches-e2e.md) | 10/11/2026 (A), en verde |
@@ -353,7 +353,7 @@ Colecciones de [Bruno](https://www.usebruno.com/) en [`docs/pruebas/`](docs/prue
 
   | Colección | Antes de empezar | Para repetirla | `.env` y variables que lee |
   |---|---|---|---|
-  | Proceso A | `down -v` solo si antes se corrió otra colección | Sin `down -v`, si se corrieron `03-limpieza` y `03-limpieza/04-socio-inicial` | `proceso-a/.env`: `DESFASE_SEGUNDOS`, y `SOCIOS_DETENIDO` para el 503 |
+  | Proceso A | `down -v` solo si antes se corrió otra colección | Sin `down -v`, si se corrieron `03-limpieza`, `03-limpieza/04-socio-inicial` y `03-limpieza/06-instructor-repara` | `proceso-a/.env`: `DESFASE_SEGUNDOS`, y `SOCIOS_DETENIDO` para el 503 |
   | Proceso B | `down -v`, en su "Arranque desde cero" | Desde cero. Si una corrida quedó por la mitad, `03-limpieza` cancela lo que quedó activo; una inasistencia o una suspensión piden `down -v` | `proceso-b/.env`: `DESFASE_SEGUNDOS`, `CONFIGURACION` y `SOCIOS_DETENIDO` (criterio 5). V7 escribe además `proceso-a/.env` |
   | Proceso C | `down -v` si ya se corrió esta colección o la del proceso A | Siempre con `down -v` | `proceso-c/.env`: `DESFASE_SEGUNDOS`, y `OBSERVACIONES_DETENIDO` y `CIRCUITO` en los pedidos a mano |
   | Proceso D | `down -v`, en su "Arranque desde cero" | Sin `down -v`, si llegó al reinicio `cierre` y después se corrió `03-limpieza` | `proceso-d/.env`: `DESFASE_SEGUNDOS` y `CONFIGURACION` |
@@ -370,25 +370,28 @@ Colecciones de [Bruno](https://www.usebruno.com/) en [`docs/pruebas/`](docs/prue
 
 ### Proceso A: crear una reserva
 
-Colección en [`docs/pruebas/proceso-a/`](docs/pruebas/proceso-a/), con los cinco resultados del Hito 1 (plan 8.2, etapa 5) y los rechazos por el socio (D.5, MR !52).
+Colección en [`docs/pruebas/proceso-a/`](docs/pruebas/proceso-a/), con los cinco resultados del Hito 1 (plan 8.2, etapa 5), los rechazos por el socio (D.5, MR !52) y los rechazos por el equipo (R5, [documento 19](docs/integrantes/d/19-proceso-a-r5.md)).
 
 #### Qué prueba
 
 | Carpeta | Usuario | Pedido | Resultado esperado |
 |---|---|---|---|
-| `00-preparacion` | `socio.pleno` | Ping, catálogo, equipos y un pedido sin token | El token es de `socio.pleno`, los ids del entorno existen (el telescopio principal es AMBAS, AVANZADA y OPERATIVO, para R3) y el Gateway responde 401 sin token |
+| `00-preparacion` | `socio.pleno` | Ping, catálogo, equipos y un pedido sin token | El token es de `socio.pleno`, los ids del entorno existen (el telescopio principal es AMBAS, AVANZADA y OPERATIVO, para R3; el Dobson B está OPERATIVO, para R5) y el Gateway responde 401 sin token |
 | `01-hito-1` | `socio.pleno` | Marte con el Refractor (2) en el turno fijo | 201 **CONFIRMADA** |
 | | | Marte con el Refractor a +20 días | 201 **CONDICIONAL** |
 | | | M31 (5) con el Dobson A (3) a +3 días | 422 `R8_ALTURA_MINIMA` |
 | | | El mismo turno y el mismo equipo que la CONFIRMADA | 409 `SOLAPAMIENTO` |
 | | | El telescopio principal (AVANZADA), con habilitación BASICA | 422 `R3_SIN_HABILITACION` |
+| | | M31 (CIELO_PROFUNDO) con el Refractor (PLANETARIA) a +5 días | 422 `R5_EQUIPO_NO_APTO` |
 | `01-hito-1/05-r1-socio-moroso` | `socio.moroso` | Ping y una reserva con la cuota atrasada | 422 `R1_SOCIO_NO_HABILITADO` |
 | `01-hito-1/07-r2-socio-inicial` | `socio.inicial` | Ping, una primera reserva (llena su cupo de 1) y otra en la misma semana | 201, y después 422 `R2_CUPO_AGOTADO` |
+| `01-hito-1/09-r5-equipo-no-operativo` | `instructor`, y `socio.pleno` en dos pedidos con auth propia | Ping, rotura del Dobson B (4), ping de `socio.pleno`, M31 con el Dobson B a +8 días, ping y reparación | 201 `FUERA_DE_SERVICIO`, 422 `R5_EQUIPO_NO_OPERATIVO` y 200 `OPERATIVO` |
 | `02-manual` | `socio.pleno` | Con ms-socios detenido | 503 `SERVICIO_NO_DISPONIBLE` |
 | | | `02-v9-traceid.yml` | 422 R8; lo que se verifica está en los logs (ver [Trazabilidad (V9)](#trazabilidad-v9)) |
 | | | Pedidos de C para las APIs externas (MR !73): V3 b con Horizons sin `$$SOE`, Open-Meteo sin verificar, sus cancelaciones y `05-cache-real` | CONDICIONAL con `CIELO_SIN_VERIFICAR` o `CLIMA_SIN_VERIFICAR`; la caché, en los logs. Cómo se corren: [documento 07 de C](docs/integrantes/c/07-apis-caidas.md) |
-| `03-limpieza` | `socio.pleno` | Cancela lo que se creó | 200 `CANCELADA`, o 404 si no había nada que cancelar |
+| `03-limpieza` | `socio.pleno` | Cancela lo que se creó, y la reserva del Dobson B si R5 no la frenó | 200 `CANCELADA`, o 404 si no había nada que cancelar |
 | `03-limpieza/04-socio-inicial` | `socio.inicial` | Cancela la primera reserva de R2 | 200 `CANCELADA`, o 404 |
+| `03-limpieza/06-instructor-repara` | `instructor` | Repara el Dobson B, por si una corrida se cortó con el equipo roto | 200 `OPERATIVO`, o 409 `TRANSICION_INVALIDA` si ya estaba OPERATIVO (lo normal) |
 
 - Cada pedido controla el código HTTP y, en los errores, el `codigo` del ProblemDetail.
 - El ping de cada subcarpeta controla que el token sea del usuario esperado. Si falla, el problema es el token y no la regla.
@@ -415,17 +418,18 @@ Las respuestas guardadas de WireMock son del 20/10/2026, de 08:30 a 09:30 UTC (v
 1. En Bruno, *Open Collection* sobre `docs/pruebas/proceso-a/`. Elegir el entorno `demo`.
 2. Compilar (paso 3 de "Levantar el sistema") y levantar el demo con el desfase calculado: el bloque de [Las respuestas guardadas tienen fecha fija](#las-respuestas-guardadas-tienen-fecha-fija), desde la raíz del repositorio. Ese bloque también escribe `docs/pruebas/proceso-a/.env` con `DESFASE_SEGUNDOS`. Si está levantado el stack normal, apagarlo antes con `docker compose down`. Si ya se corrió alguna colección, empezar con `docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v`.
 3. Esperar a que los siete contenedores digan `(healthy)`.
-4. **Pedir los tres tokens** (contraseña `club123`), con *Get Access Token* en la pestaña *Auth* (OAuth 2.0) de cada lugar. La *Auth* de la colección se abre con clic en su nombre; la de una carpeta, con clic derecho en la carpeta → *Settings* → *Auth*:
-   - la colección, como `socio.pleno`: la heredan todos los pedidos que no están en una de las dos subcarpetas de abajo, salvo `04-sin-token`;
-   - la subcarpeta `01-hito-1/05-r1-socio-moroso`, como `socio.moroso`;
-   - la subcarpeta `01-hito-1/07-r2-socio-inicial`, como `socio.inicial`. `03-limpieza/04-socio-inicial` usa el mismo token, porque Bruno lo comparte por `tokenConfig.id`.
+4. **Pedir solo el token de la colección,** como `socio.pleno` (contraseña `club123`): clic en el nombre de la colección → pestaña *Auth* (OAuth 2.0) → *Get Access Token*. Lo heredan todos los pedidos que no están en una subcarpeta con su propio usuario, salvo `04-sin-token`.
 
-   **Cambiar de usuario tiene un paso a mano.** Cada URL de autorización lleva `prompt=login` y un `login_hint` con el usuario, pero si hay una sesión de Keycloak abierta, `login_hint` no se aplica: Keycloak deja fijo el usuario anterior. Hay que tocar ↻ (*Restart login*) y escribir el usuario.
+   **Las subcarpetas piden su login cuando el *Runner* llega a ellas:** `socio.moroso` en `05-r1-socio-moroso`, `socio.inicial` en `07-r2-socio-inicial` y `03-limpieza/04-socio-inicial`, e `instructor` en `09-r5-equipo-no-operativo` y `03-limpieza/06-instructor-repara`. Bruno guarda un token por `tokenConfig.id` y lo comparte entre las carpetas que tienen el mismo: solo vuelve a pedir el login cuando venció el último token de ese usuario (duran 5 minutos). En `09-r5-equipo-no-operativo`, los dos pedidos de `socio.pleno` tienen su propia auth con el `tokenConfig.id` de la colección, y usan su token. Así se corrió dos veces seguidas el 17/11/2026 ([documento 19](docs/integrantes/d/19-proceso-a-r5.md), sección 13).
 
-   **El token de la colección puede quedar con el último usuario que inició sesión.** Pasó una vez, después de pedir los tres tokens, y no se identificó la causa ([documento 09](docs/integrantes/d/09-proceso-a-reglas-socio.md), sección 13). El ping de `00-preparacion` lo detecta antes de cualquier reserva: si responde con otro `sub`, borrar el token en la *Auth* de la colección y pedirlo de nuevo como `socio.pleno`.
+   **No conviene pedir todos los tokens al principio.** En la corrida del 08/11/2026, después de pedir los tres juntos, el token de la colección quedó con el último usuario que inició sesión, y no se identificó la causa ([documento 09](docs/integrantes/d/09-proceso-a-reglas-socio.md), sección 13). El ping de cada carpeta lo detecta: si responde con otro `sub`, su mensaje dice qué hacer (borrar el token en esa *Auth* y pedirlo de nuevo con el usuario que corresponde).
+
+   **Cambiar de usuario tiene un paso a mano.** Cada URL de autorización lleva `prompt=login` y un `login_hint` con el usuario, pero si hay una sesión de Keycloak abierta, `login_hint` no se aplica: Keycloak deja fijo el usuario anterior. Hay que tocar ↻ (*Restart login*) y escribir el usuario. Si el usuario fijo ya es el que corresponde, alcanza con la contraseña.
 
    Si Keycloak no responde, Bruno no manda los pedidos: antes intenta pedir el token.
-5. **Seis corridas del *Runner*, en este orden,** porque el *Runner* de una carpeta no entra a sus subcarpetas: `00-preparacion` → `01-hito-1` → `01-hito-1/05-r1-socio-moroso` → `01-hito-1/07-r2-socio-inicial` → `03-limpieza` → `03-limpieza/04-socio-inicial`.
+5. **Ocho corridas del *Runner*, en este orden,** porque el *Runner* de una carpeta no entra a sus subcarpetas: `00-preparacion` → `01-hito-1` → `01-hito-1/05-r1-socio-moroso` → `01-hito-1/07-r2-socio-inicial` → `01-hito-1/09-r5-equipo-no-operativo` → `03-limpieza` → `03-limpieza/04-socio-inicial` → `03-limpieza/06-instructor-repara`.
+
+   **Si una corrida se cortó con el Dobson B roto** (entre la rotura y la reparación de `09-r5-equipo-no-operativo`), la siguiente se frena en `00-preparacion/03-equipos` con "quedó roto de una corrida cortada". Correr `03-limpieza/06-instructor-repara` (como `instructor`), que lo deja OPERATIVO, y empezar de nuevo por `00-preparacion`. Ningún otro pedido usa el Dobson B, así que los demás resultados no cambian.
 6. **El 503, a mano,** desde la raíz del repositorio. Los `docker compose` sirven igual en PowerShell y en Git Bash.
    ```bash
    docker compose -f docker-compose.yml -f docker-compose.demo.yml stop ms-socios
@@ -465,6 +469,8 @@ Corrida de A del 04/11/2026, sin el perfil `fake` ([documento 07 de A](docs/inte
 | `03-limpieza` | En verde. Cancelar la reserva de R8 da 404 `RESERVA_NO_ENCONTRADA`, que es lo esperado: el 422 no crea la reserva |
 
 Los rechazos por el socio (R1, R3 y R2) los corrió D el 08/11/2026, dos veces completas y en verde, también con el `SociosClient` real ([documento 09](docs/integrantes/d/09-proceso-a-reglas-socio.md), sección 13).
+
+Los rechazos por el equipo (R5) los corrió D el 17/11/2026, con las ocho corridas dos veces completas y en verde, y además una corrida cortada con el Dobson B roto ([documento 19](docs/integrantes/d/19-proceso-a-r5.md), sección 13).
 
 La colección no prueba todo el `SociosClient` de punta a punta. Solo consulta la elegibilidad de un socio que existe, y sus cancelaciones están lejos del turno, así que no generan inasistencias (R15). `registrarInasistencia` y el 404 de un socio inexistente están cubiertos solo contra un ms-socios simulado, en los tests de ms-observaciones.
 

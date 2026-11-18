@@ -1,0 +1,35 @@
+info:
+  name: Ping con el token de instructor (antes de reparar)
+  type: http
+  seq: 5
+
+http:
+  method: GET
+  url: "{{gateway}}/api/equipos/ping"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("el token sigue siendo de instructor", () => {
+          expect(res.getBody().usuario,
+              "El token de la carpeta ya no es de instructor (¿lo pisó el login de socio.pleno del 03?): en la Auth de "
+              + "09-r5-equipo-no-operativo borrá el token, pedilo de nuevo y en el login tocá ↻ (Restart login) para "
+              + "entrar como instructor / club123. Después mandá 05 y 06 a mano, o corré 03-limpieza/06-instructor-repara")
+              .to.equal(bru.getEnvVar("instructorSub"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Comprueba que el token de la carpeta sigue siendo de instructor antes de reparar. Entre 02 y 06 puede haber un login
+  de socio.pleno (en 03, si su token venció), y en la D.5 un login dejó una vez el token de otra configuración con el
+  último usuario (documento 09, sección 13). Si este token quedó de socio.pleno, la reparación respondería 403 y el
+  Dobson B seguiría roto: el ping lo detecta antes.

@@ -1,0 +1,58 @@
+info:
+  name: Ping con el token de socio.pleno (auth propia, tokenConfig.id socio)
+  type: http
+  seq: 3
+
+http:
+  method: GET
+  url: "{{gateway}}/api/reservas/ping"
+  auth:
+    type: oauth2
+    flow: authorization_code
+    authorizationUrl: http://localhost:8180/realms/club/protocol/openid-connect/auth?prompt=login&login_hint=socio.pleno
+    accessTokenUrl: http://localhost:8180/realms/club/protocol/openid-connect/token
+    callbackUrl: https://oauth.usebruno.com/callback
+    credentials:
+      clientId: club-web
+      placement: body
+    scope: openid
+    pkce: {}
+    tokenConfig:
+      id: socio
+      placement:
+        header: Bearer
+      source: access_token
+    settings:
+      autoFetchToken: true
+      autoRefreshToken: false
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("200 OK", () => expect(res.getStatus()).to.equal(200));
+        test("el token es de socio.pleno", () => {
+          expect(res.getBody().usuario,
+              "El token no es de socio.pleno: en la Auth de este pedido (03-ping-socio-pleno) borrá el token, pedilo "
+              + "de nuevo y en el login tocá ↻ (Restart login) para entrar como socio.pleno / club123. Después corré "
+              + "00-preparacion/01-ping: comparte el token con la colección")
+              .to.equal(bru.getEnvVar("socioPlenoSub"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |-
+  Comprueba que el pedido siguiente (04) va con el token de socio.pleno, aunque esta carpeta es de instructor.
+  Este pedido y el 04 no heredan: cada uno tiene su propia auth, copia exacta de la de la colección
+  (tokenConfig.id: socio, login_hint=socio.pleno). Si Bruno comparte el token por tokenConfig.id, como entre
+  07-r2-socio-inicial y 03-limpieza/04-socio-inicial, usa el de la colección y no pide login mientras siga vigente
+  (5 minutos). Si venció, pide el login: tocá ↻ (Restart login) y entrá como socio.pleno.
+
+  Es la primera auth por pedido de la colección, y no está comprobada (documento 19, sección 4). En la D.5 un login
+  dejó una vez el token de la colección con el último usuario, sin causa conocida. Por eso hay un ping antes de cada
+  cambio de usuario: este, y 05-ping-instructor antes de reparar.

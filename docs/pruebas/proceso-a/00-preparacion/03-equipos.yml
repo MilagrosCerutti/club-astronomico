@@ -39,6 +39,15 @@ runtime:
               "El telescopio principal no pide AVANZADA: socio.pleno (BASICA) pasaría R3 y el pedido no daría 422")
               .to.equal("AVANZADA");
         });
+        test("equipoDobsonB es CIELO_PROFUNDO, OPERATIVO y BASICA (para R5 no operativo)", () => {
+          const dobsonB = buscar("equipoDobsonB");
+          expect(dobsonB.estado,
+              "El Dobson B no está OPERATIVO (" + dobsonB.estado + "): quedó roto de una corrida cortada. Primero "
+              + "corré 03-limpieza/06-instructor-repara, y después empezá de nuevo por 00-preparacion")
+              .to.equal("OPERATIVO");
+          expect(dobsonB.aptitud).to.equal("CIELO_PROFUNDO");
+          expect(dobsonB.habilitacionRequerida).to.equal("BASICA");
+        });
 
 settings:
   encodeUrl: true
@@ -52,3 +61,7 @@ docs: |-
   y que socio.pleno (BASICA) puede usar los dos equipos (R3).
   También comprueba el telescopio principal (equipo 1), que usa 01-hito-1/06-r3-sin-habilitacion: tiene que estar
   OPERATIVO, ser AMBAS y pedir AVANZADA, así el pedido de R3 pasa R5 y falla justo en R3.
+  Y el Dobson B (equipo 4), que rompe y repara 01-hito-1/09-r5-equipo-no-operativo: tiene que empezar OPERATIVO, así
+  el 422 R5_EQUIPO_NO_OPERATIVO sale de la rotura de esta corrida y no de una anterior. Si no está OPERATIVO, quedó
+  roto de una corrida cortada entre la rotura y la reparación: correr 03-limpieza/06-instructor-repara (instructor).
+  El Refractor PLANETARIA y OPERATIVO también es la condición de 01-hito-1/08-r5-equipo-no-apto.

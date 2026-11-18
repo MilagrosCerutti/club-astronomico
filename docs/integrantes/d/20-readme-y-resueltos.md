@@ -1,5 +1,5 @@
 # 20 · README al día y pendientes resueltos de los MR !92, !93 y !96
-Autora: Valentina Bolaño (D) · MR: (por abrir) · Revisora: Milagros Cerutti (B), revisora del README (plan 7.4) y en lugar de C (anillo, plan 6.5), como en los MR !70, !72, !82, !90, !92 y !96, según lo acordado en el grupo · Estado: escrito y verificado contra el código de `develop` en `e68f979`. Solo cambia un comentario de código: ms-observaciones compila y `ReevaluacionServiceTest` da 31 tests, 0 fallos, 0 errores (18/11/2026); la suite completa no se corrió (sección 13) · Rama: `docs/d-readme-y-resueltos` · Base: `develop` en `e68f979` (merge del MR !96) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0031 · Continúa: las secciones 17 de los documentos [12](12-reservas-properties-validacion.md), [15](15-reevaluacion-pasos.md), [16](16-pendientes-documentacion.md) y [19](19-proceso-a-r5.md), mi revisión del MR !93 de A y el README (documento [13](13-readme-hito-3.md))
+Autora: Valentina Bolaño (D) · MR: !98 · Revisora: Milagros Cerutti (B), revisora del README (plan 7.4) y en lugar de C (anillo, plan 6.5), como en los MR !70, !72, !82, !90, !92 y !96, según lo acordado en el grupo · Estado: escrito y verificado contra el código de `develop` en `e68f979`. Solo cambia un comentario de código: ms-observaciones compila y `ReevaluacionServiceTest` da 31 tests, 0 fallos, 0 errores (18/11/2026); la suite completa no se corrió (sección 13) · Rama: `docs/d-readme-y-resueltos` · Base: `develop` en `e68f979` (merge del MR !96) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0031 · Continúa: las secciones 17 de los documentos [12](12-reservas-properties-validacion.md), [15](15-reevaluacion-pasos.md), [16](16-pendientes-documentacion.md) y [19](19-proceso-a-r5.md), mi revisión del MR !93 de A y el README (documento [13](13-readme-hito-3.md))
 
 ## 1. Objetivo funcional
 
@@ -233,7 +233,7 @@ No cambia ninguna dependencia, parámetro ni perfil.
 ## 17. Limitaciones y pendientes
 
 **Pendientes**
-- **El número del MR:** va en el encabezado de este documento en un commit chico después de abrir el MR, como en los documentos 18 y 19.
+- **El número del MR (!98):** ya está en el encabezado de este documento, en un commit chico después de abrir el MR, como en los documentos 18 y 19.
 - **La etapa 12:** el despliegue limpio final y el MR de `develop` a `main` con el tag `entrega-final`. Está en la fila "Pendiente" del README.
 - **"Estado al…" del README:** describe `develop` al 18/11/2026. Hay que volver a revisarlo con los MR que se fusionen después, por lo menos antes de la etapa 12.
 

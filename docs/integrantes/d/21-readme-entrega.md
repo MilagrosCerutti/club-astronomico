@@ -1,5 +1,5 @@
 # 21 · README para la entrega: el 503 del Gateway, los recorridos revisados y el estado fuera del plan
-Autora: Valentina Bolaño (D) · MR: por abrir · Revisoras: Milagros Cerutti (B), revisora del README y de `proceso-c.md` (plan 7.4), y Trinidad Sivoff (A) y María Trinidad Iglesias (C), porque el MR cambia el plan, que es de las cuatro · Estado: escrito y verificado contra `develop` en `51f4a7c`. Solo cambia documentación: no cambia código ni tests, y no se corrió ninguna suite (sección 13) · Rama: `docs/d-readme-entrega` · Base: `develop` en `51f4a7c` (merge del MR !100) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0031 · Continúa: el [documento 20](20-readme-y-resueltos.md) (su pendiente "Estado al…") y las secciones 17 de los documentos [10](10-proceso-b-e2e.md) y [13](13-readme-hito-3.md)
+Autora: Valentina Bolaño (D) · MR: por abrir · Revisoras: Milagros Cerutti (B), revisora del README y de `proceso-c.md` (plan 7.4), y Trinidad Sivoff (A) y María Trinidad Iglesias (C), porque el MR cambia el plan, que es de las cuatro · Estado: escrito y verificado contra `develop` en `3545a75` (merge del MR !102, traído a la rama con `git merge origin/develop`, sin conflictos). Solo cambia documentación: no cambia código ni tests, y no se corrió ninguna suite (sección 13) · Rama: `docs/d-readme-entrega` · Base: `develop` en `51f4a7c` (merge del MR !100) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0031 · Continúa: el [documento 20](20-readme-y-resueltos.md) (su pendiente "Estado al…") y las secciones 17 de los documentos [10](10-proceso-b-e2e.md) y [13](13-readme-hito-3.md)
 
 ## 1. Objetivo funcional
 
@@ -52,13 +52,13 @@ Al final, quien lea el recorrido del proceso C o el catálogo de errores encuent
 | La fecha del encabezado de `proceso-c.md` ("Código de `develop` al 15/11/2026") | a) Ponerla al 20/11/2026; b) dejarla y sumar el MR !99 a la línea "Actualizado con…" | **b).** Cambiar la fecha diría que revisé todo el recorrido contra el código de hoy, y solo cambia una fila. La línea "Actualizado con…" ya existe para eso |
 | La línea de C en "Para confirmar" (`docs/errores.md`) | a) Dejarla; b) sacar "y el 500 sale sin `codigo`" | **b).** C ya agregó su fila del 503 en el MR !99 y sacó la viñeta del 500 de "Respuestas del Gateway sin `codigo` conocido". Lo único que quedó viejo es mi lista de lo que C tenía que confirmar. Lo demás de su línea (el 403 sin test, el 404 sin el `codigo` verificado, R9 y R10) sigue igual: el 403 y el 404 los comprobé en `GatewayIntegrationTest`, y ningún test de ms-observaciones nombra un `codigo` de R9 ni de R10 |
 | Mis documentos 10 y 13, que registran el 500 | a) Reescribir las frases; b) una línea "Resuelto en…" en su sección 17 | **b),** como en los MR anteriores: un documento fusionado cuenta lo que pasó en su momento. Una sola línea por documento cubre todas sus menciones: en el 10, las líneas 238, 276, 336, 474, 492 y 504; en el 13, las líneas 117, 156, 179 y 209 |
-| La colección del proceso B (25 archivos con la pista del 500) | a) Cambiarla en este MR; b) en un MR aparte, después de correrla | **b), en `test/d-proceso-b-503`.** Para cambiar las pistas hay que ver el 503 después de un reinicio de ms-observaciones. Sin correrla estaría escribiendo algo que nadie vio. Esa corrida es, además, la prueba en el stack que hoy falta. Queda anotado en la sección 17 de este documento y en la línea "Resuelto en…" del documento 10 |
+| La colección del proceso B (13 archivos con el 500 del Gateway) | a) Cambiarla en este MR; b) en un MR aparte, después de correrla | **b), en `test/d-proceso-b-503`.** Para cambiar las pistas hay que ver el 503 después de un reinicio de ms-observaciones. Sin correrla estaría escribiendo algo que nadie vio. Esa corrida es, además, la prueba en el stack que hoy falta. Queda anotado en la sección 17 de este documento y en la línea "Resuelto en…" del documento 10 |
 
 **El README**
 
 | Tema | Alternativas | Elegida y por qué |
 |---|---|---|
-| Qué MR se nombran en "Estado" | a) Solo los del pedido (!99 y !100); b) todos los fusionados desde el !98 | **b), en la fila que les corresponde,** con el mismo criterio que el documento 20. Son tres: el !99 (C, Gateway y recorrido A), el !100 (B, recorrido D) y el !101 (C, el registro de las llamadas a Horizons y Open-Meteo). Además se nombra el !10 de B, anterior, en la frase de los clientes HTTP (fila 17 del plan, más abajo) |
+| Qué MR se nombran en "Estado" | a) Solo los del pedido (!99 y !100); b) todos los fusionados desde el !98 | **b), en la fila que les corresponde,** con el mismo criterio que el documento 20. Son cuatro: el !99 (C, Gateway y recorrido A), el !100 (B, recorrido D), el !101 (C, el registro de las llamadas a Horizons y Open-Meteo) y el !102 (A, el 503 en las pistas de la colección D y una frase de `proceso-b.md`), que entró después del paso 5 y se trajo con `git merge origin/develop`. Además se nombra el !10 de B, anterior, en la frase de los clientes HTTP (fila 17 del plan, más abajo) |
 | El recorrido del proceso A | a) "Revisado por D"; b) "revisado por D y corregido por C en el MR !99" | **b).** Dice las dos cosas que pide el plan 7.4: quién revisó, y que las correcciones ya están en `develop` |
 | El recorrido del proceso D | a) "Revisado por A"; b) "revisado por A y corregido por B en el MR !100" | **b),** por lo mismo. El MR !100 tiene los dos commits de B sobre `proceso-d.md`, y lo fusionó A |
 | club-commons en la tabla | a) Ninguna fila, como ahora; b) sumarlo a la fila de infraestructura | **b).** La fila 1 del plan 10.1 es "club-commons 1.0 instalado en `.m2` y usado por los tres servicios", y con la nueva columna del plan necesita una fila del README a la que apuntar. Lo que se escribe sale de `build-all.sh` y de los tres `pom.xml` |
@@ -66,7 +66,8 @@ Al final, quien lea el recorrido del proceso C o el catálogo de errores encuent
 | Una frase debajo del título (agregada en el paso 3) | a) Nada; b) avisar que el plan apunta a los nombres de las filas | **b).** Con la columna nueva del plan, el README y el plan quedan unidos por los nombres de las filas. Quien mantenga el README tiene que saber que, si cambia un nombre, lo cambia también en el plan |
 | La fila 17 del plan ("Clientes HTTP con token de usuaria o de servicio", de B) (agregada en el paso 4) | a) Apuntarla solo a "ms-observaciones: cliente real de ms-socios (`SociosClient`)"; b) sumar una frase a la fila "ms-observaciones: catálogo, …" y apuntarla a las dos | **b).** Ninguna fila del README nombraba `EquipamientoClient` ni el token por método, que son de B: la fila de `SociosClient` habla solo del cliente de A. La frase sale de `TokenInterceptor`, `EquipamientoHttp`, `EquipamientoClientImpl`, `clientes.yml` y la decisión 0006. El MR !10 sale del encabezado del documento 05 de B, y lo confirma la decisión 0006 ("aceptada (MR !10)") |
 | La fila "Pendiente" | — | **Sigue igual: la etapa 12** (despliegue limpio final y el MR de `develop` a `main` con el tag `entrega-final`) |
-| La fecha del título | — | **20/11/2026,** el día de este MR. Las demás filas se revisan contra `develop` en `51f4a7c` |
+| La fecha del título | — | **20/11/2026,** el día de este MR. Las demás filas se revisan contra `develop` en `51f4a7c`, y otra vez en `3545a75`, después de traer el MR !102 |
+| El MR !102 en la tabla de colecciones (agregado después del paso 5) | a) Cambiar también la fecha de la corrida; b) solo la columna MR | **b).** El !102 cambia las pistas y los Docs de la colección D, pero no hay registro de una corrida nueva: ni el commit `c9eefa3`, ni el documento 13 de A, ni el mensaje del merge la nombran. La corrida sigue siendo la del 10/11/2026 |
 
 **El plan, sección 10**
 
@@ -96,7 +97,7 @@ Al final, quien lea el recorrido del proceso C o el catálogo de errores encuent
 | `docs/integrantes/d/10-proceso-b-e2e.md` | Modificado | Una línea "Resuelto en…" en la sección 17 (línea 505), debajo de la viñeta del 500 del Gateway |
 | `docs/integrantes/d/13-readme-hito-3.md` | Modificado | Una línea "Resuelto en…" dentro de la celda de C de la tabla de pendientes de la sección 17 (línea 209) |
 | `docs/integrantes/d/20-readme-y-resueltos.md` | Modificado | Una línea "Resuelto en…" en la sección 17, debajo del pendiente "Estado al…" |
-| `README.md` | Modificado | "Estado al 20/11/2026" y la frase debajo del título (líneas 7 y 9); las filas de infraestructura (13), ms-observaciones (16) y recorridos (22); la tabla de recorridos (671 y 674); el documento 21 en la lista (753) |
+| `README.md` | Modificado | "Estado al 20/11/2026" y la frase debajo del título (líneas 7 y 9); las filas de infraestructura (13), ms-observaciones (16) y recorridos (22); la fila del proceso D en la tabla de colecciones (347); la tabla de recorridos (671, 672 y 674); el documento 21 en la lista (753) |
 | `docs/plan-v2.md` | Modificado | La introducción de la sección 10 (línea 960); la nota de la 10.1 (964) y la columna "Fila del README" (líneas 966 a 993) |
 | `docs/integrantes/d/21-readme-entrega.md` | Nuevo | Este documento |
 
@@ -108,7 +109,9 @@ Commits:
 | 2 | `86c341c` | `docs(obs-cierre): el Gateway responde 503 con un servicio caido en proceso-c, errores y lineas Resuelto en los documentos 10 y 13` | `proceso-c.md`, `errores.md` y las líneas de los documentos 10 y 13 |
 | 3 | `6d71273` | `docs(readme): estado al 20/11/2026, 503 del Gateway, club-commons, recorridos A y D corregidos y documento 21` | El README |
 | 4 | `281b608` | `docs(plan): la seccion 10.1 apunta a la tabla Estado del README, y el README nombra los clientes HTTP de B` | El plan y la frase de los clientes HTTP en el README |
-| 5 | — | El de este documento, secciones 5 a 17 | Este documento completo y la línea "Resuelto en…" del documento 20 |
+| 5 | `dac3930` | `docs(readme): documento 21, secciones 5 a 17, avisos a A, B y C, y linea Resuelto en el documento 20` | Este documento completo y la línea "Resuelto en…" del documento 20 |
+| — | `1f68184` | Merge de `origin/develop` en la rama, sin conflictos | Trae el MR !102 de A (`c9eefa3` y `6cd3eed`) |
+| 6 | — | `docs(readme): MR !102 en recorridos y colecciones, y documento 21 al dia con develop y 13 archivos de la coleccion B` | El README (líneas 22, 347 y 672) y este documento al día con `3545a75` |
 
 ## 6. Explicación de los cambios
 
@@ -143,8 +146,10 @@ Sale de leer [FallaDestinoGlobalFilter.java](../../../api-gateway/src/main/java/
 | Fila de ms-observaciones (línea 16), los clientes HTTP | `TokenInterceptor` (líneas 50 y 51: `GET` y `JwtAuthenticationToken`), `EquipamientoHttp` (`@Retry` y `@CircuitBreaker`, líneas 46 y 47), `clientes.yml` (`max-attempts: 4`), `EquipamientoClientImpl` (línea 78, `ServicioNoDisponibleException`), la decisión 0006 (puntos 1, 2 y 5) y el encabezado del documento 05 de B (MR !10) |
 | Fila de ms-observaciones (línea 16), el registro de llamadas externas | `RegistroLlamadasExternas` (C, MR !101): INFO si la respuesta es 2xx, WARN si es otro estado o si falla, con el destino sin parámetros y la duración en milisegundos |
 | Recorridos (líneas 22, 671 y 674) | Los merges `eeafca7` (MR !99, 18/11/2026) y `51f4a7c` (MR !100, 20/11/2026), y los commits de cada uno sobre `proceso-a.md` (`c5be951`) y `proceso-d.md` (`345b8a7` y `42effed`) |
+| Recorrido del proceso B (líneas 22 y 672) | El merge `3545a75` (MR !102, 20/11/2026) y su commit `6cd3eed`, que cambia una frase de `proceso-b.md`: las noches que no fallaron "quedan con R20 aplicada: sin el equipo, o en CHARLA si era el último" |
+| Colección del proceso D (línea 347) | El commit `c9eefa3` (MR !102): en 12 pedidos y en `opencollection.yml`, el 500 del Gateway pasa a 503 `SERVICIO_NO_DISPONIBLE`. La fecha de la corrida no cambia (sección 4) |
 
-**Lo que se revisó y no cambió en el README:** las filas de ms-equipamiento, ms-socios, cliente real de ms-socios, noches públicas, trazabilidad, etapa 11, colecciones E2E, verificación del Hito 3 y pendiente. Ninguno de los MR !99, !100 y !101 las toca. La refactorización de `CatalogoController` a `ResponseEntity` (MR !101) no cambia ninguna respuesta, y no se nombra.
+**Lo que se revisó y no cambió en el README:** las filas de ms-equipamiento, ms-socios, cliente real de ms-socios, noches públicas, trazabilidad, etapa 11, colecciones E2E, verificación del Hito 3 y pendiente. Ninguno de los MR !99 a !102 las toca: el !102 es solo texto de la colección D y de `proceso-b.md`, sin código, y la fila "Colecciones E2E" nunca nombró el 500. La refactorización de `CatalogoController` a `ResponseEntity` (MR !101) no cambia ninguna respuesta, y no se nombra.
 
 **El plan.** Cambian dos cosas:
 - **La introducción de la sección 10:** sale "Se actualiza en cada hito;". Quedan las definiciones de los cuatro estados y la regla "nada pasa a Integrada sin un pedido de la colección E2E que lo demuestre", que sigue valiendo, aunque el estado se escriba en el README;
@@ -226,10 +231,12 @@ No cambia. El 503 sale recién después de validar el JWT: un pedido sin token s
 | El ancla vieja | Búsqueda de `estado-al-` en todos los `.md` del repositorio | Ningún enlace la usa |
 | El 500 del Gateway | Búsqueda de "500" en `errores.md`, `proceso-c.md` y mis documentos | Solo queda el 500 `ERROR_INTERNO`, que es otra cosa, y las menciones de los documentos 10 y 13, con su línea "Resuelto en…" |
 | Las líneas que citan los "Resuelto en…" | Cada número de línea contra los títulos de las secciones | Coinciden. La línea 474 del documento 10 está en la sección 13: lo había puesto en la 15 y lo corregí antes del commit |
+| El MR !102, después de traer `develop` | Los dos commits de A (`c9eefa3` y `6cd3eed`), el mensaje del merge `3545a75`, el documento 13 de A y las líneas 563 y 581 de `proceso-d.md` | Cambia la fila de proceso B en los recorridos y la columna MR de la colección D. No hay registro de una corrida con el 503 (sección 4) |
+| Cuántos archivos de la colección B dicen 500 | `git grep` de "500 del Gateway", "responde 500" y "da 500" en `docs/pruebas/`, en `51f4a7c` (antes del !102) y ahora; y "500" junto a "Gateway" en `docs/pruebas/proceso-b/` | Son 13 en la colección B. El "25" de la primera versión de este documento sumaba también los 13 de la colección D, que A ya cambió en el !102 |
 | Lo que dice cada frase del README | Se leyó en el código: `FallaDestinoGlobalFilter`, `RegistroLlamadasExternas`, `TokenInterceptor`, `EquipamientoHttp`, `EquipamientoClientImpl`, `clientes.yml`, `build-all.sh` y los cuatro `pom.xml` | Coincide |
 
 **Lo que no se verificó:**
-- **el 503 en el stack:** nadie lo vio con ms-observaciones detenido o reiniciándose. Va en `test/d-proceso-b-503` (sección 17);
+- **el 503 en el stack:** no hay registro de nadie que lo haya visto con ms-observaciones detenido o reiniciándose, tampoco en el MR !102. La descripción del MR !102 en GitLab no está en el repositorio y no la pude ver. Va en `test/d-proceso-b-503` (sección 17);
 - **cómo se ven en GitLab** la tabla nueva de la 10.1 y el diagrama de la sección 7. El diagrama no tiene ninguna nota, así que no tiene el problema de las notas con "@";
 - **el README completo desde un clon limpio:** es la etapa 12.
 
@@ -263,7 +270,10 @@ No cambia ninguna dependencia, parámetro ni perfil.
 
 **Pendientes**
 - **El número del MR:** "por abrir" en el encabezado. Lo pongo en un commit chico después de abrir el MR, como en los documentos 18 a 20.
-- **La colección del proceso B con el 503,** en el MR `test/d-proceso-b-503`, después de esta tarea y antes del despliegue limpio. Las pistas de los tests y los Docs de los pedidos que van después de un reinicio todavía dicen que el Gateway responde 500 (25 archivos de `docs/pruebas/proceso-b/`). Hay que correr la colección, reiniciar ms-observaciones, ver el 503 y recién entonces cambiar los textos. Esa corrida es también la prueba en el stack que hoy falta: el 503 está probado solo con el test de C, con un puerto cerrado.
+- **La colección del proceso B con el 503,** en el MR `test/d-proceso-b-503`, después de esta tarea y antes del despliegue limpio. Hay que correr la colección, reiniciar ms-observaciones, ver el 503 y recién entonces cambiar los textos. Esa corrida es también la prueba en el stack que hoy falta: el 503 está probado solo con el test de C, con un puerto cerrado.
+  - **Qué hay que cambiar: 13 archivos de `docs/pruebas/proceso-b/`.** En 12, las pistas de los tests y los Docs de los pedidos que van después de un reinicio de ms-observaciones dicen que el Gateway responde 500. El otro es `05-reacomodo-vencido/05-socios-disponible.yml` (línea 51): mientras ms-socios arranca, el Gateway también responde 503, porque la ruta `/api/socios` se queda sin destino.
+  - **El modelo es el MR !102 de A en la colección D** (`c9eefa3`): en el mapa `pistas` de cada test, la clave `500` pasó a `503`, y en los Docs, "da 500 del Gateway, sin `codigo`" pasó a "da 503 `SERVICIO_NO_DISPONIBLE` del Gateway". A no corrió la colección ni actualizó su documento 13.
+  - **Conviene la pista que distingue por el `detail`,** como hizo A en los pedidos de crear una noche y de inscribirse, porque `POST /api/reservas` también puede dar 503 por ms-socios o por ms-equipamiento. Con "El servicio de destino no está disponible", el 503 es del Gateway. Con "ms-socios no está disponible" o "ms-equipamiento no está disponible", es de ese servicio: commons usa el mensaje de la excepción como `detail` (`Problemas.desde`), y esos son los mensajes de `SociosClientImpl` y `EquipamientoClientImpl`.
 - **La etapa 12** (despliegue limpio final, plan 8.2):
   - las listas 10.2 a 10.6 del plan no se tocaron en este MR: se tildan después del despliegue limpio;
   - la fila "Pendiente" del README sigue con la etapa 12 y el MR de `develop` a `main` con el tag `entrega-final` (plan 5.1);
@@ -280,4 +290,6 @@ No cambia ninguna dependencia, parámetro ni perfil.
   - el encabezado de su [documento 08](../c/08-proceso-a.md) dice "MR de seguimiento pendiente": es el !99, fusionado el 18/11/2026 (`eeafca7`);
   - el encabezado de [`proceso-a.md`](../../procesos/proceso-a.md) dice "Código de `develop` al 13/11/2026", pero el recorrido se actualizó en el MR !99 (18/11/2026).
 - **B:** el encabezado de su [documento 13](../b/13-proceso-d.md) dice "Falta la revisión de A". A revisó `proceso-d.md`, y B fusionó las correcciones en el MR !100 (`51f4a7c`, 20/11/2026). El README ya lo dice.
-- **A:** el encabezado de su [documento 19](../a/19-catalogo-etapa-11.md) dice "MR: !91 (Draft)", pero el !91 se fusionó el 17/11/2026 (`81f946d`). Ya estaba en los avisos del documento 20.
+- **A:**
+  - el encabezado de su [documento 19](../a/19-catalogo-etapa-11.md) dice "MR: !91 (Draft)", pero el !91 se fusionó el 17/11/2026 (`81f946d`). Ya estaba en los avisos del documento 20;
+  - la línea 402 de su [documento 13](../a/13-noches-e2e.md) todavía dice "500 del Gateway, sin `codigo`", y la colección D ya espera el 503 desde su MR !102.

@@ -94,3 +94,4 @@ Documenta V9: una solicitud debe poder correlacionarse por el mismo `traceId` en
 - Las tareas programadas generan trazas propias por ejecución; la relación con el evento de negocio se conserva con su identificador de dominio.
 - La prueba manual V9 no se volvió a ejecutar como parte de esta actualización documental.
 - A revisó el documento el 20/11/2026 y sus observaciones quedaron incorporadas.
+- El C2 del dominio es el PNG original. No muestra `/api/habilitaciones/**` en la flecha a `ms-socios`, aunque el Gateway también la enruta ahí (`dominio-v4.md`, línea 103), y su fuente editable no está en el repositorio: no se hizo con PlantUML, y el único `.puml` es el de la vista de trazabilidad. El grupo acordó el 20/11/2026 conservarlo tal cual, sin tocar `dominio-v4.md`, y anotar las dos cosas en `arquitectura.md` y en este documento.

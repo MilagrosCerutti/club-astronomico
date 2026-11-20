@@ -14,6 +14,8 @@ Socios, instructores, comisión directiva y visitantes usan el backend según su
 
 Esta vista se completa abajo con el despliegue actual. En particular, el PostgreSQL del compose contiene la base `club` para los servicios y la base separada `keycloak` para Keycloak.
 
+El rótulo de la flecha del Gateway a `ms-socios` nombra solo `/api/socios/**`, pero ese servicio recibe también `/api/habilitaciones/**`, como lo dice la tabla de rutas de abajo y el texto del dominio v4. El diagrama es el original del equipo y se conserva tal cual, acordado con el grupo el 20/11/2026. Su fuente editable no está en el repositorio: no se hizo con PlantUML, y el único `.puml` es el de la vista de trazabilidad, [`C2_trazabilidad.puml`](C2_trazabilidad.puml).
+
 ```mermaid
 flowchart LR
   U[Usuarios] -->|OIDC| K[Keycloak: 8080 interno / 8180 host]

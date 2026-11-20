@@ -37,7 +37,7 @@ runtime:
           const pistas = {
             403: "403: el token de esta carpeta no tiene el rol VISITANTE",
             409: "409: esta persona ya tiene una inscripción en la noche",
-            500: "500 del Gateway: ms-observaciones todavía no terminó de arrancar. Esperar el (healthy) y reenviar, sin volver a correr el bloque",
+            503: "503 del Gateway: ms-observaciones todavía no terminó de arrancar después de un reinicio. Esperar el (healthy) y reenviar, sin volver a correr el bloque",
           };
           expect(res.getStatus(), pistas[res.getStatus()]).to.equal(201);
           expect(res.getHeader("location")).to.be.undefined;

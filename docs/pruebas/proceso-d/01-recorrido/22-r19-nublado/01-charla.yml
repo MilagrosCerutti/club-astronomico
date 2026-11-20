@@ -31,7 +31,7 @@ runtime:
       code: |-
         const cuerpo = res.getBody();
         test("200 OK", () => {
-          const pistas = { 500: "500 del Gateway: ms-observaciones todavía no terminó de arrancar. Esperar el (healthy) y reenviar, sin volver a correr el bloque" };
+          const pistas = { 503: "503 del Gateway: ms-observaciones todavía no terminó de arrancar después de un reinicio. Esperar el (healthy) y reenviar, sin volver a correr el bloque" };
           expect(res.getStatus(), pistas[res.getStatus()]).to.equal(200);
         });
         test("noche " + cuerpo.id + ": es el id para buscar en el log", () => expect(cuerpo.id).to.be.a("number"));
@@ -84,7 +84,7 @@ docs: |-
   until docker compose -f docker-compose.yml -f docker-compose.demo.yml ps ms-observaciones | grep -q '(healthy)'; do sleep 5; done; echo 'ms-observaciones (healthy)'
   ```
 
-  2. La última línea del bloque espera hasta que ms-observaciones diga `(healthy)`. Desde ahí, esperar menos de un minuto: la reevaluación corre en el segundo 0 de cada minuto. Un pedido antes del `(healthy)` da 500 del Gateway, sin `codigo`: reenviarlo sin volver a correr el bloque.
+  2. La última línea del bloque espera hasta que ms-observaciones diga `(healthy)`. Desde ahí, esperar menos de un minuto: la reevaluación corre en el segundo 0 de cada minuto. Un pedido antes del `(healthy)` da 503 `SERVICIO_NO_DISPONIBLE` del Gateway: reenviarlo sin volver a correr el bloque.
 
   3. Enviar este pedido. Si el estado no es CHARLA, esperar al segundo 0 del minuto siguiente y reenviar.
 

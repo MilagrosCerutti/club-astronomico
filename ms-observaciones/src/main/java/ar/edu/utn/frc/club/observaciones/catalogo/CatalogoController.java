@@ -34,15 +34,15 @@ public class CatalogoController {
     @GetMapping("/objetos")
     @PreAuthorize("hasAnyRole('SOCIO', 'INSTRUCTOR', 'COMISION')")
     @Operation(summary = "Listar objetos celestes", description = "Roles: SOCIO, INSTRUCTOR, COMISION")
-    public List<ObjetoDTO> listarObjetos() {
-        return servicio.listarObjetos();
+    public ResponseEntity<List<ObjetoDTO>> listarObjetos() {
+        return ResponseEntity.ok(servicio.listarObjetos());
     }
 
     @GetMapping("/objetos/{id}")
     @PreAuthorize("hasAnyRole('SOCIO', 'INSTRUCTOR', 'COMISION')")
     @Operation(summary = "Obtener un objeto celeste", description = "Roles: SOCIO, INSTRUCTOR, COMISION")
-    public ObjetoDTO obtenerObjeto(@PathVariable Long id) {
-        return servicio.obtenerObjeto(id);
+    public ResponseEntity<ObjetoDTO> obtenerObjeto(@PathVariable Long id) {
+        return ResponseEntity.ok(servicio.obtenerObjeto(id));
     }
 
     @PostMapping("/objetos")
@@ -57,15 +57,16 @@ public class CatalogoController {
     @PutMapping("/objetos/{id}")
     @PreAuthorize("hasRole('INSTRUCTOR')")
     @Operation(summary = "Modificar un objeto celeste", description = "Roles: INSTRUCTOR")
-    public ObjetoDTO modificarObjeto(@PathVariable Long id, @Valid @RequestBody ObjetoPedido pedido) {
-        return servicio.modificarObjeto(id, pedido);
+    public ResponseEntity<ObjetoDTO> modificarObjeto(@PathVariable Long id,
+            @Valid @RequestBody ObjetoPedido pedido) {
+        return ResponseEntity.ok(servicio.modificarObjeto(id, pedido));
     }
 
     @GetMapping("/sitios")
     @PreAuthorize("hasAnyRole('SOCIO', 'INSTRUCTOR', 'COMISION')")
     @Operation(summary = "Listar sitios de observación", description = "Roles: SOCIO, INSTRUCTOR, COMISION")
-    public List<SitioDTO> listarSitios() {
-        return servicio.listarSitios();
+    public ResponseEntity<List<SitioDTO>> listarSitios() {
+        return ResponseEntity.ok(servicio.listarSitios());
     }
 
     @PostMapping("/sitios")

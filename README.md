@@ -604,7 +604,7 @@ Además:
 
 ### Arquitectura
 
-- [C1 · contexto](docs/C1_contexto.png) y [C2 · contenedores](docs/C2_contenedores.png), con la fuente editable del C2 en [`C2_contenedores.puml`](docs/C2_contenedores.puml). Los mantiene C alineados con lo desplegado.
+- [C1 · contexto](docs/C1_contexto.png) y [C2 · contenedores](docs/C2_contenedores.png). El C2 es el PNG original, sin fuente editable en el repositorio, y en la flecha a `ms-socios` no muestra `/api/habilitaciones/**`, aunque el Gateway también la enruta ahí (nota en [`arquitectura.md`](docs/arquitectura.md)). La vista de trazabilidad es [`C2_trazabilidad.png`](docs/C2_trazabilidad.png), y su fuente editable es [`C2_trazabilidad.puml`](docs/C2_trazabilidad.puml). Los mantiene C alineados con lo desplegado.
 - [`docs/arquitectura.md`](docs/arquitectura.md) (C, MR !57 y !80): C1 y C2 comentados, trazabilidad de los pedidos (V9), zona de confianza y seguridad, estrategia de persistencia y el esquema relacional de las noches públicas.
 
 ### Decisiones

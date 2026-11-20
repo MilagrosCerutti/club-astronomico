@@ -494,7 +494,7 @@ Dominio: proceso D, paso 6; proceso B, paso 7. Decisión 0028, puntos 2, 10 y 11
 3. **Las inscripciones no cambian y no se avisa:** el dominio no define ningún estado de la inscripción para eso (`lasInscripcionesYSuAvisoNoCambian`).
 4. **Si falla una noche:** WARN "La noche N queda como estaba en esta pasada: no se pudo finalizar", y se sigue con las demás (`siFallaUnaNocheLaOtraSeFinalizaIgual`).
 
-**Después de FINALIZADA:** inscribirse o cancelar da 422 `R18_NOCHE_INICIADA` (`unaNocheFinalizadaEs422`), y la noche ya no ocupa equipos ni instructores. Por eso la colección se puede volver a correr sin `down -v` si la anterior llegó al reinicio `cierre` **y además se corrió `03-limpieza`**: si no, el Dobson A y el B quedan FUERA_DE_SERVICIO por R20, y la 1.2 da 422 `R18_NOCHE_INVALIDA` (antes lo avisa `00-preparacion/02`) (documento 13 de A, secciones 4.8 y 13).
+**Después de FINALIZADA:** inscribirse o cancelar da 422 `R18_NOCHE_INICIADA` (`unaNocheFinalizadaEs422`), y la noche ya no ocupa equipos ni instructores. Por eso la colección se puede volver a correr sin `down -v` si la anterior llegó al reinicio `cierre` **y además se corrió `03-limpieza`**: si no, el Dobson A y el B quedan FUERA_DE_SERVICIO por los daños de 1.13 y 1.18 (R7), y la 1.2 da 422 `R18_NOCHE_INVALIDA` (antes lo avisa `00-preparacion/02`) (documento 13 de A, secciones 4.8 y 13).
 
 **De punta a punta:** 1.25, reinicio `cierre` (23/10/2026, 02:00 UTC): las dos noches quedaron FINALIZADAS, la de clima desde CHARLA y la V8 también desde CHARLA (documento 14 de D, paso 42). A anotó que una vez 1.25 salió antes de la pasada y pasó al reenviarlo.
 

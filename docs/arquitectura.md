@@ -14,12 +14,6 @@ Socios, instructores, comisión directiva y visitantes usan el backend según su
 
 Esta vista se completa abajo con el despliegue actual. En particular, el PostgreSQL del compose contiene la base `club` para los servicios y la base separada `keycloak` para Keycloak.
 
-### C2 · Trazabilidad
-
-![Vista de trazabilidad: validación JWT, tokens de servicio y propagación de traceparent](C2_trazabilidad.png)
-
-Esta segunda vista no reemplaza a la anterior. Agrega el recorrido del `traceparent` desde el Gateway hacia los tres servicios, entre ellos y hacia las dos APIs externas, que es lo que V9 pide poder seguir. Su fuente editable es [`C2_trazabilidad.puml`](C2_trazabilidad.puml).
-
 ```mermaid
 flowchart LR
   U[Usuarios] -->|OIDC| K[Keycloak: 8080 interno / 8180 host]
@@ -64,6 +58,10 @@ El Gateway mantiene estos destinos, definidos en `api-gateway/src/main/resources
 | `/api/reservas/**`, `/api/catalogo/**` y `/api/noches/**` | `ms-observaciones` |
 
 ## Trazabilidad de los pedidos (V9)
+
+![Vista de trazabilidad: validación JWT, tokens de servicio y propagación de traceparent](C2_trazabilidad.png)
+
+Esta vista no reemplaza al C2 de arriba: agrega el recorrido del `traceparent` desde el Gateway hacia los tres servicios, entre ellos y hacia las dos APIs externas, que es lo que V9 pide poder seguir. Su fuente editable es [`C2_trazabilidad.puml`](C2_trazabilidad.puml).
 
 Los cuatro proyectos incorporan Micrometer Tracing con el bridge de Brave. Spring propaga el contexto entre pedidos HTTP usando el header estándar W3C `traceparent`, y agrega `traceId` y `spanId` a las líneas de log que se escriben. El muestreo se configura en 1.0 para que todos los pedidos tengan correlación. En el Gateway, que usa WebFlux, `spring.reactor.context-propagation: auto` permite que el contexto llegue al MDC aunque cambie el hilo. No hay Zipkin, exportador ni colector: la trazabilidad se consulta en los logs.
 

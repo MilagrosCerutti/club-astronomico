@@ -10,9 +10,11 @@ Socios, instructores, comisión directiva y visitantes usan el backend según su
 
 ## C2 · Contenedores
 
-![Diagrama C2 actualizado: contenedores, validación JWT, tokens de servicio y propagación traceparent](C2_contenedores.png)
+![C2: contenedores del despliegue](C2_contenedores.png)
 
 Esta vista se completa abajo con el despliegue actual. En particular, el PostgreSQL del compose contiene la base `club` para los servicios y la base separada `keycloak` para Keycloak.
+
+El rótulo de la flecha del Gateway a `ms-socios` nombra solo `/api/socios/**`, pero ese servicio recibe también `/api/habilitaciones/**`, como lo dice la tabla de rutas de abajo y el texto del dominio v4. El diagrama es el original del equipo y se conserva tal cual, acordado con el grupo el 20/11/2026. Su fuente editable no está en el repositorio: no se hizo con PlantUML, y el único `.puml` es el de la vista de trazabilidad, [`C2_trazabilidad.puml`](C2_trazabilidad.puml).
 
 ```mermaid
 flowchart LR
@@ -41,7 +43,7 @@ flowchart LR
 
 | Contenedor o pieza | Responsabilidad y comunicación |
 |---|---|
-| API Gateway | Única entrada de las APIs del sistema. Valida el JWT y envía cada prefijo al servicio dueño. Publica el puerto 8080 del host. |
+| API Gateway | Única entrada de las APIs del sistema. Valida el JWT y envía cada prefijo al servicio dueño. Si el destino no responde, devuelve 503 `SERVICIO_NO_DISPONIBLE`. Publica el puerto 8080 del host. |
 | Keycloak | Realm `club`, autenticación OIDC, roles y emisión de tokens. Publica el puerto 8180 del host; dentro de Compose escucha en 8080. |
 | `ms-socios` | Socios, cuotas, categorías, habilitaciones, inasistencias y suspensiones. Solo accesible dentro de la red Compose. |
 | `ms-equipamiento` | Equipos, aptitud, horas de uso, mantenimiento y daños. Solo accesible dentro de la red Compose. |
@@ -59,6 +61,10 @@ El Gateway mantiene estos destinos, definidos en `api-gateway/src/main/resources
 
 ## Trazabilidad de los pedidos (V9)
 
+![Vista de trazabilidad: validación JWT, tokens de servicio y propagación de traceparent](C2_trazabilidad.png)
+
+Esta vista no reemplaza al C2 de arriba: agrega el recorrido del `traceparent` desde el Gateway hacia los tres servicios, entre ellos y hacia las dos APIs externas, que es lo que V9 pide poder seguir. Su fuente editable es [`C2_trazabilidad.puml`](C2_trazabilidad.puml).
+
 Los cuatro proyectos incorporan Micrometer Tracing con el bridge de Brave. Spring propaga el contexto entre pedidos HTTP usando el header estándar W3C `traceparent`, y agrega `traceId` y `spanId` a las líneas de log que se escriben. El muestreo se configura en 1.0 para que todos los pedidos tengan correlación. En el Gateway, que usa WebFlux, `spring.reactor.context-propagation: auto` permite que el contexto llegue al MDC aunque cambie el hilo. No hay Zipkin, exportador ni colector: la trazabilidad se consulta en los logs.
 
 Las tareas programadas inician una traza propia por ejecución; no heredan el traceId de la solicitud que pudo originar el evento. Para vincular eventos relacionados se conserva su identificador de negocio. En el perfil demo se habilita DEBUG para los loggers de enrutamiento del Gateway y entrada/salida HTTP de los servicios, de modo que la prueba manual pueda encontrar el mismo traceId en los cuatro contenedores. Esa verbosidad no se activa en el compose base.
@@ -67,7 +73,7 @@ Las tareas programadas inician una traza propia por ejecución; no heredan el tr
 
 La zona de red interna es `club-net`, creada por Docker Compose. El compose publica solo los puertos 8080 (Gateway) y 8180 (Keycloak); los tres microservicios y PostgreSQL no publican puertos al host. Las comunicaciones internas usan los nombres de servicio de Compose. En el entorno local, las URLs publicadas usan HTTP (`localhost:8080` y `localhost:8180`); el C1 representa el límite lógico de la API, no una terminación TLS configurada por este compose.
 
-La red interna sirve para limitar la exposición, pero no reemplaza la autenticación: el Gateway valida el JWT al recibir una llamada y cada microservicio vuelve a validarlo. Después, los servicios aplican roles y, cuando corresponde, verifican la propiedad del recurso. El Gateway no decide permisos de negocio. Tampoco enruta `/internal/**`, por eso una llamada externa a ese prefijo recibe 404; los servicios usan esos endpoints entre sí por la red interna y exigen el token/rol definido para cada operación.
+La red interna sirve para limitar la exposición, pero no reemplaza la autenticación: el Gateway valida el JWT al recibir una llamada y cada microservicio vuelve a validarlo. Después, los servicios aplican roles y, cuando corresponde, verifican la propiedad del recurso. El Gateway no decide permisos de negocio. Tampoco enruta `/internal/**`: una llamada sin token recibe 401, porque la seguridad corre antes que el enrutamiento, y una con token válido recibe 404; los servicios usan esos endpoints entre sí por la red interna y exigen el token/rol definido para cada operación.
 
 En los contenedores, el emisor del JWT se valida con la dirección pública configurada (`http://localhost:8180/realms/club`), mientras que las claves JWKS se descargan por la red interna desde `http://keycloak:8080`. Esa diferencia permite validar el `iss` que trae el token sin hacer que los contenedores dependan de la dirección `localhost` para comunicarse entre sí.
 

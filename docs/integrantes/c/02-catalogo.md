@@ -26,10 +26,10 @@ El Anexo A.5 define rutas y roles, pero no cuerpos JSON: la decisión 0006 propo
 | `catalogo/*Test.java` | Nuevos | Permisos, errores, datos y secuencias |
 
 ## 6. Explicación del código
-`ObjetoPedido` valida que HORIZONS tenga `horizonsId` y CATALOGO tenga ambas coordenadas. `CatalogoController` recibe los pedidos; `CatalogoService` busca o guarda; los repositorios JPA hacen el SQL común automáticamente. Los DTO evitan devolver entidades de persistencia como API.
+`ObjetoPedido` valida que HORIZONS tenga `horizonsId` y CATALOGO tenga ambas coordenadas. `CatalogoController` recibe los pedidos y devuelve siempre un `ResponseEntity`, como recomienda el apunte 17 de la cátedra, para fijar el estado HTTP de forma explícita; `CatalogoService` busca o guarda; los repositorios JPA hacen el SQL común automáticamente. Los DTO evitan devolver entidades de persistencia como API.
 
 ## 7. Flujo de ejecución
-Cliente → Gateway → filtro JWT de `ms-observaciones` → `CatalogoController` (`@PreAuthorize`) → `CatalogoService` → repositorio → PostgreSQL. La respuesta vuelve como DTO; commons convierte validaciones y recursos ausentes a ProblemDetail.
+Cliente → Gateway → filtro JWT de `ms-observaciones` → `CatalogoController` (`@PreAuthorize`) → `CatalogoService` → repositorio → PostgreSQL. La respuesta vuelve como DTO dentro de un `ResponseEntity`; commons convierte validaciones y recursos ausentes a ProblemDetail.
 
 ## 8. Interacciones
 El catálogo no llama otros servicios ni APIs externas. Usa la base `observaciones`. El Gateway enruta `/api/catalogo/**`; Keycloak aporta los roles en el JWT. Si la base no responde, la solicitud no puede completarse.

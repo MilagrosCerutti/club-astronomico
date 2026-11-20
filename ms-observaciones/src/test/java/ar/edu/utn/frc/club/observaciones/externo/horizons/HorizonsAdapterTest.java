@@ -7,10 +7,18 @@ import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +29,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 import ar.edu.utn.frc.club.observaciones.externo.cache.CacheConfig;
 import ar.edu.utn.frc.club.observaciones.factibilidad.FactibilidadProperties;
 
@@ -29,6 +38,8 @@ import ar.edu.utn.frc.club.observaciones.factibilidad.FactibilidadProperties;
 class HorizonsAdapterTest {
     private static final Instant INICIO = Instant.parse("2026-10-20T08:30:00Z");
     private static final Instant FIN = Instant.parse("2026-10-20T09:00:00Z");
+    private static final DateTimeFormatter FECHA = DateTimeFormatter
+            .ofPattern("uuuu-MMM-dd HH:mm", Locale.ENGLISH).withZone(ZoneOffset.UTC);
     private static final CoordenadasSitio SITIO = new CoordenadasSitio(-34.6037, -58.3816, 0);
 
     @Autowired private ProveedorEfemerides proveedor;
@@ -55,7 +66,25 @@ class HorizonsAdapterTest {
         CaffeineCache efemerides = (CaffeineCache) cacheManager.getCache("efemerides");
         CaffeineCache pronostico = (CaffeineCache) cacheManager.getCache("pronostico");
         assertThat(efemerides.getNativeCache().policy().expireAfterWrite()).isEmpty();
-        assertThat(pronostico.getNativeCache().policy().expireAfterWrite()).isPresent();
+        var vencimientoPronostico = pronostico.getNativeCache().policy().expireAfterWrite().orElseThrow();
+        assertThat(vencimientoPronostico.getExpiresAfter(TimeUnit.MINUTES)).isEqualTo(60);
+    }
+
+    @Test
+    void cadaArgumentoFormaParteDeLaClaveDeCache() throws IOException {
+        when(http.consultar(anyString(), any(CoordenadasSitio.class), any(Instant.class),
+                any(Instant.class), anyInt())).thenAnswer(pedido -> tablaPara(
+                        pedido.getArgument(2), pedido.getArgument(3), pedido.getArgument(4)));
+
+        proveedor.posiciones("499", SITIO, INICIO, FIN, 30);
+        proveedor.posiciones("301", SITIO, INICIO, FIN, 30);
+        proveedor.posiciones("499", new CoordenadasSitio(-34.60, -58.38, 0), INICIO, FIN, 30);
+        proveedor.posiciones("499", SITIO, INICIO.plusSeconds(60), FIN, 30);
+        proveedor.posiciones("499", SITIO, INICIO, FIN.plusSeconds(60), 30);
+        proveedor.posiciones("499", SITIO, INICIO, FIN, 15);
+
+        verify(http, times(6)).consultar(anyString(), any(CoordenadasSitio.class), any(Instant.class),
+                any(Instant.class), anyInt());
     }
 
     @Test
@@ -91,6 +120,15 @@ class HorizonsAdapterTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> proveedor.posiciones("499", SITIO, INICIO.plusSeconds(1), FIN, 30))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    /** Arma una respuesta de Horizons con una fila por cada muestra que el adaptador va a exigir. */
+    private static String tablaPara(Instant inicio, Instant fin, int pasoMinutos) {
+        StringBuilder filas = new StringBuilder();
+        for (Instant muestra : new FranjaHoraria(inicio, fin).muestras(Duration.ofMinutes(pasoMinutos))) {
+            filas.append(' ').append(FECHA.format(muestra)).append(",N, , 40.060658, 26.177192, 89.74740,\\n");
+        }
+        return "{\"result\":\"$$SOE\\n" + filas + "$$EOE\\n\"}";
     }
 
     private static String fixture(String archivo) throws IOException {

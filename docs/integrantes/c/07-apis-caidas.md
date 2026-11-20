@@ -17,6 +17,7 @@ Los fallos de protocolo, parseo o falta de muestras se traducen a los resultados
 | Archivo | Cambio | Responsabilidad |
 |---|---|---|
 | `externo/horizons/HorizonsHttp.java`, `externo/openmeteo/OpenMeteoHttp.java` | Modificados | Registrar cada llamada saliente en DEBUG, sin parámetros secretos. |
+| `externo/RegistroLlamadasExternas.java` | Nuevo (documento 03) | Interceptor que además registra estado y duración de cada llamada en INFO o WARN. Se agregó después, para seguir el apunte 18 de la cátedra. |
 | `docker-compose.demo.yml` | Modificado | Habilitar esos dos loggers en el perfil demo. |
 | `EvaluadorFactibilidadImpl.java` | Modificado | Registrar en WARN la causa concreta cuando cielo o clima quedan sin verificar. |
 | `OpenMeteoParserTest.java`, `EvaluadorFactibilidadImplTest.java` | Modificados | Cubrir columnas faltantes y timeout traducido a clima sin verificar. |

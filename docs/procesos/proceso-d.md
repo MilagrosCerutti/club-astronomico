@@ -1,12 +1,12 @@
 # Proceso D · Noches públicas
 
-Escribe: Milagros Cerutti (B) · Revisa: Trinidad Sivoff (A) (plan 7.4) · Código de `develop` al 17/11/2026 (`285173a`, con el MR !94 de A, que valida la franja en el cuerpo; editado por A con permiso de B) · Cómo se escribió: [`docs/integrantes/b/13-proceso-d.md`](../integrantes/b/13-proceso-d.md)
+Escribe: Milagros Cerutti (B) · Revisa: Trinidad Sivoff (A) (plan 7.4) · Código de `develop` al 18/11/2026 (`eeafca7`, con el MR !94 de A, que valida la franja en el cuerpo, y el !99, que hace que el Gateway responda 503 cuando el servicio de destino está caído; editado por A con permiso de B) · Cómo se escribió: [`docs/integrantes/b/13-proceso-d.md`](../integrantes/b/13-proceso-d.md)
 
 Recorrido de punta a punta del proceso D del dominio (§6, pasos 1 a 6), con el paso 7 del proceso B (la reevaluación sobre las noches) y el paso 6 del proceso C (R20 cuando un equipo se rompe). Cada paso nombra la clase y el método que lo hacen, para seguirlo con el código abierto.
 
 **De dónde sale cada afirmación.** Al lado de cada una va su fuente:
 - **una corrida registrada:** la colección `docs/pruebas/proceso-d/` (el número de pedido, como "1.14"), corrida por A el 10/11/2026 ([documento 13 de A](../integrantes/a/13-noches-e2e.md), sección 13) y por D desde un clon limpio el 15/11/2026 ([documento 14 de D](../integrantes/d/14-verificacion-hito-3.md), bloque 7); o mis recorridos 4, 8 y 9 del proceso C ([documento 09 de B](../integrantes/b/09-servicios-caidos.md), sección 13.3);
-- **un test, por su nombre** (todos en `ms-observaciones/src/test/java/…/noche/`, salvo que diga otra cosa);
+- **un test, por su nombre** (todos en `ms-observaciones/src/test/java/…/noche/`, salvo `NochePedidoTest`, en `noche/dto/`; `ReasignacionServiceImplTest` y `EventoEquipoNocheTest`, en `reasignacion/`; `EvaluadorFactibilidadImplTest`, en `factibilidad/`; `ReevaluacionServiceTest`, en `reevaluacion/`; `TokenInterceptorTest`, en `config/`; y `GatewayIntegrationTest`, en `api-gateway/src/test/java/…/gateway/`);
 - **"leído del código"**, cuando ni una corrida ni un test lo muestran.
 
 ## Índice
@@ -28,7 +28,7 @@ Rutas: `ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/…`.
 
 | Pieza | Servicio y paquete | Dueña | Para qué sirve en el proceso D | Flujo |
 |---|---|---|---|---|
-| [`NocheController`](../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/noche/NocheController.java) | ms-observaciones, `noche/` | A | `GET /api/noches`, `GET /api/noches/{id}`, `POST /api/noches` y `POST /api/noches/{id}/charla`. Solo controla el rol | 1 |
+| [`NocheController`](../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/noche/NocheController.java) | ms-observaciones, `noche/` | A | `GET /api/noches`, `GET /api/noches/{id}`, `POST /api/noches` y `POST /api/noches/{id}/charla`. Controla el rol y valida el cuerpo (0030) | 1 |
 | [`NocheService`](../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/noche/NocheService.java) | ms-observaciones, `noche/` | A | Crear (R17 y R18), listar, consultar y pasar a CHARLA a mano. Va aparte de `NochePublicaService` para no cambiar un contrato que usan D y B (0024, punto 1) | 1 |
 | [`InscripcionController`](../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/noche/InscripcionController.java) | ms-observaciones, `noche/` | A | Las cuatro rutas de inscripciones. La persona es siempre el `sub` del token | 2 |
 | [`InscripcionService`](../../ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/noche/InscripcionService.java) | ms-observaciones, `noche/` | A | Inscribirse, cancelar, promover y las dos consultas. No inyecta ningún cliente remoto (0026, punto 1) | 2 |
@@ -51,7 +51,7 @@ Rutas: `ms-observaciones/src/main/java/ar/edu/utn/frc/club/observaciones/…`.
 
 ## Flujo 1 · Crear y consultar noches
 
-Dominio: proceso D, pasos 1 y 4 (el pase manual); R17 y R18. Plan: Anexo A.5 y C.7. Decisión 0024.
+Dominio: proceso D, pasos 1 y 4 (el pase manual); R17 y R18. Plan: Anexo A.5 y C.7. Decisiones 0024 y 0030.
 
 ### 1.1 Gateway y seguridad
 
@@ -67,7 +67,7 @@ Dominio: proceso D, pasos 1 y 4 (el pase manual); R17 y R18. Plan: Anexo A.5 y C
 | `POST /api/noches/{id}/inscripciones` y `…/{iid}/cancelacion`, `GET /api/noches/inscripciones/mias` | `hasRole('VISITANTE')`; la propiedad, en el servicio | 12 | `InscripcionControllerTest.inscribirResponde201SinLocationYConElJsonDelAnexoA5`, `unSocioConElRolVisitanteSeInscribe`; `sinElRolVisitanteInscribirEs403` (SOCIO, INSTRUCTOR, COMISION y SERVICIO, cada uno solo) |
 | `GET /api/noches/{id}/inscripciones` | `hasAnyRole('INSTRUCTOR', 'COMISION')` | 14 | `losInscriptosDeUnaNocheResponden200`; `conOtroRolLosInscriptosSon403` |
 
-- **El 403 de la fila 12 no se ve con un usuario del realm:** todas las personas tienen VISITANTE. Lo prueban los tests con un token armado a mano (documento 14 de A, sección 4.4).
+- **El 403 de la fila 12 no se ve con un usuario del realm:** todas las personas tienen VISITANTE. Lo prueban los tests con un token armado a mano (documento 14 de A, sección 4.1).
 - **Un cuerpo inválido da 400 antes que el 403 del rol,** porque Spring valida `@Valid` al armar los argumentos y `@PreAuthorize` actúa recién al invocar el método (`elCuerpoInvalidoSeControlaAntesQueElRol`). A lo dejó como limitación conocida ([documento 10 de A](../integrantes/a/10-noches-crear.md), sección 17).
 
 ### 1.2 `POST /api/noches`: los controles de R18 en orden
@@ -90,7 +90,7 @@ Dominio: proceso D, pasos 1 y 4 (el pase manual); R17 y R18. Plan: Anexo A.5 y C
 | 2 | `inicio >= ahora + 48 h`, con el `Clock` | `controlarAnticipacion` | 422 `R18_NOCHE_INVALIDA` | `conExactamente48HorasSeCrea`, `conUnSegundoMenosDe48HorasSeRechaza`. De punta a punta: 1.3, a 47 h 59 min (V8) |
 | 3 | Al menos un equipo, ninguno repetido, un instructor por equipo | `controlarLista` | 422 `R18_NOCHE_INVALIDA` | `sinEquiposEs422SinLlamarANadie`, `equipoRepetidoEs422`, `unInstructorConDosEquiposEs422` |
 | 4 | Cada equipo existe y está OPERATIVO: `obtenerEquipo` | `controlarOperativo` | 404 `EQUIPO_NO_ENCONTRADO`, 422 `R18_NOCHE_INVALIDA` o 503 `SERVICIO_NO_DISPONIBLE` | `equipoInexistenteEs404YNoGuarda`, `equipoNoOperativoEs422`, `equipamientoCaidoEs503YNoGuarda`; `NocheFlujoTest.conEquipamientoCaidoNoSeCreaLaNoche` |
-| 5 | R17: cada equipo sin reserva activa ni otra noche PROGRAMADA en la franja | `controlarEquipoLibre`, con `ReservaConsultas` y `NocheConsultas` | 409 `SOLAPAMIENTO` | `equipoConReservaEs409`, `equipoEnOtraNocheEs409`. De punta a punta: el 409 del recorrido 9 del proceso C, "El equipo 3 está en otra noche pública en esa franja" (documento 14 de D, paso 37b) |
+| 5 | R17: cada equipo sin reserva activa ni otra noche PROGRAMADA en la franja | `controlarEquipoLibre`, con `ReservaConsultas` y `NocheConsultas` | 409 `SOLAPAMIENTO` | `equipoConReservaEs409`, `equipoEnOtraNocheEs409`. De punta a punta: un 409 que salió por accidente en la verificación de D (paso 37b), que D dio por correcto: "El equipo 3 está en otra noche pública en esa franja" (documento 14 de D) |
 | 6 | R18: ningún instructor en otra noche superpuesta, **también en CHARLA** | `controlarInstructorLibre` | 409 `SOLAPAMIENTO` | `instructorSuperpuestoEs409`; `NocheConsultasImplTest.unaNocheEnCharlaComprometeAlInstructor` |
 
 - **Los controles van por regla, no por equipo:** primero se mira que todos estén operativos, después que todos estén libres y después los instructores. Un equipo ocupado se informa antes que un instructor ocupado (`elEquipoOcupadoSeInformaAntesQueElInstructor`).
@@ -157,7 +157,7 @@ sequenceDiagram
 
 ## Flujo 2 · Inscripciones y lista de espera
 
-Dominio: proceso D, pasos 2 y 3; R18. Plan: Anexo A.5 y C.7. Decisión 0026, más las que usa la tarea A.2 de A: 0013 (punto 9, guardar antes de avisar), 0014 (puntos 1 y 6, el orden de la cancelación y que quien cancela no recibe aviso) y 0020 (por qué acá sí sirve un bloqueo pesimista).
+Dominio: proceso D, pasos 2 y 3; R18. Plan: Anexo A.5 y C.7. Decisión 0026 (su punto 8 fija guardar antes de avisar, el mismo ajuste que la 0013, punto 9, hizo en las reservas), más las que usa la tarea A.2 de A: 0014 (puntos 1 y 6, el orden de la cancelación y que quien cancela no recibe aviso) y 0020 (por qué acá sí sirve un bloqueo pesimista).
 
 ### 2.1 Inscribirse
 
@@ -172,7 +172,7 @@ Dominio: proceso D, pasos 2 y 3; R18. Plan: Anexo A.5 y C.7. Decisión 0026, má
 | 3 | La persona no tiene otra inscripción no cancelada en esa noche | 409 `INSCRIPCION_DUPLICADA` |
 | 4 | `orden = max(orden) + 1`, **contando las CANCELADA** (`ultimoOrden`) | — |
 | 5 | Si las CONFIRMADA son menos que el cupo, CONFIRMADA; si no, EN_ESPERA | — |
-| 6 | Guarda y **después** avisa, para que el log lleve el id (0013, punto 9): "Tu inscripción quedó confirmada" o "No hay lugar: quedaste en la lista de espera con el número N" | — |
+| 6 | Guarda y **después** avisa, para que el log lleve el id (0026, punto 8): "Tu inscripción quedó confirmada" o "No hay lugar: quedaste en la lista de espera con el número N" | — |
 
 - **Responde 201 sin `Location`:** el Anexo A.5 no tiene un `GET` de una inscripción, así que esa URL daría error (0026, punto 10).
 - **La hora va antes que la duplicada** porque es una condición de la noche, igual para cualquier persona (0026, punto 4).
@@ -297,7 +297,7 @@ Dominio: proceso D, paso 4; proceso B, paso 7; R19 y R11; §8 (Open-Meteo no res
 3. **OPERATIVO:** al mapa de operativos, con su umbral de viento.
 4. **No operativo:** `quitarEquipo(equipoId)`, R20 (flujo 4.3). Es la red de seguridad del evento (`unEquipoQueNoEstaOperativoAplicaR20`, `siSeRompeElUltimoEquipoLaNochePasaACharla`).
 5. **No responde:** WARN "No se pudo revisar el equipo N: sus noches quedan como estaban en esta pasada", y se sigue con el siguiente. **No se asume que se rompió** (dominio §8; `siUnEquipoNoRespondeEsaNocheNoCambiaYElSiguienteSeRevisa`).
-6. **No operativo, pero `quitarEquipo` falla en alguna noche:** WARN "No se terminó de quitar el equipo N de sus noches: las que ya se guardaron quedan así, y las demás se vuelven a revisar en las pasadas siguientes", y se sigue con el siguiente. Antes, `quitarEquipo` dejó su propio WARN por cada noche que falló, "No se pudo quitar el equipo N de la noche M", siguió con las demás y lanzó recién al final (flujo 4.3). Las noches que no fallaron, antes o después de la que falló, ya quedaron sin el equipo, cada una en su transacción. La que falló sigue PROGRAMADA con el equipo, así que la pasada siguiente lo vuelve a encontrar y repite `quitarEquipo`, que se puede repetir (0028, puntos 8 y 11; `siFallaQuitarUnEquipoDuranteLaRevisionSeRevisaElSiguiente`).
+6. **No operativo, pero `quitarEquipo` falla en alguna noche:** WARN "No se terminó de quitar el equipo N de sus noches: las que ya se guardaron quedan así, y las demás se vuelven a revisar en las pasadas siguientes", y se sigue con el siguiente. Antes de llegar a este WARN, `quitarEquipo` dejó su propio WARN por cada noche que falló, "No se pudo quitar el equipo N de la noche M", siguió con las demás y lanzó recién al final (flujo 4.3). Las noches que no fallaron, antes o después de la que falló, ya quedaron con R20 aplicada: sin el equipo, o en CHARLA si era el último, cada una en su transacción. La que falló sigue PROGRAMADA con el equipo, así que la pasada siguiente lo vuelve a encontrar y repite `quitarEquipo`, que se puede repetir (0028, puntos 8 y 11; `siFallaQuitarUnEquipoDuranteLaRevisionSeRevisaElSiguiente`).
 
 **Cuál de los dos WARN sale** depende de dónde falló. Si falla la consulta del equipo (paso 5), no se llamó a `quitarEquipo` y ninguna noche cambió. Si falla `quitarEquipo` (paso 6), algunas noches pueden haber cambiado. Antes del MR !93 los dos casos escribían el texto del paso 5; desde ese MR se atrapan por separado ([documento 20 de A](../integrantes/a/20-warn-noches-y-avisos.md); `siNoSePuedeConsultarUnEquipoSusNochesQuedanComoEstabanYSeRevisaElSiguiente` controla el del paso 5).
 
@@ -311,7 +311,7 @@ Después **vuelve a leer las noches**, para que R19 vea lo que R20 acaba de camb
 1. **Si falta el dato de algún equipo** (no respondió en 3.2), la noche no se evalúa en esta pasada: WARN "La noche N no se evalúa en esta pasada: falta el dato de alguno de sus equipos". No se marca ni se avisa (0028, punto 4; `siUnEquipoNoRespondeEsaNocheNoSeEvaluaYLaOtraSi`).
 2. **El umbral es el viento más bajo** entre los equipos de la noche (R19).
 3. **Consulta el clima sin transacción ni bloqueo:** `EvaluadorFactibilidad.evaluarClima` (C), sin objeto, con el sitio por defecto (`SitioNochesProperties`) y la franja de la noche (`evaluaConElSitioPorDefectoSinObjetoYConElVientoMasBajo`; `NochesLlamadasRemotasSinTransaccionTest.elClimaSeConsultaSinTransaccion`).
-4. **Recién después, en una transacción corta (`aplicarR19`), toma el bloqueo y relee:** el resultado se aplica solo si la noche sigue PROGRAMADA, sin `climaEvaluado` y con los mismos equipos que se leyeron. Si algo cambió mientras se consultaba el clima, no hace nada y la pasada siguiente la vuelve a evaluar (0028, punto 7; `NochePublicaServiceClimaFallasTest`, los tres `siPasoACharla…`, `siYaQuedoEvaluada…` y `siCambiaronLosEquipos…`).
+4. **Recién después, en una transacción corta (`aplicarR19`), toma el bloqueo y relee:** el resultado se aplica solo si la noche sigue PROGRAMADA, sin `climaEvaluado` y con los mismos equipos que se leyeron. Si algo cambió mientras se consultaba el clima, no hace nada y la pasada siguiente la vuelve a evaluar (0028, punto 7; `NochePublicaServiceClimaFallasTest`, los tres tests `…MientrasSeConsultabaElClimaNoHaceNada`: `siPasoACharla…`, `siYaQuedoEvaluada…` y `siCambiaronLosEquipos…`).
 
 **Qué hace con cada veredicto** (0028, punto 6):
 
@@ -401,7 +401,7 @@ Después de las reservas y antes de tocar las noches, `procesarEquipoNoOperativo
 | El equipo está… | Qué pasa | Por qué |
 |---|---|---|
 | FUERA_DE_SERVICIO o EN_MANTENIMIENTO | `noches.quitarEquipo(equipoId)` | R20 |
-| OPERATIVO | No se llama. INFO "El equipo N volvió a estar operativo: no se quita de sus noches". El evento responde 202 | El evento llegó atrasado: el equipo se reparó mientras el aviso esperaba. Quitarlo de la noche **no tiene vuelta atrás**: reparar no devuelve el equipo ni el cupo |
+| OPERATIVO | No se llama. INFO "El equipo N volvió a estar operativo: no se quita de sus noches". El evento responde 202 si no falló ninguna reserva; si falló alguna, sale un 5xx y ms-equipamiento lo reintenta | El evento llegó atrasado: el equipo se reparó mientras el aviso esperaba. Quitarlo de la noche **no tiene vuelta atrás**: reparar no devuelve el equipo ni el cupo |
 | No se puede saber (ms-equipamiento no responde, 404) | No se llama, y la excepción sale: el evento responde 5xx y ms-equipamiento lo reintenta | Ante la duda no se quita. La revisión de la reevaluación aplica R20 por su cuenta si el equipo sigue roto |
 
 - **Por qué la consulta va al final:** es la lectura más actual, y un equipo sin reservas no tendría ninguna otra.
@@ -494,7 +494,7 @@ Dominio: proceso D, paso 6; proceso B, paso 7. Decisión 0028, puntos 2, 10 y 11
 3. **Las inscripciones no cambian y no se avisa:** el dominio no define ningún estado de la inscripción para eso (`lasInscripcionesYSuAvisoNoCambian`).
 4. **Si falla una noche:** WARN "La noche N queda como estaba en esta pasada: no se pudo finalizar", y se sigue con las demás (`siFallaUnaNocheLaOtraSeFinalizaIgual`).
 
-**Después de FINALIZADA:** inscribirse o cancelar da 422 `R18_NOCHE_INICIADA` (`unaNocheFinalizadaEs422`), y la noche ya no ocupa equipos ni instructores. Por eso la colección se puede volver a correr sin `down -v` si la anterior llegó al reinicio `cierre` (documento 13 de A, secciones 4.8 y 13).
+**Después de FINALIZADA:** inscribirse o cancelar da 422 `R18_NOCHE_INICIADA` (`unaNocheFinalizadaEs422`), y la noche ya no ocupa equipos ni instructores. Por eso la colección se puede volver a correr sin `down -v` si la anterior llegó al reinicio `cierre` **y además se corrió `03-limpieza`**: si no, el Dobson A y el B quedan FUERA_DE_SERVICIO por los daños de 1.13 y 1.18 (R7), y la 1.2 da 422 `R18_NOCHE_INVALIDA` (antes lo avisa `00-preparacion/02`) (documento 13 de A, secciones 4.8 y 13).
 
 **De punta a punta:** 1.25, reinicio `cierre` (23/10/2026, 02:00 UTC): las dos noches quedaron FINALIZADAS, la de clima desde CHARLA y la V8 también desde CHARLA (documento 14 de D, paso 42). A anotó que una vez 1.25 salió antes de la pasada y pasó al reenviarlo.
 
@@ -544,12 +544,12 @@ Los traduce `ManejadorGlobalErrores` (commons) a ProblemDetail con `codigo`, y e
 | Endpoint | HTTP y `codigo` | Cuándo | Test |
 |---|---|---|---|
 | Todos | 401 `NO_AUTENTICADO` | Sin token, o vencido | `sinTokenCrearEs401`, `sinTokenListarEs401`, `sinTokenInscribirEs401`, … |
-| Todos, salvo los `GET /api/noches` | 403 `PROHIBIDO` | Sin el rol (sección 1.1) | `conOtroRolCrearEs403`, `sinElRolVisitanteInscribirEs403`, … |
+| Todos, salvo `GET /api/noches` y `GET /api/noches/{id}` | 403 `PROHIBIDO` | Sin el rol (sección 1.1) | `conOtroRolCrearEs403`, `sinElRolVisitanteInscribirEs403`, … |
 | Los que tienen `{id}` o `{iid}` | 400 `VALIDACION` | El id no es un número | `unIdQueNoEsNumeroEs400`, `inscribirConUnIdNoNumericoEs400`, `cancelarConUnIdNoNumericoEs400`, `losInscriptosConUnIdNoNumericoSon400` |
 | `POST /api/noches` | 400 `VALIDACION` | Falta un campo, un instructor en blanco o de más de 255 caracteres, JSON mal formado, fin igual o anterior al inicio (campo `inicioAnteriorAlFin`, antes que el 403; decisión 0030) | `siFaltaUnCampoEs400ConElCampo`, `unEquipoIncompletoEs400ConElCampo`, `unInstructorDeMasDe255CaracteresEs400`, `unJsonMalFormadoEs400`, `unaFranjaInvertidaEs400ConElCampoSinLlamarAlServicio`, `conOtroRolUnaFranjaInvertidaEs400AntesQueEl403`, `unaFranjaInvertidaSinEquiposInformaLosDosCampos`; la segunda defensa, `unFinAnteriorAlInicioEs400` |
 | `POST /api/noches` | 422 `R18_NOCHE_INVALIDA` | Menos de 48 h, sin equipos, equipo repetido, instructor con dos equipos, equipo no operativo | `NocheServiceCrearTest` (sección 1.2); 1.3 |
 | `POST /api/noches` | 404 `EQUIPO_NO_ENCONTRADO` | ms-equipamiento no conoce el equipo | `equipoInexistenteEs404` |
-| `POST /api/noches` | 409 `SOLAPAMIENTO` | Equipo con reserva activa o en otra noche PROGRAMADA; instructor en otra noche PROGRAMADA o CHARLA | `solapamientoEs409`; paso 37b del documento 14 de D |
+| `POST /api/noches` | 409 `SOLAPAMIENTO` | Equipo con reserva activa o en otra noche PROGRAMADA; instructor en otra noche PROGRAMADA o CHARLA | `solapamientoEs409`; un 409 que salió por accidente en la verificación de D (paso 37b), que D dio por correcto (documento 14 de D) |
 | `POST /api/noches` | 503 `SERVICIO_NO_DISPONIBLE` | ms-equipamiento no responde, después de los reintentos, o con el circuito abierto | `equipamientoCaidoEs503` |
 | `GET /api/noches/{id}`, `…/charla`, inscripciones | 404 `NOCHE_NO_ENCONTRADA` | La noche no existe | `consultarUnaNocheInexistenteEs404`, `charlaDeUnaNocheInexistenteEs404`, `inscribirEnUnaNocheInexistenteEs404`, `losInscriptosDeUnaNocheInexistenteSon404` |
 | `POST …/charla` | 409 `TRANSICION_INVALIDA` | La noche no está PROGRAMADA | `charlaEnUnEstadoInvalidoEs409` |
@@ -560,7 +560,7 @@ Los traduce `ManejadorGlobalErrores` (commons) a ProblemDetail con `codigo`, y e
 | `POST …/cancelacion` | 403 `PROHIBIDO` | Es de otra persona | `cancelarUnaAjenaEs403` |
 | `POST …/cancelacion` | 409 `TRANSICION_INVALIDA` | Ya está cancelada | `cancelarUnaYaCanceladaEs409` |
 | `POST …/cancelacion` | 422 `R18_NOCHE_INICIADA` | La noche ya empezó o terminó | `cancelarDespuesDelInicioEs422ConLaRegla` |
-| Todos | 500 del Gateway, sin `codigo` | ms-observaciones no está levantado (sección siguiente) | Colección del proceso D, entre un reinicio y el `(healthy)` (documento 13 de A, sección 11) |
+| Todos | 503 `SERVICIO_NO_DISPONIBLE`, del Gateway | ms-observaciones no está levantado (sección siguiente). El ProblemDetail lo arma el Gateway (`FallaDestinoGlobalFilter`), desde el MR !99 (18/11) | `GatewayIntegrationTest.destinoCaidoRespondeProblemDetail503`. La colección del proceso D vio un 500 sin `codigo` entre un reinicio y el `(healthy)` porque la corrida del 10/11 fue antes del !99 (documento 13 de A, sección 11) |
 
 Los tests sin clase son de `NocheControllerTest` (los de noches) o de `InscripcionControllerTest` (los de inscripciones). La lista de códigos completa está en [`docs/errores.md`](../errores.md).
 
@@ -568,22 +568,22 @@ Los tests sin clase son de `NocheControllerTest` (los de noches) o de `Inscripci
 
 "Cae" es que el contenedor está detenido o no contesta. Las llamadas de ms-observaciones a ms-equipamiento pasan por Resilience4j (`clientes.yml`, plan A.7): hasta 4 intentos con esperas de 0,5, 1 y 2 s, 3 s de timeout por intento, y un circuito que se abre con el 50 % de fallas en una ventana de 10 y queda abierto 30 s.
 
-**Cuánto se espera.** Con el contenedor detenido, las esperas entre intentos suman 3,5 s, pero **cada intento también tarda en fallar**: con ms-socios detenido, el 503 por el Gateway tardó entre 7 y 13 s (7,5 s en el documento 09 de B, sección 13.3; 9,5 y 12,2 s en el documento 14 de D, sección 4.3). ms-equipamiento usa la misma configuración, pero con él detenido **no se midió**. Con el circuito abierto, el 503 sale en milisegundos (61 ms medidos en el recorrido 10 del proceso C).
+**Cuánto se espera.** Con el contenedor detenido, las esperas entre intentos suman 3,5 s, pero **cada intento también tarda en fallar**: con ms-socios detenido, el 503 por el Gateway tardó entre 7 y 13 s (7,5 s en el documento 09 de B, sección 13.3; en el documento 14 de D, 9,5 s en la sección 4.2, paso 21, y 12,23 s en la sección 4.3). ms-equipamiento usa la misma configuración, pero con él detenido **no se midió**. Con el circuito abierto, el 503 sale en milisegundos (61 ms medidos en el recorrido 10 del proceso C).
 
 | Se cae | Crear una noche (flujo 1) | Inscripciones y consultas (flujo 2) | Reevaluación: R19 y fin (flujos 3 y 5) | R20 desde el evento (flujo 4) |
 |---|---|---|---|---|
 | **ms-equipamiento** | **503** `SERVICIO_NO_DISPONIBLE`, y no se crea la noche (dominio §8). Leído del código y `NocheServiceCrearTest.equipamientoCaidoEs503YNoGuarda`, `NocheFlujoTest.conEquipamientoCaidoNoSeCreaLaNoche` | **Funcionan:** no llaman a nadie | La revisión no puede consultar los equipos: WARN por equipo y **sus noches quedan como estaban**, sin asumir que se rompieron. R19 no evalúa esas noches (falta el dato). Finalizar funciona (`siUnEquipoNoRespondeEsaNocheNoSeEvaluaYLaOtraSi`) | **No nacen eventos:** los daños se guardan en ms-equipamiento. Si cae justo en la consulta de la 0029, no se quita el equipo, el evento responde 5xx y se reintenta |
 | **Open-Meteo** | No se usa | No se usa | Sigue PROGRAMADA, **un solo aviso**, se reintenta en cada pasada hasta el inicio; nunca pasa a CHARLA por falta de datos (flujo 3.4). Solo tests | No se usa |
-| **ms-observaciones** | El Gateway no tiene a quién mandarle el pedido: **500 sin `codigo`**. No cambia nada | Igual: 500 del Gateway | No corre: es una tarea de ms-observaciones. Al volver, la primera pasada se pone al día (R19 hasta el inicio, el fin de las terminadas) | El evento **queda pendiente** en ms-equipamiento y se reintenta cada minuto. Al volver se entrega, y la 0029 decide con el estado de ese momento (recorrido 9) |
+| **ms-observaciones** | El Gateway no tiene a quién mandarle el pedido: **503 `SERVICIO_NO_DISPONIBLE`** con ProblemDetail (`FallaDestinoGlobalFilter`, desde el MR !99). No cambia nada | Igual: 503 del Gateway | No corre: es una tarea de ms-observaciones. Al volver, la primera pasada se pone al día (R19 hasta el inicio, el fin de las terminadas) | El evento **queda pendiente** en ms-equipamiento y se reintenta cada minuto. Al volver se entrega, y la 0029 decide con el estado de ese momento (recorrido 9) |
 | **ms-socios** | No se usa | No se usa: inscribirse no consulta a ms-socios | No se usa en las noches | Las reservas del equipo quedan en REACOMODO_PENDIENTE (proceso C), y cada una tarda entre 7 y 13 s en fallar. **R20 se aplica igual:** la consulta de la 0029 y `quitarEquipo` no dependen de ms-socios. Pero el evento no recibe el 202 en los 3 s que espera ms-equipamiento y se reintenta; repetirlo es seguro (flujo 4.4). Leído del código; la explicación completa está en [`proceso-c.md`](proceso-c.md), "Si cae ms-socios" |
 | **Keycloak** | El token del instructor que ya se tiene sirve hasta que vence (300 s). Sin Keycloak no se piden tokens nuevos | Igual | Cuando vence el token de `club-servicio`, la consulta de los equipos falla como si ms-equipamiento no respondiera (WARN, las noches quedan como estaban), y cuenta en el circuito de ms-equipamiento (documento 09 de B, 4.7). Sin probar de punta a punta | ms-equipamiento no puede pedir su token: el evento queda pendiente |
 
-**Evidencia de punta a punta de esta tabla:** solo la fila de ms-observaciones, con el 500 del Gateway (documento 13 de A, sección 11) y el evento pendiente del recorrido 9 (documento 09). Lo demás es lectura del código y los tests que se nombran.
+**Evidencia de punta a punta de esta tabla:** solo la fila de ms-observaciones, con el evento pendiente del recorrido 9 (documento 09) y la respuesta del Gateway. Esa respuesta fue un 500 sin `codigo` en la corrida del 10/11, porque fue antes del MR !99 (documento 13 de A, sección 11); el 503 de ahora lo prueba `GatewayIntegrationTest.destinoCaidoRespondeProblemDetail503`, sin corrida de punta a punta. Lo demás es lectura del código y los tests que se nombran.
 
 ## Fuentes
 
 - **Dominio v4:** §6, procesos D (pasos 1 a 6), B (paso 7) y C (paso 6); §4 (la noche, la inscripción y los avisos); §5 (R7, R11, R17, R18, R19 y R20, y los valores límite); §8 (fallas); §9 (roles y propiedad).
 - **Plan v2:** 2.2 (tokens), Anexo A.2 (`EstadoNoche`, `EstadoInscripcion`), A.3 (evento y equipos), A.4 (códigos), A.5 (endpoints y `NocheDTO`), A.6 (`NocheConsultas`, `NochePublicaService`), A.7 (`noches.yml` y Resilience4j), C.7 y C.9.
-- **Decisiones:** `0019-noche-consultas-y-quitar-equipo-acotado.md`, `0024-noches-crear.md`, `0026-noches-inscripciones.md`, `0028-noches-r19-r20.md` y `0029-evento-atrasado.md`; las que usa la tarea A.2: `0005-esqueleto-ms-observaciones.md` (punto 5), `0013-proceso-a-reservas.md` (punto 9), `0014-consulta-y-cancelacion-reservas.md` (puntos 1 y 6) y `0020-reserva-version.md`; y `0006-clientes-http-observaciones.md` y `0017-reevaluacion-horaria.md`.
-- **Documentos de A:** 06 (`NocheConsultas`), 10 (crear), 11 (inscripciones), 12 (R19 y R20), 13 (colección del proceso D) y 14 (matriz de autorización). **De B:** 09 (servicios caídos, recorridos 4, 8, 9 y 10, y la 0029). **De C:** 07 (APIs caídas). **De D:** 14 (verificación del Hito 3, bloque 7) y 15 (los pasos de la reevaluación); y [`proceso-c.md`](proceso-c.md).
-- **Código:** `develop` al 15/11/2026 (`4ccc14c`). Las clases están en la tabla de [Piezas](#piezas).
+- **Decisiones:** `0019-noche-consultas-y-quitar-equipo-acotado.md`, `0024-noches-crear.md`, `0026-noches-inscripciones.md`, `0028-noches-r19-r20.md`, `0029-evento-atrasado.md` y `0030-noche-franja-en-el-cuerpo.md`; las que usa la tarea A.2: `0005-esqueleto-ms-observaciones.md` (punto 5), `0013-proceso-a-reservas.md` (punto 9), `0014-consulta-y-cancelacion-reservas.md` (puntos 1 y 6) y `0020-reserva-version.md`; y `0006-clientes-http-observaciones.md` y `0017-reevaluacion-horaria.md`.
+- **Documentos de A:** 06 (`NocheConsultas`), 10 (crear), 11 (inscripciones), 12 (R19 y R20), 13 (colección del proceso D), 14 (matriz de autorización), 20 (los dos WARN de la revisión de equipos) y 21 (la franja invertida en el cuerpo). **De B:** 09 (servicios caídos, recorridos 4, 8, 9 y 10, y la 0029). **De C:** 07 (APIs caídas). **De D:** 14 (verificación del Hito 3, bloque 7) y 15 (los pasos de la reevaluación); y [`proceso-c.md`](proceso-c.md).
+- **Código:** `develop` al 18/11/2026 (`eeafca7`). Las clases están en la tabla de [Piezas](#piezas).

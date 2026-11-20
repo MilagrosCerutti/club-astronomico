@@ -1,5 +1,5 @@
 # 04 Demo local con WireMock
-Autora: María Trinidad Iglesias · MR: en revisión en GitLab · Estado: implementado; escenarios reproducibles con fixtures fijos
+Autora: María Trinidad Iglesias · MR: fusionado a develop · Estado: implementado; escenarios reproducibles con fixtures fijos
 
 ## 1. Objetivo funcional
 Poder probar llamadas a Horizons y Open-Meteo sin depender de Internet ni esperar que el cielo real coincida con el caso deseado.
@@ -51,7 +51,7 @@ Los fixtures de Horizons incluyen inicio, muestra intermedia y fin del turno. La
 No se publica el puerto de WireMock en el host. Solo los contenedores de la red del compose pueden resolver el nombre `wiremock`.
 
 ## 13. Pruebas
-Comprobar sintaxis con `docker compose -f docker-compose.yml -f docker-compose.demo.yml config --quiet`. Para el escenario despejado, iniciar el stack demo y consultar por el flujo del Gateway; esperar FACTIBLE solo si el objeto, sitio y franja coinciden con las fechas de los fixtures. Los tests unitarios verifican las reglas; el recorrido completo se informa aparte.
+La sintaxis del compose se verificó el 02/11/2026. El 03/11/2026 se reconstruyó el stack demo y sus siete contenedores quedaron saludables. `ms-observaciones` usó un desfase de reloj temporal para evaluar el turno de los fixtures del 20/10/2026. No se completó la solicitud autenticada desde Gateway: sin bearer token respondió 401. Sigue pendiente confirmar FACTIBLE con un socio y un token válido de Postman.
 
 ## 14. Configuración
 En PowerShell se puede seleccionar escenario así:
@@ -69,4 +69,4 @@ El perfil demo redirige los mismos clientes HTTP usados en producción. No reemp
 Aporta una forma reproducible de probar el comportamiento de las reglas y la integración de los clientes externos, sin depender de respuestas variables de Internet.
 
 ## 17. Limitaciones y pendientes
-Las efemérides son estáticas y válidas para el horario indicado; el reloj demo debe alinearse con ellas. En esta rama todavía no hay un endpoint HTTP de reserva que dispare la evaluación (solo está `/api/reservas/ping`), y `ms-socios` no tiene Dockerfile. Por eso aquí se verificaron directamente los tres mappings de WireMock, pero queda pendiente obtener FACTIBLE a través del Gateway cuando estén integrados los endpoints y servicios del equipo.
+Las efemérides son estáticas y válidas para el horario indicado; el reloj demo debe alinearse con ellas. `ReservaController` y el Dockerfile de `ms-socios` ya están en `develop`, así que el flujo está disponible para probarse. Sigue pendiente ejecutar y registrar una solicitud de reserva `FACTIBLE` desde el Gateway con el perfil demo y datos compatibles con los fixtures.

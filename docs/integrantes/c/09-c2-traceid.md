@@ -1,6 +1,6 @@
 # 09 · C2: trazabilidad entre contenedores
 
-Autora: María Trinidad Iglesias (C) · Revisora: A · MR !80 (integrado), con su revisión incorporada en el MR de seguimiento · Estado: revisado por A el 20/11/2026; no cambia código ni contratos
+Autora: María Trinidad Iglesias (C) · Revisora: A · MR !80 (integrado), con su revisión incorporada en el MR !105 · Estado: revisado por A el 20/11/2026; no cambia código ni contratos
 
 ## 1. Objetivo funcional
 
@@ -50,7 +50,7 @@ sequenceDiagram
   Note over G,E: Los logs comparten el traceId
 ```
 
-Los logs de los cuatro contenedores comparten el `traceId`, pero para verlos hace falta el perfil demo, que es el que sube el nivel de los loggers que imprimen una línea por pedido (decisión 0025, punto 7).
+Los logs de los cuatro contenedores comparten el `traceId`, pero para verlos hace falta el perfil demo, que es el que sube el nivel de los loggers que imprimen una línea por pedido (decisión 0025, punto 6; el punto 7 describe el uso normal, sin demo).
 
 ## 8. Interacciones
 
@@ -78,7 +78,7 @@ No se ejecutaron pruebas de código porque este cambio es documental. Se contras
 
 ## 14. Configuración
 
-Los cuatro proyectos incluyen `micrometer-tracing-bridge-brave` y configuran sampling en `1.0`; el Gateway activa `spring.reactor.context-propagation: auto`. El compose demo habilita los loggers necesarios para encontrar una solicitud en los cuatro contenedores, incluidos `HorizonsHttp` y `OpenMeteoHttp`. Desde el MR !99 el Gateway escribe un WARN cuando el destino no responde, y desde el commit 5939c41 `ms-observaciones` escribe un INFO por cada llamada a Horizons y a Open-Meteo con su estado y su duración; las dos líneas salen con el `traceId`. No se agrega configuración nueva en este cambio.
+Los cuatro proyectos incluyen `micrometer-tracing-bridge-brave` y configuran sampling en `1.0`; el Gateway activa `spring.reactor.context-propagation: auto`. El compose demo habilita los loggers necesarios para encontrar una solicitud en los cuatro contenedores, incluidos `HorizonsHttp` y `OpenMeteoHttp`. Desde el MR !99 el Gateway escribe un WARN cuando el destino no responde, y desde el commit 5939c41 `ms-observaciones` escribe un INFO por cada llamada a Horizons y a Open-Meteo con su estado y su duración; las dos líneas salen con el `traceId`. Los dos se vieron en una corrida del stack demo el 20/11/2026: el INFO de Horizons y de Open-Meteo al crear una reserva FACTIBLE, y el WARN del Gateway con ms-observaciones detenido, que mostró `503 al conectar con el servicio de destino para GET /api/reservas` con su `traceId`. No se agrega configuración nueva en este cambio.
 
 ## 15. Integración con el resto
 

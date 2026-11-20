@@ -1,6 +1,6 @@
 # 06 · Arquitectura C1/C2 y persistencia
 
-Autora: Trinidad (C) · Revisora: A · MR !57; actualizado en !80 y !83 · Estado: revisado por A el 20/11/2026; sin cambios de código
+Autora: Trinidad (C) · Revisora: A · MR !57; actualizado en !80, !83 y !105 · Estado: revisado por A el 20/11/2026; sin cambios de código
 
 ## 1. Objetivo funcional
 

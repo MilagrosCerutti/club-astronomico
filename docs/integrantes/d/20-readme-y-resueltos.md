@@ -236,6 +236,7 @@ No cambia ninguna dependencia, parámetro ni perfil.
 - **El número del MR (!98):** ya está en el encabezado de este documento, en un commit chico después de abrir el MR, como en los documentos 18 y 19.
 - **La etapa 12:** el despliegue limpio final y el MR de `develop` a `main` con el tag `entrega-final`. Está en la fila "Pendiente" del README.
 - **"Estado al…" del README:** describe `develop` al 18/11/2026. Hay que volver a revisarlo con los MR que se fusionen después, por lo menos antes de la etapa 12.
+  - **Resuelto en el [documento 21](21-readme-entrega.md)** (`docs/d-readme-entrega`): el README pasó a "Estado al 20/11/2026", revisado fila por fila contra `develop` en `51f4a7c`, con los MR !99, !100 y !101. Antes de la etapa 12 se vuelve a revisar si entra otro MR (documento 21, sección 17).
 
 **Riesgos conocidos**
 - **El README cita números de MR, decisiones y campos de código.** Si cambia el código de la etapa 11, de las noches o de la reevaluación, hay que revisar sus filas.

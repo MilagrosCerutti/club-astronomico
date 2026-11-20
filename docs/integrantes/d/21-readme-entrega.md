@@ -1,5 +1,5 @@
 # 21 · README para la entrega: el 503 del Gateway, los recorridos revisados y el estado fuera del plan
-Autora: Valentina Bolaño (D) · MR: por abrir · Revisoras: Milagros Cerutti (B), revisora del README y de `proceso-c.md` (plan 7.4), y Trinidad Sivoff (A) y María Trinidad Iglesias (C), porque el MR cambia el plan, que es de las cuatro · Estado: secciones 1 a 4, escritas antes de los cambios · Rama: `docs/d-readme-entrega` · Base: `develop` en `51f4a7c` (merge del MR !100) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0031 · Continúa: el [documento 20](20-readme-y-resueltos.md) (su pendiente "Estado al…") y las secciones 17 de los documentos [10](10-proceso-b-e2e.md) y [13](13-readme-hito-3.md)
+Autora: Valentina Bolaño (D) · MR: por abrir · Revisoras: Milagros Cerutti (B), revisora del README y de `proceso-c.md` (plan 7.4), y Trinidad Sivoff (A) y María Trinidad Iglesias (C), porque el MR cambia el plan, que es de las cuatro · Estado: escrito y verificado contra `develop` en `51f4a7c`. Solo cambia documentación: no cambia código ni tests, y no se corrió ninguna suite (sección 13) · Rama: `docs/d-readme-entrega` · Base: `develop` en `51f4a7c` (merge del MR !100) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0031 · Continúa: el [documento 20](20-readme-y-resueltos.md) (su pendiente "Estado al…") y las secciones 17 de los documentos [10](10-proceso-b-e2e.md) y [13](13-readme-hito-3.md)
 
 ## 1. Objetivo funcional
 
@@ -33,6 +33,8 @@ Al final, quien lea el recorrido del proceso C o el catálogo de errores encuent
 - **Lo que es de las cuatro:** `docs/plan-v2.md`. Cambio solo la sección 10, con lo que acordó el grupo, y por eso A, B y C revisan el MR.
 - **Lo que solo se describe, sin tocarlo:**
   - `FallaDestinoGlobalFilter` y `GatewayIntegrationTest.destinoCaidoRespondeProblemDetail503` (C);
+  - `RegistroLlamadasExternas` (C, MR !101), que el README nombra en la fila de ms-observaciones;
+  - `TokenInterceptor`, `EquipamientoHttp` y `EquipamientoClientImpl` (B, MR !10, decisión 0006), que el README describe en la misma fila;
   - los recorridos `proceso-a.md` (C) y `proceso-d.md` (B), y los documentos de A, B y C que nombra el README.
 - **No me corresponde, y no lo toco:**
   - los encabezados de los documentos de las demás que quedaron con datos viejos. Van como avisos en la sección 17;
@@ -56,10 +58,13 @@ Al final, quien lea el recorrido del proceso C o el catálogo de errores encuent
 
 | Tema | Alternativas | Elegida y por qué |
 |---|---|---|
-| Qué MR se nombran en "Estado" | a) Solo los del pedido (!99 y !100); b) todos los fusionados desde el !98 | **b), en la fila que les corresponde,** con el mismo criterio que el documento 20. Son tres: el !99 (C, Gateway y recorrido A), el !100 (B, recorrido D) y el !101 (C, el registro de las llamadas a Horizons y Open-Meteo) |
+| Qué MR se nombran en "Estado" | a) Solo los del pedido (!99 y !100); b) todos los fusionados desde el !98 | **b), en la fila que les corresponde,** con el mismo criterio que el documento 20. Son tres: el !99 (C, Gateway y recorrido A), el !100 (B, recorrido D) y el !101 (C, el registro de las llamadas a Horizons y Open-Meteo). Además se nombra el !10 de B, anterior, en la frase de los clientes HTTP (fila 17 del plan, más abajo) |
 | El recorrido del proceso A | a) "Revisado por D"; b) "revisado por D y corregido por C en el MR !99" | **b).** Dice las dos cosas que pide el plan 7.4: quién revisó, y que las correcciones ya están en `develop` |
 | El recorrido del proceso D | a) "Revisado por A"; b) "revisado por A y corregido por B en el MR !100" | **b),** por lo mismo. El MR !100 tiene los dos commits de B sobre `proceso-d.md`, y lo fusionó A |
 | club-commons en la tabla | a) Ninguna fila, como ahora; b) sumarlo a la fila de infraestructura | **b).** La fila 1 del plan 10.1 es "club-commons 1.0 instalado en `.m2` y usado por los tres servicios", y con la nueva columna del plan necesita una fila del README a la que apuntar. Lo que se escribe sale de `build-all.sh` y de los tres `pom.xml` |
+| La versión de club-commons | a) "1.0", como la fila 1 del plan 10.1; b) la del código | **b): 1.1.1,** la del `pom.xml` de club-commons y de la propiedad `club-commons.version` de los tres servicios. El README dice lo que hay; la fila 1 del plan nombra la tarea como se planeó |
+| Una frase debajo del título (agregada en el paso 3) | a) Nada; b) avisar que el plan apunta a los nombres de las filas | **b).** Con la columna nueva del plan, el README y el plan quedan unidos por los nombres de las filas. Quien mantenga el README tiene que saber que, si cambia un nombre, lo cambia también en el plan |
+| La fila 17 del plan ("Clientes HTTP con token de usuaria o de servicio", de B) (agregada en el paso 4) | a) Apuntarla solo a "ms-observaciones: cliente real de ms-socios (`SociosClient`)"; b) sumar una frase a la fila "ms-observaciones: catálogo, …" y apuntarla a las dos | **b).** Ninguna fila del README nombraba `EquipamientoClient` ni el token por método, que son de B: la fila de `SociosClient` habla solo del cliente de A. La frase sale de `TokenInterceptor`, `EquipamientoHttp`, `EquipamientoClientImpl`, `clientes.yml` y la decisión 0006. El MR !10 sale del encabezado del documento 05 de B, y lo confirma la decisión 0006 ("aceptada (MR !10)") |
 | La fila "Pendiente" | — | **Sigue igual: la etapa 12** (despliegue limpio final y el MR de `develop` a `main` con el tag `entrega-final`) |
 | La fecha del título | — | **20/11/2026,** el día de este MR. Las demás filas se revisan contra `develop` en `51f4a7c` |
 
@@ -70,6 +75,7 @@ Al final, quien lea el recorrido del proceso C o el catálogo de errores encuent
 | Dónde queda escrito el acuerdo del grupo | a) Una decisión 0031; b) en el mismo plan, con una nota | **b).** No cambia ningún contrato, regla ni nombre: cambia dónde se lleva el seguimiento. Si quedara solo en una decisión, el plan seguiría diciendo lo contrario |
 | "Se actualiza en cada hito" (introducción de la sección 10) | a) Dejarla; b) sacarla y dejar las definiciones de los cuatro estados | **b).** La frase dice que el estado se lleva en el plan, y el acuerdo dice que no. Las definiciones quedan, porque son las palabras que usa el README |
 | La columna "Estado" de la 10.1 | a) Borrarla; b) reemplazarla por "Fila del README" | **b).** Así cada funcionalidad del plan dice dónde buscar su estado. Cada nombre se copia tal cual de la tabla del README que queda después del paso 3, y se compara uno por uno antes de escribirlo |
+| Cómo se escribe cada nombre de fila | a) Abreviado ("Noches públicas"); b) tal cual, entre comillas | **b).** Tal cual, para que se encuentre con una búsqueda en el README. Entre comillas, porque dos nombres tienen comas adentro y, sin comillas, dos filas seguidas se leerían como una sola lista. Un script compara cada nombre con las filas del README (sección 13) |
 | El enlace al README | a) Con ancla (`#estado-al-…`); b) sin ancla | **b).** El título "Estado al…" cambia con cada fecha, y el ancla se rompería en cada actualización |
 | Las listas 10.2 a 10.6 | a) Tildar lo que ya está hecho; b) no tocarlas | **b).** Se tildan en la etapa 12, después del despliegue limpio. Queda anotado en la sección 17 |
 
@@ -78,5 +84,200 @@ Al final, quien lea el recorrido del proceso C o el catálogo de errores encuent
 | Tema | Por qué |
 |---|---|
 | ¿Decisión nueva? | **No.** Ningún contrato del Anexo A ni de `docs/contratos/` cambia de nombre, ni ninguna regla ni texto que compare un test. El acuerdo sobre el estado queda en el plan |
-| ¿Se corrige el Anexo A.4 por el caso nuevo del 503? | **No me corresponde.** El Gateway usa el código y el HTTP de A.4 tal cual: lo que se amplía es el "cuándo", que en A.4 dice "ms-socios o ms-equipamiento no responden". Si hay que sumar el Gateway a esa columna lo decide C, que es la dueña. Va como aviso en la sección 17 |
+| ¿Se corrige el Anexo A.4 por el caso nuevo del 503? | **No me corresponde, y no cambia el contrato.** El Gateway responde con el nombre (`SERVICIO_NO_DISPONIBLE`) y el HTTP (503) de A.4, tal cual: ningún cliente tiene que cambiar nada. Lo que se amplía es el "cuándo", que en A.4 dice "ms-socios o ms-equipamiento no responden". Si hay que sumar el Gateway a esa columna lo decide C, que es la dueña. Va como aviso en la sección 17 |
 | ¿Se corrigen los documentos de las demás? | **No** (CLAUDE.md, regla 3). Los datos viejos van como avisos en la sección 17 |
+
+## 5. Estructura de archivos
+
+| Archivo | Nuevo o modificado | Responsabilidad |
+|---|---|---|
+| `docs/procesos/proceso-c.md` | Modificado | La fila "ms-observaciones" de "Qué pasa si cae cada servicio" (línea 519), columnas "Cierre manual" y "Evidencia", y una frase en la línea "Actualizado con…" del encabezado (línea 5) |
+| `docs/errores.md` | Modificado | La línea de C en "Para confirmar" (línea 109): sale "y el 500 sale sin `codigo`" |
+| `docs/integrantes/d/10-proceso-b-e2e.md` | Modificado | Una línea "Resuelto en…" en la sección 17 (línea 505), debajo de la viñeta del 500 del Gateway |
+| `docs/integrantes/d/13-readme-hito-3.md` | Modificado | Una línea "Resuelto en…" dentro de la celda de C de la tabla de pendientes de la sección 17 (línea 209) |
+| `docs/integrantes/d/20-readme-y-resueltos.md` | Modificado | Una línea "Resuelto en…" en la sección 17, debajo del pendiente "Estado al…" |
+| `README.md` | Modificado | "Estado al 20/11/2026" y la frase debajo del título (líneas 7 y 9); las filas de infraestructura (13), ms-observaciones (16) y recorridos (22); la tabla de recorridos (671 y 674); el documento 21 en la lista (753) |
+| `docs/plan-v2.md` | Modificado | La introducción de la sección 10 (línea 960); la nota de la 10.1 (964) y la columna "Fila del README" (líneas 966 a 993) |
+| `docs/integrantes/d/21-readme-entrega.md` | Nuevo | Este documento |
+
+Commits:
+
+| # | Commit | Mensaje | Qué lleva |
+|---|---|---|---|
+| 1 | `8192c01` | `docs(readme): documento 21, secciones 1 a 4` | Este documento, secciones 1 a 4 |
+| 2 | `86c341c` | `docs(obs-cierre): el Gateway responde 503 con un servicio caido en proceso-c, errores y lineas Resuelto en los documentos 10 y 13` | `proceso-c.md`, `errores.md` y las líneas de los documentos 10 y 13 |
+| 3 | `6d71273` | `docs(readme): estado al 20/11/2026, 503 del Gateway, club-commons, recorridos A y D corregidos y documento 21` | El README |
+| 4 | `281b608` | `docs(plan): la seccion 10.1 apunta a la tabla Estado del README, y el README nombra los clientes HTTP de B` | El plan y la frase de los clientes HTTP en el README |
+| 5 | — | El de este documento, secciones 5 a 17 | Este documento completo y la línea "Resuelto en…" del documento 20 |
+
+## 6. Explicación de los cambios
+
+**El 503 del Gateway en `proceso-c.md`** (línea 519). La fila dice qué pasa con cada flujo del proceso C cuando ms-observaciones está caído. Solo cambia la columna del cierre manual, que es el único flujo que entra por el Gateway:
+
+| | Cierre manual con ms-observaciones caído |
+|---|---|
+| Antes | "responde **500** con su cuerpo por defecto, sin el ProblemDetail de A.4 (lo vio la colección del proceso B durante un reinicio; aviso para C en el documento 10, sección 17)" |
+| Ahora | "responde **503** `SERVICIO_NO_DISPONIBLE` con ProblemDetail (`FallaDestinoGlobalFilter`, C, MR !99). Antes del MR !99 respondía 500 con su cuerpo por defecto, sin ProblemDetail: lo vio la colección del proceso B durante un reinicio (documento 10, sección 17)" |
+
+En la columna "Evidencia", el 503 queda "probado con test (`GatewayIntegrationTest.destinoCaidoRespondeProblemDetail503`, con una ruta que apunta a un puerto cerrado), sin una corrida con ms-observaciones detenido". Las otras dos columnas no cambian: el evento y el cierre automático no pasan por el Gateway.
+
+Sale de leer [FallaDestinoGlobalFilter.java](../../../api-gateway/src/main/java/ar/edu/utn/frc/club/gateway/config/FallaDestinoGlobalFilter.java) (C):
+- es un `GlobalFilter` con `Ordered.HIGHEST_PRECEDENCE`: envuelve a todos los demás filtros de la ruta, incluido el que hace la llamada al servicio;
+- si la cadena termina con un error, busca en las causas una de cinco excepciones de transporte: `WebClientRequestException`, `ConnectException`, `UnknownHostException`, `SocketTimeoutException` y `TimeoutException`. Con el contenedor detenido, el nombre del servicio no se resuelve (`UnknownHostException`); mientras arranca, nadie atiende el puerto (`ConnectException`);
+- si es una de esas y la respuesta todavía no empezó a salir, escribe un WARN con la causa y responde el 503. Si no, deja pasar el error como estaba.
+
+**Las líneas "Resuelto en…".** Todas empiezan con "**Resuelto en el [documento 21](21-readme-entrega.md)** (`docs/d-readme-entrega`)", como las de los MR anteriores, y no reescriben nada del documento:
+
+| Documento | Dónde va la línea | Qué resuelve |
+|---|---|---|
+| 10 | Sección 17, línea 505 | El 500 del Gateway, también en las líneas 238, 276, 336, 474 y 492. Dice que la colección sigue pendiente |
+| 13 | Sección 17, celda de C de la tabla de pendientes (línea 209) | "El 500 sin `codigo`", también en las líneas 117, 156 y 179. Va dentro de la celda, como la línea "Resuelto en el MR !90" de la fila "Todas" de la misma tabla |
+| 20 | Sección 17, debajo del pendiente "Estado al…" | El README describía `develop` al 18/11/2026 y quedaba para volver a revisarlo con los MR siguientes. Ahora está al 20/11/2026, con los MR !99, !100 y !101 |
+
+**El README.** El texto de cada fila está en el README, en las líneas de la sección 5. De dónde sale cada una:
+
+| Dónde | De dónde sale |
+|---|---|
+| Frase debajo del título (línea 9) | La columna nueva del plan 10.1 |
+| Fila de infraestructura (línea 13) | `scripts/build-all.sh` (instala club-commons con `clean install`), el `pom.xml` de club-commons (1.1.1) y la propiedad `club-commons.version` de los tres servicios. El 503: el commit `7b59279` y su test |
+| Fila de ms-observaciones (línea 16), los clientes HTTP | `TokenInterceptor` (líneas 50 y 51: `GET` y `JwtAuthenticationToken`), `EquipamientoHttp` (`@Retry` y `@CircuitBreaker`, líneas 46 y 47), `clientes.yml` (`max-attempts: 4`), `EquipamientoClientImpl` (línea 78, `ServicioNoDisponibleException`), la decisión 0006 (puntos 1, 2 y 5) y el encabezado del documento 05 de B (MR !10) |
+| Fila de ms-observaciones (línea 16), el registro de llamadas externas | `RegistroLlamadasExternas` (C, MR !101): INFO si la respuesta es 2xx, WARN si es otro estado o si falla, con el destino sin parámetros y la duración en milisegundos |
+| Recorridos (líneas 22, 671 y 674) | Los merges `eeafca7` (MR !99, 18/11/2026) y `51f4a7c` (MR !100, 20/11/2026), y los commits de cada uno sobre `proceso-a.md` (`c5be951`) y `proceso-d.md` (`345b8a7` y `42effed`) |
+
+**Lo que se revisó y no cambió en el README:** las filas de ms-equipamiento, ms-socios, cliente real de ms-socios, noches públicas, trazabilidad, etapa 11, colecciones E2E, verificación del Hito 3 y pendiente. Ninguno de los MR !99, !100 y !101 las toca. La refactorización de `CatalogoController` a `ResponseEntity` (MR !101) no cambia ninguna respuesta, y no se nombra.
+
+**El plan.** Cambian dos cosas:
+- **La introducción de la sección 10:** sale "Se actualiza en cada hito;". Quedan las definiciones de los cuatro estados y la regla "nada pasa a Integrada sin un pedido de la colección E2E que lo demuestre", que sigue valiendo, aunque el estado se escriba en el README;
+- **la 10.1:** la nota "Dónde está el estado", con el acuerdo del 20/11/2026 y el enlace `../README.md`, y la columna "Fila del README" en lugar de "Estado". Las 26 filas tienen valor. Las que no tienen una fila propia en el README apuntan a dos: la 17 (los clientes HTTP), la 23 (servicios internos caídos), la 24 (APIs externas caídas) y la 26 (README y despliegue: "Verificación del Hito 3" y "Pendiente").
+
+## 7. Flujo de ejecución
+
+No cambia ningún flujo. Este es el camino que ahora describe la fila de `proceso-c.md`: un cierre manual por el Gateway con ms-observaciones caído.
+
+```mermaid
+sequenceDiagram
+    participant I as Instructor
+    participant G as Gateway
+    participant F as FallaDestinoGlobalFilter
+    participant O as ms-observaciones
+    I->>G: POST /api/reservas/{id}/cierre con JWT
+    G->>G: filtro de seguridad valida el JWT
+    G->>F: ruta reservas
+    F->>O: reenvía el pedido
+    O--xF: no hay conexión (contenedor detenido o arrancando)
+    F->>F: WARN 503 al conectar con el servicio de destino
+    F-->>I: 503 SERVICIO_NO_DISPONIBLE con ProblemDetail
+```
+
+1. **La seguridad va primero:** sin un token válido, el Gateway responde 401 antes de elegir la ruta, y no llega a intentar la conexión.
+2. **La ruta:** `/api/reservas/**` va a ms-observaciones.
+3. **La conexión falla:** si el contenedor está detenido, el nombre `ms-observaciones` no se resuelve; si está arrancando, nadie atiende el puerto.
+4. **El filtro:** reconoce la falla de transporte, escribe el WARN y responde el 503. La reserva no cambia, porque el pedido nunca llegó al servicio.
+
+## 8. Interacciones
+
+No cambia ninguna llamada entre componentes ni entre servicios.
+
+## 9. Persistencia
+
+No aplica: no cambia ninguna entidad, consulta ni transacción.
+
+## 10. Validaciones y reglas
+
+No cambia ninguna regla. Lo que dice ahora la documentación sobre los servicios caídos, comparado con el dominio:
+
+| Caso | Qué pasa | De dónde sale |
+|---|---|---|
+| ms-socios o ms-equipamiento no responden al reservar | 503 `SERVICIO_NO_DISPONIBLE` (`SociosClient` y `EquipamientoClient`) | Dominio §8 y Anexo A.4 |
+| ms-observaciones caído, pedido por el Gateway | 503 `SERVICIO_NO_DISPONIBLE` (el Gateway) | `FallaDestinoGlobalFilter` (MR !99). El dominio §8 no tiene una fila para este caso, y la columna "cuándo" de A.4 no lo nombra (sección 17, aviso a C) |
+
+## 11. Manejo de errores
+
+El 503 del Gateway, tal como lo compara `destinoCaidoRespondeProblemDetail503`, con `Content-Type: application/problem+json`:
+
+```json
+{
+  "type": "https://club-astronomico.local/errores/servicio-no-disponible",
+  "title": "Servicio no disponible",
+  "status": 503,
+  "detail": "El servicio de destino no está disponible",
+  "instance": "/pruebas/destino-caido",
+  "codigo": "SERVICIO_NO_DISPONIBLE"
+}
+```
+
+El `detail` no dice qué servicio ni por qué: la causa queda solo en el WARN del Gateway, y así no se le muestran al cliente nombres ni puertos internos. En el sistema real, `instance` es la ruta del pedido (por ejemplo, `/api/reservas/7/cierre`).
+
+## 12. Seguridad
+
+No cambia. El 503 sale recién después de validar el JWT: un pedido sin token sigue recibiendo el 401 del Gateway (sección 7, paso 1).
+
+## 13. Pruebas
+
+**No se corrió ninguna suite.** El MR solo cambia documentación: ningún archivo que se compile ni ningún test. El 503 lo prueba el test de C, que ya corrió en su MR (documento 01 de C, sección 13: 13 tests, 0 fallos, 18/11/2026).
+
+**Verificado así, el 20/11/2026:**
+
+| Qué | Cómo | Resultado |
+|---|---|---|
+| Los nombres de la columna "Fila del README" | Un script saca los nombres entre comillas de la 10.1 y busca cada uno, como texto exacto, entre las filas de la tabla "Estado" del README | Los 11 nombres distintos coinciden; las 26 filas tienen valor. Se corrió después de los pasos 4 y 4 b (la frase de los clientes HTTP) |
+| Los enlaces del README | Un script recorre los `](docs/…)` y comprueba que exista cada ruta | Todos existen |
+| La lista de documentos | La lista de cada integrante del README contra los archivos de su carpeta en `docs/integrantes/` | Coinciden para A, B, C y D |
+| El ancla vieja | Búsqueda de `estado-al-` en todos los `.md` del repositorio | Ningún enlace la usa |
+| El 500 del Gateway | Búsqueda de "500" en `errores.md`, `proceso-c.md` y mis documentos | Solo queda el 500 `ERROR_INTERNO`, que es otra cosa, y las menciones de los documentos 10 y 13, con su línea "Resuelto en…" |
+| Las líneas que citan los "Resuelto en…" | Cada número de línea contra los títulos de las secciones | Coinciden. La línea 474 del documento 10 está en la sección 13: lo había puesto en la 15 y lo corregí antes del commit |
+| Lo que dice cada frase del README | Se leyó en el código: `FallaDestinoGlobalFilter`, `RegistroLlamadasExternas`, `TokenInterceptor`, `EquipamientoHttp`, `EquipamientoClientImpl`, `clientes.yml`, `build-all.sh` y los cuatro `pom.xml` | Coincide |
+
+**Lo que no se verificó:**
+- **el 503 en el stack:** nadie lo vio con ms-observaciones detenido o reiniciándose. Va en `test/d-proceso-b-503` (sección 17);
+- **cómo se ven en GitLab** la tabla nueva de la 10.1 y el diagrama de la sección 7. El diagrama no tiene ninguna nota, así que no tiene el problema de las notas con "@";
+- **el README completo desde un clon limpio:** es la etapa 12.
+
+## 14. Configuración
+
+No cambia ninguna dependencia, parámetro ni perfil.
+
+## 15. Integración con el resto
+
+- **No cambia ningún contrato:** ni el Anexo A, ni `docs/contratos/`, ni commons. El 503 del Gateway usa el nombre y el HTTP de A.4.
+- **El README y el plan quedan unidos por los nombres de las filas.** Si alguien cambia el nombre de una fila del README, tiene que cambiarlo también en la columna del plan. Lo dice la frase debajo del título del README.
+- **El README describe código de B y de C:** los clientes HTTP (B) y `RegistroLlamadasExternas` y el 503 del Gateway (C). Si cambia ese código, hay que revisar esas frases.
+- **Revisoras:** B, por el README y `proceso-c.md` (plan 7.4) y porque la frase de los clientes HTTP describe su código. A y C, porque el MR cambia el plan, que es de las cuatro.
+
+## 16. Relación con el enunciado
+
+- **Plan 10.3, "El README alcanza para levantar todo desde cero":** este MR no cambia cómo se levanta el sistema. Lo comprueba la etapa 12.
+- **Plan 10.3, recorridos:** la tabla del README dice que los cuatro están escritos por una no autora, revisados por la autora y con las correcciones en `develop`.
+- **Plan 10.2, "APIs REST con … errores":** el catálogo de errores y el recorrido del proceso C dicen lo que de verdad responde el Gateway con un servicio caído.
+- **Plan 10.1:** el seguimiento por funcionalidad apunta a un solo lugar, el README, y ya no hay dos tablas que digan cosas distintas.
+
+**Para el oral:** "¿Por qué el plan ya no tiene el estado?"
+
+> Porque había dos lugares para lo mismo: la columna "Estado" del plan, con todo en "Pendiente" desde el principio, y la tabla del README, que yo actualizo en cada hito. Dos tablas terminan diciendo cosas distintas. El grupo acordó dejar una sola, la del README, y que el plan diga en qué fila buscar cada funcionalidad. Un script comprueba que esos nombres existan tal cual.
+
+**Para el oral:** "¿El 503 del Gateway cambia el contrato?"
+
+> No. Usa el mismo `codigo` y el mismo HTTP del Anexo A.4, así que ningún cliente cambia nada. Lo que A.4 no dice es que también lo responde el Gateway: su columna "cuándo" nombra solo a ms-socios y ms-equipamiento. Ampliarla lo decide C, que es la dueña del Gateway.
+
+## 17. Limitaciones y pendientes
+
+**Pendientes**
+- **El número del MR:** "por abrir" en el encabezado. Lo pongo en un commit chico después de abrir el MR, como en los documentos 18 a 20.
+- **La colección del proceso B con el 503,** en el MR `test/d-proceso-b-503`, después de esta tarea y antes del despliegue limpio. Las pistas de los tests y los Docs de los pedidos que van después de un reinicio todavía dicen que el Gateway responde 500 (25 archivos de `docs/pruebas/proceso-b/`). Hay que correr la colección, reiniciar ms-observaciones, ver el 503 y recién entonces cambiar los textos. Esa corrida es también la prueba en el stack que hoy falta: el 503 está probado solo con el test de C, con un puerto cerrado.
+- **La etapa 12** (despliegue limpio final, plan 8.2):
+  - las listas 10.2 a 10.6 del plan no se tocaron en este MR: se tildan después del despliegue limpio;
+  - la fila "Pendiente" del README sigue con la etapa 12 y el MR de `develop` a `main` con el tag `entrega-final` (plan 5.1);
+  - antes, se vuelve a revisar el "Estado al…" del README si entra otro MR.
+
+**Riesgos conocidos**
+- **La frase de los clientes HTTP describe código de B** (`TokenInterceptor`, `EquipamientoHttp`, `EquipamientoClientImpl` y la decisión 0006). B la confirma en la revisión de este MR. Si B cambia ese código, hay que revisar la frase.
+- **El README describe código de C:** el 503 del Gateway y `RegistroLlamadasExternas`.
+- **Los nombres de las filas del README los usa el plan.** Si cambia uno, hay que cambiarlo en la columna de la 10.1. El script de la sección 13 sirve para comprobarlo.
+
+**Avisos a otras dueñas, sin pedido de revisión** (van en el texto del MR)
+- **C:**
+  - **el Anexo A.4 y el 503 del Gateway:** el Gateway responde `SERVICIO_NO_DISPONIBLE` con 503 (MR !99), el mismo nombre y el mismo HTTP de A.4, así que **no cambia el contrato.** La columna "cuándo" de A.4 dice "ms-socios o ms-equipamiento no responden" y no nombra al Gateway. Si se amplía, lo decide C;
+  - el encabezado de su [documento 08](../c/08-proceso-a.md) dice "MR de seguimiento pendiente": es el !99, fusionado el 18/11/2026 (`eeafca7`);
+  - el encabezado de [`proceso-a.md`](../../procesos/proceso-a.md) dice "Código de `develop` al 13/11/2026", pero el recorrido se actualizó en el MR !99 (18/11/2026).
+- **B:** el encabezado de su [documento 13](../b/13-proceso-d.md) dice "Falta la revisión de A". A revisó `proceso-d.md`, y B fusionó las correcciones en el MR !100 (`51f4a7c`, 20/11/2026). El README ya lo dice.
+- **A:** el encabezado de su [documento 19](../a/19-catalogo-etapa-11.md) dice "MR: !91 (Draft)", pero el !91 se fusionó el 17/11/2026 (`81f946d`). Ya estaba en los avisos del documento 20.

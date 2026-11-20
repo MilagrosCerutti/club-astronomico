@@ -134,7 +134,7 @@ docs:
       R18 la rechazaría. Por eso es el primer pedido del recorrido.
     - Los bloques de las demás configuraciones están en los Docs del pedido que los necesita.
     - **La última línea de cada bloque espera hasta que ms-observaciones diga `(healthy)`** (un minuto o un poco
-      más). Un pedido anterior da 500 del Gateway, sin `codigo`: reenviarlo sin volver a correr el bloque.
+      más). Un pedido anterior da 503 `SERVICIO_NO_DISPONIBLE` del Gateway: reenviarlo sin volver a correr el bloque.
 
     ## Usuarios
 

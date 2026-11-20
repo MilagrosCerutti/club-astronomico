@@ -41,7 +41,7 @@ runtime:
             403: "403: el token de la colección no es de instructor (correr 00-preparacion/01-ping)",
             409: "409: un equipo o un instructor ya está ocupado en esa franja. Si esta noche ya se creó en esta corrida, seguir con el pedido siguiente",
             422: "422: si el motivo es la anticipación, pasaron más de 2 h 30 desde el bloque base. Volver a correrlo y reenviar",
-            500: "500 del Gateway: ms-observaciones todavía no terminó de arrancar. Esperar el (healthy) y reenviar, sin volver a correr el bloque",
+            503: "503: si el detail es 'El servicio de destino no está disponible', es el Gateway: ms-observaciones todavía no terminó de arrancar después de un reinicio; esperar el (healthy) y reenviar, sin volver a correr el bloque. Si el detail nombra a ms-equipamiento, es ese servicio el que no responde: esperar que esté (healthy) y reenviar",
           };
           expect(res.getStatus(), pistas[res.getStatus()]).to.equal(201);
         });

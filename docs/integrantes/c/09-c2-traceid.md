@@ -74,7 +74,16 @@ La actualización documental no agrega manejo de errores. Los errores mantienen 
 
 ## 13. Pruebas
 
-No se ejecutaron pruebas de código porque este cambio es documental. Se contrastaron las relaciones dibujadas con la decisión 0025, los cuatro `application.yml`, los clientes HTTP y el compose demo. La comprobación manual V9 existente está en `docs/pruebas/proceso-a/02-manual/02-v9-traceid.yml`; su evidencia de implementación se explica en `docs/integrantes/b/10-trazabilidad.md`. El PNG se regeneró desde su fuente y se revisó visualmente. En la leyenda, los `**` de las rutas van escapados como `~*~*`: sin eso PlantUML los toma como marca de negrita y los asteriscos desaparecen del dibujo.
+No se ejecutaron pruebas automáticas porque este cambio es documental. Se contrastaron las relaciones dibujadas con la decisión 0025, los cuatro `application.yml`, los clientes HTTP y el compose demo. La comprobación manual V9 existente está en `docs/pruebas/proceso-a/02-manual/02-v9-traceid.yml`; su evidencia de implementación se explica en `docs/integrantes/b/10-trazabilidad.md`. El PNG se regeneró desde su fuente y se revisó visualmente. En la leyenda, los `**` de las rutas van escapados como `~*~*`: sin eso PlantUML los toma como marca de negrita y los asteriscos desaparecen del dibujo.
+
+**Prueba manual del WARN del Gateway (20/11/2026).** Con el compose demo levantado:
+
+1. `docker compose -f docker-compose.yml -f docker-compose.demo.yml stop ms-observaciones`.
+2. `GET /api/reservas` por el Gateway (puerto 8080) con un token de `socio.pleno`. Respondió 503 con el ProblemDetail `SERVICIO_NO_DISPONIBLE`.
+3. `docker compose -f docker-compose.yml -f docker-compose.demo.yml logs api-gateway | grep "503 al conectar"`. Devolvió `WARN ... FallaDestinoGlobalFilter : 503 al conectar con el servicio de destino para GET /api/reservas`, con el `traceId` entre corchetes.
+4. `docker compose ... start ms-observaciones` para dejar el stack como estaba.
+
+Esa corrida es la evidencia de que el `traceId` llega al log del Gateway cuando el destino no responde. El detalle de la respuesta está en el [documento 01](01-gateway.md), sección 13.
 
 ## 14. Configuración
 

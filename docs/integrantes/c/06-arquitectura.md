@@ -1,6 +1,6 @@
 # 06 · Arquitectura C1/C2 y persistencia
 
-Autora: Trinidad (C) · Revisora prevista: A · MR: pendiente · Estado: documentación preparada para revisión; sin cambios de código
+Autora: Trinidad (C) · Revisora: A · MR !57; actualizado en !80 y !83 · Estado: revisado por A el 20/11/2026; sin cambios de código
 
 ## 1. Objetivo funcional
 
@@ -24,8 +24,9 @@ Se reutiliza C1 y se completa C2 con una vista actual del despliegue. El documen
 |---|---|---|
 | `docs/arquitectura.md` | Nuevo y actualizado | Contexto, contenedores, rutas, zona de confianza, persistencia y DER de noches públicas. |
 | `docs/C1_contexto.png` | Referenciado | Vista de actores y sistemas externos. |
-| `docs/C2_contenedores.png` | Referenciado y actualizado | Vista de contenedores y comunicaciones. |
-| `docs/C2_contenedores.puml` | Nuevo | Fuente editable de C2; el alcance de V9 está documentado en `09-c2-traceid.md`. |
+| `docs/C2_contenedores.png` | Referenciado | Vista de contenedores que describe el dominio v4. |
+| `docs/C2_trazabilidad.png` | Nuevo | Vista de trazabilidad que muestra `arquitectura.md`. |
+| `docs/C2_trazabilidad.puml` | Nuevo | Fuente editable de esa vista; el alcance de V9 está documentado en `09-c2-traceid.md`. |
 
 ## 6. Explicación del documento
 
@@ -69,11 +70,11 @@ El documento no implementa reglas. Resume que el Gateway autentica y enruta, mie
 
 ## 11. Manejo de errores
 
-No agrega manejo de errores. El Gateway no enruta `/internal/**` (404); las respuestas de autenticación y las reglas de negocio se resuelven en los componentes responsables descritos por el plan.
+No agrega manejo de errores. El Gateway no enruta `/internal/**`: sin token responde 401, porque la seguridad corre antes que el enrutamiento, y con un token válido responde 404 (`GatewayIntegrationTest.rutaInternaNoSeEnrutaConTokenValido`). Desde el MR !99, si el destino no responde, devuelve 503 `SERVICIO_NO_DISPONIBLE` como ProblemDetail y escribe un WARN. Las demás respuestas de autenticación y las reglas de negocio se resuelven en los componentes responsables descritos por el plan.
 
 ## 12. Seguridad
 
-Solo el Gateway y Keycloak publican puertos en el compose. Los microservicios vuelven a validar el JWT y autorizan cada operación. La red interna limita la exposición, pero no sustituye la autenticación.
+Solo el Gateway y Keycloak publican puertos en el compose. Los microservicios vuelven a validar el JWT y autorizan cada operación. La red interna limita la exposición, pero no sustituye la autenticación. El C1 ubica a Keycloak como sistema externo y el C2 lo muestra dentro del compose, y no es una contradicción: el C1 es la vista lógica, donde la identidad es un proveedor que el club consume, y el C2 es la de despliegue, donde ese proveedor corre como un contenedor más de `club-net`.
 
 ## 13. Pruebas
 
@@ -81,11 +82,11 @@ No se ejecutaron pruebas de código porque el cambio es documental. Se contrasta
 
 ## 14. Configuración
 
-El compose publica 8080 para el Gateway y 8180 para Keycloak. PostgreSQL escucha dentro de la red; los microservicios y la base no publican puertos al host. La configuración usa PostgreSQL 17, `ddl-auto: update` y carga SQL idempotente. Los poms de los cuatro proyectos incluyen `micrometer-tracing-bridge-brave`; todos configuran `management.tracing.sampling.probability: 1.0`, y el Gateway además `spring.reactor.context-propagation: auto`. El DEBUG de enrutamiento y DispatcherServlet solo está en `docker-compose.demo.yml`.
+El compose publica 8080 para el Gateway y 8180 para Keycloak. PostgreSQL escucha dentro de la red; los microservicios y la base no publican puertos al host. La configuración usa PostgreSQL 17, `ddl-auto: update` y carga SQL idempotente. Los poms de los cuatro proyectos incluyen `micrometer-tracing-bridge-brave`; todos configuran `management.tracing.sampling.probability: 1.0`, y el Gateway además `spring.reactor.context-propagation: auto`. El DEBUG de enrutamiento y DispatcherServlet solo está en `docker-compose.demo.yml`, que además sube a DEBUG `HorizonsHttp` y `OpenMeteoHttp` de ms-observaciones. Para ver Swagger en desarrollo, un `docker-compose.override.yml` local publica 8081, 8082 y 8083; no se sube al repositorio.
 
 ## 15. Integración con el resto
 
-El documento ofrece una vista compartida para las cuatro integrantes. Resume componentes de A, B y D sin cambiar su código; las dueñas de noches e inscripciones deben validar el DER además de la revisión de arquitectura de A. V9 usa el header estándar `traceparent` y no cambia contratos ni lógica de negocio.
+El documento ofrece una vista compartida para las cuatro integrantes. Resume componentes de A, B y D sin cambiar su código; A, dueña de noches e inscripciones, confirmó el DER el 20/11/2026 contra `NochePublica`, `EquipoAsignado` e `Inscripcion`. V9 usa el header estándar `traceparent` y no cambia contratos ni lógica de negocio.
 
 ## 16. Relación con el enunciado
 
@@ -93,7 +94,7 @@ Cubre el entregable `docs/arquitectura.md` del plan, sección 7.4: C1 y C2, zona
 
 ## 17. Limitaciones y pendientes
 
-- Falta la revisión de A y la confirmación de D de las restricciones del DER contra el esquema de la base.
+- A revisó el documento y confirmó las restricciones del DER contra el esquema de la base el 20/11/2026.
 - El compose local usa HTTP; no configura terminación TLS.
 - No hay exportador de spans; V9 se consulta en logs. El DEBUG que muestra cada pedido solo se activa con el compose demo.
 - No se verificó desde un clon limpio en esta tarea; esa comprobación corresponde a la integración del equipo.

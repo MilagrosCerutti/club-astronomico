@@ -236,6 +236,7 @@ No cambia ninguna dependencia, parámetro ni perfil.
 - **El número del MR (!98):** ya está en el encabezado de este documento, en un commit chico después de abrir el MR, como en los documentos 18 y 19.
 - **La etapa 12:** el despliegue limpio final y el MR de `develop` a `main` con el tag `entrega-final`. Está en la fila "Pendiente" del README.
 - **"Estado al…" del README:** describe `develop` al 18/11/2026. Hay que volver a revisarlo con los MR que se fusionen después, por lo menos antes de la etapa 12.
+  - **Resuelto en el [documento 21](21-readme-entrega.md)** (`docs/d-readme-entrega`): el README pasó a "Estado al 20/11/2026", revisado fila por fila contra `develop` en `51f4a7c`, con los MR !99, !100 y !101. Antes de la etapa 12 se vuelve a revisar si entra otro MR (documento 21, sección 17).
 
 **Riesgos conocidos**
 - **El README cita números de MR, decisiones y campos de código.** Si cambia el código de la etapa 11, de las noches o de la reevaluación, hay que revisar sus filas.
@@ -245,3 +246,5 @@ No cambia ninguna dependencia, parámetro ni perfil.
 - **A:** los encabezados de sus documentos [18](../a/18-etapa-11-400.md) ("!89 (Draft)") y [19](../a/19-catalogo-etapa-11.md) ("MR: !91 (Draft)") dicen que sus MR son Draft, pero los dos se fusionaron: el !89 el 16/11/2026 (`de2a86c`) y el !91 el 17/11/2026 (`81f946d`). El "MR: (por abrir)" de su [documento 20](../a/20-warn-noches-y-avisos.md) (es el !93) ya se lo pasé en mi revisión del !93.
 - **B:** el encabezado de su [documento 13](../b/13-proceso-d.md) dice "Falta la revisión de A". El README pone lo mismo ("revisión de A pendiente"). Cuando A revise `proceso-d.md`, B lo anota en su documento y yo actualizo el README.
 - **C:** su [documento 08](../c/08-proceso-a.md) dice "revisión posterior pendiente" y "comentarios de D pendientes". Revisé el MR !74 el 15/11/2026 y le pasé las correcciones por el grupo. Cuando las aplique en su MR, actualiza su documento 08 y yo el README ("correcciones pendientes de C").
+
+**Resuelto en el [documento 21](21-readme-entrega.md)** (`docs/d-readme-entrega`), una frase de la sección 4 (fila "El recorrido del proceso D"): dice que A editó `proceso-d.md` en los "MR !94 y !95", pero según `git log` solo lo editó en el !95 (`c6cb3b2`, 17/11/2026, con los commits `8b354c3`, `04be9be` y `26b135c`). El !94 (`285173a`) no tocó `proceso-d.md`. Apareció al verificar en `git log` los pedidos de la revisión de A del MR !104.

@@ -957,38 +957,40 @@ Complementan las de la sección 13 del dominio v4 con preguntas más técnicas.
 
 ## 10. Checklist final de cumplimiento
 
-El seguimiento distingue cuatro estados: **Implementada** (el código existe), **Probada** (tiene tests que pasan), **Integrada** (funciona por el Gateway con los demás componentes reales, en `develop`) y **Pendiente**. Se actualiza en cada hito; nada pasa a Integrada sin un pedido de la colección E2E que lo demuestre.
+El seguimiento distingue cuatro estados: **Implementada** (el código existe), **Probada** (tiene tests que pasan), **Integrada** (funciona por el Gateway con los demás componentes reales, en `develop`) y **Pendiente**. Nada pasa a Integrada sin un pedido de la colección E2E que lo demuestre.
 
 ### 10.1 Seguimiento por funcionalidad
 
-| # | Funcionalidad | Responsable | Estado |
+**Dónde está el estado.** Por acuerdo del grupo (20/11/2026), este plan no lleva el estado de cada funcionalidad: está en la tabla "Estado al…" del [README](../README.md), que mantiene D y se actualiza en cada hito (7.4). La última columna dice en qué fila de esa tabla buscar cada una, con el nombre de la fila tal cual está en el README. Cada fila del README empieza con uno de los cuatro estados de esta sección, en negrita, salvo las de documentación, que dicen "No aplica".
+
+| # | Funcionalidad | Responsable | Fila del README |
 |---|---|---|---|
-| 1 | club-commons 1.0 instalado en `.m2` y usado por los tres servicios | B | Pendiente |
-| 2 | Realm de Keycloak que se importa solo, con los diez usuarios de prueba | A | Pendiente |
-| 3 | Gateway con rutas y Security Filter | C | Pendiente |
-| 4 | Docker Compose con healthchecks y PostgreSQL con tres esquemas | B | Pendiente |
-| 5 | ms-socios: R1, R3, R4 y cupo de R2 | A | Pendiente |
-| 6 | ms-equipamiento: R5, R6 y R7 | B | Pendiente |
-| 7 | Evento pendiente y reintento del aviso | B | Pendiente |
-| 8 | Catálogo y sitio de observación | C | Pendiente |
-| 9 | Adaptador de Horizons con caché | C | Pendiente |
-| 10 | Cliente de Open-Meteo con caché de 1 h | C | Pendiente |
-| 11 | Cálculo local de coordenadas | C | Pendiente |
-| 12 | Reglas R8–R11 con Strategy | C | Pendiente |
-| 13 | Reserva con State, incluidas las transiciones de REACOMODO_PENDIENTE | D | Pendiente |
-| 14 | Proceso A: crear y modificar | D | Pendiente |
-| 15 | R15: consulta y cancelación por propiedad | D | Pendiente |
-| 16 | Proceso B: reevaluación horaria | D | Pendiente |
-| 17 | Clientes HTTP con token de usuaria o de servicio | B | Pendiente |
-| 18 | Proceso C: cierre de sesión y cierre automático | B | Pendiente |
-| 19 | Proceso C: reasignación (R16), respetando noches | B | Pendiente |
-| 20 | Proceso D: noches, cupo, lista de espera y reglas de inscripción (R18) | A | Pendiente |
-| 21 | Proceso D: R19 y R20, charla y último equipo | A | Pendiente |
-| 22 | Matriz de autorización probada | A | Pendiente |
-| 23 | Resiliencia ante servicios internos caídos | B | Pendiente |
-| 24 | Resiliencia ante APIs externas caídas o inválidas | C | Pendiente |
-| 25 | Swagger en los tres servicios | Todas | Pendiente |
-| 26 | README y despliegue desde clon limpio | D | Pendiente |
+| 1 | club-commons 1.0 instalado en `.m2` y usado por los tres servicios | B | "Infraestructura: compose, PostgreSQL, Keycloak, Gateway y club-commons" |
+| 2 | Realm de Keycloak que se importa solo, con los diez usuarios de prueba | A | "Infraestructura: compose, PostgreSQL, Keycloak, Gateway y club-commons" |
+| 3 | Gateway con rutas y Security Filter | C | "Infraestructura: compose, PostgreSQL, Keycloak, Gateway y club-commons" |
+| 4 | Docker Compose con healthchecks y PostgreSQL con tres esquemas | B | "Infraestructura: compose, PostgreSQL, Keycloak, Gateway y club-commons" |
+| 5 | ms-socios: R1, R3, R4 y cupo de R2 | A | "ms-socios" |
+| 6 | ms-equipamiento: R5, R6 y R7 | B | "ms-equipamiento" |
+| 7 | Evento pendiente y reintento del aviso | B | "ms-equipamiento" |
+| 8 | Catálogo y sitio de observación | C | "ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación" |
+| 9 | Adaptador de Horizons con caché | C | "ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación" |
+| 10 | Cliente de Open-Meteo con caché de 1 h | C | "ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación" |
+| 11 | Cálculo local de coordenadas | C | "ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación" |
+| 12 | Reglas R8–R11 con Strategy | C | "ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación" |
+| 13 | Reserva con State, incluidas las transiciones de REACOMODO_PENDIENTE | D | "ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación" |
+| 14 | Proceso A: crear y modificar | D | "ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación" |
+| 15 | R15: consulta y cancelación por propiedad | D | "ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación" |
+| 16 | Proceso B: reevaluación horaria | D | "ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación" |
+| 17 | Clientes HTTP con token de usuaria o de servicio | B | "ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación" y "ms-observaciones: cliente real de ms-socios (`SociosClient`)" |
+| 18 | Proceso C: cierre de sesión y cierre automático | B | "ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación" |
+| 19 | Proceso C: reasignación (R16), respetando noches | B | "ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación" |
+| 20 | Proceso D: noches, cupo, lista de espera y reglas de inscripción (R18) | A | "Noches públicas (proceso D)" |
+| 21 | Proceso D: R19 y R20, charla y último equipo | A | "Noches públicas (proceso D)" |
+| 22 | Matriz de autorización probada | A | "Colecciones E2E" |
+| 23 | Resiliencia ante servicios internos caídos | B | "Colecciones E2E" y "Recorridos de los procesos" |
+| 24 | Resiliencia ante APIs externas caídas o inválidas | C | "ms-observaciones: catálogo, factibilidad, reservas, reevaluación, cierre y reasignación" y "Colecciones E2E" |
+| 25 | Swagger en los tres servicios | Todas | "Validaciones y Swagger (etapa 11)" |
+| 26 | README y despliegue desde clon limpio | D | "Verificación del Hito 3" y "Pendiente" |
 
 ### 10.2 Requisitos obligatorios del enunciado
 

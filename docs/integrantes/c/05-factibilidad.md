@@ -71,4 +71,4 @@ El evaluador ofrece `EvaluadorFactibilidad` a las consumidoras de reservas y noc
 Implementa la evaluación astronómica y climática de C con Strategy, Adapter, caché y manejo explícito de datos no verificados.
 
 ## 17. Limitaciones y pendientes
-El perfil WireMock usa fechas fijas y requiere alinear el reloj demo con el turno del fixture. `NocheConsultas` y el endpoint de reserva ya están en `develop`, y el compose se reconstruyó saludable el 03/11/2026. Aún falta completar la solicitud E2E autenticada desde Postman. La decisión 0010 está aceptada y confirmada por C, A y D.
+El perfil WireMock usa fechas fijas y requiere alinear el reloj demo con el turno del fixture. `NocheConsultas` y el endpoint de reserva ya están en `develop`, y el compose se reconstruyó saludable el 03/11/2026. La solicitud E2E autenticada se completó el 20/11/2026: `socio.pleno` creó por el Gateway una reserva de Marte con el Refractor 80 mm y el evaluador devolvió `FACTIBLE` ([documento 04](04-wiremock-demo.md), sección 13). La decisión 0010 está aceptada y confirmada por C, A y D.

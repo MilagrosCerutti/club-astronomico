@@ -51,7 +51,7 @@ Los fixtures de Horizons incluyen inicio, muestra intermedia y fin del turno. La
 No se publica el puerto de WireMock en el host. Solo los contenedores de la red del compose pueden resolver el nombre `wiremock`.
 
 ## 13. Pruebas
-La sintaxis del compose se verificó el 02/11/2026. El 03/11/2026 se reconstruyó el stack demo y sus siete contenedores quedaron saludables. `ms-observaciones` usó un desfase de reloj temporal para evaluar el turno de los fixtures del 20/10/2026. No se completó la solicitud autenticada desde Gateway: sin bearer token respondió 401. Sigue pendiente confirmar FACTIBLE con un socio y un token válido de Postman.
+La sintaxis del compose se verificó el 02/11/2026. El 03/11/2026 se reconstruyó el stack demo y sus siete contenedores quedaron saludables. `ms-observaciones` usó un desfase de reloj temporal para evaluar el turno de los fixtures del 20/10/2026. El 20/11/2026 se completó el recorrido entero por el Gateway. Con el reloj demo puesto en el 20/10/2026 a las 04:30 UTC, cuatro horas antes del turno y dentro de la anticipación de R13, `socio.pleno` pidió `POST /api/reservas` con el Refractor 80 mm (equipo 2), Marte (objeto 2), el sitio 1 y el turno de 08:30 a 09:30 UTC del 20/10/2026. El token se obtuvo con Authorization Code + PKCE contra `club-web`, como fija el plan 2.8. La respuesta fue 201 con `Location: /api/reservas/1`, estado `CONFIRMADA`, `ultimaEvaluacion.veredicto` igual a `FACTIBLE`, sin advertencias y con la evaluación fechada a las 04:34:14 UTC del reloj demo. En el log de `ms-observaciones` quedaron las tres llamadas externas con su traceId: dos a Horizons, por el objeto y por el Sol, y una a Open-Meteo. La Luna no se consulta porque Marte es BRILLANTE y R10 solo mira el cielo profundo.
 
 ## 14. Configuración
 En PowerShell se puede seleccionar escenario así:
@@ -60,7 +60,12 @@ $env:DEMO_HORIZONS_URL = 'http://wiremock:8080/horizons/despejado'
 $env:DEMO_OPENMETEO_URL = 'http://wiremock:8080/open-meteo/despejado'
 docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
 ```
-Los fixtures corresponden al 20/10/2026 y un turno entre 08:30 y 09:30 UTC. El desfase del reloj demo debe dejar la evaluación dentro de ese intervalo.
+Los fixtures corresponden al 20/10/2026 y un turno entre 08:30 y 09:30 UTC. El desfase del reloj demo debe dejar la evaluación dentro de ese intervalo. Como depende del día en que se corre, conviene calcularlo; en Git Bash, el valor que deja el reloj cuatro horas antes del turno sale así:
+```bash
+OFF=$(( $(date -u -d '2026-10-20T04:30:00Z' +%s) - $(date -u +%s) ))
+DEMO_DESFASERELOJ="PT${OFF}S" docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
+```
+El `PT25H` que el compose trae por omisión solo servía en los días previos al turno de los fixtures.
 
 ## 15. Integración con el resto
 El perfil demo redirige los mismos clientes HTTP usados en producción. No reemplaza el Gateway ni los controladores; solo sustituye el origen de datos externos.
@@ -69,4 +74,4 @@ El perfil demo redirige los mismos clientes HTTP usados en producción. No reemp
 Aporta una forma reproducible de probar el comportamiento de las reglas y la integración de los clientes externos, sin depender de respuestas variables de Internet.
 
 ## 17. Limitaciones y pendientes
-Las efemérides son estáticas y válidas para el horario indicado; el reloj demo debe alinearse con ellas. `ReservaController` y el Dockerfile de `ms-socios` ya están en `develop`, así que el flujo está disponible para probarse. Sigue pendiente ejecutar y registrar una solicitud de reserva `FACTIBLE` desde el Gateway con el perfil demo y datos compatibles con los fixtures.
+Las efemérides son estáticas y válidas para el horario indicado; el reloj demo debe alinearse con ellas. `ReservaController` y el Dockerfile de `ms-socios` ya están en `develop`, así que el flujo está disponible para probarse. El recorrido de una reserva `FACTIBLE` desde el Gateway quedó ejecutado y registrado el 20/11/2026 (sección 13). Como los fixtures tienen fecha fija, cada corrida necesita recalcular el desfase del reloj (sección 14).

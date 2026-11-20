@@ -961,7 +961,7 @@ El seguimiento distingue cuatro estados: **Implementada** (el código existe), *
 
 ### 10.1 Seguimiento por funcionalidad
 
-**Dónde está el estado.** Por acuerdo del grupo (20/11/2026), este plan no lleva el estado de cada funcionalidad: está en la tabla "Estado al…" del [README](../README.md), que mantiene D y se actualiza en cada hito (7.4). La última columna dice en qué fila de esa tabla buscar cada una, con el nombre de la fila tal cual está en el README.
+**Dónde está el estado.** Por acuerdo del grupo (20/11/2026), este plan no lleva el estado de cada funcionalidad: está en la tabla "Estado al…" del [README](../README.md), que mantiene D y se actualiza en cada hito (7.4). La última columna dice en qué fila de esa tabla buscar cada una, con el nombre de la fila tal cual está en el README. Cada fila del README empieza con uno de los cuatro estados de esta sección, en negrita, salvo las de documentación, que dicen "No aplica".
 
 | # | Funcionalidad | Responsable | Fila del README |
 |---|---|---|---|

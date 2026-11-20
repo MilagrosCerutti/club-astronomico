@@ -54,6 +54,9 @@ Al final, quien lea el recorrido del proceso C o el catálogo de errores encuent
 | La línea de C en "Para confirmar" (`docs/errores.md`) | a) Dejarla; b) sacar "y el 500 sale sin `codigo`" | **b).** C ya agregó su fila del 503 en el MR !99 y sacó la viñeta del 500 de "Respuestas del Gateway sin `codigo` conocido". Lo único que quedó viejo es mi lista de lo que C tenía que confirmar. Lo demás de su línea (el 403 sin test, el 404 sin el `codigo` verificado, R9 y R10) sigue igual: el 403 y el 404 los comprobé en `GatewayIntegrationTest`, y ningún test de ms-observaciones nombra un `codigo` de R9 ni de R10 |
 | Mis documentos 10 y 13, que registran el 500 | a) Reescribir las frases; b) una línea "Resuelto en…" en su sección 17 | **b),** como en los MR anteriores: un documento fusionado cuenta lo que pasó en su momento. Una sola línea por documento cubre todas sus menciones: en el 10, las líneas 238, 276, 336, 474, 492 y 504; en el 13, las líneas 117, 156, 179 y 209 |
 | La colección del proceso B (13 archivos con el 500 del Gateway) | a) Cambiarla en este MR; b) en un MR aparte, después de correrla | **b), en `test/d-proceso-b-503`.** Para cambiar las pistas hay que ver el 503 después de un reinicio de ms-observaciones. Sin correrla estaría escribiendo algo que nadie vio. Esa corrida es, además, la prueba en el stack que hoy falta. Queda anotado en la sección 17 de este documento y en la línea "Resuelto en…" del documento 10 |
+| La evidencia del 503, después de la revisión de C del !104 | a) Seguir con "probado con test"; b) "probado con test y en el stack el 20/11/2026 (C)" | **b).** C levantó el demo, detuvo ms-observaciones y pidió `GET /api/reservas` por el Gateway con token de socio: respondió 503 con el ProblemDetail completo, y el Gateway escribió el WARN del filtro (sección 13). Reemplaza la elección de la primera fila de esta tabla. La corrida no está en el repositorio: C la pasó en su revisión, y se copia tal cual en la sección 13 |
+| ¿La corrida de C vale para el cierre? | a) No, porque C probó un `GET` y el cierre es un `POST`; b) sí | **b).** El 503 no depende de la ruta: `FallaDestinoGlobalFilter` es un `GlobalFilter`, que el Gateway aplica a todas las rutas. Además, el cierre (`POST /api/reservas/{id}/cierre`) entra por la misma ruta `reservas` (`Path=/api/reservas/**`, en el `application.yml` del Gateway) que el `GET /api/reservas` de C |
+| La colección del proceso B, después de la corrida de C | a) Ya no hace falta; b) sigue en `test/d-proceso-b-503`, por otra razón | **b).** Ya no hace falta para tener una prueba en el stack: la hizo C. Pero la colección prueba otro caso, el reinicio de ms-observaciones (el servicio arrancando), y no el servicio detenido. Y sus tests dicen 500 |
 
 **El README**
 
@@ -69,7 +72,7 @@ Al final, quien lea el recorrido del proceso C o el catálogo de errores encuent
 | La evidencia de las filas 2, 5, 20 y 21 del plan (pedido de A en la revisión) | a) Dejar las filas del README como estaban; b) sumar la evidencia en cada una | **b).** A vio que esas filas del plan apuntaban a filas del README que no mostraban su evidencia: el realm (A, MR !12, decisión 0007), la elegibilidad (A, MR !20) y R4 (A, MR !25), con sus pedidos por el Gateway (D, MR !52; B, MR !62), y la colección D (A, MR !69) con R20 y el último equipo. Cada número y cada fecha se comprobaron en `git log` y en los documentos, no en el comentario (sección 13) |
 | Las decisiones de R4 en la fila de ms-socios | a) Solo la 0016, como pedía A; b) la 0012 y la 0016 | **b).** La 0016 modifica la 0012 (puntos 1 y 2) y completa su punto 4. El documento 05 de A usa las dos |
 | El estado de cada fila (pedido de A en la revisión) | a) Texto libre, como antes; b) cada fila empieza con uno de los cuatro estados del plan 10, en negrita | **b).** El plan define cuatro estados y la tabla no los usaba. El criterio es el del plan: **Integrada** solo si un pedido de una colección E2E por el Gateway lo demuestra. Once filas son Integrada, Probada o Pendiente. La frase debajo del título del README explica los cuatro |
-| Las filas dudosas | a) Bajarlas de estado; b) dejar el estado de lo principal y decir adentro de la fila lo que no llega | **b).** Infraestructura: el 503 del Gateway sigue "probado con test, sin una corrida en el stack". ms-observaciones: las partes que tienen solo tests llevan "solo con tests" (la carrera de la 0027, el arranque sin parámetros, el paso propio de los equipos y el registro de llamadas externas). Verificación del Hito 3: queda sin verificar el recorrido 9 del proceso C, y no fue en una máquina distinta, que es la etapa 12 |
+| Las filas dudosas | a) Bajarlas de estado; b) dejar el estado de lo principal y decir adentro de la fila lo que no llega | **b).** Infraestructura: el 503 del Gateway decía "probado con test, sin una corrida en el stack"; con la corrida de C pasó a "probado con test y en el stack el 20/11/2026 (C)" (tabla del 503, arriba), y la fila ya no es dudosa. ms-observaciones: las partes que tienen solo tests llevan "solo con tests" (la carrera de la 0027, el arranque sin parámetros, el paso propio de los equipos y el registro de llamadas externas). Verificación del Hito 3: queda sin verificar el recorrido 9 del proceso C, y no fue en una máquina distinta, que es la etapa 12 |
 | Validaciones y Swagger (etapa 11) | a) Integrada; b) Probada | **b).** Los 400 y Swagger se prueban con los tests de cada servicio. Algunos 400 tienen un pedido de colección, pero no todos |
 | La fila de recorridos | a) Integrada; b) Implementada, leída como "escrito"; c) "No aplica: es documentación" | **c).** Los cuatro estados del plan hablan de código. Es la única excepción, y la nota del plan la nombra |
 | El MR !95 en los recorridos B y D (pedido de A) | a) "Corregido por A", como pedía A; b) "actualizado por A" | **b).** En `proceso-d.md`, el !95 trajo la 0030 y el WARN del !93, con permiso de B: no fueron correcciones de una revisión. Así lo dice también el encabezado de `proceso-d.md` ("editado por A con permiso de B") |
@@ -102,12 +105,12 @@ Al final, quien lea el recorrido del proceso C o el catálogo de errores encuent
 
 | Archivo | Nuevo o modificado | Responsabilidad |
 |---|---|---|
-| `docs/procesos/proceso-c.md` | Modificado | La fila "ms-observaciones" de "Qué pasa si cae cada servicio" (línea 519), columnas "Cierre manual" y "Evidencia", y una frase en la línea "Actualizado con…" del encabezado (línea 5) |
+| `docs/procesos/proceso-c.md` | Modificado | La fila "ms-observaciones" de "Qué pasa si cae cada servicio" (línea 519), columnas "Cierre manual" y "Evidencia", y una frase en la línea "Actualizado con…" del encabezado (línea 5). Por la revisión de C: la columna "Evidencia" de esa fila suma la corrida en el stack y por qué vale para el cierre |
 | `docs/errores.md` | Modificado | La línea de C en "Para confirmar" (línea 109): sale "y el 500 sale sin `codigo`" |
-| `docs/integrantes/d/10-proceso-b-e2e.md` | Modificado | Una línea "Resuelto en…" en la sección 17 (línea 505), debajo de la viñeta del 500 del Gateway |
+| `docs/integrantes/d/10-proceso-b-e2e.md` | Modificado | Una línea "Resuelto en…" en la sección 17 (línea 505), debajo de la viñeta del 500 del Gateway. Por la revisión de C, otra debajo: la prueba en el stack la hizo C el 20/11/2026, y la colección sigue pendiente por otra razón |
 | `docs/integrantes/d/13-readme-hito-3.md` | Modificado | Una línea "Resuelto en…" dentro de la celda de C de la tabla de pendientes de la sección 17 (línea 209) |
 | `docs/integrantes/d/20-readme-y-resueltos.md` | Modificado | Una línea "Resuelto en…" en la sección 17, debajo del pendiente "Estado al…". Otra al final de la sección 17: su sección 4 decía que A editó `proceso-d.md` en los "MR !94 y !95", y fue solo en el !95 |
-| `README.md` | Modificado | "Estado al 20/11/2026" y la frase debajo del título (líneas 7 y 9); las filas de infraestructura (13), ms-observaciones (16) y recorridos (22); la fila del proceso D en la tabla de colecciones (347); la tabla de recorridos (671, 672 y 674); el documento 21 en la lista (753). Por la revisión de A: el estado al principio de las doce filas de la tabla "Estado" (líneas 13 a 24), los cuatro estados explicados en la frase debajo del título (línea 9), y la evidencia en las filas de infraestructura, ms-socios, ms-observaciones (el !103), noches, colecciones y recorridos |
+| `README.md` | Modificado | "Estado al 20/11/2026" y la frase debajo del título (líneas 7 y 9); las filas de infraestructura (13), ms-observaciones (16) y recorridos (22); la fila del proceso D en la tabla de colecciones (347); la tabla de recorridos (671, 672 y 674); el documento 21 en la lista (753). Por la revisión de A: el estado al principio de las doce filas de la tabla "Estado" (líneas 13 a 24), los cuatro estados explicados en la frase debajo del título (línea 9), y la evidencia en las filas de infraestructura, ms-socios, ms-observaciones (el !103), noches, colecciones y recorridos. Por la revisión de C: la fila de infraestructura dice "probado con test y en el stack el 20/11/2026 (C)" |
 | `docs/plan-v2.md` | Modificado | La introducción de la sección 10 (línea 960); la nota de la 10.1 (964) y la columna "Fila del README" (líneas 966 a 993). Por la revisión de A, una frase más en la nota: los estados de las filas del README |
 | `docs/integrantes/b/13-proceso-d.md` | Modificado, a pedido de B | En el encabezado, "Falta la revisión de A" pasa a "Revisado por A después del merge del !85 y corregido en el !100 (merged)", y una línea "Resuelto en…" al final de la 17.1 con lo mismo. Sale de `git log`: el !85 tiene un solo commit (`6f48885`) y A lo fusionó 12 minutos después (`c9c43a8`, 15/11/2026), con el encabezado que ya decía "Falta la revisión de A" y las preguntas de la 17.1 sin responder; las correcciones llegaron en el !100 (`345b8a7`, 20/11/2026) |
 | `docs/integrantes/d/21-readme-entrega.md` | Nuevo | Este documento |
@@ -128,6 +131,7 @@ Commits:
 | — | `64f5e8a` | Merge de `origin/develop` en la rama | Trae el MR !103 de C (`0073ff9` y `37ee48c`) |
 | 9 | — | `docs(readme): estados del plan en la tabla Estado y evidencia pedida por A en la revision del !104` | El README y la nota del plan |
 | 10 | — | `docs(readme): documento 21 con la revision de A del !104 y linea Resuelto en el documento 20` | Este documento (secciones 4, 5, 13 y 17) y la línea del documento 20 |
+| 11 | — | `docs(obs-cierre): el 503 del Gateway probado en el stack por C, en proceso-c, README y documentos 10 y 21` | `proceso-c.md`, el README, la línea del documento 10 y este documento (secciones 4, 5, 6, 13 y 17) |
 
 ## 6. Explicación de los cambios
 
@@ -138,7 +142,7 @@ Commits:
 | Antes | "responde **500** con su cuerpo por defecto, sin el ProblemDetail de A.4 (lo vio la colección del proceso B durante un reinicio; aviso para C en el documento 10, sección 17)" |
 | Ahora | "responde **503** `SERVICIO_NO_DISPONIBLE` con ProblemDetail (`FallaDestinoGlobalFilter`, C, MR !99). Antes del MR !99 respondía 500 con su cuerpo por defecto, sin ProblemDetail: lo vio la colección del proceso B durante un reinicio (documento 10, sección 17)" |
 
-En la columna "Evidencia", el 503 queda "probado con test (`GatewayIntegrationTest.destinoCaidoRespondeProblemDetail503`, con una ruta que apunta a un puerto cerrado), sin una corrida con ms-observaciones detenido". Las otras dos columnas no cambian: el evento y el cierre automático no pasan por el Gateway.
+En la columna "Evidencia", el 503 queda "probado con test (`GatewayIntegrationTest.destinoCaidoRespondeProblemDetail503`, con una ruta que apunta a un puerto cerrado) y en el stack el 20/11/2026 (C, con ms-observaciones detenido)", con por qué el `GET` de C vale para el cierre. Hasta la revisión de C decía "sin una corrida con ms-observaciones detenido". Las otras dos columnas no cambian: el evento y el cierre automático no pasan por el Gateway.
 
 Sale de leer [FallaDestinoGlobalFilter.java](../../../api-gateway/src/main/java/ar/edu/utn/frc/club/gateway/config/FallaDestinoGlobalFilter.java) (C):
 - es un `GlobalFilter` con `Ordered.HIGHEST_PRECEDENCE`: envuelve a todos los demás filtros de la ruta, incluido el que hace la llamada al servicio;
@@ -254,8 +258,29 @@ No cambia. El 503 sale recién después de validar el JWT: un pedido sin token s
 | Los nombres de fila, después de agregar los estados | El mismo script de antes, que compara la columna del plan con la primera columna del README | Los 11 nombres coinciden y las 26 filas tienen valor: el estado va en la segunda columna, así que los nombres no cambiaron |
 | Lo que dice cada frase del README | Se leyó en el código: `FallaDestinoGlobalFilter`, `RegistroLlamadasExternas`, `TokenInterceptor`, `EquipamientoHttp`, `EquipamientoClientImpl`, `clientes.yml`, `build-all.sh` y los cuatro `pom.xml` | Coincide |
 
+**La corrida de C en el stack, el 20/11/2026.** La hizo C, no yo, y la pasó en su revisión del MR !104. Se copia tal cual la pasó. C levantó el demo, detuvo ms-observaciones e hizo `GET /api/reservas` por el Gateway, con token de socio.
+
+Respuesta:
+
+```
+HTTP/1.1 503 Service Unavailable, Content-Type: application/problem+json
+{"type":"https://club-astronomico.local/errores/servicio-no-disponible",
+"title":"Servicio no disponible","status":503,
+"detail":"El servicio de destino no está disponible",
+"instance":"/api/reservas","codigo":"SERVICIO_NO_DISPONIBLE"}
+```
+
+Log del Gateway, con traceId:
+
+```
+WARN … FallaDestinoGlobalFilter : 503 al conectar con el servicio de destino
+para GET /api/reservas
+```
+
+El cuerpo coincide, campo por campo, con el que compara `destinoCaidoRespondeProblemDetail503` (sección 11), salvo `instance`, que es la ruta del pedido. El WARN es el que escribe `FallaDestinoGlobalFilter.responder`. Hasta esta revisión, esta sección decía que no había registro de una corrida en el stack, tampoco en el MR !102.
+
 **Lo que no se verificó:**
-- **el 503 en el stack:** no hay registro de nadie que lo haya visto con ms-observaciones detenido o reiniciándose, tampoco en el MR !102. La descripción del MR !102 en GitLab no está en el repositorio y no la pude ver. Va en `test/d-proceso-b-503` (sección 17);
+- **el 503 con ms-observaciones reiniciándose** (el servicio arrancando, todavía sin atender): la corrida de C fue con el servicio detenido, que es otro caso para el filtro. Es lo que prueba la colección del proceso B, y va en `test/d-proceso-b-503` (sección 17);
 - **cómo se ven en GitLab** la tabla nueva de la 10.1 y el diagrama de la sección 7. El diagrama no tiene ninguna nota, así que no tiene el problema de las notas con "@";
 - **el README completo desde un clon limpio:** es la etapa 12.
 
@@ -289,7 +314,7 @@ No cambia ninguna dependencia, parámetro ni perfil.
 
 **Pendientes**
 - **El número del MR (!104):** ya está en el encabezado de este documento, en un commit chico después de abrir el MR, como en los documentos 18 a 20.
-- **La colección del proceso B con el 503,** en el MR `test/d-proceso-b-503`, después de esta tarea y antes del despliegue limpio. Hay que correr la colección, reiniciar ms-observaciones, ver el 503 y recién entonces cambiar los textos. Esa corrida es también la prueba en el stack que hoy falta: el 503 está probado solo con el test de C, con un puerto cerrado.
+- **La colección del proceso B con el 503,** en el MR `test/d-proceso-b-503`, después de esta tarea y antes del despliegue limpio. Hay que correr la colección, reiniciar ms-observaciones, ver el 503 y recién entonces cambiar los textos. **Cambió la razón después de la revisión de C:** la prueba en el stack con ms-observaciones detenido ya la hizo C el 20/11/2026 (sección 13). Lo que falta es otro caso: la colección prueba el reinicio de ms-observaciones (el servicio arrancando), no el servicio detenido, y sus tests dicen 500.
   - **Qué hay que cambiar: 13 archivos de `docs/pruebas/proceso-b/`.** En 12, las pistas de los tests y los Docs de los pedidos que van después de un reinicio de ms-observaciones dicen que el Gateway responde 500. El otro es `05-reacomodo-vencido/05-socios-disponible.yml` (línea 51): mientras ms-socios arranca, el Gateway también responde 503, porque la ruta `/api/socios` se queda sin destino.
   - **El modelo es el MR !102 de A en la colección D** (`c9eefa3`): en el mapa `pistas` de cada test, la clave `500` pasó a `503`, y en los Docs, "da 500 del Gateway, sin `codigo`" pasó a "da 503 `SERVICIO_NO_DISPONIBLE` del Gateway". A no corrió la colección ni actualizó su documento 13.
   - **Conviene la pista que distingue por el `detail`,** como hizo A en los pedidos de crear una noche y de inscribirse, porque `POST /api/reservas` también puede dar 503 por ms-socios o por ms-equipamiento. Con "El servicio de destino no está disponible", el 503 es del Gateway. Con "ms-socios no está disponible" o "ms-equipamiento no está disponible", es de ese servicio: commons usa el mensaje de la excepción como `detail` (`Problemas.desde`), y esos son los mensajes de `SociosClientImpl` y `EquipamientoClientImpl`.
@@ -300,6 +325,8 @@ No cambia ninguna dependencia, parámetro ni perfil.
 
 **Resuelto en la revisión de A del MR !104** (commits 9 y 10): la evidencia de las filas 2, 5, 20 y 21 del plan en el README, el !95 en los recorridos, el estado al principio de cada fila de la tabla "Estado" y los cuatro opcionales (los Docs y las pistas del !102, la matriz en verde el 14/11, el !97 y el !103). Qué se eligió y por qué, en la sección 4.
 
+**Resuelto en la revisión de C del MR !104** (commit 11): el 503 del Gateway queda probado con test y en el stack el 20/11/2026 (C), en `proceso-c.md`, en la fila de infraestructura del README y en la línea del documento 10. La corrida está en la sección 13, y por qué vale para el cierre, en la sección 4.
+
 **Riesgos conocidos**
 - **Los estados de la tabla "Estado" hay que mantenerlos.** Cuando una parte que hoy tiene "solo con tests" tenga un pedido de colección, o cuando entre una funcionalidad nueva, hay que revisar el estado y el texto de su fila. El criterio es el del plan: Integrada solo con un pedido de una colección E2E por el Gateway.
 - **La frase de los clientes HTTP describe código de B** (`TokenInterceptor`, `EquipamientoHttp`, `EquipamientoClientImpl` y la decisión 0006). B la confirma en la revisión de este MR. Si B cambia ese código, hay que revisar la frase.
@@ -308,12 +335,15 @@ No cambia ninguna dependencia, parámetro ni perfil.
 
 **Avisos a otras dueñas, sin pedido de revisión** (van en el texto del MR)
 - **C:**
+  - **la línea 607 del README** (los diagramas C1 y C2) no se toca en este MR: la arregla C en su MR `docs/c-revision-c2`, que se fusiona después del !104. Sin pedido de cambio;
+  - **la fila del 503 del Gateway en [`docs/errores.md`](../../errores.md)** (la escribió C en el MR !99) cita solo `GatewayIntegrationTest.destinoCaidoRespondeProblemDetail503`. Puede sumar su corrida en el stack del 20/11/2026 (sección 13) en el !105. Sin pedido de cambio;
   - **el Anexo A.4 y el 503 del Gateway:** el Gateway responde `SERVICIO_NO_DISPONIBLE` con 503 (MR !99), el mismo nombre y el mismo HTTP de A.4, así que **no cambia el contrato.** La columna "cuándo" de A.4 dice "ms-socios o ms-equipamiento no responden" y no nombra al Gateway. Si se amplía, lo decide C;
   - el encabezado de su [documento 08](../c/08-proceso-a.md) dice "MR de seguimiento pendiente": es el !99, fusionado el 18/11/2026 (`eeafca7`);
   - el encabezado de [`proceso-a.md`](../../procesos/proceso-a.md) dice "Código de `develop` al 13/11/2026", pero el recorrido se actualizó en el MR !99 (18/11/2026).
 - **B:** el encabezado de su [documento 13](../b/13-proceso-d.md) decía "Falta la revisión de A". A revisó `proceso-d.md` después del merge del !85, y las correcciones de B entraron en el MR !100 (`51f4a7c`, 20/11/2026). El README ya lo dice.
   - **Resuelto en este MR, a pedido de B:** el encabezado dice "Revisado por A después del merge del !85 y corregido en el !100 (merged)", y hay una línea "Resuelto en…" al final de su 17.1 (sección 5).
   - el encabezado de su [documento 08](../b/08-proceso-c-e2e.md) dice "MR: pendiente", pero el !62 se fusionó el 10/11/2026 (`c252f16`). Apareció al verificar la evidencia de R4 que pidió A.
+  - las líneas 563 y 581 de [`proceso-d.md`](../../procesos/proceso-d.md) dan como evidencia del 503 del Gateway solo el test: la 563 cita `destinoCaidoRespondeProblemDetail503`, y la 581 agrega "sin corrida de punta a punta". Desde el 20/11/2026 también está la corrida de C en el stack, con ms-observaciones detenido (sección 13). Sin pedido de cambio.
 - **A:**
   - el encabezado de su [documento 19](../a/19-catalogo-etapa-11.md) dice "MR: !91 (Draft)", pero el !91 se fusionó el 17/11/2026 (`81f946d`). Ya estaba en los avisos del documento 20;
   - la línea 402 de su [documento 13](../a/13-noches-e2e.md) todavía dice "500 del Gateway, sin `codigo`", y la colección D ya espera el 503 desde su MR !102.

@@ -46,7 +46,7 @@ runtime:
           const pistas = {
             201: "201: la noche se creó. El .env no corresponde al último reinicio de ms-observaciones: repetir el bloque base y borrar esta noche con down -v",
             403: "403: el token de la colección no es de instructor (correr 00-preparacion/01-ping)",
-            500: "500 del Gateway: ms-observaciones todavía no terminó de arrancar. Esperar el (healthy) y reenviar, sin volver a correr el bloque",
+            503: "503: si el detail es 'El servicio de destino no está disponible', es el Gateway: ms-observaciones todavía no terminó de arrancar después de un reinicio; esperar el (healthy) y reenviar, sin volver a correr el bloque. Si el detail nombra a ms-equipamiento, es ese servicio el que no responde: esperar que esté (healthy) y reenviar",
           };
           expect(res.getStatus(), pistas[res.getStatus()]).to.equal(422);
         });

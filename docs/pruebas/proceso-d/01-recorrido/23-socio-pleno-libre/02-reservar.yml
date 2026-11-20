@@ -47,7 +47,7 @@ runtime:
           const pistas = {
             409: "409: el Refractor sigue ocupado. ¿La noche de clima está en CHARLA (1.22.1)?",
             422: "422: si la regla es R11, ms-observaciones sigue con Open-Meteo nublado: correr el bloque de este pedido",
-            500: "500 del Gateway: ms-observaciones todavía no terminó de arrancar. Esperar el (healthy) y reenviar, sin volver a correr el bloque",
+            503: "503: si el detail es 'El servicio de destino no está disponible', es el Gateway: ms-observaciones todavía no terminó de arrancar después de un reinicio; esperar el (healthy) y reenviar, sin volver a correr el bloque. Si el detail nombra a ms-socios o a ms-equipamiento, es ese servicio el que no responde: esperar que esté (healthy) y reenviar",
           };
           expect(res.getStatus(), pistas[res.getStatus()]).to.equal(201);
         });
@@ -121,6 +121,6 @@ docs: |-
   )
   ```
 
-  2. La última línea del bloque espera hasta que ms-observaciones diga `(healthy)`. Desde ahí, esperar menos de un minuto: la reevaluación corre en el segundo 0 de cada minuto. Un pedido antes del `(healthy)` da 500 del Gateway, sin `codigo`: reenviarlo sin volver a correr el bloque.
+  2. La última línea del bloque espera hasta que ms-observaciones diga `(healthy)`. Desde ahí, esperar menos de un minuto: la reevaluación corre en el segundo 0 de cada minuto. Un pedido antes del `(healthy)` da 503 `SERVICIO_NO_DISPONIBLE` del Gateway: reenviarlo sin volver a correr el bloque.
 
   3. Enviar este pedido y después 1.24. Faltan 20 h para el turno, así que la cancelación no genera una inasistencia (R15).

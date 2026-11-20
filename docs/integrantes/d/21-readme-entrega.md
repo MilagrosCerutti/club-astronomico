@@ -30,6 +30,7 @@ Al final, quien lea el recorrido del proceso C o el catálogo de errores encuent
   - `docs/procesos/proceso-c.md`, que escribí yo (plan 7.4);
   - `docs/errores.md`, solo la línea de C en "Para confirmar". El catálogo lo mantengo yo (documento 13), pero cada fila es de la dueña del código, y la fila del 503 del Gateway la escribió C en el MR !99: no la toco;
   - una línea "Resuelto en…" en las secciones 17 de mis documentos 10, 13 y 20.
+- **Lo que es de otra, a pedido de su dueña:** el [documento 13 de B](../b/13-proceso-d.md), solo el encabezado y una línea "Resuelto en…" al final de su 17.1. Lo pidió B, que revisa este MR, y habíamos quedado en que lo hacía yo. No cambia nada más del documento.
 - **Lo que es de las cuatro:** `docs/plan-v2.md`. Cambio solo la sección 10, con lo que acordó el grupo, y por eso A, B y C revisan el MR.
 - **Lo que solo se describe, sin tocarlo:**
   - `FallaDestinoGlobalFilter` y `GatewayIntegrationTest.destinoCaidoRespondeProblemDetail503` (C);
@@ -86,7 +87,7 @@ Al final, quien lea el recorrido del proceso C o el catálogo de errores encuent
 |---|---|
 | ¿Decisión nueva? | **No.** Ningún contrato del Anexo A ni de `docs/contratos/` cambia de nombre, ni ninguna regla ni texto que compare un test. El acuerdo sobre el estado queda en el plan |
 | ¿Se corrige el Anexo A.4 por el caso nuevo del 503? | **No me corresponde, y no cambia el contrato.** El Gateway responde con el nombre (`SERVICIO_NO_DISPONIBLE`) y el HTTP (503) de A.4, tal cual: ningún cliente tiene que cambiar nada. Lo que se amplía es el "cuándo", que en A.4 dice "ms-socios o ms-equipamiento no responden". Si hay que sumar el Gateway a esa columna lo decide C, que es la dueña. Va como aviso en la sección 17 |
-| ¿Se corrigen los documentos de las demás? | **No** (CLAUDE.md, regla 3). Los datos viejos van como avisos en la sección 17 |
+| ¿Se corrigen los documentos de las demás? | **No** (CLAUDE.md, regla 3), salvo a pedido de su dueña, como el documento 13 de B (sección 3). Los datos viejos van como avisos en la sección 17 |
 
 ## 5. Estructura de archivos
 
@@ -99,6 +100,7 @@ Al final, quien lea el recorrido del proceso C o el catálogo de errores encuent
 | `docs/integrantes/d/20-readme-y-resueltos.md` | Modificado | Una línea "Resuelto en…" en la sección 17, debajo del pendiente "Estado al…" |
 | `README.md` | Modificado | "Estado al 20/11/2026" y la frase debajo del título (líneas 7 y 9); las filas de infraestructura (13), ms-observaciones (16) y recorridos (22); la fila del proceso D en la tabla de colecciones (347); la tabla de recorridos (671, 672 y 674); el documento 21 en la lista (753) |
 | `docs/plan-v2.md` | Modificado | La introducción de la sección 10 (línea 960); la nota de la 10.1 (964) y la columna "Fila del README" (líneas 966 a 993) |
+| `docs/integrantes/b/13-proceso-d.md` | Modificado, a pedido de B | En el encabezado, "Falta la revisión de A" pasa a "Revisado por A después del merge del !85 y corregido en el !100 (merged)", y una línea "Resuelto en…" al final de la 17.1 con lo mismo. Sale de `git log`: el !85 tiene un solo commit (`6f48885`) y A lo fusionó 12 minutos después (`c9c43a8`, 15/11/2026), con el encabezado que ya decía "Falta la revisión de A" y las preguntas de la 17.1 sin responder; las correcciones llegaron en el !100 (`345b8a7`, 20/11/2026) |
 | `docs/integrantes/d/21-readme-entrega.md` | Nuevo | Este documento |
 
 Commits:
@@ -111,7 +113,9 @@ Commits:
 | 4 | `281b608` | `docs(plan): la seccion 10.1 apunta a la tabla Estado del README, y el README nombra los clientes HTTP de B` | El plan y la frase de los clientes HTTP en el README |
 | 5 | `dac3930` | `docs(readme): documento 21, secciones 5 a 17, avisos a A, B y C, y linea Resuelto en el documento 20` | Este documento completo y la línea "Resuelto en…" del documento 20 |
 | — | `1f68184` | Merge de `origin/develop` en la rama, sin conflictos | Trae el MR !102 de A (`c9eefa3` y `6cd3eed`) |
-| 6 | — | `docs(readme): MR !102 en recorridos y colecciones, y documento 21 al dia con develop y 13 archivos de la coleccion B` | El README (líneas 22, 347 y 672) y este documento al día con `3545a75` |
+| 6 | `2f74617` | `docs(readme): MR !102 en recorridos y colecciones, y documento 21 al dia con develop y 13 archivos de la coleccion B` | El README (líneas 22, 347 y 672) y este documento al día con `3545a75` |
+| 7 | `bca7868` | `docs(readme): numero del MR !104 en el documento 21` | El número del MR en el encabezado de este documento |
+| 8 | — | `docs(obs-noches): revision de A en el encabezado y la seccion 17 del documento 13 de B, a pedido de B` | El documento 13 de B y este documento (secciones 3, 5 y 17) |
 
 ## 6. Explicación de los cambios
 
@@ -289,7 +293,8 @@ No cambia ninguna dependencia, parámetro ni perfil.
   - **el Anexo A.4 y el 503 del Gateway:** el Gateway responde `SERVICIO_NO_DISPONIBLE` con 503 (MR !99), el mismo nombre y el mismo HTTP de A.4, así que **no cambia el contrato.** La columna "cuándo" de A.4 dice "ms-socios o ms-equipamiento no responden" y no nombra al Gateway. Si se amplía, lo decide C;
   - el encabezado de su [documento 08](../c/08-proceso-a.md) dice "MR de seguimiento pendiente": es el !99, fusionado el 18/11/2026 (`eeafca7`);
   - el encabezado de [`proceso-a.md`](../../procesos/proceso-a.md) dice "Código de `develop` al 13/11/2026", pero el recorrido se actualizó en el MR !99 (18/11/2026).
-- **B:** el encabezado de su [documento 13](../b/13-proceso-d.md) dice "Falta la revisión de A". A revisó `proceso-d.md`, y B fusionó las correcciones en el MR !100 (`51f4a7c`, 20/11/2026). El README ya lo dice.
+- **B:** el encabezado de su [documento 13](../b/13-proceso-d.md) decía "Falta la revisión de A". A revisó `proceso-d.md` después del merge del !85, y las correcciones de B entraron en el MR !100 (`51f4a7c`, 20/11/2026). El README ya lo dice.
+  - **Resuelto en este MR, a pedido de B:** el encabezado dice "Revisado por A después del merge del !85 y corregido en el !100 (merged)", y hay una línea "Resuelto en…" al final de su 17.1 (sección 5).
 - **A:**
   - el encabezado de su [documento 19](../a/19-catalogo-etapa-11.md) dice "MR: !91 (Draft)", pero el !91 se fusionó el 17/11/2026 (`81f946d`). Ya estaba en los avisos del documento 20;
   - la línea 402 de su [documento 13](../a/13-noches-e2e.md) todavía dice "500 del Gateway, sin `codigo`", y la colección D ya espera el 503 desde su MR !102.

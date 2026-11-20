@@ -1,5 +1,5 @@
 # 13 · Recorrido del proceso D (noches públicas) y correcciones de la verificación del Hito 3
-Autora: Milagros Cerutti (B) · MR: !85 · Revisora: Trinidad Sivoff (A), autora principal del proceso D (plan 7.4) · Estado: escrito. Parte 1: la guarda de F21 probada en Bruno el 15/11/2026; lo demás son textos. Parte 2: verificado contra el código de `develop`, sin corridas nuevas (la evidencia es la ya registrada). Falta la revisión de A · Rama: `docs/b-proceso-d` · Tarea: B.3 · Base: `develop` en `4ccc14c` · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0030 · Entregable: `docs/procesos/proceso-d.md` · Origen de la parte 1: la verificación del Hito 3 de D ([documento 14 de D](../d/14-verificacion-hito-3.md), secciones 4.3, 13 y 17) y su arreglo de la reevaluación ([documento 15 de D](../d/15-reevaluacion-pasos.md), sección 17)
+Autora: Milagros Cerutti (B) · MR: !85 · Revisora: Trinidad Sivoff (A), autora principal del proceso D (plan 7.4) · Estado: escrito. Parte 1: la guarda de F21 probada en Bruno el 15/11/2026; lo demás son textos. Parte 2: verificado contra el código de `develop`, sin corridas nuevas (la evidencia es la ya registrada). Revisado por A después del merge del !85 y corregido en el !100 (merged) · Rama: `docs/b-proceso-d` · Tarea: B.3 · Base: `develop` en `4ccc14c` · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0030 · Entregable: `docs/procesos/proceso-d.md` · Origen de la parte 1: la verificación del Hito 3 de D ([documento 14 de D](../d/14-verificacion-hito-3.md), secciones 4.3, 13 y 17) y su arreglo de la reevaluación ([documento 15 de D](../d/15-reevaluacion-pasos.md), sección 17)
 
 ## 1. Objetivo funcional
 
@@ -288,6 +288,8 @@ Las dos respuestas que dependen de piezas de otras dueñas son las más fáciles
 4. **`NochesProperties` sin `@Validated`.** Ya está en la sección 17 de tu documento 10. ¿Sigue pendiente? Es el mismo hueco que tengo yo con `CierreProperties` (documento 09, 17.6).
 5. **Los Docs de la colección del proceso D, "Arranque desde cero",** dicen "compilar (`build-all`)" sin el comando ni la terminal. Es lo mismo que D corrigió en la colección del proceso B (F20 del documento 14 de D).
 6. **Tu documento 12, sección 17,** todavía tiene abiertos el "Evento atrasado (para hablar con B)" y "Ningún test llega por el evento con el `quitarEquipo` real". Los resolvieron la 0029 y `EventoEquipoNocheTest` (documento 09 de B, 17.1). Si querés, una nota "Resuelto en el MR !71 de B".
+
+**Resuelto en el MR !104 de D** (`docs/d-readme-entrega`, [documento 21 de D](../d/21-readme-entrega.md)), a pedido de B: revisado por A después del merge del !85 y corregido en el !100 (merged).
 
 ### 17.2 Lo que no coincide entre código, dominio y documentos de A
 

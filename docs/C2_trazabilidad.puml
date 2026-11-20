@@ -1,5 +1,4 @@
-@startuml C2_contenedores
-left to right direction
+@startuml C2_trazabilidad
 skinparam backgroundColor #FFFFFF
 skinparam shadowing false
 skinparam roundcorner 14
@@ -27,7 +26,7 @@ skinparam actor {
   BorderColor #D97706
   BackgroundColor #FFF7E6
 }
-title C2 · Contenedores y trazabilidad del backend
+title C2 · Trazabilidad entre contenedores
 
 actor "Usuarios\nSocio · Instructor\nComisión · Visitante" as U
 cloud "JPL Horizons" as H
@@ -42,25 +41,30 @@ package "Backend del club · Docker Compose / club-net" {
   database "PostgreSQL\nclub: tres esquemas\nkeycloak: base separada" as DB
 }
 
-U --> G
-G --> S
-G --> E
-G --> O
+U --> K : OIDC: obtiene el JWT
+U --> G : HTTP con JWT
+G ..> K : JWKS
+G --> S : traceparent
+G --> E : traceparent
+G --> O : traceparent
+O --> S : REST, traceparent
+O --> E : REST, traceparent
+E --> O : aviso REST, traceparent
 S --> DB
 E --> DB
 O --> DB
-O --> H
-O --> M
+O --> H : traceparent
+O --> M : traceparent
 
 legend bottom
 <b>Relaciones y trazabilidad</b>
 OIDC en Keycloak emite el JWT que usa el cliente para llamar al Gateway.
-Rutas: /api/socios/**, /api/habilitaciones/**, /api/equipos/**,
-/api/reservas/**, /api/catalogo/** y /api/noches/**.
+Rutas: /api/socios/~*~*, /api/habilitaciones/~*~*, /api/equipos/~*~*,
+/api/reservas/~*~*, /api/catalogo/~*~* y /api/noches/~*~*.
 Gateway y los tres servicios validan JWT mediante JWKS. ms-observaciones y ms-equipamiento
 obtienen token club-servicio con client credentials. JDBC usa esquemas separados por servicio.
-Las llamadas REST entre servicios propagan traceparent: ms-observaciones → ms-socios y
-ms-equipamiento; ms-equipamiento → ms-observaciones. El traceId aparece en logs, sin exportador.
+El Gateway propaga traceparent a los tres servicios; ellos lo propagan entre sí y hacia
+Horizons y Open-Meteo, porque comparten el mismo RestClient.Builder. El traceId aparece en logs, sin exportador.
 Los tres servicios usan club-commons (JAR Maven). WireMock reemplaza APIs externas solo en demo.
 El compose publica solo 8080 (Gateway) y 8180 (Keycloak); los demás contenedores quedan internos.
 endlegend

@@ -59,4 +59,4 @@ D puede usar `CatalogoService.buscarObjeto` y `buscarSitio` al crear reservas; f
 Cubre la consulta y administración del catálogo de objetos y sitios que necesita la reserva astronómica, con roles, persistencia y datos reproducibles del plan.
 
 ## 17. Limitaciones y pendientes
-Falta revisar la decisión 0006 con el equipo, integrar reservas/factibilidad y probar por Gateway con el sistema completo. El sitio 1 usa las coordenadas predeterminadas de la prueba técnica: -34.6037, -58.3816 y 0 m.
+La decisión 0006 quedó acordada al fusionarse el MR del catálogo. La integración con reservas y factibilidad y la prueba por el Gateway con el sistema completo se ejecutaron el 20/11/2026 ([documento 04](04-wiremock-demo.md), sección 13). El sitio 1 usa las coordenadas predeterminadas de la prueba técnica: -34.6037, -58.3816 y 0 m.

@@ -1,5 +1,5 @@
 # 22 · Colección del proceso B: el 503 del Gateway mientras un servicio arranca
-Autora: Valentina Bolaño (D) · MR: pendiente · Revisora: Milagros Cerutti (B), como en el [documento 10](10-proceso-b-e2e.md), que creó la colección · Estado: en curso (secciones 1 a 4 y 13; prueba dirigida en el stack el 21/11/2026) · Rama: `test/d-proceso-b-503` · Base: `develop` en `e6f3182` (con los MR !104 y !105) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0031 · Continúa: el [documento 21](21-readme-entrega.md) (su pendiente "La colección del proceso B con el 503") y las secciones 17 de los documentos [10](10-proceso-b-e2e.md) y [11](11-proceso-c.md)
+Autora: Valentina Bolaño (D) · MR: pendiente · Revisora: Milagros Cerutti (B), como en el [documento 10](10-proceso-b-e2e.md), que creó la colección · Estado: escrito, con la prueba dirigida en el stack y la pista nueva vista en Bruno, el 21/11/2026 (sección 13). Cambia la colección del proceso B y documentación: no cambia código ni tests, y no se corrió ninguna suite · Rama: `test/d-proceso-b-503` · Base: `develop` en `e6f3182` (con los MR !104 y !105) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0031 · Continúa: el [documento 21](21-readme-entrega.md) (su pendiente "La colección del proceso B con el 503") y las secciones 17 de los documentos [10](10-proceso-b-e2e.md) y [11](11-proceso-c.md)
 
 ## 1. Objetivo funcional
 
@@ -87,8 +87,141 @@ Se escriben en el paso 3, después de la corrida. Lo que dice esta tabla sobre e
 |---|---|
 | ¿Decisión nueva? | **No.** No cambia ningún nombre del Anexo A ni de `docs/contratos/`, ni ninguna regla. Cambian textos de una colección que es mía |
 | ¿Se cambia la fecha de la corrida de la colección B en el README? | **No.** Esta tarea es una prueba dirigida del 503 durante el arranque, no una corrida completa. La fila suma el documento 22 diciendo eso, y la fecha sigue en "10/11/2026 (D), en verde" |
+| ¿Cambia el título "Estado al 20/11/2026" del README? | **No.** Cambian dos filas, con evidencia nueva y su fecha adentro. Cambiar la fecha del título diría que se revisaron todas las filas al 21/11/2026, con el mismo criterio con que el documento 21 no cambió la fecha del encabezado de `proceso-c.md` |
 | ¿Se suma la corrida a la fila del 503 del Gateway en `docs/errores.md`? | **No me corresponde:** la fila es de C (MR !99). Va como aviso en la sección 17 |
 | ¿Se corrigen los documentos de las demás? | **No** (CLAUDE.md, regla 3). La línea 402 del documento 13 de A ya está avisada en el documento 21 |
+
+## 5. Estructura de archivos
+
+| Archivo | Nuevo o modificado | Responsabilidad |
+|---|---|---|
+| `docs/integrantes/d/22-proceso-b-503.md` | Nuevo | Este documento |
+| `docs/pruebas/proceso-b/01-hito-3a/`: `01-condicional-a-confirmada/01-crear-condicional.yml`, `02-clima-desfavorable-mas-de-24h/01-crear-confirmada.yml`, `03-cancelacion-clima-menos-de-24h/01-crear-confirmada.yml`, `04-open-meteo-caido/01-crear-confirmada.yml` y `05-reacomodo-vencido/01-crear-confirmada.yml` (1.1, 2.1, 3.1, 4.1 y 5.1) | Modificados | Los `POST /api/reservas`: la pista del 503 que distingue por el `detail`, en lugar de la del 500, y la frase de los Docs |
+| `docs/pruebas/proceso-b/01-hito-3a/`: `01-condicional-a-confirmada/02-confirmada.yml`, `02-clima-desfavorable-mas-de-24h/02-advertida.yml`, `03-cancelacion-clima-menos-de-24h/02-cancelada-por-clima.yml`, `04-open-meteo-caido/02-estado-no-confirmado.yml` y `06-v7-cierre-automatico/02-finalizada-cierre-automatico.yml` (1.2, 2.2, 3.2, 4.2 y 6.2) | Modificados | Los `GET /api/reservas/{id}`: la pista corta del 503 y la frase de los Docs |
+| `docs/pruebas/proceso-b/01-hito-3a/05-reacomodo-vencido/04-cancelada-equipo-no-disponible.yml` (5.4) | Modificado | La pista corta del 503 y la del 500 (`NoRouteToHost`); en los Docs, la frase del 503 y una subviñeta para el 500 |
+| `docs/pruebas/proceso-b/01-hito-3a/05-reacomodo-vencido/05-socios-disponible.yml` (5.5) | Modificado | Solo los Docs (línea 51). El test no tiene mapa `pistas` |
+| `docs/pruebas/proceso-b/opencollection.yml` | Modificado | La viñeta del pedido antes del `(healthy)` (línea 152) y una subviñeta que remite a 5.4 |
+| `docs/integrantes/d/10-proceso-b-e2e.md` | Modificado | Una línea "Resuelto en…" en la sección 17 (línea 507), debajo de las dos que ya tenía la viñeta del 500 |
+| `docs/integrantes/d/11-proceso-c.md` | Modificado | Una línea "Resuelto en…" al final de la sección 17 (línea 303), por la línea 156 |
+| `docs/integrantes/d/21-readme-entrega.md` | Modificado | Una línea "Resuelto en…" en la sección 17 (línea 321), debajo del pendiente de la colección |
+| `README.md` | Modificado | La fila de infraestructura (línea 13), la fila de la colección del proceso B (línea 345) y el documento 22 en la lista (línea 754) |
+
+Commits:
+
+| # | Commit | Mensaje | Qué lleva |
+|---|---|---|---|
+| 1 | `b7a3ecb` | `docs(coleccion-b): documento 22, secciones 1 a 4` | Este documento, secciones 1 a 4 |
+| 2 | `ffdb1e3` | `docs(coleccion-b): prueba dirigida del 503 en el stack y hallazgo del 500 en 5.4 en el documento 22` | La sección 13, y lo que mostró la prueba en las secciones 1 y 4 |
+| 3 | `e43a7da` | `docs(coleccion-b): el Gateway responde 503 mientras ms-observaciones o ms-socios arrancan, y el 500 visto en 5.4` | Los 13 archivos de la colección |
+| 4 | — | `docs(coleccion-b): documento 22 completo, lineas Resuelto en los documentos 10, 11 y 21, y README` | Este documento (secciones 4, 5 a 12, 13 y 14 a 17), las tres líneas "Resuelto en…" y el README |
+| 5 | — | `docs(coleccion-b): numero del MR en el documento 22 y en el README` | El número del MR en el encabezado de este documento y en la columna MR de la fila de la colección del proceso B |
+
+## 6. Explicación de los cambios
+
+**Cómo funciona una pista.** Cada test de estado arma un mapa `pistas`, con el estado como clave y el texto como valor, y llama a `expect(res.getStatus(), pistas[res.getStatus()])`. Si el estado no es el esperado y tiene una clave en el mapa, Bruno muestra ese texto junto al error; si no tiene clave, muestra solo el error. Por eso, con la clave 500, el 503 de la corrida salió sin pista: "201 Created: expected 503 to equal 201" (sección 13). Cambiar la clave a 503 es lo que hace aparecer la pista.
+
+**Las pistas** (11 archivos):
+
+| Pedidos | Antes | Ahora |
+|---|---|---|
+| Los 5 `POST /api/reservas` | `500`: "500 del Gateway: ms-observaciones todavía no terminó de arrancar. Esperar el (healthy) y reenviar, sin volver a correr el bloque" | `503`: "503: si el detail es 'El servicio de destino no está disponible', es el Gateway: ms-observaciones todavía no terminó de arrancar después de un reinicio; esperar el (healthy) y reenviar, sin volver a correr el bloque. Si el detail nombra a ms-socios o a ms-equipamiento, es ese servicio el que no responde: esperar que esté (healthy) y reenviar" |
+| Los 6 `GET /api/reservas/{id}` | La misma de los POST | `503`: "503 del Gateway: ms-observaciones todavía no terminó de arrancar después de un reinicio. Esperar el (healthy) y reenviar, sin volver a correr el bloque" |
+| 5.4, además | — | `500`: "500 sin codigo, después de unos 15 s: el Gateway no llegó a ms-observaciones (NoRouteToHost). Se vio con el contenedor vuelto con otra IP (ms-socios detenido). Esperar unos minutos y reenviar, sin volver a correr el bloque (documento 22 de D)" |
+
+Los textos del 503 son los de A en la colección D (`c9eefa3`), cortados con `"…" + "…"` como el resto de la colección B.
+
+**Los Docs** (13 archivos). En cada uno cambia solo la frase del error; lo demás del párrafo queda igual:
+
+| | Qué responde el Gateway antes del `(healthy)` |
+|---|---|
+| Antes | "responde 500 con su cuerpo por defecto (`timestamp`, `path`, `status`, `error`, `requestId`, sin `codigo`)" (o la versión corta, "(sin `codigo`)") |
+| Ahora | "responde 503 `SERVICIO_NO_DISPONIBLE` con el `detail` "El servicio de destino no está disponible"" |
+
+Además:
+- **5.4** suma una subviñeta: "Si tarda unos 15 s y responde 500 sin `codigo` (`timestamp`, `path`, `status`, `error`, `requestId`), el Gateway no llegó a ms-observaciones (`NoRouteToHost`). Se vio el 21/11/2026 con el contenedor vuelto con otra IP (ms-socios detenido). Esperar unos minutos y reenviar, sin volver a correr el bloque (documento 22 de D)";
+- **`opencollection.yml`** suma una subviñeta debajo de la del 503: "En el criterio 5, después del reinicio con ms-socios detenido, puede salir además un 500 sin `codigo` después de unos 15 s: ver 5.4";
+- **`05-socios-disponible.yml`:** "el Gateway contesta un error (500 con su cuerpo por defecto, …)" pasa a "el Gateway contesta 503 `SERVICIO_NO_DISPONIBLE` con el `detail` …".
+
+**Las líneas "Resuelto en…".** Todas empiezan con "Resuelto en el documento 22 (`test/d-proceso-b-503`)", y no reescriben nada del documento:
+
+| Documento | Dónde | Qué resuelve |
+|---|---|---|
+| 10 | Sección 17, línea 507 | La colección que seguía pendiente en las dos líneas anteriores. Vale también para la tabla de la sección 11 (línea 276). Nombra el 500 de 5.4 |
+| 11 | Sección 17, línea 303 | El 500 del Gateway con ms-observaciones caído de la sección 8 (línea 156), con los documentos 21 y 22. Dice que la línea 190 es otro 500 y no cambia |
+| 21 | Sección 17, línea 321 | El pendiente de la colección, y "Lo que no se verificó" de su sección 13 (línea 283). Dice que lo que la sección 6 explica del servicio detenido (línea 149) sigue leído del código, porque `UnknownHostException` no apareció |
+
+**El README:**
+
+| Dónde | Qué cambia |
+|---|---|
+| Fila de infraestructura (línea 13) | Al lado de la corrida de C: "y con el servicio arrancando el 21/11/2026 (D); en un reinicio en que el contenedor volvió con otra IP, el Gateway respondió 500 durante unos minutos (documento 22)". El estado sigue en **Integrada**, con el criterio del documento 21: el estado de lo principal, y adentro de la fila lo que no llega |
+| Fila de la colección del proceso B (línea 345) | La columna "Documento" suma el 22. La columna "Corrida" mantiene "10/11/2026 (D), en verde" y suma la prueba dirigida del 21/11/2026, "no una corrida completa", con el 503 en 1.1, 1.2 y 5.5 y el 500 de 5.4 avisado a C |
+| Lista de documentos de D (línea 754) | El documento 22 |
+
+## 7. Flujo de ejecución
+
+No cambia ningún flujo. Estos son los dos caminos que vio la prueba con un pedido a ms-observaciones por el Gateway:
+
+```mermaid
+sequenceDiagram
+    participant B as Bruno
+    participant G as Gateway
+    participant F as FallaDestinoGlobalFilter
+    participant O as ms-observaciones
+    B->>G: pedido con JWT, después de un reinicio
+    G->>G: el filtro de seguridad valida el JWT
+    G->>F: ruta reservas
+    alt el contenedor está arrancando (1.1 y 1.2)
+        F->>O: conecta al puerto 8083
+        O--xF: conexión rechazada (ConnectException)
+        F->>F: WARN 503 al conectar con el servicio de destino
+        F-->>B: 503 SERVICIO_NO_DISPONIBLE con ProblemDetail
+    else el contenedor volvió con otra IP (5.4)
+        F->>F: NoRouteToHostException hacia la IP anterior, a los 15 s
+        F->>G: no es una falla que reconozca: deja pasar el error
+        G-->>B: 500 por defecto del Gateway, sin codigo
+    end
+```
+
+1. **La seguridad va primero:** sin un token válido, el Gateway responde 401 antes de elegir la ruta.
+2. **La ruta:** `/api/reservas/**` va a ms-observaciones. En 5.5 es `/api/socios/**`, que va a ms-socios, y el camino es el del primer caso.
+3. **El servicio arrancando:** el contenedor ya tiene su IP, pero nadie atiende el puerto. La conexión se rechaza enseguida (474 ms y 2,31 s en la corrida), y el filtro responde el 503.
+4. **El contenedor con otra IP:** el Gateway intentó la IP que tenía ms-observaciones antes del reinicio, y la conexión falló a los 15 s con `NoRouteToHostException`. El filtro no la reconoce, y el error llega al manejador por defecto del Gateway. Por qué intentó la IP anterior no está comprobado (sección 13).
+
+## 8. Interacciones
+
+No cambia ninguna llamada. La pista de los `POST /api/reservas` nombra a ms-socios y a ms-equipamiento porque crear una reserva los llama (`ReservaService`: `equipamiento.obtenerEquipo`, línea 220, y `socios.consultarElegibilidad`, línea 269). `GET /api/reservas/{id}` no llama a ningún servicio (`ReservaService.consultar` solo lee la base).
+
+## 9. Persistencia
+
+No aplica: no cambia ninguna entidad, consulta ni transacción. Un pedido que recibe el 503 o el 500 del Gateway no llega a ms-observaciones, y no cambia nada en la base.
+
+## 10. Validaciones y reglas
+
+No cambia ninguna regla. Lo que ahora dice la colección cuando un servicio no responde:
+
+| Caso | Qué dice la colección | De dónde sale |
+|---|---|---|
+| ms-observaciones arrancando | 503 del Gateway: esperar el `(healthy)` y reenviar | `FallaDestinoGlobalFilter` (C, MR !99); visto el 21/11/2026 |
+| ms-socios o ms-equipamiento sin responder al crear una reserva | 503 de ms-observaciones, con el servicio en el `detail` | Dominio §8, Anexo A.4, decisión 0006; el `detail` sale del código (sección 13, "Lo que no se verificó") |
+| ms-socios arrancando, `GET /api/socios/ping` | 503 del Gateway | `FallaDestinoGlobalFilter`; visto el 21/11/2026 |
+| ms-observaciones vuelto con otra IP (5.4) | 500 sin `codigo`: esperar unos minutos y reenviar | Visto el 21/11/2026; aviso a C (sección 17) |
+
+## 11. Manejo de errores
+
+Las tres respuestas que puede ver quien corre la colección cuando un servicio no responde:
+
+| Respuesta | Quién la arma | `detail` | Qué hacer |
+|---|---|---|---|
+| 503 `SERVICIO_NO_DISPONIBLE`, `application/problem+json` | El Gateway (`FallaDestinoGlobalFilter.responder`) | "El servicio de destino no está disponible" | Esperar el `(healthy)` y reenviar |
+| 503 `SERVICIO_NO_DISPONIBLE`, ProblemDetail | ms-observaciones (`Problemas.desde`, con el mensaje de `SociosClientImpl` o `EquipamientoClientImpl`) | "ms-socios no está disponible" o "ms-equipamiento no está disponible" | Esperar que ese servicio esté `(healthy)` y reenviar |
+| 500, `application/json`, con `timestamp`, `path`, `status`, `error` y `requestId` | El manejador por defecto del Gateway (`AbstractErrorWebExceptionHandler`) | — (no es ProblemDetail) | En 5.4: esperar unos minutos y reenviar |
+
+El cuerpo literal de cada una está en la sección 13. El `detail` del Gateway no dice qué servicio falló ni por qué: la causa queda en el WARN, junto con la IP y el puerto, y no se muestra al cliente.
+
+## 12. Seguridad
+
+No cambia. En la corrida, todos los pedidos llevaban un token válido de la colección: el 503 y el 500 salieron después de validar el JWT (sección 7, paso 1). Las IP internas aparecen solo en el log del Gateway, no en las respuestas.
 
 ## 13. Pruebas
 
@@ -213,10 +346,111 @@ io.netty.channel.AbstractChannel$AnnotatedConnectException: finishConnect(..) fa
 | ms-socios arrancando (5.5) | **Sí,** con el cuerpo inferido por su tamaño, y el WARN del filtro con su `traceId` |
 | ms-observaciones vuelto con otra IP (5.4) | **No:** 500 por defecto del Gateway, después de unos 15 s, durante unos minutos. Es el hallazgo para C (sección 17) |
 
+### Verificado así, después de cambiar la colección (pasos 3 y 4)
+
+| Qué | Cómo | Resultado |
+|---|---|---|
+| Que no quede ningún 500 viejo | Búsqueda de "500" en todos los `.yml` de `docs/pruebas/proceso-b/` | Solo quedan la pista del 500 de 5.4, su subviñeta en los Docs de 5.4 y la de `opencollection.yml` |
+| Que cada pista vieja se cambie una vez | Un script que reemplaza el texto exacto de dos líneas y se detiene si no lo encuentra exactamente una vez en cada archivo | Una vez en cada uno de los 11 archivos. Lo mismo para los 13 textos de los Docs, con todo comprobado antes de escribir el primero |
+| El fin de línea | `git ls-files --eol`: la copia de trabajo está en CRLF (`text=auto`) y el índice en LF. Los scripts conservan el del archivo | El diff muestra solo las líneas de contenido |
+| Que los tests compilen | Un script de Node saca el bloque `tests` de los 12 pedidos y lo compila con `new Function`, que revisa la sintaxis sin ejecutarlo | Los 12 compilan |
+| La sangría de los Docs | El mismo script revisa que ninguna línea del bloque `docs` quede con menos sangría que el bloque | Bien en los 13. El único aviso, en `opencollection.yml`, era la clave `type: text/markdown`, que cierra el bloque y ya estaba antes |
+| Que el GET por id no llame a otros servicios | `ReservaController.consultar` y `ReservaService.consultar` | Solo lee la base: su único 503 posible es el del Gateway |
+| Las líneas que citan los "Resuelto en…" | Cada número de línea contra los títulos de las secciones | Coinciden: documento 10, línea 276 en la sección 11; documento 11, línea 156 en la sección 8; documento 21, líneas 149 y 283 en las secciones 6 y 13 |
+| Los enlaces nuevos del README y de las líneas "Resuelto en…" | Que exista cada ruta | Existen |
+
+No hay un parser de YAML en la máquina. En la verificación en Bruno (abajo) se abrieron los Docs de 1.1 y se corrieron 1.1 y `03-limpieza`: los otros archivos cambiados no se abrieron uno por uno.
+
+### Cómo repetirlo y ver las pistas nuevas en Bruno
+
+Desde la raíz del repo, en PowerShell, con el demo levantado y la colección de esta rama abierta en Bruno (si ya estaba abierta, cerrarla y volver a abrirla, para que lea los archivos nuevos). **El orden importa: el pedido se envía apenas vuelve el prompt, y recién después se corre el bucle del `(healthy)`.** Si el bucle va antes, el envío sale tarde y da la respuesta normal.
+
+1. **Preparación:** `00-preparacion` (01 a 04). Abrir los Docs de 1.1, de 5.4 y de la colección, y ver que se muestran con el texto nuevo.
+2. **a) 1.1 con ms-observaciones arrancando:**
+   - `$inicio = Get-Date`, y pegar el bloque de PowerShell de los Docs de 1.1;
+   - **apenas vuelve el prompt, enviar 1.1**;
+   - recién después, el bucle:
+     ```powershell
+     do { Start-Sleep -Seconds 2; $ps = docker compose -f docker-compose.yml -f docker-compose.demo.yml ps ms-observaciones } until ("$ps" -match '\(healthy\)'); "(healthy) a los {0:N0} s" -f ((Get-Date) - $inicio).TotalSeconds
+     ```
+   - el WARN del Gateway:
+     ```powershell
+     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+     docker compose -f docker-compose.yml -f docker-compose.demo.yml logs --since 3m api-gateway | Select-String "503 al conectar" -Context 0,2
+     ```
+   - **Lo esperado en Bruno:** 503, y en la pestaña Tests, "201 Created" con la pista larga del 503 antes de "expected 503 to equal 201". Después del `(healthy)`, el reenvío da 201.
+   - **Si no se sigue con 1.2:** 1.3 no corre sin 1.2 (lo controla su script). El turno se libera con `03-limpieza`.
+3. **a, opcional) 1.2 con ms-observaciones arrancando:** lo mismo con el bloque de 1.2. **Lo esperado:** 503 con la pista corta. Después del `(healthy)` y menos de un minuto, el reenvío da CONFIRMADA. Después, 1.3.
+4. **Hasta 5.4:** el criterio 5 normal (5.1, detener ms-socios, `02-instructor-rompe`, 5.3, el bloque de 5.4 y 5.4). **Si 5.4 da el 500 lento,** Bruno muestra la pista nueva del 500. No se puede provocar a propósito: depende de que el contenedor vuelva con otra IP.
+5. **b) 5.5 con ms-socios arrancando:**
+   - `$inicio = Get-Date; docker compose -f docker-compose.yml -f docker-compose.demo.yml start ms-socios`;
+   - **apenas vuelve el prompt, enviar 5.5**;
+   - recién después, el bucle de a) con `ms-socios` en lugar de `ms-observaciones`, y el comando del WARN;
+   - **Lo esperado:** 503 y el mensaje del test "ms-socios no responde (503): …", que no cambió. Lo nuevo de 5.5 está solo en sus Docs. Después del `(healthy)`, el reenvío da 200; después, `06-instructor-repara`.
+
+### La pista nueva en Bruno, el 21/11/2026
+
+Con la colección cambiada (paso 3), antes del commit del paso 4. Se corrieron los pasos 1 y 2 del guion (1.1) y después `03-limpieza`:
+
+| Qué | Resultado |
+|---|---|
+| Los Docs de 1.1 | Bruno muestra el texto nuevo: "Si sale antes, el Gateway responde 503 `SERVICIO_NO_DISPONIBLE` con el `detail` …" |
+| 1.1, enviado antes del `(healthy)` | 503, 435 ms, 233 B |
+| El test "201 Created" de 1.1 | Mostró la pista nueva: "503: si el detail es 'El servicio de destino no está disponible', es el Gateway: ms-observaciones todavía no terminó de arrancar después de un reinicio; esperar el (healthy) y reenviar, sin volver a correr el bloque. Si el detail nombra a ms-socios o a ms-equipamiento, es ese servicio el que no responde: esperar que esté (healthy) y reenviar: expected 503 to equal 201" |
+| El reenvío, después del `(healthy)` | 201, reserva 3, CONDICIONAL, 7 de 7 tests |
+| Liberar el turno | 1.3 no corre sin 1.2 (lo dice su script), así que se usó `03-limpieza`: 4 de 4 en verde (ms-socios responde, la reserva 3 CONDICIONAL para cancelar, CANCELADA con motivo SOCIO, sin inasistencias) |
+
+Antes del cambio, el mismo envío mostraba "201 Created: expected 503 to equal 201", sin pista (sección 13, caso a). Los 233 B coinciden con el cuerpo del 503 de la corrida del paso 2.
+
 ### Lo que no se verificó
 
+- **La pista del 500 de 5.4 en Bruno:** no se vio, porque no se reprodujo el cambio de IP. Tampoco se volvieron a ver en Bruno la pista corta de los GET ni los Docs de los otros archivos.
 - **`UnknownHostException`:** no apareció en ningún envío. Las tres veces que dio 503, la causa fue la conexión rechazada.
 - **El `detail` "ms-socios no está disponible" en `POST /api/reservas`:** fuera del alcance (sección 4).
 - **Por qué el Gateway intentó la IP vieja,** cuánto dura exactamente esa ventana, y si otros reinicios de la colección cambian la IP del contenedor.
 - **El cuerpo de 5.5,** que no se copió: se infiere por el tamaño.
 - **El `(healthy)` de 1.1,** que no se midió.
+
+## 14. Configuración
+
+No cambia ninguna dependencia, parámetro ni perfil. La colección sigue usando el perfil `demo` y los mismos bloques de reinicio.
+
+## 15. Integración con el resto
+
+- **No cambia ningún contrato:** ni el Anexo A, ni `docs/contratos/`, ni commons. Los textos de la colección citan el `codigo` y el HTTP de A.4 tal cual.
+- **Las pistas citan textos del código de tres dueñas:** el `detail` del Gateway (C, `FallaDestinoGlobalFilter`), y los mensajes de `SociosClientImpl` (A) y de `EquipamientoClientImpl` (B). Si cambia uno, hay que cambiar las pistas. Las pistas son mías.
+- **Si C hace que el filtro reconozca `NoRouteToHostException`,** ese caso pasaría a dar el 503, y habría que cambiar la pista del 500 de 5.4 y la subviñeta de `opencollection.yml`. También es mío.
+- **Las colecciones B y D dicen lo mismo con las mismas palabras** (modelo: el !102 de A), salvo el `detail` en los Docs y el 500 de 5.4, que son de esta colección.
+- **Revisora:** B, como en el documento 10.
+
+## 16. Relación con el enunciado
+
+- **Plan 10.3, colecciones E2E:** la colección del proceso B dice lo que de verdad responde el sistema cuando un pedido sale antes de tiempo, con una corrida en el stack que lo respalda.
+- **Dominio §8 y plan 10.2, "errores claros":** el 503 del Gateway con ProblemDetail se vio en el stack con el servicio arrancando. El 500 de 5.4 es un caso que todavía no responde así, y queda avisado a su dueña.
+
+**Para el oral:** "¿Por qué la pista del POST es más larga que la del GET?"
+
+> Porque en un `POST /api/reservas` el 503 puede venir de tres lados. Si el `detail` es "El servicio de destino no está disponible", lo respondió el Gateway, porque ms-observaciones todavía no atiende. Si el `detail` nombra a ms-socios o a ms-equipamiento, lo respondió ms-observaciones, porque crear una reserva llama a esos dos servicios y uno no contestó: commons pone el mensaje de la excepción como `detail`. Un `GET /api/reservas/{id}` solo lee la base, así que su único 503 posible es el del Gateway.
+
+**Para el oral:** "Si C arregló el 503, ¿por qué apareció un 500?"
+
+> Porque el filtro de C reconoce cinco excepciones de transporte, y en 5.4 salió otra. Con el servicio arrancando, la conexión se rechaza (`ConnectException`), y eso da el 503: lo vimos tres veces. En 5.4, ms-observaciones ya había arrancado pero con otra IP, y el Gateway intentó la anterior: falló con `NoRouteToHostException`. Esa excepción es hermana de `ConnectException`, no hija, así que el filtro no la ataja y responde el manejador por defecto. El código es de C: lo registré con la evidencia, dejé una pista en 5.4 y se lo avisé.
+
+## 17. Limitaciones y pendientes
+
+**Pendientes**
+- **El número del MR:** va en el encabezado de este documento y en la columna MR de la fila de la colección del proceso B del README ("!65; el 503 del Gateway en las pistas y en los Docs, en el !…"), en un commit chico después de abrir el MR, como en los documentos 18 a 21.
+
+**Avisos a C, sin pedido de revisión** (van en el texto del MR)
+- **Confirmado: `FallaDestinoGlobalFilter` no reconoce `NoRouteToHostException`,** y con ella el Gateway responde el 500 por defecto, sin ProblemDetail. Se vio en 5.4 el 21/11/2026, con su `traceId`, y la jerarquía está comprobada con `javap` (sección 13). `NoRouteToHostException` y `ConnectException` son hijas de `SocketException`. Sumar la primera, o reconocer `SocketException`, lo decide C. Si cambia, aviso para actualizar la pista del 500 de 5.4 y la subviñeta de `opencollection.yml` (sección 15).
+- **Hipótesis, no comprobada: el Gateway sigue intentando la IP anterior de un servicio durante unos minutos después de un reinicio.** Lo que se vio: falló hacia `172.18.0.6` cuando el contenedor ya tenía la `172.18.0.5`, y unos minutos después funcionó sin hacer nada. No lo busqué en Reactor Netty ni lo probé aparte. El Gateway no configura el resolver ni el pool (sección 13).
+- **`docs/errores.md`, fila del 503 del Gateway (línea 85):** cita solo `GatewayIntegrationTest.destinoCaidoRespondeProblemDetail503`. Puede sumar su corrida con el servicio detenido (20/11/2026) y esta con el servicio arrancando (21/11/2026). Y "Respuestas del Gateway sin `codigo` conocido" (línea 87) no nombra este 500. `docs/errores.md` no cambia en este MR.
+
+**Limitaciones**
+- **La pista del 500 está solo en 5.4.** Si en otro reinicio el contenedor vuelve con otra IP, otro pedido puede dar ese 500 sin pista: Bruno muestra solo "expected 500 to equal …". La subviñeta de `opencollection.yml` remite a 5.4, que lo explica.
+- **Lo que no se verificó en la corrida** está al final de la sección 13: `UnknownHostException`, el `detail` de ms-socios en un POST, el cuerpo de 5.5 (inferido por el tamaño), el `(healthy)` de 1.1 y por qué el Gateway intentó la IP anterior.
+- **El diagrama de la sección 7 no se vio dibujado en GitLab.** No tiene ninguna nota, así que no tiene el problema de las notas con "@".
+
+**Riesgos conocidos**
+- **Los textos de las pistas dependen del código de C, A y B** (sección 15).
+- **La fila de infraestructura del README nombra el 500 de 5.4.** Si C lo corrige, hay que cambiar esa frase y la de la fila de la colección del proceso B.

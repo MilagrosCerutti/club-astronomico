@@ -1,8 +1,8 @@
 package ar.edu.utn.frc.club.gateway.config;
 
-import java.net.ConnectException;
-import java.net.UnknownHostException;
+import java.net.SocketException;
 import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
 import java.util.LinkedHashMap;
 import java.util.concurrent.TimeoutException;
 import java.util.Map;
@@ -49,9 +49,15 @@ public class FallaDestinoGlobalFilter implements GlobalFilter, Ordered {
                         : Mono.error(error));
     }
 
+    /**
+     * Recorre la cadena de causas. SocketException es la clase madre de ConnectException (puerto cerrado),
+     * NoRouteToHostException (el contenedor se reinició y su dirección ya no existe) y PortUnreachableException:
+     * un reinicio produce uno u otro según el momento, y preguntar solo por ConnectException dejaba pasar los
+     * demás como un 500 sin ProblemDetail. Un error que no es de red (un bug) sigue saliendo como 500.
+     */
     private static boolean esFallaDeDestino(Throwable error) {
         for (Throwable causa = error; causa != null && causa != causa.getCause(); causa = causa.getCause()) {
-            if (causa instanceof WebClientRequestException || causa instanceof ConnectException
+            if (causa instanceof WebClientRequestException || causa instanceof SocketException
                     || causa instanceof UnknownHostException || causa instanceof SocketTimeoutException
                     || causa instanceof TimeoutException) {
                 return true;

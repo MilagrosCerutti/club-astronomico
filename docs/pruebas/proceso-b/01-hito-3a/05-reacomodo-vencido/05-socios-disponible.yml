@@ -48,8 +48,9 @@ docs: |-
   docker compose -f docker-compose.yml -f docker-compose.demo.yml ps ms-socios
   ```
 
-  Esperar a que diga `(healthy)` y enviar este pedido. Mientras no responda, el Gateway contesta un error (500 con su
-  cuerpo por defecto, como cuando ms-observaciones se reinicia) y el test dice qué hacer.
+  Esperar a que diga `(healthy)` y enviar este pedido. Mientras no responda, el Gateway contesta 503
+  `SERVICIO_NO_DISPONIBLE` con el `detail` "El servicio de destino no está disponible", como cuando ms-observaciones
+  se reinicia, y el test dice qué hacer.
 
   `SOCIOS_DETENIDO` ya no está en el `.env`: el bloque de 5.4 lo reescribió.
 

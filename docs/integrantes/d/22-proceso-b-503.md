@@ -1,5 +1,5 @@
 # 22 · Colección del proceso B: el 503 del Gateway mientras un servicio arranca
-Autora: Valentina Bolaño (D) · MR: pendiente · Revisora: Milagros Cerutti (B), como en el [documento 10](10-proceso-b-e2e.md), que creó la colección · Estado: en curso (secciones 1 a 4) · Rama: `test/d-proceso-b-503` · Base: `develop` en `e6f3182` (con los MR !104 y !105) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0031 · Continúa: el [documento 21](21-readme-entrega.md) (su pendiente "La colección del proceso B con el 503") y las secciones 17 de los documentos [10](10-proceso-b-e2e.md) y [11](11-proceso-c.md)
+Autora: Valentina Bolaño (D) · MR: pendiente · Revisora: Milagros Cerutti (B), como en el [documento 10](10-proceso-b-e2e.md), que creó la colección · Estado: en curso (secciones 1 a 4 y 13; prueba dirigida en el stack el 21/11/2026) · Rama: `test/d-proceso-b-503` · Base: `develop` en `e6f3182` (con los MR !104 y !105) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0031 · Continúa: el [documento 21](21-readme-entrega.md) (su pendiente "La colección del proceso B con el 503") y las secciones 17 de los documentos [10](10-proceso-b-e2e.md) y [11](11-proceso-c.md)
 
 ## 1. Objetivo funcional
 
@@ -20,6 +20,8 @@ Son dos partes:
 2. **Con lo que se vea ahí, cambiar los 13 archivos.**
 
 Al final, quien corra la colección y mande un pedido antes de tiempo ve una pista que coincide con lo que respondió el Gateway. En los pedidos que crean una reserva, la pista le dice también de dónde viene el 503.
+
+**Lo que mostró la prueba (21/11/2026, sección 13).** El 503 con el servicio arrancando se vio en tres envíos (1.1, 1.2 y 5.5), los tres con la conexión rechazada como causa. En 5.4 el Gateway respondió, en cambio, el 500 por defecto: falló con `NoRouteToHostException` hacia `172.18.0.6`, la IP que tenía ms-observaciones antes del reinicio, cuando el contenedor nuevo ya tenía la `172.18.0.5`. `FallaDestinoGlobalFilter` no reconoce esa excepción. Es un hallazgo del Gateway: va con su evidencia en la sección 13 y como aviso a C en la sección 17. La colección lo explica solo en 5.4, donde se vio.
 
 ## 2. Relación con el dominio
 
@@ -70,6 +72,15 @@ Se escriben en el paso 3, después de la corrida. Lo que dice esta tabla sobre e
 | Cómo se cortan las pistas largas | a) En una línea, como la colección D; b) con `"…" + "…"`, como el resto de la colección B | **b).** Cada colección se mantiene igual en todos sus archivos |
 | Qué más dicen los Docs | — | **Lo mismo que antes:** esperar el `(healthy)` y reenviar, sin volver a correr el bloque (otro reloj nuevo correría el reloj otra vez) |
 
+**Después de la corrida (sección 13)**
+
+| Tema | Alternativas | Elegida y por qué |
+|---|---|---|
+| Las causas que se esperaban (fila "ms-socios arrancando") | — | **Se vio la conexión rechazada** (`AnnotatedConnectException`, que es una `ConnectException`) en los tres 503. `UnknownHostException` no apareció en ningún envío. Apareció una causa que no estaba en la lista, `NoRouteToHostException`, y con ella el Gateway responde 500 |
+| El 500 de 5.4 | a) Parar la tarea hasta que C lo arregle; b) seguir, registrar el hallazgo y avisar a C | **b).** El código es de C (CLAUDE.md, regla 3). El 503 con el servicio arrancando, que es lo que describe la colección, quedó confirmado. El 500 es otro caso: el pedido llegó cuando ms-observaciones ya había arrancado |
+| Dónde va una pista para el 500 | a) En todos los pedidos que van después de un reinicio; b) solo en 5.4, más una subviñeta en `opencollection.yml` | **b).** Se vio solo en 5.4. El contenedor volvió con otra IP en el único reinicio de ms-observaciones con ms-socios detenido: en la colección eso pasa solo en el criterio 5, entre los pasos 2 y 6, y 5.4 es el único pedido de ese tramo que va después de un reinicio. Ponerla en todos diría que puede pasar en cualquier reinicio, y eso no se vio |
+| Qué dice la pista del 500 | a) La causa supuesta: que el Gateway sigue usando la IP vieja; b) lo que se vio | **b).** "500 sin `codigo`, después de unos 15 s: el Gateway no llegó a ms-observaciones (`NoRouteToHost`). Se vio con el contenedor vuelto con otra IP (ms-socios detenido). Esperar unos minutos y reenviar, sin volver a correr el bloque". Que el Gateway guarde la IP vieja es una hipótesis (sección 13): no va en la pista ni en el README |
+
 **Lo que no se hace**
 
 | Tema | Por qué |
@@ -78,3 +89,134 @@ Se escriben en el paso 3, después de la corrida. Lo que dice esta tabla sobre e
 | ¿Se cambia la fecha de la corrida de la colección B en el README? | **No.** Esta tarea es una prueba dirigida del 503 durante el arranque, no una corrida completa. La fila suma el documento 22 diciendo eso, y la fecha sigue en "10/11/2026 (D), en verde" |
 | ¿Se suma la corrida a la fila del 503 del Gateway en `docs/errores.md`? | **No me corresponde:** la fila es de C (MR !99). Va como aviso en la sección 17 |
 | ¿Se corrigen los documentos de las demás? | **No** (CLAUDE.md, regla 3). La línea 402 del documento 13 de A ya está avisada en el documento 21 |
+
+## 13. Pruebas
+
+**No se corrió ninguna suite:** la tarea no cambia código ni tests. La prueba es la corrida dirigida del 21/11/2026, en el stack con el perfil `demo` y las imágenes recompiladas (`--build`). La hice yo, por el Gateway, con Bruno. Los cuerpos se copian tal cual. Las líneas del log se copian de la salida de `docker compose logs api-gateway`, sin el prefijo `api-gateway-1 |`, con la línea de la excepción que sigue a cada una; **se omite el stack trace** que viene después.
+
+### Los cuatro envíos
+
+| Caso | Pedido | Momento | Estado | Tiempo | Tamaño | Causa en el log del Gateway (resumen; la línea completa, más abajo) |
+|---|---|---|---|---|---|---|
+| a) | 1.1 · `POST /api/reservas` | ms-observaciones arrancando, después del bloque `fuera-de-alcance` | **503**, `application/problem+json` | 2,31 s | 233 B | `AnnotatedConnectException`, conexión rechazada, `ms-observaciones/172.18.0.6:8083` |
+| a), opcional | 1.2 · `GET /api/reservas/1` | ms-observaciones arrancando, después del bloque `base` con el reloj de 1.1 | **503** | 474 ms | 235 B | `AnnotatedConnectException`, conexión rechazada, `ms-observaciones/172.18.0.6:8083` |
+| Hallazgo | 5.4 · `GET /api/reservas/2` | ms-observaciones ya arrancado, después del bloque `turno-empezado`, con ms-socios detenido | **500**, `application/json` | 14,89 s | 142 B | `AnnotatedNoRouteToHostException`, `ms-observaciones/172.18.0.6:8083` |
+| b) | 5.5 · `GET /api/socios/ping` | ms-socios arrancando (`stop` y `start`) | **503** | 387 ms | 236 B | `AnnotatedConnectException`, conexión rechazada, `ms-socios/172.18.0.6:8081` |
+
+En 1.2 y 5.5 no se anotó el `Content-Type`.
+
+### a) 1.1, ms-observaciones arrancando
+
+Respuesta:
+
+```
+HTTP 503 Service Unavailable, Content-Type: application/problem+json
+{"type":"https://club-astronomico.local/errores/servicio-no-disponible",
+"title":"Servicio no disponible","status":503,
+"detail":"El servicio de destino no está disponible",
+"instance":"/api/reservas","codigo":"SERVICIO_NO_DISPONIBLE"}
+```
+
+Log del Gateway:
+
+```
+2026-11-21T19:23:52.003Z  WARN 1 --- [api-gateway] [or-http-epoll-3] [6b01efc7973c073600bcc1a80c05e730-d5ad8e907d4bbe71] a.e.u.f.c.g.c.FallaDestinoGlobalFilter   : 503 al conectar con el servicio de destino para POST /api/reservas
+io.netty.channel.AbstractChannel$AnnotatedConnectException: finishConnect(..) failed with error(-111): Connection refused: ms-observaciones/172.18.0.6:8083
+```
+
+- **El test, antes del cambio:** "201 Created: expected 503 to equal 201", sin pista, porque el mapa `pistas` tiene la clave 500.
+- **El `(healthy)`:** no se midió.
+- **El reenvío, después del `(healthy)`:** 201, reserva 1, CONDICIONAL, 7 de 7 tests.
+
+El cuerpo es el que arma `FallaDestinoGlobalFilter.responder`, campo por campo, con `instance` igual a la ruta del pedido. Es el mismo que vio C con ms-observaciones detenido (documento 21, sección 13).
+
+### a), opcional) 1.2, ms-observaciones arrancando
+
+Respuesta: 503, el mismo cuerpo que 1.1 con `"instance":"/api/reservas/1"`.
+
+```
+2026-11-21T19:29:40.016Z  WARN 1 --- [api-gateway] [or-http-epoll-1] [6b01f1237a9d72ee7e89b30549097070-4772291ffb017936] a.e.u.f.c.g.c.FallaDestinoGlobalFilter   : 503 al conectar con el servicio de destino para GET /api/reservas/1
+io.netty.channel.AbstractChannel$AnnotatedConnectException: finishConnect(..) failed with error(-111): Connection refused: ms-observaciones/172.18.0.6:8083
+```
+
+- **El `(healthy)`: a los 137 s como mucho.** El bucle se corrió un rato después del envío, y cuenta desde `$inicio`. El bloque se corrió dos veces, y `$inicio` se tomó antes de la segunda.
+- **El reenvío:** 200, CONFIRMADA, 7 de 7 tests. Después, 1.3: 200, CANCELADA con motivo SOCIO.
+
+### El criterio 5 hasta 5.4
+
+`00-preparacion`, 5.1 (201), detener ms-socios con `SOCIOS_DETENIDO=si`, `02-instructor-rompe` y 5.3 (REACOMODO_PENDIENTE): todo como se esperaba.
+
+### El hallazgo: 5.4, un 500 del Gateway
+
+Respuesta, el 500 por defecto del Gateway, sin ProblemDetail:
+
+```
+HTTP 500 Internal Server Error, Content-Type: application/json
+{"timestamp":"2026-11-21T19:40:50.619+00:00","path":"/api/reservas/2",
+"status":500,"error":"Internal Server Error","requestId":"deab620c-150"}
+```
+
+Log del Gateway:
+
+```
+2026-11-21T19:40:50.657Z ERROR 1 --- [api-gateway] [or-http-epoll-3] [6b01f3b33badcbc6d613f11bca2a8c91-d613f11bca2a8c91] a.w.r.e.AbstractErrorWebExceptionHandler : [deab620c-150]  500 Server Error for HTTP GET "/api/reservas/2"
+io.netty.channel.AbstractChannel$AnnotatedNoRouteToHostException: null: ms-observaciones/172.18.0.6:8083
+Caused by: java.net.NoRouteToHostException
+```
+
+**Lo que se vio (hechos):**
+
+| Hora (UTC) | Qué |
+|---|---|
+| 19:39:53.759 | ms-observaciones: "Starting" |
+| 19:40:11.5 | ms-observaciones: "Tomcat started on port 8083" y "Started ObservacionesApplication" |
+| ≈ 19:40:36 | El pedido llega al Gateway (19:40:50.619 menos 14,89 s). El servicio ya había arrancado |
+| 19:40:50.619 | El Gateway responde el 500, después de 14,89 s |
+| Después del 500 | ms-observaciones tiene la IP `172.18.0.5`. El Gateway había intentado la `172.18.0.6`, la que tenía antes del reinicio |
+| Antes de 19:49 | El reenvío da 200 (1,25 s, 660 B), sin hacer nada más |
+
+- **Cuánto duró el 500 no se midió:** seguía a las 19:40:50 y ya no estaba antes de las 19:49, unos 9 minutos después del "Starting".
+- **No se anotó si el bucle ya había dicho `(healthy)`** cuando salió el pedido.
+- **En a), ms-observaciones volvió con la misma IP** (`172.18.0.6`) y dio 503. En 5.4, con ms-socios detenido, volvió con otra.
+
+**Por qué el 500 y no el 503 (comprobado en el código):**
+- `FallaDestinoGlobalFilter.esFallaDeDestino` recorre la cadena de causas y busca cinco clases: `WebClientRequestException`, `ConnectException`, `UnknownHostException`, `SocketTimeoutException` y `TimeoutException`;
+- `java.net.NoRouteToHostException extends java.net.SocketException`, y `java.net.ConnectException extends java.net.SocketException`. Son hermanas: una `NoRouteToHostException` no es una `ConnectException`. Lo muestra `javap` sobre las clases del JDK;
+- las de Netty siguen esa jerarquía: `AbstractChannel$AnnotatedNoRouteToHostException extends NoRouteToHostException`, y `AbstractChannel$AnnotatedConnectException extends ConnectException`. Lo muestra `javap` sobre `netty-transport-4.1.135.Final.jar`, la versión que está en el `.m2`;
+- por eso, en los tres 503 el filtro reconoció la causa (`AnnotatedConnectException` es una `ConnectException`). En 5.4 no la reconoció, y el error siguió hasta el manejador por defecto del Gateway (`AbstractErrorWebExceptionHandler`), que respondió el 500 con `timestamp` y `requestId`;
+- el Gateway no configura el resolver, el pool de conexiones ni los timeouts de Reactor Netty (nada de eso en `api-gateway/src/main` ni en su `pom.xml`): usa los valores por defecto.
+
+**Lo que no está comprobado (hipótesis, para C):** que el Gateway siga usando durante unos minutos la IP que resolvió antes para `ms-observaciones`. Coincide con lo que se vio (intentó la IP vieja, y unos minutos después funcionó solo), pero no lo busqué en el código de Reactor Netty ni lo probé aparte. Tampoco se sabe por qué el contenedor cambió de IP: se vio con ms-socios detenido, pero no comprobé cómo asigna Docker las direcciones.
+
+### b) 5.5, ms-socios arrancando
+
+**Un primer intento no cuenta como prueba:** el bucle del `(healthy)` se corrió antes del envío, así que el pedido salió con ms-socios ya `(healthy)` o casi, y dio 200. Se repitió el `stop` y el `start`.
+
+Segundo intento: 503, 387 ms, 236 B. **El cuerpo no se copió:** cuando se fue a copiar, Bruno ya mostraba el reenvío. Los 236 B coinciden con el cuerpo de 1.1 y `"instance":"/api/socios/ping"`: con ese `instance` son 236 bytes en UTF-8, y con el de 1.1, 233. También se contaron 1.2 (235) y el 500 de 5.4 (142), y coinciden con lo que mostró Bruno. El WARN es el del filtro:
+
+```
+2026-11-21T19:58:03.772Z  WARN 1 --- [api-gateway] [or-http-epoll-6] [6b01f7cba6382605aaf4bb29cb97a197-e5e0a96e02ffc17d] a.e.u.f.c.g.c.FallaDestinoGlobalFilter   : 503 al conectar con el servicio de destino para GET /api/socios/ping
+io.netty.channel.AbstractChannel$AnnotatedConnectException: finishConnect(..) failed with error(-111): Connection refused: ms-socios/172.18.0.6:8081
+```
+
+- **El test, antes del cambio:** "ms-socios no responde (503): docker compose ... start ms-socios, esperar su (healthy) y reenviar: expected 503 to equal 200". Este test no tiene mapa `pistas`, y no cambia.
+- **El `(healthy)`: a los 39 s,** contados desde `$inicio`, tomado antes del `start`. Es una medición: el bucle se corrió enseguida después del envío, con un margen de 2 s (lo que duerme el bucle entre consultas).
+- **El reenvío:** 200, 1,52 s, `{"servicio":"ms-socios","usuario":"2222..."}`.
+- **La IP de ms-socios:** `172.18.0.6` antes y después de este `stop` y `start`.
+- **Después, `06-instructor-repara`:** 200, el Refractor vuelve a OPERATIVO.
+
+### Resultado
+
+| Caso | ¿Lo que se esperaba? |
+|---|---|
+| ms-observaciones arrancando (1.1 y 1.2) | **Sí:** 503 `SERVICIO_NO_DISPONIBLE` del Gateway, con el ProblemDetail completo y el WARN del filtro con su `traceId` |
+| ms-socios arrancando (5.5) | **Sí,** con el cuerpo inferido por su tamaño, y el WARN del filtro con su `traceId` |
+| ms-observaciones vuelto con otra IP (5.4) | **No:** 500 por defecto del Gateway, después de unos 15 s, durante unos minutos. Es el hallazgo para C (sección 17) |
+
+### Lo que no se verificó
+
+- **`UnknownHostException`:** no apareció en ningún envío. Las tres veces que dio 503, la causa fue la conexión rechazada.
+- **El `detail` "ms-socios no está disponible" en `POST /api/reservas`:** fuera del alcance (sección 4).
+- **Por qué el Gateway intentó la IP vieja,** cuánto dura exactamente esa ventana, y si otros reinicios de la colección cambian la IP del contenedor.
+- **El cuerpo de 5.5,** que no se copió: se infiere por el tamaño.
+- **El `(healthy)` de 1.1,** que no se midió.

@@ -37,8 +37,8 @@ runtime:
         test("200 OK", () => {
           const pistas = {
             403: "403: el token de la colección no es de socio.pleno",
-            500: "500 del Gateway: ms-observaciones todavía no terminó de arrancar. Esperar el (healthy) y reenviar, "
-                + "sin volver a correr el bloque",
+            503: "503 del Gateway: ms-observaciones todavía no terminó de arrancar después de un reinicio. Esperar el "
+                + "(healthy) y reenviar, sin volver a correr el bloque",
           };
           expect(res.getStatus(), pistas[res.getStatus()]).to.equal(200);
         });
@@ -104,7 +104,8 @@ docs: |-
      ```
 
   2. Esperar el `(healthy)` y, desde ahí, menos de un minuto. Si el pedido sale antes del `(healthy)`, el Gateway
-     responde 500 con su cuerpo por defecto (sin `codigo`): esperar y reenviar, sin volver a correr el bloque.
+     responde 503 `SERVICIO_NO_DISPONIBLE` con el `detail` "El servicio de destino no está disponible": esperar y
+     reenviar, sin volver a correr el bloque.
 
   3. Buscar la línea en el log, con el id que mostró 3.1 en el nombre de su test. Buscarla (y copiarla, si va como
      evidencia) antes de pegar el bloque del criterio siguiente: ese reinicio crea un contenedor nuevo y la borra.

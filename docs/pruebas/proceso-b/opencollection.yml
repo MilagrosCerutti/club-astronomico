@@ -149,9 +149,11 @@ docs:
 
     1. Esperar a que ms-observaciones diga `(healthy)` (un minuto o un poco más):
        `docker compose -f docker-compose.yml -f docker-compose.demo.yml ps ms-observaciones`
-       - **Un pedido antes del `(healthy)` da 500 del Gateway**, con su cuerpo por defecto (`timestamp`, `path`,
-         `status`, `error`, `requestId`, sin `codigo`): ms-observaciones todavía no atiende. Esperar el `(healthy)` y
-         reenviar el pedido, **sin volver a correr el bloque** (un bloque de reloj nuevo correría el reloj otra vez).
+       - **Un pedido antes del `(healthy)` da 503 `SERVICIO_NO_DISPONIBLE` del Gateway**, con el `detail` "El servicio
+         de destino no está disponible": ms-observaciones todavía no atiende. Esperar el `(healthy)` y reenviar el
+         pedido, **sin volver a correr el bloque** (un bloque de reloj nuevo correría el reloj otra vez).
+         - En el criterio 5, después del reinicio con ms-socios detenido, puede salir además un 500 sin `codigo`
+           después de unos 15 s: ver 5.4.
     2. La reevaluación corre en el segundo 0 de cada minuto: después del `(healthy)`, la primera pasada llega
        en menos de un minuto.
     3. Buscar la línea que dice el pedido. En `id` va el id de la reserva, que el pedido que la creó muestra en

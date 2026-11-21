@@ -44,8 +44,10 @@ runtime:
           const pistas = {
             403: "403: el token de la colección no es de socio.pleno (correr 00-preparacion/01-ping)",
             409: "409: el turno fijo ya está ocupado (correr 00-preparacion/04-turno-fijo-libre)",
-            500: "500 del Gateway: ms-observaciones todavía no terminó de arrancar. Esperar el (healthy) y reenviar, "
-                + "sin volver a correr el bloque",
+            503: "503: si el detail es 'El servicio de destino no está disponible', es el Gateway: ms-observaciones "
+                + "todavía no terminó de arrancar después de un reinicio; esperar el (healthy) y reenviar, sin volver "
+                + "a correr el bloque. Si el detail nombra a ms-socios o a ms-equipamiento, es ese servicio el que no "
+                + "responde: esperar que esté (healthy) y reenviar",
           };
           expect(res.getStatus(), pistas[res.getStatus()]).to.equal(201);
         });
@@ -97,8 +99,8 @@ docs: |-
   docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --no-deps --force-recreate ms-observaciones
   ```
 
-  **Si se reinició, esperar el `(healthy)` antes de enviar.** Si sale antes, el Gateway responde 500 con su cuerpo por
-  defecto (`timestamp`, `path`, `status`, `error`, `requestId`, sin `codigo`): esperar y reenviar el pedido, sin volver
-  a correr el bloque.
+  **Si se reinició, esperar el `(healthy)` antes de enviar.** Si sale antes, el Gateway responde 503
+  `SERVICIO_NO_DISPONIBLE` con el `detail` "El servicio de destino no está disponible": esperar y reenviar el pedido,
+  sin volver a correr el bloque.
 
   El nombre de uno de los tests muestra el id de la reserva: es el que se busca en el log en 4.2 y 4.3.

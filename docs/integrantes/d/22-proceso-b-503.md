@@ -1,5 +1,5 @@
 # 22 · Colección del proceso B: el 503 del Gateway mientras un servicio arranca
-Autora: Valentina Bolaño (D) · MR: pendiente · Revisora: Milagros Cerutti (B), como en el [documento 10](10-proceso-b-e2e.md), que creó la colección · Estado: escrito, con la prueba dirigida en el stack y la pista nueva vista en Bruno, el 21/11/2026 (sección 13). Cambia la colección del proceso B y documentación: no cambia código ni tests, y no se corrió ninguna suite · Rama: `test/d-proceso-b-503` · Base: `develop` en `e6f3182` (con los MR !104 y !105) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0031 · Continúa: el [documento 21](21-readme-entrega.md) (su pendiente "La colección del proceso B con el 503") y las secciones 17 de los documentos [10](10-proceso-b-e2e.md) y [11](11-proceso-c.md)
+Autora: Valentina Bolaño (D) · MR: !106 · Revisora: Milagros Cerutti (B), como en el [documento 10](10-proceso-b-e2e.md), que creó la colección · Estado: escrito, con la prueba dirigida en el stack y la pista nueva vista en Bruno, el 21/11/2026 (sección 13). Cambia la colección del proceso B y documentación: no cambia código ni tests, y no se corrió ninguna suite · Rama: `test/d-proceso-b-503` · Base: `develop` en `e6f3182` (con los MR !104 y !105) · Decisiones: no hay una decisión nueva (sección 4); la próxima libre es la 0031 · Continúa: el [documento 21](21-readme-entrega.md) (su pendiente "La colección del proceso B con el 503") y las secciones 17 de los documentos [10](10-proceso-b-e2e.md) y [11](11-proceso-c.md)
 
 ## 1. Objetivo funcional
 
@@ -113,7 +113,7 @@ Commits:
 | 1 | `b7a3ecb` | `docs(coleccion-b): documento 22, secciones 1 a 4` | Este documento, secciones 1 a 4 |
 | 2 | `ffdb1e3` | `docs(coleccion-b): prueba dirigida del 503 en el stack y hallazgo del 500 en 5.4 en el documento 22` | La sección 13, y lo que mostró la prueba en las secciones 1 y 4 |
 | 3 | `e43a7da` | `docs(coleccion-b): el Gateway responde 503 mientras ms-observaciones o ms-socios arrancan, y el 500 visto en 5.4` | Los 13 archivos de la colección |
-| 4 | — | `docs(coleccion-b): documento 22 completo, lineas Resuelto en los documentos 10, 11 y 21, y README` | Este documento (secciones 4, 5 a 12, 13 y 14 a 17), las tres líneas "Resuelto en…" y el README |
+| 4 | `474c56f` | `docs(coleccion-b): documento 22 completo, lineas Resuelto en los documentos 10, 11 y 21, y README` | Este documento (secciones 4, 5 a 12, 13 y 14 a 17), las tres líneas "Resuelto en…" y el README |
 | 5 | — | `docs(coleccion-b): numero del MR en el documento 22 y en el README` | El número del MR en el encabezado de este documento y en la columna MR de la fila de la colección del proceso B |
 
 ## 6. Explicación de los cambios
@@ -439,7 +439,7 @@ No cambia ninguna dependencia, parámetro ni perfil. La colección sigue usando 
 ## 17. Limitaciones y pendientes
 
 **Pendientes**
-- **El número del MR:** va en el encabezado de este documento y en la columna MR de la fila de la colección del proceso B del README ("!65; el 503 del Gateway en las pistas y en los Docs, en el !…"), en un commit chico después de abrir el MR, como en los documentos 18 a 21.
+- **El número del MR (!106):** ya está en el encabezado de este documento y en la columna MR de la fila de la colección del proceso B del README ("!65; el 503 del Gateway en las pistas y en los Docs, en el !106"), en un commit chico después de abrir el MR, como en los documentos 18 a 21.
 
 **Avisos a C, sin pedido de revisión** (van en el texto del MR)
 - **Confirmado: `FallaDestinoGlobalFilter` no reconoce `NoRouteToHostException`,** y con ella el Gateway responde el 500 por defecto, sin ProblemDetail. Se vio en 5.4 el 21/11/2026, con su `traceId`, y la jerarquía está comprobada con `javap` (sección 13). `NoRouteToHostException` y `ConnectException` son hijas de `SocketException`. Sumar la primera, o reconocer `SocketException`, lo decide C. Si cambia, aviso para actualizar la pista del 500 de 5.4 y la subviñeta de `opencollection.yml` (sección 15).

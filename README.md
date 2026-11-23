@@ -602,6 +602,10 @@ Además:
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): ramas, commits, Merge Requests, dueñas de archivos y secretos.
 - [Plantilla de Merge Request](.gitlab/merge_request_templates/Default.md).
 
+### Guía de despliegue por proceso
+
+[`docs/guia-despliegue.md`](docs/guia-despliegue.md): cómo levantar el sistema y el perfil `demo`, cómo correr la colección de cada proceso en Bruno, qué tiene que responder cada pedido y qué significa cada código HTTP. Sirve para preparar la presentación; las instrucciones finas siguen en los *Docs* de cada colección.
+
 ### Arquitectura
 
 - [C1 · contexto](docs/C1_contexto.png) y [C2 · contenedores](docs/C2_contenedores.png). El C2 es el PNG original, sin fuente editable en el repositorio, y en la flecha a `ms-socios` no muestra `/api/habilitaciones/**`, aunque el Gateway también la enruta ahí (nota en [`arquitectura.md`](docs/arquitectura.md)). La vista de trazabilidad es [`C2_trazabilidad.png`](docs/C2_trazabilidad.png), y su fuente editable es [`C2_trazabilidad.puml`](docs/C2_trazabilidad.puml). Los mantiene C alineados con lo desplegado.

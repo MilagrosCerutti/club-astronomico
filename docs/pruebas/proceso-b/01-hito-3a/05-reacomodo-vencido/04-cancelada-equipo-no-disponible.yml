@@ -33,11 +33,10 @@ runtime:
         const fin = Date.parse(bru.getEnvVar("turnoFijoFin"));
         test("200 OK", () => {
           const pistas = {
-            500: "500 sin codigo, después de unos 15 s: el Gateway no llegó a ms-observaciones (NoRouteToHost). Se vio "
-                + "con el contenedor vuelto con otra IP (ms-socios detenido). Esperar unos minutos y reenviar, sin "
-                + "volver a correr el bloque (documento 22 de D)",
             503: "503 del Gateway: ms-observaciones todavía no terminó de arrancar después de un reinicio. Esperar el "
-                + "(healthy) y reenviar, sin volver a correr el bloque",
+                + "(healthy) y reenviar, sin volver a correr el bloque. Si tardó unos 15 s y ya estaba (healthy), el Gateway "
+                + "no llegó a ms-observaciones (NoRouteToHost). Se vio con el contenedor vuelto con otra IP (ms-socios "
+                + "detenido). Esperar unos minutos y reenviar (documento 22 de D)",
           };
           expect(res.getStatus(), pistas[res.getStatus()]).to.equal(200);
         });
@@ -96,9 +95,10 @@ docs: |-
   2. Esperar el `(healthy)` y, desde ahí, menos de un minuto. Si el pedido sale antes del `(healthy)`, el Gateway
      responde 503 `SERVICIO_NO_DISPONIBLE` con el `detail` "El servicio de destino no está disponible": esperar y
      reenviar, sin volver a correr el bloque.
-     - **Si tarda unos 15 s y responde 500 sin `codigo`** (`timestamp`, `path`, `status`, `error`, `requestId`), el
-       Gateway no llegó a ms-observaciones (`NoRouteToHost`). Se vio el 21/11/2026 con el contenedor vuelto con otra
-       IP (ms-socios detenido). Esperar unos minutos y reenviar, sin volver a correr el bloque (documento 22 de D).
+     - **Si tarda unos 15 s y responde 503 aunque ms-observaciones ya esté `(healthy)`,** el Gateway no llegó a
+       ms-observaciones (`NoRouteToHost`). Se vio el 21/11/2026 con el contenedor vuelto con otra IP (ms-socios
+       detenido); ese día el Gateway respondía 500 sin `codigo`, y desde el MR !107 de C responde 503 (probado con
+       test, no visto en el stack). Esperar unos minutos y reenviar, sin volver a correr el bloque (documento 22 de D).
 
   3. Buscar la línea en el log, con el id que mostró 5.1 (antes de pegar otro bloque, que la borraría):
 

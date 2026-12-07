@@ -17,7 +17,7 @@ import ar.edu.utn.frc.club.commons.error.ReglaNegocioException;
 import ar.edu.utn.frc.club.commons.tiempo.FranjaHoraria;
 
 /**
- * R13 con los valores límite del dominio §5 y los parámetros iniciales del Anexo A.7. Reloj fijo (CLAUDE.md,
+ * R13 con los valores límite del dominio §5 y los parámetros iniciales del Anexo A.7. Reloj fijo (reglas del equipo,
  * regla 8). ArranqueTest prueba que esos parámetros llegan desde reservas.yml.
  */
 class ValidadorTurnoTest {

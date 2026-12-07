@@ -45,7 +45,7 @@ import jakarta.persistence.LockModeType;
 
 /**
  * R19 contra PostgreSQL real (0028-noches-r19-r20.md, puntos 3 a 7, y Anexo C.7 y C.9). El clima y ms-equipamiento son
- * mocks: los tests no dependen del clima real ni de la hora (CLAUDE.md, regla 8). Lo que se compara se relee con flush y
+ * mocks: los tests no dependen del clima real ni de la hora (reglas del equipo, regla 8). Lo que se compara se relee con flush y
  * clear.
  */
 @DataJpaTest

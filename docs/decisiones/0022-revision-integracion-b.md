@@ -55,7 +55,7 @@ Una revisión del código de B encontró tres problemas:
 ## Alternativas
 
 - **Cambiar `Equipo` a `Double`** (punto 1): obligaría a D y a C a revisar cada uso de `umbralVientoKmh()` y de las horas (un `null` desempaquetado lanza `NullPointerException` lejos de donde llegó). El problema está en la lectura, y se resuelve ahí.
-- **Activar `FAIL_ON_NULL_FOR_PRIMITIVES` o anotar `Equipo` con `@JsonProperty(required = true)`** (punto 1): depende de la configuración de Jackson (la primera opción cambia el `ObjectMapper` de todo el servicio, y la segunda solo cubre el campo ausente, no el `null`), y el CLAUDE.md pide mapear a mano.
+- **Activar `FAIL_ON_NULL_FOR_PRIMITIVES` o anotar `Equipo` con `@JsonProperty(required = true)`** (punto 1): depende de la configuración de Jackson (la primera opción cambia el `ObjectMapper` de todo el servicio, y la segunda solo cubre el campo ausente, no el `null`), y el reglas del equipo pide mapear a mano.
 - **Traducir el campo faltante a 500** (punto 1): la 0006 deja el 500 para los errores nuestros, y acá el que respondió mal fue el otro servicio.
 - **Descartar el equipo incompleto en `buscarOperativos`** (punto 1): esconde el problema y cambia el resultado de la reasignación.
 - **Subir el máximo y dejar el mínimo en 2,5 s** (punto 3): un mínimo menor que el timeout no comprueba que se esperó el tiempo configurado.

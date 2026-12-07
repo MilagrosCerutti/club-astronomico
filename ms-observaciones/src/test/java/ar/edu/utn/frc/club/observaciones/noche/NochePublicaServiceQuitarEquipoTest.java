@@ -38,7 +38,7 @@ import ar.edu.utn.frc.club.observaciones.factibilidad.EvaluadorFactibilidad;
 import jakarta.persistence.LockModeType;
 
 /**
- * R20 contra PostgreSQL real (0028-noches-r19-r20.md, puntos 8, 9 y 10, y Anexo C.7). Reloj fijo (CLAUDE.md, regla 8):
+ * R20 contra PostgreSQL real (0028-noches-r19-r20.md, puntos 8, 9 y 10, y Anexo C.7). Reloj fijo (reglas del equipo, regla 8):
  * ahora es el 20/11/2026 a las 23:00 UTC. Sin save, los cambios tienen que quedar guardados igual: lo que se compara se
  * relee con flush y clear.
  */

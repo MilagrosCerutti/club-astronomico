@@ -126,7 +126,7 @@ La `0026-noches-inscripciones.md` (punto 2) obliga a que R19, R20 y finalizar to
 
 | Tema | Alternativas | Elegida y por qué |
 |---|---|---|
-| Sitio por defecto | `@Value("${reservas.sitio-por-defecto}")`; inyectar `ReservasProperties` | **Un record propio, `SitioNochesProperties`, acordado con D** (punto 12), como `CierreProperties` de B (`0015-cierre-sesion.md`, punto 10). Con `@Validated` y `@NotNull`, si falta la clave el servicio no arranca. El `@Value` también validaba, pero repetía la clave como texto. `ReservasProperties` no es una flecha del grafo (CLAUDE.md, regla 4) y no valida: sin la clave, el sitio quedaría nulo y el error aparecería recién en R19 |
+| Sitio por defecto | `@Value("${reservas.sitio-por-defecto}")`; inyectar `ReservasProperties` | **Un record propio, `SitioNochesProperties`, acordado con D** (punto 12), como `CierreProperties` de B (`0015-cierre-sesion.md`, punto 10). Con `@Validated` y `@NotNull`, si falta la clave el servicio no arranca. El `@Value` también validaba, pero repetía la clave como texto. `ReservasProperties` no es una flecha del grafo (reglas del equipo, regla 4) y no valida: sin la clave, el sitio quedaría nulo y el error aparecería recién en R19 |
 | `FakeNochePublicaService` y `FakeNocheConsultas` | Borrarlos, como dice el plan (sección 2.5) | **Se mantienen** (punto 13), como en `0019-noche-consultas-y-quitar-equipo-acotado.md`, punto 2, y `0021-socios-client-fake.md`. Borrarlos obliga a cambiar `PerfilFakeTest` de D y hace correr el servicio real en los tests de B y D con perfil `fake`. Su costo es que las pruebas de R19 y R20 no pueden usar ese perfil |
 
 ## 5. Estructura de archivos

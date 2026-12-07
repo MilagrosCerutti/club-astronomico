@@ -347,7 +347,7 @@ Ningún aviso del evento: las únicas líneas "Aviso al socio" son de las reserv
 - **Plan 8.2, etapa 11** (validaciones y errores): D compila el catálogo de errores, y ahora los dos códigos de R5 tienen un pedido por el Gateway además de los tests de servicio.
 - **Hito 1 (plan 8.2, etapa 5) y proceso A del dominio:** el paso 3 ("debe estar operativo y ser apto para el objeto") queda demostrado de punta a punta, con usuarios reales de Keycloak.
 - **Dominio, sección 9:** reportar un daño y reparar son del instructor; reservar, del socio. La colección usa cada rol para lo suyo.
-- **CLAUDE.md, regla 8:** los valores límite de R5 (el orden estado-aptitud, el ACCESORIO, AMBAS) siguen en los tests de servicio (sección 10). La colección prueba un caso de cada código.
+- **reglas del equipo, regla 8:** los valores límite de R5 (el orden estado-aptitud, el ACCESORIO, AMBAS) siguen en los tests de servicio (sección 10). La colección prueba un caso de cada código.
 
 ## 17. Limitaciones y pendientes
 

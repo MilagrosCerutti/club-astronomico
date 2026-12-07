@@ -83,7 +83,7 @@ Lo que el plan no define está en la decisión 0019.
 |---|---|---|
 | Consultas | Con el repositorio simulado | `@DataJpaTest` contra PostgreSQL real (plan 2.1): así se prueban juntos el JPQL, el `join` y `seSuperpone` |
 | Bordes de la superposición | Un test por caso | Un test parametrizado con los siete casos (contiguas antes y después, un minuto de cruce al principio y al final, contenida, que contiene, igual), para el equipo y otro igual para el instructor |
-| Borde de "futura" | — | `Clock` fijo en 23:00: `fin == ahora` no cuenta y `fin` a las 23:01 sí (CLAUDE.md, regla 8) |
+| Borde de "futura" | — | `Clock` fijo en 23:00: `fin == ahora` no cuenta y `fin` a las 23:01 sí (reglas del equipo, regla 8) |
 | Que la reevaluación siga después de la excepción | Comparar el texto de los WARN | Un spy de Mockito sobre la implementación real: se verifican las dos llamadas y que `ejecutar()` no lanza. Del log, solo que aparece `UnsupportedOperationException`. El texto de los WARN es de D y puede cambiar |
 
 ## 5. Estructura de archivos

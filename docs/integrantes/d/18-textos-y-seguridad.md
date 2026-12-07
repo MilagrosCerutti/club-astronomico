@@ -233,7 +233,7 @@ No cambia ningún parámetro ni ningún archivo de configuración.
 
 - **Errores como ProblemDetail con su código** (plan 2.1 y Anexo A.4): ahora el 403 de ms-observaciones tiene un test con el JSON completo, como ya lo tenía el 401.
 - **Avisos al socio legibles** (dominio §4 y plan 8.4): las advertencias salen como frases.
-- **Tests de lo que se agrega** (CLAUDE.md, regla 8): cada cambio tiene su test, incluidos los valores límite de R2 y el largo máximo del aviso.
+- **Tests de lo que se agrega** (reglas del equipo, regla 8): cada cambio tiene su test, incluidos los valores límite de R2 y el largo máximo del aviso.
 
 ## 17. Limitaciones y pendientes
 

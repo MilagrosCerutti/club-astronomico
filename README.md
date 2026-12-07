@@ -598,7 +598,7 @@ Si dos documentos dicen cosas distintas, manda el de más arriba, salvo una deci
 
 Además:
 
-- [`CLAUDE.md`](CLAUDE.md): cómo trabajan los asistentes de IA. No agrega reglas propias.
+- [`docs/reglas-del-equipo.md`](docs/reglas-del-equipo.md): reglas de trabajo del equipo. No agrega reglas propias.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): ramas, commits, Merge Requests, dueñas de archivos y secretos.
 - [Plantilla de Merge Request](.gitlab/merge_request_templates/Default.md).
 

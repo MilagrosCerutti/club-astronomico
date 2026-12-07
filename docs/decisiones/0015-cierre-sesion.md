@@ -94,7 +94,7 @@ El dominio v4 (proceso B, paso 6; proceso C, pasos 1 a 4; R15; §8; §9; tabla d
 
 ## Alternativas
 
-- **Inyectar `ReservaRepository` en el cierre** (punto 1): no es una flecha del grafo (CLAUDE.md, regla 4).
+- **Inyectar `ReservaRepository` en el cierre** (punto 1): no es una flecha del grafo (reglas del equipo, regla 4).
 - **Agregar `cerrar(...)` a `CierreService`** (punto 2): cambia una interfaz de A.6 que consume D.
 - **Una sola clase con los dos cierres** (punto 2): el cierre automático dependería de clientes que no usa, y heredaría el `@Lazy`.
 - **Mantener `FakeCierreService`** (punto 3): D no podría probar el cierre automático real desde la reevaluación con el perfil `fake`.

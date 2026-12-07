@@ -39,7 +39,7 @@ import ar.edu.utn.frc.club.observaciones.cliente.equipamiento.EstadoEquipo;
 
 /**
  * La revisión de equipos del proceso B, paso 7, contra PostgreSQL real (0028-noches-r19-r20.md, puntos 1, 3, 4 y 10).
- * ms-equipamiento es un mock. Reloj fijo (CLAUDE.md, regla 8): ahora es el 20/11/2026 a las 23:00 UTC.
+ * ms-equipamiento es un mock. Reloj fijo (reglas del equipo, regla 8): ahora es el 20/11/2026 a las 23:00 UTC.
  */
 @DataJpaTest
 @Import({ PostgresDePrueba.class, NochePublicaServiceImpl.class, AvisoServiceImpl.class,

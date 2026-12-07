@@ -57,7 +57,7 @@ Las que no están en el dominio ni en el plan están en la decisión 0017, acept
 
 | Decisión | Alternativas | Elegida y por qué |
 |---|---|---|
-| Dónde van las lecturas | `ReservaRepository` directo | **Tres métodos nuevos en `ReservaConsultas`:** `reevaluacion/` es otro paquete, y la regla 4 de CLAUDE.md pide leer por esa interfaz. La decisión 0014, punto 12, fue al repositorio porque ahí la consumidora estaba en el mismo paquete. Decisión 0017, punto 3 |
+| Dónde van las lecturas | `ReservaRepository` directo | **Tres métodos nuevos en `ReservaConsultas`:** `reevaluacion/` es otro paquete, y la regla 4 de reglas del equipo pide leer por esa interfaz. La decisión 0014, punto 12, fue al repositorio porque ahí la consumidora estaba en el mismo paquete. Decisión 0017, punto 3 |
 | Qué devuelven las de reservas | Entidades | **Ids:** la entidad se vuelve a leer con `buscarPorId` (de B, decisión 0015, punto 1) dentro de la transacción de cada una, y así se ve su estado actual |
 | Bordes | — | `inicio > ahora` y `inicio <= ahora`: una reserva cae en una sola consulta (decisión 0008, punto 3) |
 

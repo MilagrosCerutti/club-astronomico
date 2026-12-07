@@ -66,7 +66,7 @@ Al final, quien abre el README encuentra todos los documentos de las cuatro y el
 | Tema | Por qué |
 |---|---|
 | ¿Decisión nueva? | **No.** No cambia ningún contrato del Anexo A ni de `docs/contratos/`, ninguna regla ni ningún texto que un test compare. Es un comentario y documentación |
-| ¿Se corrigen los documentos de las demás? | **No** (CLAUDE.md, regla 3). Los datos viejos que encontré van como avisos en la sección 17, para que cada una los corrija en un MR suyo |
+| ¿Se corrigen los documentos de las demás? | **No** (reglas del equipo, regla 3). Los datos viejos que encontré van como avisos en la sección 17, para que cada una los corrija en un MR suyo |
 
 ## 5. Estructura de archivos
 

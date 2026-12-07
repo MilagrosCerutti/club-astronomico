@@ -63,5 +63,5 @@ Lo que había al empezar:
 - **C:** revisa también `spring.reactor.context-propagation` en el `application.yml` del Gateway y los bloques nuevos de `docker-compose.demo.yml` (`api-gateway`, `ms-socios`, `ms-equipamiento` y la variable agregada a `ms-observaciones`).
 - **El formato del log cambia:** cada línea suma una columna `[traceId-spanId]` después del nombre del hilo. Si alguna integrante tiene un script que parsea los logs, revisarlo.
 - **Tests:** `@SpringBootTest` apaga el tracing en los tests, así que los tests existentes no cambian. El test nuevo arma un contexto chico con las autoconfiguraciones de tracing.
-- **Plan 2.1:** este archivo agrega `micrometer-tracing-bridge-brave` a la fila "Dependencias principales". El plan no se edita en este MR: como las demás decisiones, esta lo modifica en lo que dice (CLAUDE.md, "Fuentes de verdad").
+- **Plan 2.1:** este archivo agrega `micrometer-tracing-bridge-brave` a la fila "Dependencias principales". El plan no se edita en este MR: como las demás decisiones, esta lo modifica en lo que dice (reglas del equipo, "Fuentes de verdad").
 - **Prueba V9:** `docs/pruebas/proceso-a/02-manual/02-v9-traceid.yml`, contra el perfil demo.

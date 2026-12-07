@@ -144,7 +144,7 @@ Rutas de código bajo `ms-observaciones/src/.../observaciones/`.
 - **`sigueSinResolver(reserva, equipoId)` (nuevo, privado).** CONFIRMADA o CONDICIONAL, en ese equipo y futura (con el `Clock`). Es "lo que este evento todavía tendría que resolver". Las REACOMODO_PENDIENTE quedan afuera a propósito (decisión 0018, punto 10).
 - **`aplicar` (modificado).** El `switch` ahora es una expresión que cambia el estado y devuelve el mensaje del aviso (o `null`). Después: `comandos.guardar`, `escribirYa` y, si hay mensaje, `avisarSocio`. El aviso se registra sobre la misma entidad, que sigue JPA, así que el commit lo guarda.
 - **`escribirYa` (nuevo, privado).** Hace `entityManager.flush()`. Si falla, traduce la excepción con `EntityManagerFactoryUtils.convertJpaAccessExceptionIfPossible`. El `EntityManager` compartido lanza las de JPA (`jakarta.persistence.OptimisticLockException`), y las demás piezas esperan las de Spring: el `catch` de `procesarEquipoNoOperativo` y el de la reevaluación de D cuando llama a `reintentar`.
-- **El constructor** recibe el `EntityManager`. Spring Data JPA registra uno compartido que se puede inyectar por constructor. Es de Spring, no de otra integrante (CLAUDE.md, regla 4).
+- **El constructor** recibe el `EntityManager`. Spring Data JPA registra uno compartido que se puede inyectar por constructor. Es de Spring, no de otra integrante (reglas del equipo, regla 4).
 
 ## 7. Flujo de ejecución
 

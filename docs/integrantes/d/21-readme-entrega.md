@@ -99,7 +99,7 @@ Al final, quien lea el recorrido del proceso C o el catálogo de errores encuent
 |---|---|
 | ¿Decisión nueva? | **No.** Ningún contrato del Anexo A ni de `docs/contratos/` cambia de nombre, ni ninguna regla ni texto que compare un test. El acuerdo sobre el estado queda en el plan |
 | ¿Se corrige el Anexo A.4 por el caso nuevo del 503? | **No me corresponde, y no cambia el contrato.** El Gateway responde con el nombre (`SERVICIO_NO_DISPONIBLE`) y el HTTP (503) de A.4, tal cual: ningún cliente tiene que cambiar nada. Lo que se amplía es el "cuándo", que en A.4 dice "ms-socios o ms-equipamiento no responden". Si hay que sumar el Gateway a esa columna lo decide C, que es la dueña. Va como aviso en la sección 17 |
-| ¿Se corrigen los documentos de las demás? | **No** (CLAUDE.md, regla 3), salvo a pedido de su dueña, como el documento 13 de B (sección 3). Los datos viejos van como avisos en la sección 17 |
+| ¿Se corrigen los documentos de las demás? | **No** (reglas del equipo, regla 3), salvo a pedido de su dueña, como el documento 13 de B (sección 3). Los datos viejos van como avisos en la sección 17 |
 
 ## 5. Estructura de archivos
 

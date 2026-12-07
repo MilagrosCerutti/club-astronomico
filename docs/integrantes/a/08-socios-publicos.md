@@ -39,7 +39,7 @@ Lo que el plan no define está en la decisión 0023. Antes de este MR era la 002
 
 | Tema | Alternativas | Elegida y por qué |
 |---|---|---|
-| INSTRUCTOR en inasistencias y suspensiones | Dejar A.5 como estaba ("COMISION, o SOCIO si es él") | **Sumarlo** (punto 1): el dominio manda en los permisos (CLAUDE.md, fuentes) y su matriz le da "Todos". Se corrige la fila de A.5 (commit 9) |
+| INSTRUCTOR en inasistencias y suspensiones | Dejar A.5 como estaba ("COMISION, o SOCIO si es él") | **Sumarlo** (punto 1): el dominio manda en los permisos (reglas del equipo, fuentes) y su matriz le da "Todos". Se corrige la fila de A.5 (commit 9) |
 | Alta de un socio repetido | Reusar un 409 de A.4 | **Código nuevo `SOCIO_DUPLICADO`** (punto 5): ninguno de A.4 describe el caso |
 | Suspensión de otro socio o inexistente | 404 sin código propio | **Código nuevo `SUSPENSION_NO_ENCONTRADA`** (punto 6). Se suma a A.4, como la 0003 y la 0020 sumaron los suyos |
 | Cuerpos | Los decide cada controller sobre la marcha | **Fijados en una tabla** (punto 4), con nombres que siguen los de A.2 y A.3 |

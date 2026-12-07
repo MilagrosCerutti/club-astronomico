@@ -26,7 +26,7 @@ import ar.edu.utn.frc.club.observaciones.PostgresDePrueba;
 
 /**
  * Las tres consultas de A.6 contra PostgreSQL real (plan 2.1 y 8.1), con sus bordes. Reloj fijo
- * (CLAUDE.md, regla 8): "ahora" es siempre ReservasDePrueba.AHORA. Cada test hace rollback al terminar.
+ * (reglas del equipo, regla 8): "ahora" es siempre ReservasDePrueba.AHORA. Cada test hace rollback al terminar.
  */
 @DataJpaTest
 @Import({ PostgresDePrueba.class, ReservaConsultasImpl.class, ReservaConsultasImplTest.RelojFijo.class })

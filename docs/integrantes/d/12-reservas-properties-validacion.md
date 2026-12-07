@@ -48,7 +48,7 @@ No cambia ninguna regla ni ningún valor: los de A.7 siguen siendo los mismos.
 | Tema | Alternativas | Elegida y por qué |
 |---|---|---|
 | Cuándo se detecta una clave faltante | Dejarlo como está; controlarla al usarla | **Al arrancar, con `@Validated` en el record:** el error sale una vez, con el nombre de la propiedad, y no en un pedido de un socio. Es lo que ya hace A en `SitioNochesProperties` (0028, punto 12), así que el servicio tiene un solo criterio |
-| Tipo de los números | `int` con `@NotNull`; `int` con `@Positive` | **`Integer` con `@NotNull`.** Un `int` nunca es null: sin la clave, Spring le pone 0, y `@NotNull` no tiene nada que rechazar. `@Positive` detectaría el 0, pero mezcla "falta la clave" con "vale 0", y el dominio no fija rangos para los parámetros (CLAUDE.md, regla 1: no inventar) |
+| Tipo de los números | `int` con `@NotNull`; `int` con `@Positive` | **`Integer` con `@NotNull`.** Un `int` nunca es null: sin la clave, Spring le pone 0, y `@NotNull` no tiene nada que rechazar. `@Positive` detectaría el 0, pero mezcla "falta la clave" con "vale 0", y el dominio no fija rangos para los parámetros (reglas del equipo, regla 1: no inventar) |
 | Records anidados (`anticipacion`, `turno`) | Solo `@Valid`; solo `@NotNull` | **`@NotNull @Valid`.** `@Valid` hace que Bean Validation entre en el record y valide sus campos. `@NotNull` cubre el bloque entero faltante: con binding por constructor, un bloque sin ninguna clave queda null |
 | `sitioPorDefecto` | — | **`@NotNull`** sobre el `Long` que ya tiene. No hay ningún `String`, así que `@NotBlank` no se usa |
 | `ReevaluacionProperties` | Dejarla para otra tarea | **Entra acá, con el mismo criterio:** es mía, es el mismo cambio y sin la clave R14 deja de cancelar |
@@ -59,7 +59,7 @@ No cambia ninguna regla ni ningún valor: los de A.7 siguen siendo los mismos.
 | | | • **Falla `procesarEquipoNoOperativo`:** algunas pudieron quedar reasignadas. Texto nuevo: `No se pudieron procesar todas las reservas del equipo N: se vuelve a intentar en la pasada siguiente`. "Se vuelve a intentar" es cierto porque la operación es idempotente (A.6), y en la pasada siguiente el equipo sigue sin estar operativo |
 | ¿Decisión nueva? | Una 0029 | **No hace falta.** No cambia ninguna clave ni ningún valor de A.7, ni ninguna firma de A.6: los records son clases internas de D y no están en el Anexo A. El criterio ya está en la 0028, punto 12 |
 
-**Para A:** validar `ReservasProperties` no le cambia nada. `SitioNochesProperties` ya valida la misma clave, y los dos records conviven sobre el prefijo `reservas.*`. A no tiene que inyectar `ReservasProperties`: no es una flecha del grafo (CLAUDE.md, regla 4), y la 0028, punto 12, ya descartó esa alternativa.
+**Para A:** validar `ReservasProperties` no le cambia nada. `SitioNochesProperties` ya valida la misma clave, y los dos records conviven sobre el prefijo `reservas.*`. A no tiene que inyectar `ReservasProperties`: no es una flecha del grafo (reglas del equipo, regla 4), y la 0028, punto 12, ya descartó esa alternativa.
 
 **Consecuencias:**
 
@@ -223,7 +223,7 @@ No aplica: no cambia ningún endpoint, rol ni token.
 ## 15. Integración con el resto
 
 - **Ofrece:** que ms-observaciones no arranque con un parámetro de reservas o de la reevaluación faltante. Los dos records siguen siendo internos de D: no están en el Anexo A, y ninguna firma de A.6 cambia.
-- **A:** validar `ReservasProperties` no le cambia nada. `SitioNochesProperties` ya valida la misma clave, `reservas.sitio-por-defecto`, y los dos records conviven sobre el prefijo `reservas.*`. **No tiene que inyectar `ReservasProperties`:** no es una flecha del grafo (CLAUDE.md, regla 4), y la 0028, punto 12, ya descartó esa alternativa. Hay un WARN parecido en `NochePublicaServiceImpl` ("sus noches quedan como estaban"); no lo revisé, porque es de A.
+- **A:** validar `ReservasProperties` no le cambia nada. `SitioNochesProperties` ya valida la misma clave, `reservas.sitio-por-defecto`, y los dos records conviven sobre el prefijo `reservas.*`. **No tiene que inyectar `ReservasProperties`:** no es una flecha del grafo (reglas del equipo, regla 4), y la 0028, punto 12, ya descartó esa alternativa. Hay un WARN parecido en `NochePublicaServiceImpl` ("sus noches quedan como estaban"); no lo revisé, porque es de A.
 - **B:**
   - el WARN que sugirió en el MR !63 queda corregido, y solo en el caso que ella describió;
   - `ReasignacionPersistenciaTest.lineasDeAviso` no se afecta, porque el log de `AvisoServiceImpl` no cambia;
@@ -239,7 +239,7 @@ No aplica: no cambia ningún endpoint, rol ni token.
 ## 17. Limitaciones y pendientes
 
 - **Sugerencia para B: `CierreProperties`.** Lee `reservas.cierre-automatico-horas` con un `int`, sin `@Validated`. Si falta la clave, vale 0: una reserva se podría cerrar a mano solo hasta su fin, y se cerraría sola apenas termina (decisión 0015, punto 10). El arreglo es el mismo que acá: `@Validated` y `@NotNull Integer`, con su test. Es de B, así que no lo toqué.
-- **Solo se valida que la clave exista, no su rango.** Un `reservas.turno.multiplo-minutos: 0` escrito a mano sigue arrancando y rompe `ValidadorTurno`. El dominio no fija rangos para los parámetros, y agregarlos sería inventar (CLAUDE.md, regla 1). Si el equipo lo quiere, es una decisión nueva.
+- **Solo se valida que la clave exista, no su rango.** Un `reservas.turno.multiplo-minutos: 0` escrito a mano sigue arrancando y rompe `ValidadorTurno`. El dominio no fija rangos para los parámetros, y agregarlos sería inventar (reglas del equipo, regla 1). Si el equipo lo quiere, es una decisión nueva.
 - **Fuera de alcance, del MR !63:** `buscarPorIdParaActualizar` con `SELECT … FOR UPDATE` (cambia el contrato de A.6) y correr `reevaluacion.cron` en otro segundo. Siguen como sugerencias de B, sin decidir.
 - **Un `Integer` puede ser null si alguien arma el record a mano** (por ejemplo, en un test) sin pasar por Spring. La validación solo corre al enlazar las claves. Hoy los tests que lo arman usan literales.
 - **El texto del WARN cambió en el [documento 15](15-reevaluacion-pasos.md)** (`fix/d-reevaluacion-pasos`): "No se pudieron procesar todas las reservas del equipo N: se vuelve a intentar en la pasada siguiente" no era cierto en todos los casos.

@@ -77,7 +77,7 @@ Se escriben en el paso 3, después de la corrida. Lo que dice esta tabla sobre e
 | Tema | Alternativas | Elegida y por qué |
 |---|---|---|
 | Las causas que se esperaban (fila "ms-socios arrancando") | — | **Se vio la conexión rechazada** (`AnnotatedConnectException`, que es una `ConnectException`) en los tres 503. `UnknownHostException` no apareció en ningún envío. Apareció una causa que no estaba en la lista, `NoRouteToHostException`, y con ella el Gateway responde 500 |
-| El 500 de 5.4 | a) Parar la tarea hasta que C lo arregle; b) seguir, registrar el hallazgo y avisar a C | **b).** El código es de C (CLAUDE.md, regla 3). El 503 con el servicio arrancando, que es lo que describe la colección, quedó confirmado. El 500 es otro caso: el pedido llegó cuando ms-observaciones ya había arrancado |
+| El 500 de 5.4 | a) Parar la tarea hasta que C lo arregle; b) seguir, registrar el hallazgo y avisar a C | **b).** El código es de C (reglas del equipo, regla 3). El 503 con el servicio arrancando, que es lo que describe la colección, quedó confirmado. El 500 es otro caso: el pedido llegó cuando ms-observaciones ya había arrancado |
 | Dónde va una pista para el 500 | a) En todos los pedidos que van después de un reinicio; b) solo en 5.4, más una subviñeta en `opencollection.yml` | **b).** Se vio solo en 5.4. El contenedor volvió con otra IP en el único reinicio de ms-observaciones con ms-socios detenido: en la colección eso pasa solo en el criterio 5, entre los pasos 2 y 6, y 5.4 es el único pedido de ese tramo que va después de un reinicio. Ponerla en todos diría que puede pasar en cualquier reinicio, y eso no se vio |
 | Qué dice la pista del 500 | a) La causa supuesta: que el Gateway sigue usando la IP vieja; b) lo que se vio | **b).** "500 sin `codigo`, después de unos 15 s: el Gateway no llegó a ms-observaciones (`NoRouteToHost`). Se vio con el contenedor vuelto con otra IP (ms-socios detenido). Esperar unos minutos y reenviar, sin volver a correr el bloque". Que el Gateway guarde la IP vieja es una hipótesis (sección 13): no va en la pista ni en el README |
 
@@ -89,7 +89,7 @@ Se escriben en el paso 3, después de la corrida. Lo que dice esta tabla sobre e
 | ¿Se cambia la fecha de la corrida de la colección B en el README? | **No.** Esta tarea es una prueba dirigida del 503 durante el arranque, no una corrida completa. La fila suma el documento 22 diciendo eso, y la fecha sigue en "10/11/2026 (D), en verde" |
 | ¿Cambia el título "Estado al 20/11/2026" del README? | **No.** Cambian dos filas, con evidencia nueva y su fecha adentro. Cambiar la fecha del título diría que se revisaron todas las filas al 21/11/2026, con el mismo criterio con que el documento 21 no cambió la fecha del encabezado de `proceso-c.md` |
 | ¿Se suma la corrida a la fila del 503 del Gateway en `docs/errores.md`? | **No me corresponde:** la fila es de C (MR !99). Va como aviso en la sección 17 |
-| ¿Se corrigen los documentos de las demás? | **No** (CLAUDE.md, regla 3). La línea 402 del documento 13 de A ya está avisada en el documento 21 |
+| ¿Se corrigen los documentos de las demás? | **No** (reglas del equipo, regla 3). La línea 402 del documento 13 de A ya está avisada en el documento 21 |
 
 ## 5. Estructura de archivos
 

@@ -201,7 +201,7 @@ No cambia ninguna dependencia, parámetro ni perfil. Para ver el cambio en http:
 **Sugerencias para C, que no se hicieron en esta tarea:**
 - **T4, el camino L:** un enum desconocido, por ejemplo `fuente: "XYZ"`, responde 400 con `errores` vacío. No hay test. Iría en `CatalogoControllerTest`, como `SocioControllerTest.altaConCategoriaDesconocidaResponde400ConErroresVacio`.
 - **T5, el 400 antes que el 403:** `{}` como SOCIO en `POST /api/catalogo/objetos` tendría que dar 400 y no 403, como prueba `NocheControllerTest.elCuerpoInvalidoSeControlaAntesQueElRol` en noches. No hay test.
-- **T6, los valores límite de la 0006** (CLAUDE.md, regla 8). Hoy solo se prueba AR 361.
+- **T6, los valores límite de la 0006** (reglas del equipo, regla 8). Hoy solo se prueba AR 361.
   - Se aceptan: AR 0, Dec ±90, latitud ±90, longitud ±180 y un nombre de 120 caracteres.
   - Se rechazan: AR 360 (límite exclusivo) y un nombre de 121 caracteres.
 - **S3, la regla de la fuente en Swagger:** que HORIZONS pide `horizonsId` y CATALOGO las dos coordenadas no aparece en ningún lado. Se podría explicar con un `@Schema(description = …)` en `ObjetoPedido`, o en la `description` de los `@Operation`, con un texto de C.

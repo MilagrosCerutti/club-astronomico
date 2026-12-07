@@ -20,7 +20,7 @@ import ar.edu.utn.frc.club.observaciones.reserva.Reserva;
 
 /**
  * Dominio §4: avisar = guardar el aviso en la reserva o en la inscripción y registrarlo en el log.
- * Reloj fijo (CLAUDE.md, regla 8); OutputCaptureExtension captura la consola para revisar el log.
+ * Reloj fijo (reglas del equipo, regla 8); OutputCaptureExtension captura la consola para revisar el log.
  */
 @ExtendWith(OutputCaptureExtension.class)
 class AvisoServiceImplTest {

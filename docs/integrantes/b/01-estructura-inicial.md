@@ -41,7 +41,7 @@ Consecuencia: cambiar el nombre de una variable obliga a actualizar la decisión
 | `docs/decisiones/0001-variables-de-entorno.md` | Nuevo | Nombres de las variables y la base de Keycloak |
 | `docs/integrantes/b/01-estructura-inicial.md` | Nuevo | Este documento |
 | `.gitkeep` en `scripts/`, `infra/postgres/init/`, `infra/keycloak/`, los cinco proyectos y `docs/contratos/`, `integrantes/a`, `c`, `d`, `procesos/` y `pruebas/` | Nuevos | Mantener la estructura de 2.6 |
-| `CLAUDE.md` y `docs/` (dominio, plan y diagramas) | Nuevos en git | Fuentes de verdad, que según 6.1 entran en el primer commit |
+| `docs/reglas-del-equipo.md` y `docs/` (dominio, plan y diagramas) | Nuevos en git | Fuentes de verdad, que según 6.1 entran en el primer commit |
 
 ## 6. Explicación del código
 

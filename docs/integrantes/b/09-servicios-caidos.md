@@ -89,7 +89,7 @@ Se cambian solo las frases que dejaron de ser ciertas. En las decisiones aceptad
 
 - **Por qué hace falta:** los tres tests que hoy pasan por el endpoint simulan algo en el medio (documento 12 de A, sección 17). Nada prueba que el evento llegue hasta R20 y que la noche quede bien guardada.
 - **Sin el perfil `fake`.** Con `fake`, el bean es `FakeNochePublicaService` (0028, punto 13). Sin ese perfil, se simulan solo los clientes HTTP (`EquipamientoClient` y `SociosClient`, con `@MockitoBean`), como hacen los tests de A con la noche real (lo verifico en `NochesSinTransaccionTest` al programar).
-- **La noche se crea y se lee por la API de A:** `POST /api/noches` con un JWT de INSTRUCTOR y `GET /api/noches/{id}`. No se usa el repositorio de A: así el test depende solo de su contrato (A.5) y no de cómo guarda (CLAUDE.md, regla 3).
+- **La noche se crea y se lee por la API de A:** `POST /api/noches` con un JWT de INSTRUCTOR y `GET /api/noches/{id}`. No se usa el repositorio de A: así el test depende solo de su contrato (A.5) y no de cómo guarda (reglas del equipo, regla 3).
 - **Casos:**
   1. noche con dos equipos, llega el evento de uno: 202, la noche sigue PROGRAMADA, con un equipo y la mitad del cupo;
   2. noche con un solo equipo: 202, pasa a CHARLA, el equipo queda registrado y el cupo no baja (0024, punto 10);
@@ -207,7 +207,7 @@ Al programar verifico cada nombre de test contra el código antes de escribir la
 | c. Circuito abierto más de 60 s | `wait-duration-in-open-state` en `clientes.yml` | Cambia A.7. Con ms-socios de vuelta, crear una reserva seguiría dando 503 hasta 90 s. Y no lo resuelve del todo: cada HALF_OPEN vuelve a dejar pasar llamadas lentas |
 
 **Recomendación: no cambiar nada en esta tarea, y dejarlo como limitación conocida.**
-- Los tres cambian un contrato del Anexo A (A.3 o A.7), que usan otras integrantes y que solo se cambia con un MR del equipo (CLAUDE.md, regla 2).
+- Los tres cambian un contrato del Anexo A (A.3 o A.7), que usan otras integrantes y que solo se cambia con un MR del equipo (reglas del equipo, regla 2).
 - Lo que se gana es menos trabajo repetido; el resultado ya es el que pide el dominio.
 - **Si el equipo decide arreglarlo, propongo la b,** porque es la única que no depende de cuántas reservas tenga el equipo. Iría en un MR propio, con el cambio de A.3 y la revisión de todas.
 - **Evidencia:** no agrego un recorrido para esto. Ya lo registró D en el proceso B (documento 10, criterio 5, con las horas del log). En la sección 13 lo cito con sus líneas.
@@ -628,7 +628,7 @@ Antes hubo una primera corrida que se descartó, por un error de orden: se corri
   - **En ms-observaciones:** el evento sí se procesa. Por cada reserva, la consulta a ms-socios falla después de los reintentos: 3,5 s solo de esperas, y entre 7 y 13 s medidos en el demo (13.3). La reserva queda en REACOMODO_PENDIENTE, sin aviso, y el evento respondería 202, pero tarde: ms-equipamiento ya cortó.
   - **Por qué el resultado final es correcto:** es lo que pide el dominio §8. No se confirma sin validar y no se cancela por falta de datos: la reserva queda pendiente. Cuando ms-socios vuelve, el evento se entrega y la reasignación termina. Mientras tanto, la reevaluación de D retoma las pendientes.
   - **Por qué repetirlo es seguro:** el reproceso es idempotente. Las reservas ya reasignadas no están más en ese equipo y las canceladas no son activas. Una pendiente se vuelve a intentar. Las noches tampoco cambian dos veces: el equipo ya no está o la noche ya no está PROGRAMADA. Y desde la 0029, si el equipo volvió, no se toca la noche.
-  - **Por qué no se cambió:** los tres ajustes posibles (4.8) cambian un contrato del Anexo A, el A.3 o el A.7, y eso va en un MR del equipo con las consumidoras como revisoras (CLAUDE.md, regla 2). Lo que se gana es menos trabajo repetido y menos WARN; el resultado ya es el correcto.
+  - **Por qué no se cambió:** los tres ajustes posibles (4.8) cambian un contrato del Anexo A, el A.3 o el A.7, y eso va en un MR del equipo con las consumidoras como revisoras (reglas del equipo, regla 2). Lo que se gana es menos trabajo repetido y menos WARN; el resultado ya es el correcto.
   - **Propuesta para el equipo: el ajuste b.** Que el evento responda 202 al recibirlo y procese en otro hilo. Es el único que sirve para cualquier cantidad de reservas.
     - **Costo:** cambia A.3 ("202 después de procesar") y se pierde el 5xx como señal de reintento. Quedarían solo la reevaluación de D y la revisión de noches de A como red de seguridad.
     - Iría en un MR propio, con la revisión de las cuatro.

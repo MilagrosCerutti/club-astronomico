@@ -36,7 +36,7 @@ Ahora la rechaza `NochePedido` al validar el cuerpo, igual que hizo D en reserva
 
 | Tema | Alternativas | Elegida y por qué |
 |---|---|---|
-| ¿Decisión nueva? | a) Ninguna, como D en reservas; b) una 0030 que modifique la 0024, punto 5 | **b).** En reservas ninguna decisión decía `errores: []`. La 0024, punto 5, sí lo dice, y sin una decisión nueva quedaría escribiendo algo que ya no es cierto. La 0024 no se edita: la modifica la 0030, como pide el CLAUDE.md |
+| ¿Decisión nueva? | a) Ninguna, como D en reservas; b) una 0030 que modifique la 0024, punto 5 | **b).** En reservas ninguna decisión decía `errores: []`. La 0024, punto 5, sí lo dice, y sin una decisión nueva quedaría escribiendo algo que ya no es cierto. La 0024 no se edita: la modifica la 0030, como pide el reglas del equipo |
 | Dónde va el control | a) En el servicio, como antes; b) en el DTO | **b),** como `ReservaPedido` y `SuspensionPedido`. Así el 400 sale al validar el cuerpo y nombra un campo |
 | Cómo se controla | a) Copiar la regla (`inicio.isBefore(fin)`); b) preguntarle a `FranjaHoraria` | **b).** La regla está en un solo lugar. Se atrapa solo `FranjaHorariaInvalidaException`: cualquier otra excepción sería un error nuestro y tiene que salir |
 | Si falta `inicio` o `fin` | Devolver `false`; devolver `true` | **`true`:** el error sale una sola vez, por el `@NotNull`, con el campo que falta |

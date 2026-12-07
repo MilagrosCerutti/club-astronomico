@@ -61,7 +61,7 @@ class PerfilFakeTest {
 
     static final Instant AHORA = Instant.parse("2026-11-10T21:00:00Z");
 
-    /** Reloj fijo solo para este test (CLAUDE.md, regla 8); @Primary le gana al de ClockConfig. */
+    /** Reloj fijo solo para este test (reglas del equipo, regla 8); @Primary le gana al de ClockConfig. */
     @TestConfiguration(proxyBeanMethods = false)
     static class RelojFijo {
 

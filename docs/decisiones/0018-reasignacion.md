@@ -18,7 +18,7 @@ El dominio v4 (proceso C, pasos 5 y 6; R16; R20; §8) y el plan v2 (A.3, A.6 y C
 
 ## Decisión
 
-1. **El mapeo de categoría a aptitud va en `reasignacion/AptitudDeCategoria`:** BRILLANTE → PLANETARIA y CIELO_PROFUNDO → CIELO_PROFUNDO (A.2). `ReservaService` (D) tiene **uno igual, privado:** `esApto(aptitud, categoria)`. No se reusa: es privado, compara en el otro sentido (recibe la aptitud de un equipo), y usarlo pediría una flecha de `CI` a `R` que el grafo del plan 1 no tiene (CLAUDE.md, regla 4). Si cambia la correspondencia de A.2, hay que cambiar los dos.
+1. **El mapeo de categoría a aptitud va en `reasignacion/AptitudDeCategoria`:** BRILLANTE → PLANETARIA y CIELO_PROFUNDO → CIELO_PROFUNDO (A.2). `ReservaService` (D) tiene **uno igual, privado:** `esApto(aptitud, categoria)`. No se reusa: es privado, compara en el otro sentido (recibe la aptitud de un equipo), y usarlo pediría una flecha de `CI` a `R` que el grafo del plan 1 no tiene (reglas del equipo, regla 4). Si cambia la correspondencia de A.2, hay que cambiar los dos.
 
 2. **`ReasignacionServiceImpl` sin `@Profile`, y se borra `FakeReasignacionService`.** Es el criterio de la decisión 0015, punto 3: con `@Profile("!fake")` y sin fake, con ese perfil no habría ningún bean, y D no podría probar la reevaluación. Cambian la línea de `ArranqueTest.sinPerfilFakeNoHayNingunFake` y las dos de `PerfilFakeTest` que nombran al fake, con D como revisora.
 

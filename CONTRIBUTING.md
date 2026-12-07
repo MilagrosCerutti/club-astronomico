@@ -97,7 +97,7 @@ Cada archivo compartido tiene una sola dueña (plan, sección 2.6). Si necesitá
 | `application.yml` de ms-observaciones | D, y un archivo por área | Cada una edita solo su archivo (`reservas.yml`, `factibilidad.yml`, `clientes.yml`, `noches.yml`) |
 | Script de Postgres | B | Se escribe una vez en la Fase 1 |
 | `docs/contratos/` | Proveedora del servicio | Un cambio de contrato es un MR con la consumidora como revisora obligatoria y actualiza el Anexo A del plan |
-| `CLAUDE.md` | D | Cualquier cambio se acuerda entre las cuatro |
+| `docs/reglas-del-equipo.md` | D | Cualquier cambio se acuerda entre las cuatro |
 | `README.md` | D | Las demás escriben en `docs/integrantes/<x>/` y D enlaza |
 | `docs/decisiones/` | Todas | Un archivo por decisión: dos personas nunca editan el mismo |
 | `.env` | Nadie lo sube | Solo `.env.example`, sin valores reales |

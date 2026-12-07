@@ -13,7 +13,7 @@ Las integrantes figuran como A, B, C y D. Cuando decidan quién es quién, reemp
 1. *TPI Backend 2026 – Club Astronómico: Dominio*, **versión 4** (23/10/2026), en `docs/dominio-v4.md` y `.pdf`: **manda en reglas, estados, procesos y permisos.**
 2. Este plan (`docs/plan-v2.md`): **manda en decisiones técnicas, nombres, contratos (Anexo A) y reglas de implementación (Anexo C)**, reparto y flujo de GitLab.
 3. `docs/decisiones/`: una decisión posterior, acordada por el equipo, **modifica a los dos anteriores** en lo que dice.
-4. `CLAUDE.md` en la raíz: cómo trabaja cada asistente de IA dentro de estas reglas; no agrega reglas propias.
+4. `docs/reglas-del-equipo.md` en la raíz: cómo trabaja cada asistente de IA dentro de estas reglas; no agrega reglas propias.
 
 Este plan no agrega microservicios ni reglas. Si el código necesita algo que no está en ninguno de estos documentos, no se inventa: se propone en `docs/decisiones/` y se acuerda.
 
@@ -229,7 +229,6 @@ Un solo repositorio con los cinco proyectos en carpetas hermanas. La dueña crea
 ```
 tpi-club-astronomico/
 ├── README.md                                  D
-├── CLAUDE.md                                  D (contenido acordado entre todas)
 ├── CONTRIBUTING.md                            B (se redacta entre todas en la Fase 0)
 ├── .gitignore  .gitattributes  .env.example   B
 ├── docker-compose.yml                         B
@@ -536,7 +535,7 @@ Un repositorio, dos ramas protegidas (`main` y `develop`) y ramas cortas por fun
 
 1. **Quién:** B, porque es dueña de la estructura, del compose y de commons.
 2. Crear el proyecto en el GitLab de la facultad (dentro del grupo de la materia si la cátedra lo pide): nombre `tpi-backend-2026-club-astronomico`, visibilidad privada, con README inicial.
-3. Primer commit de estructura (antes de proteger ramas): carpetas de la sección 2.6 vacías con un `.gitkeep`, `.gitignore`, `.gitattributes`, `.env.example`, `CONTRIBUTING.md`, la plantilla de MR y `docs/` con el dominio v4, este plan, los diagramas y `CLAUDE.md`.
+3. Primer commit de estructura (antes de proteger ramas): carpetas de la sección 2.6 vacías con un `.gitkeep`, `.gitignore`, `.gitattributes`, `.env.example`, `CONTRIBUTING.md`, la plantilla de MR y `docs/` con el dominio v4, este plan, los diagramas y `docs/reglas-del-equipo.md`.
 4. Rama `develop`: Code → Branches → New branch desde `main`. En Settings → Repository → Branch defaults, `develop` como rama por defecto, así los MR apuntan ahí.
 5. Proteger ramas en Settings → Repository → Protected branches: `main` y `develop` con *Allowed to merge: Maintainers* y *Allowed to push and merge: No one*. Nadie hace push directo, ni B.
 6. Invitar a A, C y D en Manage → Members con rol Maintainer (la protección de ramas igual impide el push directo). Si la cátedra lo pide, sumar a los docentes como Reporter.
@@ -669,7 +668,7 @@ La regla principal: **cada archivo compartido tiene una sola dueña** (sección 
 | `application.yml` de ms-observaciones | D, y un archivo por área | Cada una edita solo su archivo (`noches.yml`, `factibilidad.yml`...) |
 | Script de Postgres | B | Se escribe una vez en la Fase 1 |
 | `docs/contratos/` | Proveedora del servicio | Un cambio de contrato es un MR con la consumidora como revisora obligatoria, y actualiza el Anexo A de este plan |
-| `CLAUDE.md` | D | Cualquier cambio se acuerda entre las cuatro: es lo que leen todos los asistentes |
+| `docs/reglas-del-equipo.md` | D | Cualquier cambio se acuerda entre las cuatro: es lo que leen todos los asistentes |
 | README general | D | Las demás escriben en `docs/integrantes/<x>/` y D enlaza |
 | `docs/decisiones/` | Todas | Un archivo por decisión: dos personas nunca editan el mismo |
 | `.env` | Nadie lo sube | Solo `.env.example` sin valores reales |

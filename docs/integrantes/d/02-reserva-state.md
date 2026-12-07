@@ -305,7 +305,7 @@ No hay índices propios: con el volumen de un club, las consultas recorren pocas
 | Regla | Dónde | Cómo |
 |---|---|---|
 | Tabla de transiciones (dominio §11) | `EstadoConfirmada`, `EstadoCondicional`, `EstadoReacomodoPendiente`, `EstadoCancelada`, `EstadoFinalizada`; métodos `default` de `EstadoReservaState` | Cada clase sobrescribe solo sus filas; lo demás da 409 |
-| "Nadie cambia el estado a mano" (A.6, CLAUDE.md regla 5) | `Reserva` | Sin setters; `estado` se asigna solo dentro de los métodos de A.6 |
+| "Nadie cambia el estado a mano" (A.6, reglas del equipo regla 5) | `Reserva` | Sin setters; `estado` se asigna solo dentro de los métodos de A.6 |
 | La reserva nace CONDICIONAL (dominio §8: nunca confirmar sin verificar) | Constructor de `Reserva` | Decisión 0008, punto 1 |
 | Motivo de cancelación según el estado (tabla de §11) | `cancelar(...)` de las tres clases activas | Un `Set` de motivos por clase; decisión 0008, punto 5 |
 | REACOMODO_PENDIENTE no se cierra ni se reasigna a mano; CANCELADA y FINALIZADA son finales | `EstadoReacomodoPendiente` (no sobrescribe `finalizar` ni `finalizarAutomaticamente`), `EstadoCancelada`, `EstadoFinalizada` | Quedan en el `default` |

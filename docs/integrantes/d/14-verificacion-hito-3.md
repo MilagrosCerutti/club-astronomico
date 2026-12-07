@@ -42,7 +42,7 @@ No cambia ninguna regla ni ningún comportamiento: la tarea no toca código.
 | Orden de las colecciones | a) El del README tal cual, con V9 antes que A; b) A con V9 adentro, después B, C, D y socios públicos | **b).** V9 usa el token de la colección A y manda a "Cómo correrla, más abajo" (F8), así que va dentro de la sesión de A. Entre A, B, C y D va un `down -v` del demo, porque B, C y D lo piden en su arranque. Socios públicos no lo necesita y va al final, sobre lo que dejó D |
 | Tests de los proyectos | a) Dentro de la verificación; b) opcionales, al final | **b).** El plan 8.2 pide `build-all.sh`, `docker compose up` y las colecciones; los tests no son parte del recorrido del README. Si se corren, va con el demo apagado: Testcontainers y siete contenedores juntos sobrecargan la máquina |
 | Cómo llegan los resultados | Una sola corrida o por partes | **Por colección, en varias sesiones.** El documento queda con la columna "Resultado" vacía; las secciones 5 a 17 se completan con lo que pase en cada sesión, con fecha y versión de `develop` |
-| Lo de otras dueñas | a) Arreglarlo; b) anotarlo | **b).** F14, F17, F18 y F19 van en el mensaje al grupo, cada uno con su dueña (CLAUDE.md, regla 3) |
+| Lo de otras dueñas | a) Arreglarlo; b) anotarlo | **b).** F14, F17, F18 y F19 van en el mensaje al grupo, cada uno con su dueña (reglas del equipo, regla 3) |
 | ¿Decisión nueva? | Una 0030 | **No hace falta:** no cambia ningún contrato, regla ni comportamiento |
 
 ### 4.1 Cómo leer la planilla

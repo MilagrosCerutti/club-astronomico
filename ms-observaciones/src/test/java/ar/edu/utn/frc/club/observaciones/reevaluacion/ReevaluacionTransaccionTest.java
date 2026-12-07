@@ -84,7 +84,7 @@ class ReevaluacionTransaccionTest {
     /** Plan 2.8: 25 km/h, distinto de los 20 km/h de los Dobson. */
     private static final Long TELESCOPIO_PRINCIPAL = 1L;
 
-    /** Fijo mientras un test no lo adelanta (CLAUDE.md, regla 8). */
+    /** Fijo mientras un test no lo adelanta (reglas del equipo, regla 8). */
     static final class RelojQueAvanza extends Clock {
 
         private volatile Instant ahora = AHORA;
